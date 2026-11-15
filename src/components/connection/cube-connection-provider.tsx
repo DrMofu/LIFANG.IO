@@ -8,8 +8,11 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { createSnapshotStore, type SnapshotStore } from "@/lib/browser/snapshot-store";
+import { createDeferredTask } from "@/lib/browser/deferred-task";
 import type { Subscription } from "rxjs";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import {
@@ -116,9 +119,8 @@ type CubeConnectionContextValue = {
   connectionPromptVisible: boolean;
   cubeBrands: typeof SMART_CUBE_BRANDS;
   selectedCubeBrand: SmartCubeBrandId;
-  telemetry: Telemetry;
-  facelets: string | null;
-  visualState: CubeVisualState;
+  getFacelets(): string | null;
+  getVisualState(): CubeVisualState;
   setSelectedCubeBrand(brandId: SmartCubeBrandId): void;
   openConnectionPrompt(): void;
   closeConnectionPrompt(): void;
@@ -155,6 +157,9 @@ const EMPTY_TELEMETRY: Telemetry = {
 };
 
 const CubeConnectionContext = createContext<CubeConnectionContextValue | null>(null);
+const CubeTelemetryContext = createContext<SnapshotStore<Telemetry> | null>(null);
+const CubeFaceletsContext = createContext<SnapshotStore<string | null> | null>(null);
+const noSubscription = () => () => {};
 const BATTERY_AUTO_MIN_INTERVAL_MS = 60_000;
 const BATTERY_POLL_INTERVAL_MS = 5 * 60_000;
 const BATTERY_RETRY_DELAY_MS = 1200;
@@ -252,12 +257,11 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   const [connectionInfo, setConnectionInfo] = useState<ConnectionInfo>(EMPTY_INFO);
   const [connectionPromptVisible, setConnectionPromptVisible] = useState(false);
   const [selectedCubeBrand, setSelectedCubeBrand] = useState<SmartCubeBrandId>(SMART_CUBE_BRANDS[0].id);
-  const [telemetry, setTelemetry] = useState<Telemetry>(EMPTY_TELEMETRY);
-  const [facelets, setFacelets] = useState<string | null>(null);
-  const [visualBaseFacelets, setVisualBaseFacelets] = useState<string | null>(storedVisualState.baseFacelets);
-  const [rawVisualMovesSinceBase, setRawVisualMovesSinceBase] = useState<Array<{ rawMove: string; t: number }>>(
-    storedVisualState.moves,
-  );
+  const [telemetryStore] = useState(() => createSnapshotStore<Telemetry>(EMPTY_TELEMETRY));
+  const [faceletsStore] = useState(() => createSnapshotStore<string | null>(null));
+  const setTelemetry = telemetryStore.setSnapshot;
+  const setFacelets = faceletsStore.setSnapshot;
+  const getFacelets = faceletsStore.getSnapshot;
 
   const connRef = useRef<SmartCubeConnection | null>(null);
   const liveTpsRef = useRef(new RollingTps());
@@ -281,6 +285,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   const faceletsHandlersRef = useRef(new Set<FaceletsHandler>());
   const consoleLoggingRef = useRef<ConsoleLoggingSettings>(DEFAULT_CONSOLE_LOGGING_SETTINGS);
   const practiceSessionRef = useRef<PendingPracticeSession | null>(null);
+  const [practiceSessionSave] = useState(() => createDeferredTask());
   const practiceIdleTimerRef = useRef<number | null>(null);
   const visualStateSaveTimerRef = useRef<number | null>(null);
   const pendingVisualStateSaveRef = useRef<{ baseFacelets: string | null; moves: Array<{ rawMove: string; t: number }> } | null>(null);
@@ -345,12 +350,11 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
 
     const unsubscribeArchiveChange = subscribeStatisticsArchiveChange(() => {
       flushStoredVisualState();
+      practiceSessionSave.flush();
       refreshConsoleLoggingSettings();
       const nextVisualState = loadStoredVisualState();
       visualBaseFaceletsRef.current = nextVisualState.baseFacelets;
       rawVisualMovesSinceBaseRef.current = nextVisualState.moves;
-      setVisualBaseFacelets(nextVisualState.baseFacelets);
-      setRawVisualMovesSinceBase(nextVisualState.moves);
     });
 
     window.addEventListener(CONSOLE_LOGGING_SETTINGS_EVENT, handleConsoleLoggingSettingsChange);
@@ -360,7 +364,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(CONSOLE_LOGGING_SETTINGS_EVENT, handleConsoleLoggingSettingsChange);
       window.removeEventListener("storage", handleStorageChange);
     };
-  }, [flushStoredVisualState]);
+  }, [flushStoredVisualState, practiceSessionSave]);
 
   const publishMove = useCallback((move: string, signal: CubeMoveSignal) => {
     let accepted = true;
@@ -392,6 +396,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     (session: PendingPracticeSession | null = practiceSessionRef.current) => {
       if (!session) return;
       clearPracticeIdleTimer();
+      practiceSessionSave.cancel();
       const nextDailyPractice = addDailyPracticeDuration(session.startAt, session.lastMoveAt, session.archiveId);
       if (nextDailyPractice.length > 0) touchLocalUserDataPackageUpdatedAt(new Date(), session.archiveId);
       if (practiceSessionRef.current === session) {
@@ -399,7 +404,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       }
       clearPendingPracticeSession();
     },
-    [clearPracticeIdleTimer],
+    [clearPracticeIdleTimer, practiceSessionSave],
   );
 
   const schedulePracticeIdleSettlement = useCallback(
@@ -427,17 +432,17 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
           lastMoveAt: movedAt,
         };
         practiceSessionRef.current = next;
-        savePendingPracticeSession(next);
+        practiceSessionSave.schedule(() => savePendingPracticeSession(next));
         schedulePracticeIdleSettlement(next);
         return;
       }
 
       const next = { ...current, lastMoveAt: movedAt };
       practiceSessionRef.current = next;
-      savePendingPracticeSession(next);
+      practiceSessionSave.schedule(() => savePendingPracticeSession(next));
       schedulePracticeIdleSettlement(next);
     },
-    [schedulePracticeIdleSettlement, settlePracticeSession],
+    [practiceSessionSave, schedulePracticeIdleSettlement, settlePracticeSession],
   );
 
   useEffect(() => {
@@ -457,6 +462,8 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       const session = practiceSessionRef.current;
       if (session && Date.now() - session.lastMoveAt > PRACTICE_IDLE_STOP_MS) {
         settlePracticeSession(session);
+      } else {
+        practiceSessionSave.flush();
       }
     };
 
@@ -464,10 +471,11 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     window.addEventListener("pagehide", settleIfIdle);
     return () => {
       clearPracticeIdleTimer();
+      practiceSessionSave.flush();
       window.removeEventListener("visibilitychange", settleIfIdle);
       window.removeEventListener("pagehide", settleIfIdle);
     };
-  }, [clearPracticeIdleTimer, schedulePracticeIdleSettlement, settlePracticeSession]);
+  }, [clearPracticeIdleTimer, practiceSessionSave, schedulePracticeIdleSettlement, settlePracticeSession]);
 
   useEffect(() => {
     const flushWhenLeaving = () => {
@@ -493,7 +501,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       setFacelets(next.facelets);
       publishFacelets(next.facelets, { serial: next.serial, source: next.source });
     },
-    [publishFacelets],
+    [publishFacelets, setFacelets],
   );
 
   const prunePendingMovesAtOrBefore = useCallback((serial: number) => {
@@ -632,6 +640,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
 
   const resetSessionState = useCallback(() => {
     flushStoredVisualState();
+    practiceSessionSave.flush();
     clearBatteryRetryTimer();
     clearBatteryPollTimer();
     lastBatteryRequestAtRef.current = 0;
@@ -643,7 +652,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     setFacelets(null);
     setConnectionInfo(EMPTY_INFO);
     setTelemetry(EMPTY_TELEMETRY);
-  }, [clearBatteryPollTimer, clearBatteryRetryTimer, flushStoredVisualState]);
+  }, [clearBatteryPollTimer, clearBatteryRetryTimer, flushStoredVisualState, practiceSessionSave, setFacelets, setTelemetry]);
 
   const logSentCommand = useCallback((command: SmartCubeCommand) => {
     const settings = consoleLoggingRef.current;
@@ -689,6 +698,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   const handleDisconnectEvent = useCallback(() => {
     liveTpsRef.current.reset();
     flushStoredVisualState();
+    practiceSessionSave.flush();
     clearBatteryRetryTimer();
     clearBatteryPollTimer();
     hideConnectionPrompt();
@@ -705,7 +715,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     setConnectionState("disconnected");
     setConnectionInfo(EMPTY_INFO);
     setTelemetry(EMPTY_TELEMETRY);
-  }, [clearBatteryPollTimer, clearBatteryRetryTimer, flushStoredVisualState, hideConnectionPrompt]);
+  }, [clearBatteryPollTimer, clearBatteryRetryTimer, flushStoredVisualState, hideConnectionPrompt, practiceSessionSave, setFacelets, setTelemetry]);
 
   const disconnectCube = useCallback(async () => {
     liveTpsRef.current.reset();
@@ -785,7 +795,6 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
           if (accepted) {
             const nextVisualMoves = [...rawVisualMovesSinceBaseRef.current, rawMoveEntry].slice(-MAX_VISUAL_RECOVERY_MOVES);
             rawVisualMovesSinceBaseRef.current = nextVisualMoves;
-            setRawVisualMovesSinceBase(nextVisualMoves);
             scheduleStoredVisualStateSave(visualBaseFaceletsRef.current, nextVisualMoves);
             enqueueLocalFaceletsMove(event);
           }
@@ -822,8 +831,6 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
         } else if (event.type === "FACELETS") {
           visualBaseFaceletsRef.current = event.facelets;
           rawVisualMovesSinceBaseRef.current = [];
-          setVisualBaseFacelets(event.facelets);
-          setRawVisualMovesSinceBase([]);
           saveStoredVisualStateNow(event.facelets, []);
           acceptRemoteFacelets(event.facelets, event.serial);
           setTelemetry((prev) => ({
@@ -870,6 +877,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     scheduleStoredVisualStateSave,
     selectedCubeBrand,
     sendCubeCommand,
+    setTelemetry,
     showConnectionPrompt,
     trackPracticeMove,
   ]);
@@ -896,16 +904,13 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     return () => faceletsHandlersRef.current.delete(handler);
   }, []);
 
-  const visualState = useMemo<CubeVisualState>(
-    () => ({
-      baseFacelets: visualBaseFacelets,
-      moves: rawVisualMovesSinceBase.map((entry) => ({
-        ...entry,
-        move: mapMoveToOrientation(entry.rawMove, orientation),
-      })),
-    }),
-    [orientation, rawVisualMovesSinceBase, visualBaseFacelets],
-  );
+  const getVisualState = useCallback((): CubeVisualState => ({
+    baseFacelets: visualBaseFaceletsRef.current,
+    moves: rawVisualMovesSinceBaseRef.current.map((entry) => ({
+      ...entry,
+      move: mapMoveToOrientation(entry.rawMove, orientation),
+    })),
+  }), [orientation]);
 
   useEffect(() => {
     return () => {
@@ -933,9 +938,8 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       connectionPromptVisible,
       cubeBrands: SMART_CUBE_BRANDS,
       selectedCubeBrand,
-      telemetry,
-      facelets,
-      visualState,
+      getFacelets,
+      getVisualState,
       setSelectedCubeBrand,
       openConnectionPrompt,
       closeConnectionPrompt,
@@ -958,7 +962,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       closeConnectionPrompt,
       connectRealCube,
       disconnectCube,
-      facelets,
+      getFacelets,
       getLatestGyro,
       getLiveTps,
       requestFacelets,
@@ -966,12 +970,17 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       subscribeFacelets,
       subscribeGyro,
       subscribeMove,
-      telemetry,
-      visualState,
+      getVisualState,
     ],
   );
 
-  return <CubeConnectionContext.Provider value={value}>{children}</CubeConnectionContext.Provider>;
+  return (
+    <CubeConnectionContext.Provider value={value}>
+      <CubeTelemetryContext.Provider value={telemetryStore}>
+        <CubeFaceletsContext.Provider value={faceletsStore}>{children}</CubeFaceletsContext.Provider>
+      </CubeTelemetryContext.Provider>
+    </CubeConnectionContext.Provider>
+  );
 }
 
 export function useCubeConnection() {
@@ -980,4 +989,16 @@ export function useCubeConnection() {
     throw new Error("useCubeConnection must be used inside CubeConnectionProvider");
   }
   return value;
+}
+
+export function useCubeTelemetry(enabled = true) {
+  const store = useContext(CubeTelemetryContext);
+  if (!store) throw new Error("useCubeTelemetry must be used inside CubeConnectionProvider");
+  return useSyncExternalStore(enabled ? store.subscribe : noSubscription, store.getSnapshot, store.getServerSnapshot);
+}
+
+export function useCubeFacelets(enabled = true) {
+  const store = useContext(CubeFaceletsContext);
+  if (!store) throw new Error("useCubeFacelets must be used inside CubeConnectionProvider");
+  return useSyncExternalStore(enabled ? store.subscribe : noSubscription, store.getSnapshot, store.getServerSnapshot);
 }

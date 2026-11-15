@@ -9,6 +9,8 @@ import { PracticeMobilePanels } from "@/components/practice/practice-mobile-pane
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useNotification } from "@/components/notifications/notification-provider";
 import { AlgorithmStepToken } from "@/components/ui/algorithm-step-token";
+import { LiveTime } from "@/components/ui/live-time";
+import { createSnapshotStore } from "@/lib/browser/snapshot-store";
 import { FormulaKeypad } from "@/components/ui/formula-keypad";
 import { isFormulaTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { advanceFormulaRotationSteps,appendNormalizedMoveLogMove,createMoveCoordinateState,expandMoveNotation,hintMoveForDoubleTurnProgress,invertMoveNotation,isRotationMoveNotation,movePartiallyMatchesExpectedDoubleTurn,normalizeMoveCoordinate,parseAlgorithm,parseMoveNotation,planFormulaMoveAnimation,updateMoveCoordinateStateAfterMatch,updateMoveCoordinateStateAfterMove,type MoveCoordinateState,} from "@/lib/cube/algorithms";
@@ -131,7 +133,8 @@ export function FormulaStage({
   const [practiceStatus, setPracticeStatus] = useState<PracticeStatus[]>(() => freshPracticeStatus(algoMoves.length));
   const [playbackStatus, setPlaybackStatus] = useState<PracticeStatus[]>(() => freshPracticeStatus(algoMoves.length));
   const [practiceStats, setPracticeStats] = useState<FormulaStats>({ count: 0, times: [] });
-  const [practiceMs, setPracticeMs] = useState(0);
+  const [practiceTime] = useState(() => createSnapshotStore(0));
+  const setPracticeMs = practiceTime.setSnapshot;
   const [practiceTiming, setPracticeTiming] = useState(false);
   const [researchMode, setResearchMode] = useState(false);
   const [transparentDisplay, setTransparentDisplay] = useState(false);
@@ -1036,7 +1039,7 @@ export function FormulaStage({
           <div className="stage-timer-stack formula-stage-timer-stack">
             <div className={`timer formula-practice-timer${practiceTiming ? " timer-solving" : ""}`} aria-label={t("实时计时")}>
               <div className={`t-display${practiceTiming ? " t-active" : ""}`}>
-                {fmtLiveSeconds(practiceMs)}
+                <LiveTime store={practiceTime} format={fmtLiveSeconds} />
               </div>
             </div>
           </div>

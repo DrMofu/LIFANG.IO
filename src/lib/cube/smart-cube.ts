@@ -689,9 +689,11 @@ export function mountSmartCube(
   let cameraLatitude = defaultDisplayState.cameraLatitude;
   let cameraLongitude = defaultDisplayState.cameraLongitude;
   let projectionBorderVisibilityDirty = true;
+  let gestureRegionDirty = true;
   const cameraSpherical = new THREE.Spherical();
 
   function applyCameraViewport(width: number, height: number) {
+    gestureRegionDirty = true;
     const insets = options.cameraViewportInsets;
     if (!insets) {
       camera.clearViewOffset();
@@ -721,6 +723,7 @@ export function mountSmartCube(
     camera.position.setFromSpherical(cameraSpherical);
     camera.lookAt(0, 0, 0);
     projectionBorderVisibilityDirty = true;
+    gestureRegionDirty = true;
   }
 
   function applyCameraDistance(distance: number) {
@@ -767,6 +770,8 @@ export function mountSmartCube(
     alpha: true,
     preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
   });
+  // Update once before projection tests, then reuse the same matrices for drawing.
+  scene.matrixWorldAutoUpdate = false;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(container.clientWidth, container.clientHeight);
   applyCameraViewport(Math.max(container.clientWidth, 1), Math.max(container.clientHeight, 1));
@@ -832,7 +837,6 @@ export function mountSmartCube(
   const projectionWorldNormal = new THREE.Vector3();
   const projectionWorldPosition = new THREE.Vector3();
   const projectionCameraOffset = new THREE.Vector3();
-  const projectionCubieQuaternion = new THREE.Quaternion();
 
   const gestureRegion = options.compactGestureRegion ? document.createElement("div") : null;
   const originalPosition = container.style.position;
@@ -851,16 +855,17 @@ export function mountSmartCube(
   renderer.domElement.style.touchAction = gestureRegion ? "pan-y pinch-zoom" : "none";
 
   function updateGestureRegion() {
-    if (!gestureRegion) return;
+    if (!gestureRegion || !gestureRegionDirty) return;
     const width = container.clientWidth;
     const height = container.clientHeight;
     const size = Math.min(width * 0.5, height * 0.5, 640);
-    cubeRoot.getWorldPosition(gestureCenter).project(camera);
+    gestureCenter.setFromMatrixPosition(cubeRoot.matrixWorld).project(camera);
     const x = THREE.MathUtils.clamp((gestureCenter.x + 1) * width / 2, size / 2, width - size / 2);
     const y = THREE.MathUtils.clamp((1 - gestureCenter.y) * height / 2, size / 2, height - size / 2);
     Object.assign(gestureRegion.style, {
       left: `${x}px`, top: `${y}px`, width: `${size}px`, height: `${size}px`,
     });
+    gestureRegionDirty = false;
   }
 
   function isInsideGestureRegion(clientX: number, clientY: number) {
@@ -960,16 +965,29 @@ export function mountSmartCube(
     });
   }
 
-  function resetCubiesInPlace() {
+  function resetCubiesInPlace(nextFormulaFacelets?: string) {
     cubies.forEach((cubie) => {
       cubie.position.copy(cubie.userData.homePos);
       cubie.quaternion.identity();
       cubie.scale.set(1, 1, 1);
       cubie.userData.logicalPos.copy(cubie.userData.homePos);
       cubie.userData.faces.forEach(({ localFace, sticker, projectionSticker }) => {
-        const color = colors[localFace];
-        paintSticker(sticker, color, localFace);
-        if (projectionSticker) paintSticker(projectionSticker, color, localFace);
+        const { x, y, z } = cubie.userData.homePos;
+        const facelet = nextFormulaFacelets?.[faceletIndex(localFace, x, y, z)];
+        const baseFace = toCubeFace(facelet) ?? localFace;
+        const color = facelet === "X" ? OLL_DIMMED_STICKER : colors[baseFace];
+        const transparentFacelet = transparentFormulaFacelets && facelet === "X";
+        const material = sticker.material;
+        if (material.transparent !== transparentFacelet) {
+          material.transparent = transparentFacelet;
+          material.needsUpdate = true;
+        }
+        material.opacity = transparentFacelet ? TRANSPARENT_FORMULA_FACELET_OPACITY : 1;
+        material.depthWrite = !transparentFacelet;
+        material.forceSinglePass = transparentFacelet;
+        sticker.renderOrder = transparentFacelet ? -1 : 0;
+        paintSticker(sticker, color, baseFace);
+        if (projectionSticker) paintSticker(projectionSticker, color, baseFace);
       });
     });
     refreshStickerDisplayColors();
@@ -1075,10 +1093,9 @@ export function mountSmartCube(
   function updateProjectionBorderVisibility() {
     if (!showBackFaceProjection || !projectionBorderVisibilityDirty) return;
     projectionCubies.forEach((cubie) => {
-      cubie.getWorldQuaternion(projectionCubieQuaternion);
       cubie.userData.faces.forEach(({ localNormal, projectionSticker, projectionBorder }) => {
         if (!projectionSticker || !projectionBorder) return;
-        projectionWorldNormal.copy(localNormal).applyQuaternion(projectionCubieQuaternion);
+        projectionWorldNormal.copy(localNormal).transformDirection(cubie.matrixWorld);
         projectionWorldPosition
           .copy(localNormal)
           .multiplyScalar(backFaceProjectionDistance)
@@ -1090,6 +1107,13 @@ export function mountSmartCube(
       });
     });
     projectionBorderVisibilityDirty = false;
+  }
+
+  function renderScene() {
+    scene.updateMatrixWorld();
+    updateProjectionBorderVisibility();
+    renderer.render(scene, camera);
+    updateGestureRegion();
   }
 
   function scheduleRender(delayMs = 0) {
@@ -1234,7 +1258,7 @@ export function mountSmartCube(
   }
 
   function applyGyroQuaternion(quaternion: CubeQuaternion, immediate: boolean) {
-    if (interactionLocked) return;
+    if (interactionLocked) return false;
     const hardwareOrientation = gyroHardwareOrientation.set(
       quaternion.x,
       quaternion.z,
@@ -1251,10 +1275,14 @@ export function mountSmartCube(
     }
 
     if (compensateInitialGyroOffset && gyroBasis) {
-      targetCubeOrientation.copy(gyroCubeOrientation).premultiply(gyroBasis).premultiply(HOME_ORIENTATION);
+      gyroCubeOrientation.premultiply(gyroBasis).premultiply(HOME_ORIENTATION);
     } else {
-      targetCubeOrientation.copy(gyroCubeOrientation).premultiply(HOME_ORIENTATION);
+      gyroCubeOrientation.premultiply(HOME_ORIENTATION);
     }
+
+    // q and -q describe the same pose. Ignore only numerical equality, not small real motion.
+    if (!immediate && Math.abs(targetCubeOrientation.dot(gyroCubeOrientation)) >= 1 - Number.EPSILON) return false;
+    targetCubeOrientation.copy(gyroCubeOrientation);
 
     if (immediate) {
       cubeRoot.quaternion.copy(targetCubeOrientation);
@@ -1263,6 +1291,7 @@ export function mountSmartCube(
     } else {
       gyroActive = true;
     }
+    return true;
   }
 
   const resizeObserver = new ResizeObserver(() => {
@@ -1402,9 +1431,7 @@ export function mountSmartCube(
         if (ring.visible) ring.rotateZ(deltaSec * 0.9 * hintSpinSign);
       });
     }
-    updateProjectionBorderVisibility();
-    renderer.render(scene, camera);
-    updateGestureRegion();
+    renderScene();
     if (firstRenderPending) {
       firstRenderPending = false;
       options.onFirstRender?.(renderer.domElement);
@@ -1416,9 +1443,7 @@ export function mountSmartCube(
     if (disposed || renderingPaused || document.visibilityState !== "visible") return;
     flushMoveQueueImmediately();
     lastFrameTime = performance.now();
-    updateProjectionBorderVisibility();
-    renderer.render(scene, camera);
-    updateGestureRegion();
+    renderScene();
     requestRender();
   }
 
@@ -1492,16 +1517,17 @@ export function mountSmartCube(
     },
     setFormulaFacelets(facelets) {
       if (!isValidFormulaFacelets(facelets)) return false;
+      const requiresTopologyRebuild = transparentFormulaFacelets && !formulaFacelets;
       formulaFacelets = facelets;
       queue.length = 0;
       if (current) finishCurrent();
-      rebuildCubies();
+      if (requiresTopologyRebuild) rebuildCubies();
+      else resetCubiesInPlace(facelets);
       requestRender();
       return true;
     },
     setGyroOrientation(quaternion) {
-      applyGyroQuaternion(quaternion, false);
-      requestRender();
+      if (applyGyroQuaternion(quaternion, false)) requestRender();
     },
     resetGyroOrientation() {
       resetGyroDisplayOrientation();

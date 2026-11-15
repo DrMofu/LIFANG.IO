@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useCubeConnection } from "@/components/connection/cube-connection-provider";
+import { useCubeConnection, useCubeTelemetry, useCubeFacelets } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { ConnectionEnvironment } from "@/components/connection/connection-environment";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
@@ -488,8 +488,6 @@ export function CompactConnectButton({ tooltipAnchorSelector }: { tooltipAnchorS
     connectionPromptVisible,
     cubeBrands,
     selectedCubeBrand,
-    telemetry,
-    facelets,
     setSelectedCubeBrand,
     closeConnectionPrompt,
     connectRealCube,
@@ -497,6 +495,8 @@ export function CompactConnectButton({ tooltipAnchorSelector }: { tooltipAnchorS
     requestBattery,
   } = useCubeConnection();
   const [tooltipVisible, setTooltipVisible] = useState(false);
+  const telemetry = useCubeTelemetry(tooltipVisible);
+  const facelets = useCubeFacelets(tooltipVisible);
   const actionRef = useRef<HTMLDivElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const [tooltipPosition, setTooltipPosition] = useState({ left: 16, top: 16, maxHeight: "calc(100dvh - 32px)", maxWidth: "calc(100vw - 32px)" });

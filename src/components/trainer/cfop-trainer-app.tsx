@@ -1,4 +1,6 @@
 "use client";
+import { LiveTime } from "@/components/ui/live-time";
+import { createSnapshotStore } from "@/lib/browser/snapshot-store";
 import { useCubeConnection } from "@/components/connection/cube-connection-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { TurnSpeed } from "@/components/cube/turn-speed";
@@ -112,8 +114,10 @@ function CfopTrainerClient() {
   const [selectedPhase, setSelectedPhase] = useState<TrainerSpecialty>(readStoredTrainerPhase);
   const [state, setState] = useState<TrainerState>("idle");
   const [trainerError, setTrainerError] = useState<string | null>(null);
-  const [observeMs, setObserveMs] = useState(0);
-  const [solveMs, setSolveMs] = useState(0);
+  const [observeTime] = useState(() => createSnapshotStore(0));
+  const [solveTime] = useState(() => createSnapshotStore(0));
+  const setObserveMs = observeTime.setSnapshot;
+  const setSolveMs = solveTime.setSnapshot;
   const [timerKind, setTimerKind] = useState<"observe" | "solve">("solve");
   const [sessionResults, setSessionResults] = useState<TrainerRoundResult[]>([]);
   const [selectedCaseIds, setSelectedCaseIds] = useState(() => ({
@@ -152,19 +156,14 @@ function CfopTrainerClient() {
   const [recognitionWrong, setRecognitionWrong] = useState(0);
   const [recognitionAverageResponseMs, setRecognitionAverageResponseMs] = useState<number | null>(null);
 
-  const { connectionState, connectRealCube, facelets, visualState, getLatestGyro, subscribeMove, subscribeGyro, subscribeFacelets } = useCubeConnection();
-  const realCubeStateRef = useRef({ facelets, visualState });
+  const { connectionState, connectRealCube, getFacelets, getVisualState, getLatestGyro, subscribeMove, subscribeGyro, subscribeFacelets } = useCubeConnection();
   const idleFaceletsSyncRef = useRef(new CubeIdleFaceletsSync());
-  useEffect(() => {
-    realCubeStateRef.current = { facelets, visualState };
-  }, [facelets, visualState]);
   const { orientation, faceColors, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const connected = connectionState === "connected";
   const connecting = connectionState === "connecting";
   const isRecognitionSpecialty = selectedPhase === "turn-recognition";
   const recognitionSequenceVisible = isRecognitionSpecialty && state === "solving" && recognitionMoves.length > 0;
   const canResetDisplayOrientation = viewResetEnabled || !gyroDisabled;
-  const timerDisplayMs = timerKind === "observe" ? observeMs : solveMs;
   const canUseFocusMode = isFormulaTrainerPhase(selectedPhase) && canUseFocusModeForPhase(selectedPhase);
   const formulaHintVisible = formulaHintEnabled && formulaHintMoves.length > 0;
   const formulaHintCounter = formulaHintMoves.length > 0 ? Math.min(formulaHintIndex + 1, formulaHintMoves.length) : 0;
@@ -210,7 +209,7 @@ function CfopTrainerClient() {
       const cube = cubeApiRef.current;
       if (!cube) return;
       if (selectedPhaseRef.current === "turn-recognition") {
-        const snapshot = realCubeStateRef.current;
+        const snapshot = { facelets: getFacelets(), visualState: getVisualState() };
         const initialState = getInitialCubeVisualState(snapshot.visualState, snapshot.facelets);
         if (initialState.facelets) {
           cube.setFacelets(initialState.facelets);
@@ -228,7 +227,7 @@ function CfopTrainerClient() {
       }
       cube.setFacelets(renderFacelets(displayFacelets));
     },
-    [renderFacelets],
+    [getFacelets, getVisualState, renderFacelets],
   );
 
 
@@ -260,14 +259,16 @@ function CfopTrainerClient() {
       if (stateRef.current === "solving") setSolveMs(Math.max(0, now - solveStartRef.current));
     }, 33);
     return () => window.clearInterval(timer);
-  }, [state]);
+  }, [setObserveMs, setSolveMs, state]);
+
+  const getInitialProjectionDistance = useEffectEvent(() => backFaceProjectionDistance);
 
   useEffect(() => {
     const mount = cubeMountRef.current;
     if (!mount) return;
     setViewResetEnabled(false);
     const initialGyroQuaternion = loadPracticeGyroDisabled() ? null : getLatestGyro();
-    const snapshot = realCubeStateRef.current;
+    const snapshot = { facelets: getFacelets(), visualState: getVisualState() };
     const initialState = selectedPhaseRef.current === "turn-recognition"
       ? getInitialCubeVisualState(snapshot.visualState, snapshot.facelets)
       : null;
@@ -281,7 +282,7 @@ function CfopTrainerClient() {
       maxFps: renderMaxFps,
       compactGestureRegion: true,
       showBackFaceProjection: backFaceProjectionEnabled,
-      backFaceProjectionDistance,
+      backFaceProjectionDistance: getInitialProjectionDistance(),
       cameraDistanceRange: TRAINER_CUBE_CAMERA_PRESET.distanceRange,
       compensateInitialGyroOffset: false,
       defaultDisplayState: TRAINER_CUBE_CAMERA_PRESET.displayState,
@@ -297,7 +298,7 @@ function CfopTrainerClient() {
       api.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [discardVisualPendingMoves, backFaceProjectionDistance, backFaceProjectionEnabled, faceColors, getLatestGyro, orientation, renderMaxFps, renderTrainerCubeFacelets]);
+  }, [discardVisualPendingMoves, backFaceProjectionEnabled, faceColors, getFacelets, getVisualState, getLatestGyro, orientation, renderMaxFps, renderTrainerCubeFacelets]);
 
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
@@ -541,7 +542,7 @@ function CfopTrainerClient() {
     resetRecognitionResults();
     updateTrainerState("idle");
     renderTrainerCubeFacelets(SOLVED_FACELETS);
-  }, [clearAutoNextTimer, discardVisualPendingMoves, renderTrainerCubeFacelets, resetFormulaHint, resetRecognitionResults, resetSessionResults, updateTrainerState]);
+  }, [clearAutoNextTimer, discardVisualPendingMoves, renderTrainerCubeFacelets, resetFormulaHint, resetRecognitionResults, resetSessionResults, setObserveMs, setSolveMs, updateTrainerState]);
 
   const cancelRun = useCallback(() => {
     runIdRef.current += 1;
@@ -560,7 +561,7 @@ function CfopTrainerClient() {
     setRecognitionExpectedMove(null);
     updateTrainerState("cancelled");
     setSessionInProgress(false);
-  }, [clearAutoNextTimer, flushVisualPendingMove, resetSessionResults, updateTrainerState]);
+  }, [clearAutoNextTimer, flushVisualPendingMove, resetSessionResults, setObserveMs, setSolveMs, updateTrainerState]);
 
   const handleDisconnect = useEffectEvent(() => {
     if (sessionInProgress) {
@@ -586,7 +587,7 @@ function CfopTrainerClient() {
     if (nextResults.length >= sessionRoundLimit) {
       setSessionInProgress(false);
     }
-  }, [sessionRoundLimit, updateTrainerState]);
+  }, [sessionRoundLimit, setObserveMs, setSolveMs, updateTrainerState]);
 
   const endTraining = useCallback(() => {
     if (!sessionInProgress) return;
@@ -598,7 +599,7 @@ function CfopTrainerClient() {
     if (stateRef.current === "solving") setSolveMs(Math.max(0, now - solveStartRef.current));
     updateTrainerState("ended");
     setSessionInProgress(false);
-  }, [clearAutoNextTimer, flushVisualPendingMove, sessionInProgress, updateTrainerState]);
+  }, [clearAutoNextTimer, flushVisualPendingMove, sessionInProgress, setObserveMs, setSolveMs, updateTrainerState]);
 
   const finishRun = useCallback((facelets: string) => {
     completeRound({
@@ -737,7 +738,7 @@ function CfopTrainerClient() {
       updateTrainerState("done");
       setSessionInProgress(false);
     }
-  }, [sessionRoundLimit, updateTrainerState]);
+  }, [sessionRoundLimit, setSolveMs, updateTrainerState]);
 
   const processRecognitionMove = useCallback((move: string) => {
     if (stateRef.current !== "solving" || selectedPhaseRef.current !== "turn-recognition") return;
@@ -768,7 +769,7 @@ function CfopTrainerClient() {
       updateTrainerState("solving");
       await processSolveMove(firstMove);
     },
-    [processSolveMove, updateTrainerState],
+    [processSolveMove, setSolveMs, updateTrainerState],
   );
 
   const enterObserve = useCallback(() => {
@@ -777,7 +778,7 @@ function CfopTrainerClient() {
     setSolveMs(0);
     setTimerKind("observe");
     updateTrainerState("observe");
-  }, [updateTrainerState]);
+  }, [setObserveMs, setSolveMs, updateTrainerState]);
 
   const beginFormulaScenario = useCallback(async (phase: CfopTrainerPhase, runId: number) => {
     updateTrainerState("loading");
@@ -823,7 +824,7 @@ function CfopTrainerClient() {
     setTimerKind("solve");
     updateTrainerState("solving");
     prepareRecognitionSequence();
-  }, [prepareRecognitionSequence, updateTrainerState]);
+  }, [prepareRecognitionSequence, setSolveMs, updateTrainerState]);
 
   const startTraining = useCallback(async () => {
     if (sessionInProgress) {
@@ -1106,7 +1107,7 @@ recognitionSequenceVisible ? (
   ) : null;
   const timerPanel = (
     <div className={`timer timer-${state}`}>
-      <div className="t-display t-active">{fmtTime(timerDisplayMs)}</div>
+      <div className="t-display t-active"><LiveTime store={timerKind === "observe" ? observeTime : solveTime} format={fmtTime} /></div>
     </div>
   );
   const abandonButton = !isRecognitionSpecialty && roundInProgress ? (

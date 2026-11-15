@@ -2,6 +2,8 @@
 import { FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { SolveTimeline } from "@/components/practice/solve-timeline";
+import { useLiveTime } from "@/components/ui/live-time";
+import type { SnapshotStore } from "@/lib/browser/snapshot-store";
 import { SolveRecordDetails } from "@/components/records/solve-record-details";
 import { type CubeFace } from "@/lib/cube/smart-cube";
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
@@ -149,7 +151,7 @@ export function PracticeHistoryPanel({
 
 type PracticeScorePanelProps = {
   isManualTimer: boolean;
-  solveMs: number;
+  solveTime: SnapshotStore<number>;
   solveMoveCount: number;
   currentSolveTimeline: SolveTimelineRecord | null;
   phase: Phase;
@@ -162,9 +164,40 @@ type PracticeScorePanelProps = {
   formulaTopViewFaceColors: Record<CubeFace, string>;
 };
 
+function PracticeLiveScore({ solveTime, isManualTimer, solveMoveCount, currentSolveTimeline, phase, stageGuidanceVisible }: Pick<PracticeScorePanelProps,
+  "solveTime" | "isManualTimer" | "solveMoveCount" | "currentSolveTimeline" | "phase" | "stageGuidanceVisible">) {
+  const { t } = useLanguage();
+  const solveMs = useLiveTime(solveTime);
+  return (
+    <div
+      className="solve-metric-main"
+      aria-label={isManualTimer ? fmtShort(solveMs) : `${fmtShort(solveMs)}, ${solveMoveCount} ${t("步")}, ${formatTps(calculateTps(solveMoveCount, solveMs))} TPS`}
+    >
+      <span
+        className="solve-timeline-trigger"
+        tabIndex={currentSolveTimeline ? 0 : undefined}
+        aria-describedby={currentSolveTimeline ? "current-solve-timeline" : undefined}
+      >
+        <em>{fmtShort(solveMs)}</em>
+        {currentSolveTimeline && (
+          <SolveTimeline record={currentSolveTimeline} label={t("CFOP 阶段用时")} moveUnit={t("步")} placementKey={`${phase}:${stageGuidanceVisible}`} />
+        )}
+      </span>
+      {isManualTimer ? (
+        <b className="solve-source-label">{t("纯计时器")}</b>
+      ) : (
+        <div className="solve-metric-secondary">
+          <b className="score-moves">{solveMoveCount} <small>{t("步")}</small></b>
+          <b className="score-tps">{formatTps(calculateTps(solveMoveCount, solveMs))} <small>TPS</small></b>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PracticeScorePanel({
   isManualTimer,
-  solveMs,
+  solveTime,
   solveMoveCount,
   currentSolveTimeline,
   phase,
@@ -186,29 +219,14 @@ export function PracticeScorePanel({
           </div>
         </div>
         <div className={`solve-current-grid${isManualTimer ? " timer-only" : ""}`}>
-          <div
-            className="solve-metric-main"
-            aria-label={isManualTimer ? fmtShort(solveMs) : `${fmtShort(solveMs)}, ${solveMoveCount} ${t("步")}, ${formatTps(calculateTps(solveMoveCount, solveMs))} TPS`}
-          >
-            <span
-              className="solve-timeline-trigger"
-              tabIndex={currentSolveTimeline ? 0 : undefined}
-              aria-describedby={currentSolveTimeline ? "current-solve-timeline" : undefined}
-            >
-              <em>{fmtShort(solveMs)}</em>
-              {currentSolveTimeline && (
-                <SolveTimeline record={currentSolveTimeline} label={t("CFOP 阶段用时")} moveUnit={t("步")} placementKey={`${phase}:${stageGuidanceVisible}`} />
-              )}
-            </span>
-            {isManualTimer ? (
-              <b className="solve-source-label">{t("纯计时器")}</b>
-            ) : (
-              <div className="solve-metric-secondary">
-                <b className="score-moves">{solveMoveCount} <small>{t("步")}</small></b>
-                <b className="score-tps">{formatTps(calculateTps(solveMoveCount, solveMs))} <small>TPS</small></b>
-              </div>
-            )}
-          </div>
+          <PracticeLiveScore
+            solveTime={solveTime}
+            isManualTimer={isManualTimer}
+            solveMoveCount={solveMoveCount}
+            currentSolveTimeline={currentSolveTimeline}
+            phase={phase}
+            stageGuidanceVisible={stageGuidanceVisible}
+          />
           {!isManualTimer && <div className="solve-phase-grid" aria-label={t("CFOP 阶段用时")}>
             <div className={`solve-phase-card solve-phase-card-cross${cfopTimes.cross !== null ? " completed" : phase === "solving" ? " active" : ""}`}>
               <span>Cross</span>

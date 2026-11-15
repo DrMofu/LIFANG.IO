@@ -79,10 +79,10 @@ export function loadPracticeDisplayState() {
   }
 }
 
-export function savePracticeDisplayState(state: CubeDisplayState | null) {
+export function savePracticeDisplayState(state: CubeDisplayState | null, archiveId?: string) {
   if (typeof window === "undefined") return;
   try {
-    const key = getArchiveScopedStorageKey(PRACTICE_DISPLAY_STATE_KEY);
+    const key = getArchiveScopedStorageKey(PRACTICE_DISPLAY_STATE_KEY, archiveId);
     if (!state || isDefaultDisplayState(state)) {
       window.localStorage.removeItem(key);
       return;

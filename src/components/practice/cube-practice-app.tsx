@@ -1,5 +1,5 @@
 "use client";
-import { useCubeConnection,type CubeFaceletsSignal,type CubeMoveSignal,type CubeVisualState,} from "@/components/connection/cube-connection-provider";
+import { useCubeConnection,type CubeFaceletsSignal,type CubeMoveSignal,} from "@/components/connection/cube-connection-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { CubeColorLegend } from "@/components/cube/cube-color-legend";
 import { TurnSpeed } from "@/components/cube/turn-speed";
@@ -18,6 +18,9 @@ import { AppFooter,AppTopbar } from "@/components/shell/app-shell";
 import { AlgorithmStepToken,type AlgorithmStepStatus } from "@/components/ui/algorithm-step-token";
 import { MoveToken } from "@/components/ui/move-token";
 import { touchLocalUserDataPackageUpdatedAt } from "@/lib/account/user-data-package";
+import { LiveTime } from "@/components/ui/live-time";
+import { createDeferredTask } from "@/lib/browser/deferred-task";
+import { createSnapshotStore } from "@/lib/browser/snapshot-store";
 import { useClientReady } from "@/lib/browser/client-ready";
 import { isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { useKeyboardHints } from "@/lib/browser/use-keyboard-hints";
@@ -33,14 +36,14 @@ import { mountSmartCube,type CubeFace,type CubeQuaternion,type SmartCubeApi } fr
 import { readFormulaLearningStatuses,type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
 import { DEFAULT_AVERAGE_TIME_SETTINGS,calculateAverageTime,describeAverageTimeSettings,loadAverageTimeSettings,type AverageTimeSettings,} from "@/lib/records/average-time";
-import { addDailyPracticeDuration,calculateDailyLevelAverage,getArchiveScopedStorageKey,getDailyTestDateKey,loadDailyLevels,loadSolveHistory,prependSolveHistoryEntry,saveDailyLevels,saveSolveHistory,subscribeStatisticsArchiveChange,type DailyLevelEntry,type SolveHistoryEntry,type SolveSource,} from "@/lib/records/solve-history";
+import { addDailyPracticeDuration,calculateDailyLevelAverage,getActiveStatisticsArchiveId,getArchiveScopedStorageKey,getDailyTestDateKey,loadDailyLevels,loadSolveHistory,prependSolveHistoryEntry,saveDailyLevels,saveSolveHistory,subscribeStatisticsArchiveChange,type DailyLevelEntry,type SolveHistoryEntry,type SolveSource,} from "@/lib/records/solve-history";
 import { TurnCounter } from "@/lib/records/tps";
 import { DEFAULT_PRACTICE_INSPECTION_SETTINGS,getPracticeInspectionDurationMs,loadPracticeInspectionSettings,type PracticeInspectionSettings,} from "@/lib/training/practice-inspection";
 import type { SolveTimelineRecord } from "@/lib/training/practice-model";
 import { DAILY_TEST_TARGET,F2L_SUBPHASES,toHistoryCfopMetrics,toHistoryF2lSubphaseMetrics,type CfopPhaseKey,type CurrentPracticeResult,type DailyTestRun,type FreePracticeState,type LiveCfopMetrics,type LiveF2lSubphaseMetrics,type ManualTimerArmState,type Phase,type ScrambleStepStatus,type SmartSolveStatus,type SmartSolveStepStatus } from "@/lib/training/practice-model";
 import { PRACTICE_CUBE_CAMERA_PRESET,PRACTICE_UI_PREFERENCES_KEY,isDefaultDisplayState,loadPracticeDisplayState,loadPracticeFormulaRecognitionEnabled,loadPracticeUiPreferences,savePracticeDisplayState,savePracticeFormulaRecognitionEnabled,savePracticeUiPreferences,type PracticeMode,type TimingMode,} from "@/lib/training/practice-preferences";
 import { fmtShort,fmtTime } from "@/lib/utils/format";
-import { useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback,useEffect,useEffectEvent,useLayoutEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent } from "react";
 
 const SCRAMBLE_MOVES: CubeFace[] = ["U", "D", "L", "R", "F", "B"];
 
@@ -245,7 +248,6 @@ export function CubePracticeApp() {
   const lastFaceletsRequestRef = useRef(0);
   const faceletsRef = useRef<string | null>(null);
   const isConnectedRef = useRef(false);
-  const visualStateRef = useRef<CubeVisualState>({ baseFacelets: null, moves: [] });
   const lastAppliedFaceletsRef = useRef<string | null>(null);
   const forceNextVisualFaceletsSyncRef = useRef(false);
   const hasRealtimeMovesRef = useRef(false);
@@ -276,7 +278,9 @@ export function CubePracticeApp() {
     DEFAULT_PRACTICE_INSPECTION_SETTINGS,
   );
   const [inspectMs, setInspectMs] = useState(DEFAULT_PRACTICE_INSPECTION_SETTINGS.seconds * 1000);
-  const [solveMs, setSolveMs] = useState(0);
+  const [solveTime] = useState(() => createSnapshotStore(0));
+  const solveMs = solveTime.getSnapshot();
+  const setSolveMs = solveTime.setSnapshot;
   const [solveMoveCount, setSolveMoveCount] = useState(0);
   const [history, setHistory] = useState<SolveHistoryEntry[]>([]);
   const [dailyTestResult, setDailyTestResult] = useState<DailyLevelEntry | null>(null);
@@ -309,7 +313,7 @@ export function CubePracticeApp() {
 
   const {
     connectionState,
-    facelets,
+    getFacelets,
     connectRealCube,
     requestBattery,
     requestFacelets,
@@ -317,12 +321,11 @@ export function CubePracticeApp() {
     subscribeMove,
     subscribeGyro,
     subscribeFacelets,
-    visualState,
+    getVisualState,
   } = useCubeConnection();
   const { orientation, faceColors, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const formulaTopViewFaceColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
   isConnectedRef.current = connectionState === "connected";
-  visualStateRef.current = visualState;
   const inspectionDurationMs = useMemo(
     () => getPracticeInspectionDurationMs(inspectionSettings),
     [inspectionSettings],
@@ -349,10 +352,6 @@ export function CubePracticeApp() {
   useEffect(() => {
     freeStateRef.current = freeState;
   }, [freeState]);
-
-  useEffect(() => {
-    faceletsRef.current = facelets;
-  }, [facelets]);
 
   useEffect(() => {
     function refreshArchiveData() {
@@ -407,7 +406,7 @@ export function CubePracticeApp() {
 
     refreshArchiveData();
     return subscribeStatisticsArchiveChange(refreshArchiveData);
-  }, []);
+  }, [setSolveMs]);
 
   useEffect(() => {
     scrambleRef.current = scramble;
@@ -489,7 +488,7 @@ export function CubePracticeApp() {
   const updateSolveMs = useCallback((value: number) => {
     solveMsRef.current = value;
     setSolveMs(value);
-  }, []);
+  }, [setSolveMs]);
 
   const requestFaceletsThrottled = useCallback(() => {
     const now = performance.now();
@@ -1544,6 +1543,10 @@ export function CubePracticeApp() {
   const handleFacelets = useCallback(
     (nextFacelets: string, signal?: CubeFaceletsSignal) => {
       faceletsRef.current = nextFacelets;
+      if (phaseRef.current !== "solving" && !hasRealtimeMovesRef.current && nextFacelets !== lastAppliedFaceletsRef.current
+        && cubeApiRef.current?.setFacelets(nextFacelets)) {
+        lastAppliedFaceletsRef.current = nextFacelets;
+      }
       if (timingModeRef.current !== "smart-cube") return;
       detectFormulaRecognition(nextFacelets);
       if (signal?.source !== "local") {
@@ -1629,10 +1632,30 @@ export function CubePracticeApp() {
   }, []);
 
   const getInitialVisualCubeState = useCallback(() => {
-    const initialState = getInitialCubeVisualState(visualStateRef.current, faceletsRef.current);
+    faceletsRef.current = getFacelets();
+    const initialState = getInitialCubeVisualState(getVisualState(), getFacelets());
     if (initialState.facelets) lastAppliedFaceletsRef.current = initialState.facelets;
     return initialState;
-  }, []);
+  }, [getFacelets, getVisualState]);
+
+  const [displayStateSave] = useState(() => createDeferredTask());
+  const getInitialProjectionDistance = useEffectEvent(() => backFaceProjectionDistance);
+
+  useEffect(() => {
+    const flush = () => displayStateSave.flush();
+    const flushWhenHidden = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", flushWhenHidden);
+    window.addEventListener("pagehide", flush);
+    const unsubscribe = subscribeStatisticsArchiveChange(flush);
+    return () => {
+      flush();
+      unsubscribe();
+      document.removeEventListener("visibilitychange", flushWhenHidden);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [displayStateSave]);
 
   useEffect(() => {
     if (timingMode !== "smart-cube") return;
@@ -1647,7 +1670,7 @@ export function CubePracticeApp() {
       maxFps: renderMaxFps,
       compactGestureRegion: true,
       showBackFaceProjection: backFaceProjectionEnabled,
-      backFaceProjectionDistance,
+      backFaceProjectionDistance: getInitialProjectionDistance(),
       cameraDistanceRange: PRACTICE_CUBE_CAMERA_PRESET.distanceRange,
       compensateInitialGyroOffset: false,
       preserveDrawingBuffer: true,
@@ -1659,10 +1682,15 @@ export function CubePracticeApp() {
       initialDisplayState,
       onDisplayOrientationChange: () => {
         const displayState = cubeApiRef.current?.getDisplayState();
-        savePracticeDisplayState(displayState ?? null);
+        const archiveId = getActiveStatisticsArchiveId();
+        displayStateSave.schedule(() => savePracticeDisplayState(displayState ?? null, archiveId));
         setViewResetEnabled(displayState ? !isDefaultDisplayState(displayState) : false);
       },
     });
+    const container = cubeMountRef.current;
+    const flushDisplayState = () => displayStateSave.flush();
+    container.addEventListener("pointerup", flushDisplayState);
+    container.addEventListener("pointercancel", flushDisplayState);
     cubeApiRef.current = api;
     if (smartSolveStatusRef.current === "active") {
       api.setHintMove(getSmartSolveHintMove());
@@ -1671,24 +1699,18 @@ export function CubePracticeApp() {
     }
 
     return () => {
+      container.removeEventListener("pointerup", flushDisplayState);
+      container.removeEventListener("pointercancel", flushDisplayState);
+      displayStateSave.flush();
       savePracticeDisplayState(api.getDisplayState());
       api.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [faceColors, orientation, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance, getInitialVisualCubeState, getLatestGyro, timingMode]);
+  }, [faceColors, orientation, renderMaxFps, backFaceProjectionEnabled, displayStateSave, getInitialVisualCubeState, getLatestGyro, timingMode]);
 
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
   }, [backFaceProjectionDistance]);
-
-  useEffect(() => {
-    if (!facelets || phaseRef.current === "solving") return;
-    if (facelets === lastAppliedFaceletsRef.current) return;
-    if (hasRealtimeMovesRef.current) return;
-    if (cubeApiRef.current?.setFacelets(facelets)) {
-      lastAppliedFaceletsRef.current = facelets;
-    }
-  }, [facelets]);
 
   useEffect(() => subscribeMove(ingestMove), [ingestMove, subscribeMove]);
 
@@ -2300,7 +2322,6 @@ export function CubePracticeApp() {
           : phase === "done"
             ? t(showKeyboardHints ? "长按空格或界面以开始下一次" : "长按界面以开始下一次")
             : t(showKeyboardHints ? "长按空格或界面以准备" : "长按界面以准备");
-  const manualTimerDisplayMs = manualTimerArmState === "idle" && (phase === "solving" || phase === "done") ? solveMs : 0;
   const currentSolveTimeline = !isManualTimer && phase !== "solving" && completedSolveTimeline?.durationMs === Math.round(solveMs)
     ? completedSolveTimeline
     : null;
@@ -2385,7 +2406,7 @@ export function CubePracticeApp() {
   const scorePanel = (
     <PracticeScorePanel
     isManualTimer={isManualTimer}
-    solveMs={solveMs}
+    solveTime={solveTime}
     solveMoveCount={solveMoveCount}
     currentSolveTimeline={currentSolveTimeline}
     phase={phase}
@@ -2468,7 +2489,7 @@ export function CubePracticeApp() {
                   onContextMenu={(event) => event.preventDefault()}
                 >
                   <div className="manual-timer-content">
-                    <div className="manual-timer-value">{fmtTime(manualTimerDisplayMs)}</div>
+                    <div className="manual-timer-value">{manualTimerArmState === "idle" && (phase === "solving" || phase === "done") ? <LiveTime store={solveTime} format={fmtTime} /> : fmtTime(0)}</div>
                     <div className="manual-timer-status" aria-live="polite">{manualTimerPhaseLabel}</div>
                   </div>
                 </div>
@@ -2503,7 +2524,7 @@ export function CubePracticeApp() {
                       {inspectionDurationMs !== null && <span className="t-unit">s</span>}
                     </div>
                   )}
-                  {(phase === "solving" || phase === "done") && <div className="t-display t-active">{fmtTime(solveMs)}</div>}
+                  {(phase === "solving" || phase === "done") && <div className="t-display t-active"><LiveTime store={solveTime} format={fmtTime} /></div>}
                 </div>
 
                 <div className="timer-controls">

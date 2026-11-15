@@ -6,7 +6,7 @@ import Image from "next/image";
 import banner from "../../public/banner.png";
 import { AppFooter, CompactConnectButton, LanguageToggleButton, NavIcon } from "@/components/shell/app-shell";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
-import { useCubeConnection, type CubeVisualState } from "@/components/connection/cube-connection-provider";
+import { useCubeConnection } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
 import { expandMoveNotation } from "@/lib/cube/algorithms";
@@ -27,30 +27,22 @@ export function HomeLandingApp() {
   const lastAppliedFaceletsRef = useRef<string | null>(null);
   const hasRealtimeMovesRef = useRef(false);
   const {
-    facelets,
-    visualState,
+    getFacelets,
+    getVisualState,
     subscribeMove,
     subscribeFacelets,
   } = useCubeConnection();
   const { orientation, faceColors, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
-  const visualStateRef = useRef<CubeVisualState>(visualState);
-  const faceletsRef = useRef<string | null>(facelets);
-
-  useEffect(() => {
-    visualStateRef.current = visualState;
-    faceletsRef.current = facelets;
-  }, [facelets, visualState]);
-
   const restoreVisualCubeState = useCallback((api: SmartCubeApi) => {
-    const visualStateSnapshot = visualStateRef.current;
-    const baseFacelets = visualStateSnapshot.baseFacelets ?? faceletsRef.current;
+    const visualStateSnapshot = getVisualState();
+    const baseFacelets = visualStateSnapshot.baseFacelets ?? getFacelets();
     if (!baseFacelets || !api.setFacelets(baseFacelets)) return;
 
     lastAppliedFaceletsRef.current = baseFacelets;
     const restoredMoves = visualStateSnapshot.baseFacelets ? visualStateSnapshot.moves : [];
     const expandedMoves = restoredMoves.flatMap((move) => expandMoveNotation(move.move));
     if (expandedMoves.length > 0) api.applyMoves(expandedMoves, 0);
-  }, []);
+  }, [getFacelets, getVisualState]);
 
   const getInitialProjectionDistance = useEffectEvent(() => backFaceProjectionDistance);
 
@@ -81,13 +73,6 @@ export function HomeLandingApp() {
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
   }, [backFaceProjectionDistance]);
-
-  useEffect(() => {
-    if (!facelets || facelets === lastAppliedFaceletsRef.current || hasRealtimeMovesRef.current) return;
-    if (cubeApiRef.current?.setFacelets(facelets)) {
-      lastAppliedFaceletsRef.current = facelets;
-    }
-  }, [facelets]);
 
   useEffect(() => subscribeMove((move) => {
     hasRealtimeMovesRef.current = true;

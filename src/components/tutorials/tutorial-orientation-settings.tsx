@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useEffectEvent, useId, useRef } from "react";
 import { ColorSelectField } from "@/components/settings/color-select-field";
 import { CubeColorLegend } from "@/components/cube/cube-color-legend";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { PaletteSelectField } from "@/components/settings/palette-select-field";
-import { mountSmartCube } from "@/lib/cube/smart-cube";
+import { mountSmartCube, type SmartCubeApi } from "@/lib/cube/smart-cube";
 import {
   COLOR_LIST,
   COLOR_OPPOSITE,
@@ -23,7 +23,10 @@ export function TutorialOrientationSettings() {
     resetOrientation, resetColorPalette, backFaceProjectionDistance,
   } = useCubeAppearance();
   const previewRef = useRef<HTMLDivElement>(null);
+  const cubeRef = useRef<SmartCubeApi | null>(null);
   const paletteColors = COLOR_PALETTES[colorPaletteId].colors;
+
+  const getInitialProjectionDistance = useEffectEvent(() => backFaceProjectionDistance);
 
   useEffect(() => {
     if (!previewRef.current) return;
@@ -34,11 +37,19 @@ export function TutorialOrientationSettings() {
       wheelZoomEnabled: false,
       pinchZoomEnabled: false,
       showBackFaceProjection: true,
-      backFaceProjectionDistance,
+      backFaceProjectionDistance: getInitialProjectionDistance(),
       defaultDisplayState: { cameraDistance: 8 },
     });
-    return () => cube.dispose();
-  }, [faceColors, orientation, backFaceProjectionDistance]);
+    cubeRef.current = cube;
+    return () => {
+      cube.dispose();
+      cubeRef.current = null;
+    };
+  }, [faceColors, orientation]);
+
+  useEffect(() => {
+    cubeRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
+  }, [backFaceProjectionDistance]);
 
   function handleTopChange(top: CubeColor) {
     const front = isValidOrientation(top, orientation.front)
