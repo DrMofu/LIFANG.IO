@@ -41,6 +41,20 @@ export function readStoredFormulaCases(phase: CfopTrainerPhase): string[] {
 
 export const TRAINER_FORMULA_HINT_KEY = "cfop-trainer-formula-hint";
 
+const TRAINER_HINT_METHODS_KEY = "cfop-trainer-hint-methods";
+
+export function readTrainerHintMethods(): Record<string, string> {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(TRAINER_HINT_METHODS_KEY) || "{}");
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {};
+    return Object.fromEntries(Object.entries(stored).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  } catch { return {}; }
+}
+
+export function saveTrainerHintMethods(methods: Record<string, string>) {
+  try { window.localStorage.setItem(TRAINER_HINT_METHODS_KEY, JSON.stringify(methods)); } catch { /* Selection still works without storage. */ }
+}
+
 export const TRAINER_ROTATION_ARROW_KEY = "cfop-trainer-rotation-arrow";
 
 export const TRAINER_F2L_EDGE_ONLY_KEY = "cfop-trainer-f2l-edge-only";

@@ -10,6 +10,9 @@ import { PracticeMobileDialog,PracticeMobilePanels,PracticeSettingsButton } from
 import { AppFooter,AppTopbar } from "@/components/shell/app-shell";
 import { FormulaLibraryDialog } from "@/components/trainer/formula-library-dialog";
 import { TrainerCatalogPanel,TrainerHintPanel,TrainerRecognitionPanel,TrainerScorePanel,TrainerSettingsPanel } from "@/components/trainer/trainer-panels";
+import { FORMULAS } from "@/lib/formulas/formulas-data";
+import { readTrainerHintMethods,saveTrainerHintMethods } from "@/lib/training/trainer-preferences";
+import type { CfopTrainerScenario } from "@/lib/training/cfop-trainer";
 import { type AlgorithmStepStatus } from "@/components/ui/algorithm-step-token";
 import { useClientReady } from "@/lib/browser/client-ready";
 import { isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
@@ -133,6 +136,9 @@ function CfopTrainerClient() {
   const formulaHintEnabledRef = useRef(formulaHintEnabled);
   const formulaArrowEnabledRef = useRef(formulaArrowEnabled);
   const f2lEdgeOnlyRef = useRef(f2lEdgeOnly);
+  const [hintScenario, setHintScenario] = useState<CfopTrainerScenario | null>(null);
+  const initialHintMethods = useMemo(() => readTrainerHintMethods(), []);
+  const hintMethodsRef = useRef(initialHintMethods);
   const [formulaHintMoves, setFormulaHintMoves] = useState<string[]>([]);
   const [formulaHintRows, setFormulaHintRows] = useState<ReturnType<typeof groupAlgorithmMoves>>([]);
   const [formulaHintIndex, setFormulaHintIndex] = useState(0);
@@ -538,6 +544,7 @@ function CfopTrainerClient() {
     setObserveMs(0);
     setSolveMs(0);
     setTimerKind("solve");
+    setHintScenario(null);
     resetFormulaHint();
     resetRecognitionResults();
     updateTrainerState("idle");
@@ -780,16 +787,17 @@ function CfopTrainerClient() {
     updateTrainerState("observe");
   }, [setObserveMs, setSolveMs, updateTrainerState]);
 
-  const beginFormulaScenario = useCallback(async (phase: CfopTrainerPhase, runId: number) => {
+  const beginFormulaScenario = useCallback(async (phase: CfopTrainerPhase, runId: number, caseId?: string, rotation?: CfopTrainerScenario["rotation"]) => {
     updateTrainerState("loading");
     try {
-      const nextScenario = await createFormulaTrainerScenario(phase, { includeRotations: formulaRotationVariants, selectedCaseIds: selectedCaseIds[phase] });
+      const nextScenario = await createFormulaTrainerScenario(phase, { includeRotations: formulaRotationVariants, selectedCaseIds: caseId ? [caseId] : selectedCaseIds[phase], methodPreferences: hintMethodsRef.current, rotation });
       if (!mountedRef.current || runIdRef.current !== runId || selectedPhaseRef.current !== phase) return;
       const focusSolvedFacelets = focusSolvedFaceletsForPhase(phase);
       const nextFocusFacelets = focusSolvedFacelets
         ? await applyMovesToFormulaFacelets(focusSolvedFacelets, nextScenario.setupMoves)
         : null;
       if (!mountedRef.current || runIdRef.current !== runId || selectedPhaseRef.current !== phase) return;
+      setHintScenario(nextScenario);
       scenarioRotationRef.current = nextScenario.rotation;
       currentFaceletsRef.current = nextScenario.startFacelets;
       focusFaceletsRef.current = nextFocusFacelets;
@@ -1082,6 +1090,21 @@ function CfopTrainerClient() {
   const hintPanel = (
 formulaHintVisible && (
             <TrainerHintPanel
+    phase={isFormulaTrainerPhase(selectedPhase) ? selectedPhase : "f2l"}
+    rotation={hintScenario?.rotation ?? 0}
+    methods={hintScenario && isFormulaTrainerPhase(selectedPhase) ? (() => {
+      const item = FORMULAS[selectedPhase].items.find((item) => item.id === hintScenario.caseId);
+      return item?.algos?.map(method => ({ ...method, facelets: method.facelets ?? item.facelets })) ?? [];
+    })() : []}
+    selectedMethod={hintScenario?.variantId ?? "main"}
+    methodLocked={state !== "observe"}
+    onMethodChange={(id) => {
+      if (!hintScenario || !isFormulaTrainerPhase(selectedPhase) || state !== "observe") return;
+      hintMethodsRef.current = { ...hintMethodsRef.current, [hintScenario.caseId]: id };
+      saveTrainerHintMethods(hintMethodsRef.current);
+      const runId = ++runIdRef.current;
+      void beginFormulaScenario(selectedPhase, runId, hintScenario.caseId, hintScenario.rotation);
+    }}
     formulaHintCounter={formulaHintCounter}
     formulaHintMoves={formulaHintMoves}
     formulaHintUndoDisplay={formulaHintUndoDisplay}

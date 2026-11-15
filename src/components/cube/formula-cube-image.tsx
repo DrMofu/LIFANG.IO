@@ -16,6 +16,7 @@ type FormulaCubeImageProps = {
 
 type FormulaTopViewImageProps = FormulaCubeImageProps & {
   arrows?: FormulaArrow[];
+  transparentBackground?: boolean;
 };
 
 type Point = [number, number];
@@ -263,9 +264,9 @@ function drawTopViewArrows(context: CanvasRenderingContext2D, arrows: FormulaArr
   context.restore();
 }
 
-function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, string>, arrows?: FormulaArrow[]) {
+function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, string>, arrows?: FormulaArrow[], transparentBackground = false) {
   if (typeof document === "undefined") return "";
-  const cacheKey = `${facelets}|${colorCacheKey(faceColors)}|${arrowCacheKey(arrows)}`;
+  const cacheKey = `${facelets}|${colorCacheKey(faceColors)}|${arrowCacheKey(arrows)}|${transparentBackground}`;
   const cached = topViewImageCache.get(cacheKey);
   if (cached) return cached;
 
@@ -277,8 +278,10 @@ function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, str
 
   context.scale(TOP_VIEW_SCALE, TOP_VIEW_SCALE);
   context.imageSmoothingEnabled = false;
-  context.fillStyle = TOP_VIEW_BACKGROUND;
-  context.fillRect(0, 0, 200, 200);
+  if (!transparentBackground) {
+    context.fillStyle = TOP_VIEW_BACKGROUND;
+    context.fillRect(0, 0, 200, 200);
+  }
   context.lineWidth = 4;
   context.strokeStyle = TOP_VIEW_STROKE;
   context.lineJoin = "miter";
@@ -384,13 +387,13 @@ export function FormulaCubeImage({
   );
 }
 
-export function FormulaTopViewImage({ facelets: rawFacelets, faceColors, className, title, arrows }: FormulaTopViewImageProps) {
+export function FormulaTopViewImage({ facelets: rawFacelets, faceColors, className, title, arrows, transparentBackground = false }: FormulaTopViewImageProps) {
   const mounted = useClientReady();
   const facelets = rawFacelets.padEnd(54, UNKNOWN_FACELET);
 
   const src = useMemo(
-    () => (mounted ? generateTopViewImage(facelets, faceColors, arrows) : ""),
-    [mounted, facelets, faceColors, arrows],
+    () => (mounted ? generateTopViewImage(facelets, faceColors, arrows, transparentBackground) : ""),
+    [mounted, facelets, faceColors, arrows, transparentBackground],
   );
 
   return (

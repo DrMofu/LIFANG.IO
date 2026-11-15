@@ -339,3 +339,70 @@
   }
 
 }
+
+.trainer-focus-app .trainer-formula-panel .trainer-method-header {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(64px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.trainer-method-header .sh-actions { display: contents; }
+.trainer-method-header .ui-section-title-line { min-width: 0; overflow: hidden; white-space: nowrap; }
+.trainer-method-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  justify-self: end;
+  gap: 8px;
+  width: 100%;
+  max-width: 112px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid #d7e4f8;
+  border-radius: 10px;
+  background: #f4f8ff;
+  color: #254777;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.trainer-method-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trainer-method-trigger svg { flex-shrink: 0; }
+.trainer-method-trigger:disabled { opacity: .55; cursor: default; }
+.trainer-method-trigger:focus-visible, .trainer-method-option:focus-visible { outline: 2px solid #2f6ff2; outline-offset: 2px; }
+.trainer-method-layer { position: relative; z-index: 1500; }
+.trainer-method-menu {
+  position: fixed;
+  z-index: 101;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid #dfe8f6;
+  border-radius: 12px;
+  background: rgba(255,255,255,.98);
+  box-shadow: 0 16px 38px rgba(36,52,84,.16);
+}
+.trainer-method-option {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 7px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #253656;
+  text-align: left;
+  cursor: pointer;
+}
+.trainer-method-option:hover, .trainer-method-option[aria-selected="true"] { background: #eaf2ff; }
+.trainer-method-image { width: 40px; height: 40px; object-fit: contain; background: transparent; }
+.trainer-method-copy { display: grid; min-width: 0; gap: 4px; }
+.trainer-method-name { font-size: 12px; font-weight: 700; }
+.trainer-method-algo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #7382a0; font: 700 11px var(--mono); }
+.trainer-method-check { color: #2f6ff2; font-weight: 700; }
+.trainer-method-header .ui-section-title-line, .trainer-method-header .sh-counter { align-self: center; }

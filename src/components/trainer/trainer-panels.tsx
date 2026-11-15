@@ -1,4 +1,6 @@
 "use client";
+import { TrainerMethodPicker,type TrainerMethod } from "@/components/trainer/trainer-method-picker";
+import type { FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { AlgorithmStepToken,type AlgorithmStepStatus } from "@/components/ui/algorithm-step-token";
 import { MoveToken } from "@/components/ui/move-token";
@@ -138,6 +140,12 @@ export function TrainerCatalogPanel({ selectedPhase, selectPhase, settingsLocked
 }
 
 type TrainerHintPanelProps = {
+  methods: TrainerMethod[];
+  phase: "f2l" | "oll" | "pll";
+  rotation: FormulaRotationOffset;
+  selectedMethod: string;
+  methodLocked: boolean;
+  onMethodChange(id: string): void;
   formulaHintCounter: number;
   formulaHintMoves: string[];
   formulaHintUndoDisplay: string[];
@@ -147,13 +155,14 @@ type TrainerHintPanelProps = {
   formulaHintStatus: FormulaHintStepStatus[];
 };
 
-export function TrainerHintPanel({ formulaHintCounter, formulaHintMoves, formulaHintUndoDisplay, formulaHintRows, formulaHintIndex, formulaHintWrong, formulaHintStatus }: TrainerHintPanelProps) {
+export function TrainerHintPanel({ phase, rotation, methods, selectedMethod, methodLocked, onMethodChange, formulaHintCounter, formulaHintMoves, formulaHintUndoDisplay, formulaHintRows, formulaHintIndex, formulaHintWrong, formulaHintStatus }: TrainerHintPanelProps) {
   const { t } = useLanguage();
   return (
 <div className="trainer-formula-panel ui-info-panel" role="status" aria-label={t("公式提示")}>
-              <div className="ui-section-head">
+              <div className="ui-section-head trainer-method-header">
                 <div className="ui-section-title-line"><div className="ui-section-title">{t("公式提示")}</div><span className="ui-section-kicker" aria-hidden="true">HINT</span></div>
                 <div className="sh-actions">
+                  {methods.length > 0 && <TrainerMethodPicker key={`${phase}:${methodLocked}`} methods={methods} value={selectedMethod} disabled={methodLocked} onChange={onMethodChange} phase={phase} rotation={rotation} />}
                   <div className="sh-counter">
                     <span className="sh-counter-num">{formulaHintCounter}</span>
                     <span className="sh-counter-sep">/</span>

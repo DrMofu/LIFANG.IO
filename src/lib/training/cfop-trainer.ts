@@ -10,6 +10,8 @@ export type CfopTrainerPhase = "f2l" | "oll" | "pll";
 export type CfopTrainerPhaseShort = "F" | "O" | "P";
 
 export type CfopTrainerScenario = {
+  caseId: string;
+  variantId: string;
   rotation: FormulaRotationOffset;
   setupMoves: string[];
   sourceAlgo: string;
@@ -38,21 +40,24 @@ function randomItem<T>(items: T[]) {
 
 export async function createFormulaTrainerScenario(
   phase: CfopTrainerPhase,
-  options: { includeRotations?: boolean; selectedCaseIds?: readonly string[] } = {},
+  options: { includeRotations?: boolean; selectedCaseIds?: readonly string[]; methodPreferences?: Record<string, string>; rotation?: FormulaRotationOffset } = {},
 ): Promise<CfopTrainerScenario> {
   const category = FORMULAS[phase];
   const algos = category.items
     .filter((item) => !options.selectedCaseIds || options.selectedCaseIds.includes(item.id))
-    .map(firstAlgo)
-    .filter((algo): algo is string => Boolean(algo));
+    .filter((item) => Boolean(firstAlgo(item)));
   if (!algos.length) throw new Error("No formulas selected");
-  const selectedAlgo = randomItem(algos);
-  const rotation = (options.includeRotations ? Math.floor(Math.random() * 4) : 0) as FormulaRotationOffset;
+  const item = randomItem(algos);
+  const variant = item.algos?.find((v) => v.id === options.methodPreferences?.[item.id]) ?? item.algos?.[0];
+  const selectedAlgo = variant?.algo ?? item.algo!;
+  const rotation = options.rotation ?? (options.includeRotations ? Math.floor(Math.random() * 4) : 0) as FormulaRotationOffset;
   const sourceAlgo = rotateAlgorithmByYOffset(selectedAlgo, rotation);
   const setupMoves = formulaToHardwareMoves(sourceAlgo).toReversed().map(invertMoveNotation);
   const startFacelets = await applyMovesToFacelets(SOLVED_FACELETS, setupMoves);
 
   return {
+    caseId: item.id,
+    variantId: variant?.id ?? "main",
     rotation,
     setupMoves,
     sourceAlgo,
