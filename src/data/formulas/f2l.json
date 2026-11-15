@@ -87,7 +87,7 @@
           "algo": "(U F' U' F) (U2 F' U F)"
         },
         {
-          "id":"f2l-06-02",
+          "id": "f2l-06-02",
           "name": "下压",
           "algo": "(U F' U' F U') (F R' F' R)"
         }
@@ -107,6 +107,11 @@
           "id": "f2l-07-02",
           "name": "下压",
           "algo": "(U' R U2 R' U) (R' F R F')"
+        },
+        {
+          "id": "f2l-07-03",
+          "name": "公式三",
+          "algo": "y' r U2 R'2 U' R2 U' r' y"
         }
       ],
       "facelets": "XXXFXXXXFRXXXRRXRRXXDFFXFFXDDXDDDDDDXRXLLLLLLXXXBBBBBB"
@@ -175,6 +180,11 @@
           "id": "f2l-11-02",
           "name": "顺手",
           "algo": "(U' F' U F) (U F' U' F) (U F' U' F)"
+        },
+        {
+          "id": "f2l-11-03",
+          "name": "公式三",
+          "algo": "y' (R U2) (R'2 U') (R2 U' R') y"
         }
       ],
       "facelets": "XXXXXRXXFRFXXRRXRRXXDFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB"
@@ -391,8 +401,13 @@
         },
         {
           "id": "f2l-24-03",
-          "name": "其他",
+          "name": "公式三",
           "algo": "(U' R U2 R') (F' U2 F U') (F' U F)"
+        },
+        {
+          "id": "f2l-24-04",
+          "name": "公式四",
+          "algo": "F U (R U' R' F') (R U' R')"
         }
       ],
       "facelets": "XXXXXRXXDFFXXRRXRRXXRFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB"
@@ -410,6 +425,11 @@
           "id": "f2l-25-02",
           "name": "下压",
           "algo": "(U' F' U F) (R' F R F')"
+        },
+        {
+          "id": "f2l-25-03",
+          "name": "公式三",
+          "algo": "(R' F' R U) (R U' R' F)"
         }
       ],
       "facelets": "XXXXXFXXXXRXXRRRRRXXXFFXFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB"
@@ -502,6 +522,11 @@
           "id": "f2l-31-02",
           "name": "其他",
           "algo": "F' U F R U2 R'"
+        },
+        {
+          "id": "f2l-31-03",
+          "name": "公式三",
+          "algo": "y' R' U R' F R F' R y"
         }
       ],
       "facelets": "XXXXXXXXDFXXFRRXRRXXRFFRFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB"
@@ -588,6 +613,11 @@
           "id": "f2l-36-02",
           "name": "顺手",
           "algo": "(U F' U' F) (U' R U R')"
+        },
+        {
+          "id": "f2l-36-03",
+          "name": "公式三",
+          "algo": "y' U (R' U' R) d' (R U R')"
         }
       ],
       "facelets": "XXXXXXXXRDXXFRRXRRXXFFFRFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB"
@@ -617,6 +647,11 @@
           "id": "f2l-38-01",
           "name": "基础",
           "algo": "(R U' R' U') (R U R' U2) (R U' R')"
+        },
+        {
+          "id": "f2l-38-02",
+          "name": "公式二",
+          "algo": "(R U R' U') (R U2 R' U') (R U R')"
         }
       ],
       "facelets": "XXXXXXXXXXXXRRRFRRXXXFFFFFDDDRDDDDDDXXXLLLLLLXXXBBBBBB"
@@ -651,6 +686,11 @@
           "id": "f2l-40-02",
           "name": "极简",
           "algo": "F' L' U2 L F R U R'"
+        },
+        {
+          "id": "f2l-40-03",
+          "name": "公式三",
+          "algo": "(R F) U (R U' R' F') (U' R')"
         }
       ],
       "facelets": "XXXXXXXXXXXXFRRFRRXXXFFRFFDDDRDDDDDDXXXLLLLLLXXXBBBBBB"
@@ -668,6 +708,11 @@
           "id": "f2l-41-02",
           "name": "极简",
           "algo": "R U' R' F' L' U2 L F"
+        },
+        {
+          "id": "f2l-41-03",
+          "name": "公式三",
+          "algo": "(R U) F (R U R' U') F' R'"
         }
       ],
       "facelets": "XXXXXXXXXXXXFRRDRRXXXFFRFFRDDFDDDDDDXXXLLLLLLXXXBBBBBB"

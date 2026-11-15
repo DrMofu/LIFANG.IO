@@ -330,10 +330,16 @@
         {
           "id": "pll-ja-1",
           "name": "公式一",
-          "algo": "(L' U' L F) (L' U' L U) (L F') (L2 U L U)"
+          "algo": "(L' U' L F) (L' U' L U) (L F') (L2 U L U)",
+          "facelets": "UUUUUUUUURRRRRRRRRLLFFFFFFFDDDDDDDDDFFBLLLLLLBBLBBBBBB"
+        },
+        {
+          "id": "pll-ja-2",
+          "name": "公式二",
+          "algo": "z (U' R D') (R2 U R' U') (R2 U) (D R') z'",
+          "facelets": "UUUUUUUUUFFRRRRRRRRRLFFFFFFDDDDDDDDDLLFLLLLLLBBBBBBBBB"
         }
       ],
-      "facelets": "UUUUUUUUURRRRRRRRRLLFFFFFFFDDDDDDDDDFFBLLLLLLBBLBBBBBB",
       "arrows": [
         [
           0,
@@ -374,10 +380,16 @@
         {
           "id": "pll-ra-1",
           "name": "公式一",
-          "algo": "(L U2 L' U2) (L F') (L' U' L U) (L F L'2 U)"
+          "algo": "(L U2 L' U2) (L F') (L' U' L U) (L F L'2 U)",
+          "facelets": "UUUUUUUUURRBRRRRRRFLFFFFFFFDDDDDDDDDBFLLLLLLLLBRBBBBBB"
+        },
+        {
+          "id": "pll-ra-2",
+          "name": "公式二",
+          "algo": "(R U' R' U') (R U R D) (R' U' R D') (R' U2 R' U')",
+          "facelets": "UUUUUUUUUBRFRRRRRRFFRFFFFFFDDDDDDDDDLBLLLLLLLRLBBBBBBB"
         }
       ],
-      "facelets": "UUUUUUUUURRBRRRRRRFLFFFFFFFDDDDDDDDDBFLLLLLLLLBRBBBBBB",
       "arrows": [
         [
           0,

@@ -148,6 +148,12 @@
           "name": "公式二",
           "algo": "S (R U R' U) (R U2 R') U2 S'",
           "facelets": "XXXXUUUUXXXURRRRRRXXUFFFFFFDDDDDDDDDXUXLLLLLLXUUBBBBBB"
+        },
+        {
+          "id": "oll-11-3",
+          "name": "公式三",
+          "algo": "(r' R2 U R' U) (R U'2 R' U) M'",
+          "facelets": "XXXXUUUUXXXURRRRRRXXUFFFFFFDDDDDDDDDXUXLLLLLLXUUBBBBBB"
         }
       ]
     },
@@ -167,6 +173,12 @@
           "name": "公式二",
           "algo": "S (R' U' R U') (R' U2 R) U2 S'",
           "facelets": "UUXXUUXXXUXXRRRRRRUUXFFFFFFDDDDDDDDDXUXLLLLLLUXXBBBBBB"
+        },
+        {
+          "id": "oll-12-3",
+          "name": "公式三",
+          "algo": "M' (R' U' R U') (R' U2 R U') M",
+          "facelets": "UUXXUUXXXUXXRRRRRRUUXFFFFFFDDDDDDDDDXUXLLLLLLUXXBBBBBB"
         }
       ]
     },
@@ -178,15 +190,22 @@
         {
           "id": "oll-13-1",
           "name": "公式一",
-          "algo": "(r U' r' U') (r U r') (F' U F)"
+          "algo": "(r U' r' U') (r U r') (F' U F)",
+          "facelets": "XXXUUUUXXXXURRRRRRXUUFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB"
         },
         {
           "id": "oll-13-2",
           "name": "公式二",
-          "algo": "F (U R U' R') (R' F' R) (U R U' R')"
+          "algo": "F (U R U' R') (R' F' R) (U R U' R')",
+          "facelets": "XXXUUUUXXXXURRRRRRXUUFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB"
+        },
+        {
+          "id": "oll-13-3",
+          "name": "公式三",
+          "algo": "f (R U) (R2 U') (R' U R U') f'",
+          "facelets": "XXUUUUXXXXXXRRRRRRXUUFFFFFFDDDDDDDDDXXULLLLLLXUUBBBBBB"
         }
-      ],
-      "facelets": "XXXUUUUXXXXURRRRRRXUUFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB"
+      ]
     },
     {
       "id": "oll-14",
@@ -214,10 +233,16 @@
         {
           "id": "oll-15-1",
           "name": "公式一",
-          "algo": "l' U' l (L' U' L U) l' U l"
+          "algo": "l' U' l (L' U' L U) l' U l",
+          "facelets": "UXXUUUXXXXXURRRRRRXUUFFFFFFDDDDDDDDDXXULLLLLLXUXBBBBBB"
+        },
+        {
+          "id": "oll-15-2",
+          "name": "公式二",
+          "algo": "(r' U' r) (R' U' R U) (r' U r)",
+          "facelets": "XXXUUUXXUXXURRRRRRXUXFFFFFFDDDDDDDDDXXULLLLLLXUUBBBBBB"
         }
-      ],
-      "facelets": "UXXUUUXXXXXURRRRRRXUUFFFFFFDDDDDDDDDXXULLLLLLXUXBBBBBB"
+      ]
     },
     {
       "id": "oll-16",
@@ -253,10 +278,16 @@
         {
           "id": "oll-18-1",
           "name": "公式一",
-          "algo": "(F R U R' U F') U2 y' (R' F R F') y"
+          "algo": "(F R U R' U F') U2 y' (R' F R F') y",
+          "facelets": "XXXXUXUXUXUXRRRRRRXUXFFFFFFDDDDDDDDDXUXLLLLLLUUUBBBBBB"
+        },
+        {
+          "id": "oll-18-2",
+          "name": "公式二",
+          "algo": "(r U R' U) (R U'2 r') (r' U' R U') (R' U2 r)",
+          "facelets": "UXUXUXXXXXUXRRRRRRUUUFFFFFFDDDDDDDDDXUXLLLLLLXUXBBBBBB"
         }
-      ],
-      "facelets": "XXXXUXUXUXUXRRRRRRXUXFFFFFFDDDDDDDDDXUXLLLLLLUUUBBBBBB"
+      ]
     },
     {
       "id": "oll-19",
@@ -280,6 +311,11 @@
           "id": "oll-20-1",
           "name": "公式一",
           "algo": "M U (R U R' U') M2 (U R U' r')"
+        },
+        {
+          "id": "oll-20-2",
+          "name": "公式二",
+          "algo": "(r U R' U') M'2 U (R U' R' U') M'"
         }
       ],
       "facelets": "UXUXUXUXUXUXRRRRRRXUXFFFFFFDDDDDDDDDXUXLLLLLLXUXBBBBBB"
@@ -305,6 +341,12 @@
           "id": "oll-21-3",
           "name": "顺手操作",
           "algo": "F (R U R' U') (R U R' U') (R U R' U') F'",
+          "facelets": "XUXUUUXUXXXXRRRRRRUXUFFFFFFDDDDDDDDDXXXLLLLLLUXUBBBBBB"
+        },
+        {
+          "id": "oll-21-4",
+          "name": "公式四",
+          "algo": "(R U'2) (R' U' R U R' U') (R U' R')",
           "facelets": "XUXUUUXUXXXXRRRRRRUXUFFFFFFDDDDDDDDDXXXLLLLLLUXUBBBBBB"
         }
       ]
@@ -402,6 +444,12 @@
           "name": "公式二",
           "algo": "(L U L' U) (L U2 L')",
           "facelets": "XUUUUUXUXXXXRRRRRRXXUFFFFFFDDDDDDDDDXXULLLLLLXXUBBBBBB"
+        },
+        {
+          "id": "oll-27-3",
+          "name": "公式三",
+          "algo": "(R U R' U) (R U' U' R')",
+          "facelets": "XUXUUUUUXXXURRRRRRXXUFFFFFFDDDDDDDDDXXXLLLLLLXXUBBBBBB"
         }
       ]
     },
@@ -453,6 +501,12 @@
           "name": "公式二",
           "algo": "(L F' L' F) L' U2 L d (R U R')",
           "facelets": "XUXUUXUXUXUUBBBBBBXUXRRRRRRDDDDDDDDDUXXFFFFFFXXXLLLLLL"
+        },
+        {
+          "id": "oll-30-3",
+          "name": "公式三",
+          "algo": "f (R U) (R2 U' R' U) (R2 U' R') f'",
+          "facelets": "UXUXUUXUXUXXRRRRRRXXXFFFFFFDDDDDDDDDXUULLLLLLXUXBBBBBB"
         }
       ]
     },
@@ -464,10 +518,16 @@
         {
           "id": "oll-31-1",
           "name": "公式一",
-          "algo": "(R' U' F) (U R U' R') (F' R)"
+          "algo": "(R' U' F) (U R U' R') (F' R)",
+          "facelets": "XUUXUUXXUXXXRRRRRRUUXFFFFFFDDDDDDDDDXUXLLLLLLXXUBBBBBB"
+        },
+        {
+          "id": "oll-31-2",
+          "name": "公式二",
+          "algo": "R' F R U R' U' F2 U F R",
+          "facelets": "UXXUUXUUXXUXRRRRRRXXUFFFFFFDDDDDDDDDXXXLLLLLLUUXBBBBBB"
         }
-      ],
-      "facelets": "XUUXUUXXUXXXRRRRRRUUXFFFFFFDDDDDDDDDXUXLLLLLLXXUBBBBBB"
+      ]
     },
     {
       "id": "oll-32",
@@ -477,15 +537,28 @@
         {
           "id": "oll-32-1",
           "name": "公式一",
-          "algo": "(L U F') (U' L' U L) (F L')"
+          "algo": "(L U F') (U' L' U L) (F L')",
+          "facelets": "UUXUUXUXXXUXRRRRRRXUUFFFFFFDDDDDDDDDXXXLLLLLLUXXBBBBBB"
         },
         {
           "id": "oll-32-2",
           "name": "公式二",
-          "algo": "(F U R U' F' r U R' U' r')"
+          "algo": "(F U R U' F' r U R' U' r')",
+          "facelets": "UUXUUXUXXXUXRRRRRRXUUFFFFFFDDDDDDDDDXXXLLLLLLUXXBBBBBB"
+        },
+        {
+          "id": "oll-32-3",
+          "name": "公式三",
+          "algo": "(R U) (B' U') (R' U R B R')",
+          "facelets": "XXUXUUXUUXXXRRRRRRUXXFFFFFFDDDDDDDDDXUXLLLLLLXUUBBBBBB"
+        },
+        {
+          "id": "oll-32-4",
+          "name": "公式四",
+          "algo": "S (R U R' U') (R' F R f')",
+          "facelets": "XXUXUUXUUXXXRRRRRRUXXFFFFFFDDDDDDDDDXUXLLLLLLXUUBBBBBB"
         }
-      ],
-      "facelets": "UUXUUXUXXXUXRRRRRRXUUFFFFFFDDDDDDDDDXXXLLLLLLUXXBBBBBB"
+      ]
     },
     {
       "id": "oll-33",
@@ -539,10 +612,16 @@
         {
           "id": "oll-36-1",
           "name": "公式一",
-          "algo": "(L' U' L U') (L' U L U) (L F' L' F)"
+          "algo": "(L' U' L U') (L' U L U) (L F' L' F)",
+          "facelets": "UUXXUUXXUXXXRRRRRRXUXFFFFFFDDDDDDDDDXUULLLLLLUXXBBBBBB"
+        },
+        {
+          "id": "oll-36-2",
+          "name": "公式二",
+          "algo": "(R' U' R U') (R' U R U) (l U' R' U) x",
+          "facelets": "UXXUUXXUUXUURRRRRRUXXFFFFFFDDDDDDDDDXXXLLLLLLXUXBBBBBB"
         }
-      ],
-      "facelets": "UUXXUUXXUXXXRRRRRRXUXFFFFFFDDDDDDDDDXUULLLLLLUXXBBBBBB"
+      ]
     },
     {
       "id": "oll-37",
@@ -558,6 +637,11 @@
           "id": "oll-37-2",
           "name": "公式二",
           "algo": "(R' F R F') (U' F' U F)"
+        },
+        {
+          "id": "oll-37-3",
+          "name": "公式三",
+          "algo": "F (R U' R' U') (R U R' F')"
         }
       ],
       "facelets": "UUXUUXXXUXUURRRRRRUUXFFFFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB"
@@ -583,10 +667,16 @@
         {
           "id": "oll-39-1",
           "name": "公式一",
-          "algo": "L F' (L' U' L U) F U' L'"
+          "algo": "L F' (L' U' L U) F U' L'",
+          "facelets": "XXUUUUUXXUXXRRRRRRXUXFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB"
+        },
+        {
+          "id": "oll-39-2",
+          "name": "公式二",
+          "algo": "(R U R' F' U' F) U (R U2 R')",
+          "facelets": "XXUUUUUXXXXXRRRRRRXUUFFFFFFDDDDDDDDDUXXLLLLLLXUXBBBBBB"
         }
-      ],
-      "facelets": "XXUUUUUXXUXXRRRRRRXUXFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB"
+      ]
     },
     {
       "id": "oll-40",
@@ -628,10 +718,16 @@
         {
           "id": "oll-42-1",
           "name": "公式一",
-          "algo": "(R' F R F') (R' F R F') (R U R' U') (R U R')"
+          "algo": "(R' F R F') (R' F R F') (R U R' U') (R U R')",
+          "facelets": "XUUUUXXXUXUXRRRRRRXUXFFFFFFDDDDDDDDDUXULLLLLLXXXBBBBBB"
+        },
+        {
+          "id": "oll-42-2",
+          "name": "公式二",
+          "algo": "(R' U' R U') (R' U2 R) F (R U R' U') F'",
+          "facelets": "UXUUUXXUXXUXRRRRRRUXUFFFFFFDDDDDDDDDXXXLLLLLLXUXBBBBBB"
         }
-      ],
-      "facelets": "XUUUUXXXUXUXRRRRRRXUXFFFFFFDDDDDDDDDUXULLLLLLXXXBBBBBB"
+      ]
     },
     {
       "id": "oll-43",
@@ -648,6 +744,12 @@
           "id": "oll-43-2",
           "name": "公式二",
           "algo": "f' (L' U' L U) f",
+          "facelets": "UXXUUXUUXUUURRRRRRXXXFFFFFFDDDDDDDDDXXXLLLLLLXUXBBBBBB"
+        },
+        {
+          "id": "oll-43-3",
+          "name": "公式三",
+          "algo": "(B' U') (R' U R B)",
           "facelets": "UXXUUXUUXUUURRRRRRXXXFFFFFFDDDDDDDDDXXXLLLLLLXUXBBBBBB"
         }
       ]
@@ -706,6 +808,11 @@
           "id": "oll-47-1",
           "name": "公式一",
           "algo": "F' (L' U' L U) (L' U' L U) F"
+        },
+        {
+          "id": "oll-47-2",
+          "name": "公式二",
+          "algo": "b' (U' R' U R) (U' R' U R) b"
         }
       ],
       "facelets": "XUXXUUXXXUXURRRRRRUUXFFFFFFDDDDDDDDDXUXLLLLLLXXUBBBBBB"
@@ -731,15 +838,22 @@
         {
           "id": "oll-49-1",
           "name": "公式一",
-          "algo": "r U' (r2 U r2 U r2) U' r"
+          "algo": "r U' (r2 U r2 U r2) U' r",
+          "facelets": "XUXXUUXXXXXXRRRRRRXUUFFFFFFDDDDDDDDDUUULLLLLLUXXBBBBBB"
         },
         {
           "id": "oll-49-2",
           "name": "公式二",
-          "algo": "(R' F R' F') R2 U2 y (R' F R F') y'"
+          "algo": "(R' F R' F') R2 U2 y (R' F R F') y'",
+          "facelets": "XUXXUUXXXXXXRRRRRRXUUFFFFFFDDDDDDDDDUUULLLLLLUXXBBBBBB"
+        },
+        {
+          "id": "oll-49-3",
+          "name": "公式三",
+          "algo": "(R B') (R'2 F R2 B) (R'2 F' R)",
+          "facelets": "XXXUUXXUXUUURRRRRRUXXFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB"
         }
-      ],
-      "facelets": "XUXXUUXXXXXXRRRRRRXUUFFFFFFDDDDDDDDDUUULLLLLLUXXBBBBBB"
+      ]
     },
     {
       "id": "oll-50",
@@ -814,6 +928,12 @@
           "name": "公式二",
           "algo": "(l' U' L U') (L' U L U') L' U2 l",
           "facelets": "XUXUUXXXXUUURRRRRRXUXFFFFFFDDDDDDDDDUXULLLLLLXXXBBBBBB"
+        },
+        {
+          "id": "oll-53-3",
+          "name": "公式三",
+          "algo": "(r' U2) (R U R' U') (R U R' U r)",
+          "facelets": "XXXUUXXUXXUXRRRRRRUXUFFFFFFDDDDDDDDDXXXLLLLLLUUUBBBBBB"
         }
       ]
     },
@@ -825,10 +945,16 @@
         {
           "id": "oll-54-1",
           "name": "公式一",
-          "algo": "(r U R' U) (R U' R' U) (R U2 r')"
+          "algo": "(r U R' U) (R U' R' U) (R U2 r')",
+          "facelets": "XUXXUUXXXUXURRRRRRXUXFFFFFFDDDDDDDDDUUULLLLLLXXXBBBBBB"
+        },
+        {
+          "id": "oll-54-2",
+          "name": "公式二",
+          "algo": "(r U'2) (R' U' R U) (R' U' R U' r')",
+          "facelets": "XUXUUXXXXXUXRRRRRRUUUFFFFFFDDDDDDDDDXXXLLLLLLUXUBBBBBB"
         }
-      ],
-      "facelets": "XUXXUUXXXUXURRRRRRXUXFFFFFFDDDDDDDDDUUULLLLLLXXXBBBBBB"
+      ]
     },
     {
       "id": "oll-55",
@@ -846,6 +972,12 @@
           "name": "公式二",
           "algo": "R U2 R2 (U' R U' R') U2 (F R F')",
           "facelets": "XUXXUXXUXUUURRRRRRXXXFFFFFFDDDDDDDDDUUULLLLLLXXXBBBBBB"
+        },
+        {
+          "id": "oll-55-3",
+          "name": "公式三",
+          "algo": "(r U'2 R' U') (r' R2 U R' U') (r U' r')",
+          "facelets": "XXXUUUXXXXXXRRRRRRUUUFFFFFFDDDDDDDDDXXXLLLLLLUUUBBBBBB"
         }
       ]
     },
@@ -863,6 +995,11 @@
           "id": "oll-56-2",
           "name": "公式二",
           "algo": "F (R U R' U') R F' (r U R' U') r'"
+        },
+        {
+          "id": "oll-56-3",
+          "name": "公式三",
+          "algo": "(f R U R' U' F') (R U R' U') (R' F R f')"
         }
       ],
       "facelets": "XXXUUUXXXUXURRRRRRXUXFFFFFFDDDDDDDDDUXULLLLLLXUXBBBBBB"
