@@ -992,15 +992,15 @@ function CfopTrainerClient() {
   };
 
   const recentHistory = sessionResults.slice(-5).toReversed();
-  const slowestHistoryMs = Math.max(0, ...recentHistory.filter((entry) => !entry.dnf).map((entry) => entry.solveMs));
+  const fastestHistoryMs = Math.min(...recentHistory.filter((entry) => !entry.dnf).map((entry) => entry.solveMs));
   const historyList = !isRecognitionSpecialty && recentHistory.length > 0 ? (
     <ol className="hist-list hist-list-no-moves trainer-tps-history" aria-label={t("最近记录")}>
       {recentHistory.map((entry, index) => (
         <li key={sessionResults.length - index} className="hist-row">
           <span className="hr-i">#{String(sessionResults.length - index).padStart(3, "0")}</span>
           <span className="hr-track" aria-hidden="true">
-            {!entry.dnf && slowestHistoryMs > 0 && (
-              <span className="hr-bar" style={{ width: `${Math.max(12, entry.solveMs / slowestHistoryMs * 100)}%` }} />
+            {!entry.dnf && fastestHistoryMs > 0 && (
+              <span className="hr-bar" style={{ width: `${Math.max(12, fastestHistoryMs / entry.solveMs * 100)}%` }} />
             )}
           </span>
           <span className="hr-tps">{formatTps(entry.dnf ? null : calculateTps(entry.moves, entry.solveMs))} <small>TPS</small></span>
@@ -1163,7 +1163,7 @@ recognitionSequenceVisible ? (
             <div ref={cubeMountRef} className="cube-mount" />
             <TurnSpeed />
 
-            <div className={`stage-timer-stack${recognitionSequenceVisible && !isSmallScreen ? " trainer-recognition-timer-stack" : ""}`}>
+            <div className={`stage-timer-stack${isRecognitionSpecialty && !isSmallScreen ? " trainer-recognition-timer-stack" : ""}`}>
               {!isSmallScreen && recognitionPanel}
               <div className="trainer-timer-row">
                 {isSmallScreen && abandonButton && <div className="timer-controls trainer-round-actions">{abandonButton}</div>}
@@ -1211,7 +1211,7 @@ recognitionSequenceVisible ? (
           </div>
         </section>
       </main>
-      {isSmallScreen && mobileSettingsOpen && <PracticeMobileDialog title={t("专项设置")} onClose={() => setMobileSettingsOpen(false)}>
+      {isSmallScreen && mobileSettingsOpen && <PracticeMobileDialog title={t("专项设置")} kicker="SETTINGS" onClose={() => setMobileSettingsOpen(false)}>
         {settingsPanel}
       </PracticeMobileDialog>}
       {formulaLibraryOpen && isFormulaTrainerPhase(selectedPhase) && (

@@ -173,7 +173,7 @@ export function SolveHistoryDialog({ history, onClose, onDelete }: {
           </table>
           {visibleCount < history.length && (
             <div className="solve-history-load-more">
-              <button type="button" className="dl-history-open" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+              <button type="button" className="ui-setting-action dl-history-open" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
                 {t("显示更多")}
               </button>
             </div>

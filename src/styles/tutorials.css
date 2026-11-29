@@ -167,23 +167,17 @@
 
 .tutorial-card {
   overflow: hidden;
-  border: 1px solid rgba(204, 217, 237, 0.92);
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 20px 48px rgba(39, 72, 121, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(18px);
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
 .tutorial-card-link:hover .tutorial-card,
 .tutorial-card-link:focus-visible .tutorial-card {
   border-color: rgba(47, 111, 242, 0.42);
-  box-shadow: 0 26px 58px rgba(39, 72, 121, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.94);
   transform: translateY(-4px);
 }
 
 .tutorial-card-link:focus-visible {
-  border-radius: 22px;
+  border-radius: var(--tech-radius-lg);
   outline: 3px solid rgba(47, 111, 242, 0.22);
   outline-offset: 4px;
 }
@@ -203,7 +197,7 @@
 }
 
 .tutorial-card-copy {
-  padding: 24px 26px 26px;
+  padding: 16px;
 }
 
 .tutorial-card-copy h2 {
@@ -343,15 +337,6 @@
   color: var(--tech-blue-2);
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-
-.tutorial-article-surface {
-  border: 1px solid rgba(204, 217, 237, 0.92);
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 22px 58px rgba(39, 72, 121, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.94);
-  padding: clamp(30px, 5vw, 64px);
-  backdrop-filter: blur(18px);
 }
 
 .tutorial-article-header {
@@ -1390,10 +1375,6 @@
     grid-template-columns: 1fr;
   }
 
-  .tutorial-card-copy {
-    padding: 21px 22px 23px;
-  }
-
   .tutorial-markdown table {
     table-layout: fixed;
     overflow-x: hidden;
@@ -1446,21 +1427,12 @@
     font-size: 15px;
   }
 
-  .tutorial-card,
-  .tutorial-article-surface {
-    border-radius: 18px;
-  }
-
   .tutorial-card-copy h2 {
     font-size: 20px;
   }
 
   .tutorial-card-action {
     margin-top: 16px;
-  }
-
-  .tutorial-article-surface {
-    padding: 24px 19px 32px;
   }
 
   .tutorial-article-header {

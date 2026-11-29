@@ -2265,8 +2265,8 @@ export function CubePracticeApp() {
     };
   }, [averageSettings, history]);
   const recentHistory = useMemo(() => history.slice(0, historyRows), [history, historyRows]);
-  const recentSlowest = useMemo(
-    () => (recentHistory.length === 0 ? 0 : Math.max(...recentHistory.map((entry) => entry.ms))),
+  const recentFastest = useMemo(
+    () => (recentHistory.length === 0 ? 0 : Math.min(...recentHistory.map((entry) => entry.ms))),
     [recentHistory],
   );
   const isConnected = connectionState === "connected";
@@ -2394,7 +2394,7 @@ export function CubePracticeApp() {
     historyListRef={historyListRef}
     historyRowSize={historyRowSize}
     recentHistory={recentHistory}
-    recentSlowest={recentSlowest}
+    recentFastest={recentFastest}
     onCloseHistoryTip={() => setHistoryCfopTip(null)}
     showHistoryCfopTip={showHistoryCfopTip}
     historyDialogOpen={historyDialogOpen}
@@ -2562,7 +2562,7 @@ export function CubePracticeApp() {
             )}
 
             <div className="practice-mobile-actions">
-              {((stageGuidanceVisible && !(isSmallScreen && phase === "scrambling")) || (isManualTimer && !isSmallScreen)) && (
+              {((stageGuidanceVisible && !(isSmallScreen && (phase === "scrambling" || freePracticeVisible))) || (isManualTimer && !isSmallScreen)) && (
                 <div className="timer-controls">
                 <button type="button" className="practice-btn practice-btn-primary" disabled={isManualTimerFocused}
                   onClick={() => isManualTimer ? resetAttempt() : cancelCurrentAttempt()}>
@@ -2570,12 +2570,18 @@ export function CubePracticeApp() {
                 </button>
                 </div>
               )}
-              <PracticeSettingsButton onClick={() => setMobileDialog("settings")} expanded={mobileDialog === "settings"}
-                disabled={!!dailyTest || isManualTimerFocused || phase === "solving"} />
+              {!(isSmallScreen && freePracticeVisible) && (
+                <PracticeSettingsButton onClick={() => setMobileDialog("settings")} expanded={mobileDialog === "settings"}
+                  disabled={!!dailyTest || isManualTimerFocused || phase === "solving"} />
+              )}
             </div>
 
             {((stageGuidanceVisible && !mobileScrambleVisible) || manualScrambleVisible) && (
               <div className="stage-bottom-stack" inert={isManualTimerFocused}>
+                {isSmallScreen && freePracticeVisible && (
+                  <PracticeSettingsButton onClick={() => setMobileDialog("settings")} expanded={mobileDialog === "settings"}
+                    disabled={!!dailyTest} />
+                )}
                 {manualScrambleVisible && (
 <PracticeScramblePanel
     mode="manual"
@@ -2692,7 +2698,7 @@ export function CubePracticeApp() {
                 />
               )}
       {isSmallScreen && mobileDialog && (
-        <PracticeMobileDialog title={t("练习设置")} onClose={() => setMobileDialog(null)}>
+        <PracticeMobileDialog title={t("练习设置")} kicker="SETTINGS" onClose={() => setMobileDialog(null)}>
           {settingsPanel}
         </PracticeMobileDialog>
       )}

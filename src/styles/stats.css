@@ -1111,59 +1111,8 @@
   white-space: nowrap;
 }
 
-.dl-start-link {
-  display: inline-flex;
-  min-height: 42px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #3d7cff, #205bd8);
-  box-shadow: 0 10px 24px rgba(47, 111, 242, 0.2);
-  color: #ffffff;
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
-  padding: 0 22px;
-  text-decoration: none;
-  transition: box-shadow 160ms ease, transform 160ms ease;
-  white-space: nowrap;
-}
-
-.dl-start-link:hover,
-.dl-start-link:focus-visible {
-  box-shadow: 0 14px 30px rgba(47, 111, 242, 0.28);
-  outline: none;
-  transform: translateY(-1px);
-}
-
-.dl-title-start-link {
-  min-height: 38px;
-  justify-self: start;
-  padding: 0 18px;
-}
-
-.dl-history-open {
-  min-height: 38px;
-  border: 1px solid rgba(113, 134, 171, 0.25);
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.56);
-  box-shadow: 0 7px 18px rgba(39, 71, 120, 0.06);
-  color: var(--tech-ink-2);
-  cursor: pointer;
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
-  padding: 0 16px;
-  transition: border-color 160ms ease, box-shadow 160ms ease, color 160ms ease, transform 160ms ease;
-  white-space: nowrap;
-}
-
-.dl-history-open:hover,
-.dl-history-open:focus-visible {
-  border-color: rgba(47, 111, 242, 0.42);
-  box-shadow: 0 10px 24px rgba(47, 111, 242, 0.12);
-  color: var(--tech-blue);
-  outline: none;
-  transform: translateY(-1px);
-}
+.dl-start-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.dl-title-start-link { justify-self: start; }
 
 .dl-history-backdrop {
   display: grid;
@@ -1208,12 +1157,12 @@
 
 .dl-history-close {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   flex: none;
   place-items: center;
   border: 1px solid rgba(113, 134, 171, 0.22);
-  border-radius: 11px;
+  border-radius: var(--tech-radius-sm);
   background: rgba(255, 255, 255, 0.72);
   color: var(--tech-ink-2);
   cursor: pointer;
@@ -1436,10 +1385,10 @@
 }
 
 .solve-history-delete {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tech-radius-sm);
   background: transparent;
   color: var(--tech-muted);
   font-size: 20px;
@@ -2043,21 +1992,10 @@
     gap: 8px;
   }
 
-  .dl-title-start-link {
-    min-height: 36px;
-    padding: 0 14px;
-    font-size: var(--ui-type-md);
-  }
-
   .dl-today-result {
     border-radius: 12px;
     background: rgba(229, 237, 252, 0.56);
     padding: 11px 14px;
-  }
-
-  .dl-history-open {
-    min-height: 36px;
-    padding: 0 12px;
   }
 
   .dl-head-metric:first-child {

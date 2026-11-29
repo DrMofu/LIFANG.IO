@@ -1,5 +1,5 @@
 "use client";
-import { useCubeConnection } from "@/components/connection/cube-connection-provider";
+import { useCubeConnection,type CubeMoveSignal } from "@/components/connection/cube-connection-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { FormulaCubeImage,FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { TurnSpeed } from "@/components/cube/turn-speed";
@@ -23,6 +23,7 @@ import { readFocusModeEnabled,readFormulaStats,saveFocusModeEnabled,saveFormulaC
 import { normalizeFormulaRotationOffset,rotateAlgorithmByYOffset,rotateFaceletsByYOffset,type FormulaRotationOffset,} from "@/lib/formulas/formula-rotation";
 import { calculateAverageTime,describeAverageTimeSettings,type AverageTimeSettings } from "@/lib/records/average-time";
 import { fmtShort } from "@/lib/utils/format";
+import { FormulaPracticeClock } from "@/lib/formulas/formula-practice-clock";
 import Image from "next/image";
 import { useEffect,useEffectEvent,useMemo,useRef,useState,useSyncExternalStore } from "react";
 
@@ -51,7 +52,7 @@ const FORMULA_PLAY_MOVE_DURATION_MS = 600;
 const FORMULA_PLAY_FINISH_DELAY_MS = 2000;
 
 function fmtLiveSeconds(ms: number) {
-  return (ms / 1000).toFixed(2);
+  return Number.isFinite(ms) ? (ms / 1000).toFixed(2) : "—";
 }
 
 function freshPracticeStatus(length: number) {
@@ -104,7 +105,7 @@ export function FormulaStage({
   const researchMovesRef = useRef<string[]>([]);
   const moveCoordinateRef = useRef<MoveCoordinateState>(createMoveCoordinateState());
   const wrongWaitRef = useRef(false);
-  const roundStartRef = useRef(0);
+  const roundClockRef = useRef(new FormulaPracticeClock());
   const nextRoundTimerRef = useRef<number | null>(null);
   const practiceTimerRef = useRef<number | null>(null);
   const playTimerRefs = useRef<number[]>([]);
@@ -316,7 +317,7 @@ export function FormulaStage({
     moveCoordinateRef.current = createMoveCoordinateState();
     practiceIndexRef.current = 0;
     inRoundRef.current = false;
-    roundStartRef.current = performance.now();
+    roundClockRef.current.reset();
     if (resetMs) {
       setPracticeMs(0);
     }
@@ -351,9 +352,8 @@ export function FormulaStage({
   function startRound() {
     prepareRound();
     inRoundRef.current = true;
-    roundStartRef.current = performance.now();
     practiceTimerRef.current = window.setInterval(() => {
-      setPracticeMs(performance.now() - roundStartRef.current);
+      setPracticeMs(roundClockRef.current.displayElapsed(performance.now()));
     }, 33);
     setPracticeTiming(true);
   }
@@ -570,7 +570,7 @@ export function FormulaStage({
     });
   }
 
-  function handlePracticeMove(move: string) {
+  function handlePracticeMove(move: string, signal: CubeMoveSignal) {
     const parsed = parseMoveNotation(move);
     if (!parsed) return;
 
@@ -596,6 +596,7 @@ export function FormulaStage({
     const normalizedMove = normalizeMoveCoordinate(parsed.notation, moveCoordinateRef.current);
 
     if (!inRoundRef.current) return;
+    roundClockRef.current.record(signal, performance.now());
 
     const currentIndex = practiceIndexRef.current;
     const expected = algoMoves[currentIndex];
@@ -625,16 +626,20 @@ export function FormulaStage({
       setPracticeIndex(advanced.nextIndex);
       setPracticeStatuses(advanced.statuses);
       if (advanced.nextIndex >= algoMoves.length) {
-        const elapsed = performance.now() - roundStartRef.current;
+        const elapsed = roundClockRef.current.finish();
         clearPracticeTimer();
         inRoundRef.current = false;
-        setPracticeMs(elapsed);
-        const previousBest = readFormulaStats(displayStatsKey).bestMs;
-        const newStats = saveFormulaCompletion(displayStatsKey, elapsed);
-        setPracticeStats(newStats);
-        onStatsChange(displayStatsKey, newStats);
-        if (typeof previousBest === "number" && elapsed < previousBest) {
-          notifyFormulaSuccess(t(`${fmtShort(elapsed)} 打破最佳成绩！`));
+        setPracticeMs(elapsed ?? Number.NaN);
+        if (elapsed !== null) {
+          const previousBest = readFormulaStats(displayStatsKey).bestMs;
+          const newStats = saveFormulaCompletion(displayStatsKey, elapsed);
+          setPracticeStats(newStats);
+          onStatsChange(displayStatsKey, newStats);
+          if (typeof previousBest === "number" && elapsed < previousBest) {
+            notifyFormulaSuccess(t(`${fmtShort(elapsed)} 打破最佳成绩！`));
+          }
+        } else {
+          notify("warning", t("本次计时数据异常，成绩未保存，请重新练习"), "formula-timing");
         }
         nextRoundTimerRef.current = window.setTimeout(() => {
           nextRoundTimerRef.current = null;
@@ -939,19 +944,19 @@ export function FormulaStage({
                 {canRotateF2lVariant && !researchMode && (
                   <>
                     <button
-                      className="mini-btn formula-rotate-btn practice-btn practice-btn-ghost"
+                      className="ui-setting-action formula-rotate-btn"
                       onClick={rotateFormulaClockwise}
                       type="button"
                     >{t("顺时针旋转")}</button>
                     <button
-                      className="mini-btn formula-rotate-btn practice-btn practice-btn-ghost"
+                      className="ui-setting-action formula-rotate-btn"
                       onClick={rotateFormulaCounterClockwise}
                       type="button"
                     >{t("逆时针旋转")}</button>
                   </>
                 )}
                 {researchMode && (
-                  <button className="mini-btn full primary practice-btn practice-btn-primary" onClick={() => void copyResearchMoves()} disabled={researchMoves.length === 0}>{t("复制记录")}</button>
+                  <button className="ui-setting-action ui-setting-action-primary" onClick={() => void copyResearchMoves()} disabled={researchMoves.length === 0}>{t("复制记录")}</button>
                 )}
               </div>}
             </div>

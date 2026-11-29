@@ -215,7 +215,7 @@ export function SystemNotificationDialog({ open, onClose }: SystemNotificationDi
       >
         <header className="system-notice-head">
           <div>
-            <h2 id="system-notice-title">{t("系统通知")}</h2>
+            <h2 id="system-notice-title" className="ui-section-title">{t("系统通知")}</h2>
             <div
               className="ui-setting-segments system-notice-language"
               role="group"
@@ -272,7 +272,7 @@ export function SystemNotificationDialog({ open, onClose }: SystemNotificationDi
             {CHANGELOG_ENTRIES.length > DEFAULT_CHANGELOG_ENTRY_COUNT && (
               <button
                 type="button"
-                className="system-notice-more"
+            className="ui-setting-action system-notice-more"
                 aria-controls="system-notice-changelog-entries"
                 aria-expanded={showAllChangelogEntries}
                 onClick={() => setShowAllChangelogEntries((current) => !current)}

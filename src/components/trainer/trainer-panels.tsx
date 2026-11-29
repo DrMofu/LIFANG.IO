@@ -231,14 +231,16 @@ export function TrainerRecognitionPanel({ recognitionIndex, recognitionMoves, re
                       style={{ transform: `translateX(calc(var(--recognition-token-size) / -2 - ${recognitionIndex} * (var(--recognition-token-size) + var(--recognition-token-gap))))` }}
                     >
                       {recognitionMoves.map((move, index) => (
-                        <AlgorithmStepToken
-                          key={`${move}-${index}`}
-                          move={move}
-                          index={index}
-                          status={recognitionStatuses[index] ?? "pending"}
-                          active={index === recognitionIndex}
-                          showIndex={false}
-                        />
+                        <div className="trainer-recognition-step" key={`${move}-${index}`}>
+                          <span className="trainer-recognition-step-index">{index + 1}</span>
+                          <AlgorithmStepToken
+                            move={move}
+                            index={index}
+                            status={recognitionStatuses[index] ?? "pending"}
+                            active={index === recognitionIndex}
+                            showIndex={false}
+                          />
+                        </div>
                       ))}
                     </div>
                   </div>

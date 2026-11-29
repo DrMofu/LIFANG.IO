@@ -24,7 +24,7 @@ type PracticeHistoryPanelProps = {
   historyListRef: RefObject<HTMLDivElement | null>;
   historyRowSize: number;
   recentHistory: SolveHistoryEntry[];
-  recentSlowest: number;
+  recentFastest: number;
   onCloseHistoryTip(): void;
   showHistoryCfopTip: (target: HTMLElement, entry: SolveHistoryEntry, historyNumber: number, pointer?: { x: number; y: number; }) => void;
   historyDialogOpen: boolean;
@@ -41,7 +41,7 @@ export function PracticeHistoryPanel({
   historyListRef,
   historyRowSize,
   recentHistory,
-  recentSlowest,
+  recentFastest,
   onCloseHistoryTip,
   showHistoryCfopTip,
   historyDialogOpen,
@@ -79,7 +79,7 @@ export function PracticeHistoryPanel({
             style={{ "--history-row-size": `${historyRowSize}px` } as CSSProperties}
           >
             {recentHistory.map((entry, index) => {
-              const barWidth = recentSlowest > 0 ? `${Math.max(12, (entry.ms / recentSlowest) * 100)}%` : "0%";
+              const barWidth = recentFastest > 0 ? `${Math.max(12, (recentFastest / entry.ms) * 100)}%` : "0%";
               const isBest = stats.best === entry.ms;
               const historyNumber = history.length - index;
               return (

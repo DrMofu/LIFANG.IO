@@ -19,6 +19,7 @@ export type SmartCubeCommand =
   | { type: "REQUEST_RESET" };
 
 export type SmartCubeMove = {
+  timestamp?: number;
   face: number;
   direction: number;
   move: string;

@@ -131,7 +131,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
   // Leave room for the unit at the right and keep labels readable in narrow sidebars.
   const tickStride = Math.max(1, Math.ceil((xTicks.length - 1) / Math.max(2, Math.floor((right - LEFT) / 56))));
   const recent = samples.slice(-recentLimit).toReversed();
-  const slowestRecent = Math.max(...recent);
+  const fastestRecentMs = Math.min(...recent);
 
   return (
     <div ref={chartContainerRef} className="fm-stats-dashboard">
@@ -190,7 +190,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
               <li key={`${number}-${time}`} className={`hist-row fm-stat-row${isBest ? " best" : ""}`}>
                 <span className="hr-i">#{String(number).padStart(3, "0")}</span>
                 <span className="hr-track" aria-hidden="true">
-                  <span className="hr-bar" style={{ width: `${Math.max(12, time / slowestRecent * 100)}%` }} />
+                  <span className="hr-bar" style={{ width: `${Math.max(12, fastestRecentMs / time * 100)}%` }} />
                 </span>
                 <span className="hr-tps">{formatTps(calculateTps(moves, time))} <small>TPS</small></span>
                 <span className="hr-t" aria-label={isBest ? `${t("最佳")} ${(time / 1000).toFixed(2)}s` : undefined}>{fmtShort(time)}</span>

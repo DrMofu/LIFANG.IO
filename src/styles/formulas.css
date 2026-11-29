@@ -1007,34 +1007,17 @@
   text-align: center;
 }
 
+.lf-tech-app .formula-practice-actions > :only-child { grid-column: 1 / -1; }
+
 .lf-tech-app .formula-practice-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-.lf-tech-app .formula-practice-actions .practice-btn {
-  min-height: 40px;
-  border-radius: 999px;
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
-}
-
 .lf-tech-app .algo-tok-index {
   font-size: var(--ui-type-xs);
   font-weight: var(--ui-weight-support);
-}
-
-.lf-tech-app .formula-practice-actions .practice-btn-primary {
-  border-color: rgba(47, 111, 242, 0.34);
-  background: #2f6ff2;
-  box-shadow: none;
-  color: #fff;
-}
-
-.lf-tech-app .formula-practice-actions .mini-btn:only-child,
-.lf-tech-app .formula-practice-actions .mini-btn.full {
-  grid-column: 1 / -1;
 }
 
 .lf-tech-app .fm-side-bottom {
@@ -1702,7 +1685,13 @@
     container-type: size;
   }
 
-  .lf-tech-app:has(.practice-mobile-panels) .fm-stage .cube-mount { inset: 44px 0 126px; }
+  .lf-tech-app:has(.practice-mobile-panels) .fm-stage .cube-mount {
+    /* Compress spare space toward a 150px cube viewport; keep 94px for timer and controls. */
+    inset:
+      clamp(0px, calc(100cqh - 150px - 126px), 44px)
+      0
+      clamp(94px, calc(100cqh - 150px), 126px);
+  }
   .lf-tech-app:has(.practice-mobile-panels) .fm-stage > .fm-mobile-choose { top: 0; min-height: 44px; }
   .lf-tech-app:has(.practice-mobile-panels) .formula-stage-timer-stack { bottom: 50px; width: 100%; padding: 0; }
   .lf-tech-app:has(.practice-mobile-panels) .t-display { font-size: clamp(40px, 12cqh, 64px); }
@@ -1740,7 +1729,6 @@
   }
   .lf-tech-app .practice-mobile-slide .algo-row { flex-shrink: 0; }
   .lf-tech-app .practice-mobile-slide .formula-practice-actions { margin-top: auto; }
-  .lf-tech-app .practice-mobile-slide .formula-practice-actions .practice-btn { min-height: 44px; }
   .lf-tech-app .practice-mobile-slide .fm-stats-dashboard { gap: 8px; }
   .lf-tech-app .practice-mobile-slide .fm-stats-recent { padding-top: 8px; }
 }

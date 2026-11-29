@@ -186,16 +186,25 @@
   width: min(900px, 96%);
 }
 
+.trainer-focus-app .trainer-recognition-timer-stack > .trainer-timer-row {
+  width: min(430px, calc(100% * 82 / 96));
+}
+
 .trainer-focus-app .trainer-recognition-sequence {
   --recognition-token-size: 72px;
   --recognition-token-gap: 12px;
   width: 100%;
+  padding-block: 10px;
+}
+
+.trainer-focus-app .trainer-recognition-sequence > .ui-section-head {
+  margin-bottom: 0;
 }
 
 .trainer-focus-app .trainer-recognition-viewport {
   position: relative;
   display: block;
-  height: var(--recognition-token-size);
+  height: calc(var(--recognition-token-size) + 20px);
   overflow: hidden;
 }
 
@@ -210,13 +219,27 @@
   will-change: transform;
 }
 
-.trainer-focus-app .trainer-recognition-track .algo-tok {
+.trainer-focus-app .trainer-recognition-step {
   flex: 0 0 var(--recognition-token-size);
+  display: grid;
+  grid-template-rows: 20px var(--recognition-token-size);
+  justify-items: center;
+}
+
+.trainer-focus-app .trainer-recognition-track .algo-tok {
   width: var(--recognition-token-size);
   height: var(--recognition-token-size);
   border-radius: 10px;
   padding: 8px;
   font-size: 28px;
+}
+
+.trainer-focus-app .trainer-recognition-step-index {
+  align-self: start;
+  color: #8e9fbb;
+  font-size: 14px;
+  font-weight: var(--ui-weight-support);
+  line-height: 1;
 }
 
 .formula-library-dialog {

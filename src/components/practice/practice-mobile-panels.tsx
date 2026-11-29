@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
 
-export function PracticeMobileDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function PracticeMobileDialog({ title, kicker, children, onClose }: { title: string; kicker?: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { t } = useLanguage();
   useEffect(() => {
@@ -23,7 +23,10 @@ export function PracticeMobileDialog({ title, children, onClose }: { title: stri
         if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
       }}>
       <header className="practice-card-head">
-        <h2 className="ui-section-title">{title}</h2>
+        <div className="ui-section-title-line">
+          <h2 className="ui-section-title">{title}</h2>
+          {kicker && <span className="ui-section-kicker" aria-hidden="true">{kicker}</span>}
+        </div>
         <button type="button" className="practice-btn practice-btn-ghost practice-dialog-close" aria-label={t("关闭")} onClick={onClose}>×</button>
       </header>
       {children}

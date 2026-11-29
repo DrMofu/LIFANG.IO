@@ -16,6 +16,7 @@ export default defineConfig([
   },
   globalIgnores([
     ".next/**",
+    "packages/gan-web-bluetooth/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

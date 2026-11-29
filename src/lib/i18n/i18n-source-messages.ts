@@ -1,5 +1,6 @@
 // Source-text keys keep the initial migration compact. New copy should prefer semantic keys.
 export const englishSourceMessages: Record<string, string> = {
+  "本次计时数据异常，成绩未保存，请重新练习": "Timing data was invalid. The result was not saved. Please try again",
   "处理中": "Processing",
   "上传失败，请检查网络后重试。": "Upload failed. Check your connection and try again.",
   "云端同步暂不可用，本地数据不受影响。": "Cloud sync is unavailable. Your local data is unaffected.",

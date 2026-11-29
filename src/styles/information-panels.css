@@ -1,6 +1,9 @@
 .ui-info-panel,
 .app .ui-info-panel,
-.fm-library-dialog .ui-info-panel {
+.fm-library-dialog .ui-info-panel,
+.tutorial-card,
+.tutorial-article-surface,
+.system-notice-dialog {
   border: 1px solid rgba(222, 232, 248, 0.92);
   border-radius: var(--tech-radius-lg);
   background: var(--tech-panel);
@@ -10,6 +13,8 @@
   backdrop-filter: none;
   isolation: isolate;
 }
+
+.tutorial-card { padding: 0; }
 
 .ui-info-panel > .ui-section-head,
 .ui-info-panel > .practice-card-head {

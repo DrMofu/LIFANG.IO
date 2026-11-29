@@ -139,7 +139,7 @@ export function PracticeDailyTestPanel({
   dailyTestAverageLabel,
   cancelCurrentAttempt, }: PracticeDailyTestPanelProps) {
   const { t } = useLanguage();
-  const slowestSolve = Math.max(0, ...dailyTestDisplaySolves.map((solve) => solve.ms));
+  const fastestSolve = Math.min(...dailyTestDisplaySolves.map((solve) => solve.ms));
   return (
     <div className={`practice-card daily-test-card${isSmallScreen ? " ui-info-panel" : ""}`}>
       <div className="practice-card-head">
@@ -206,7 +206,7 @@ export function PracticeDailyTestPanel({
             <li key={`${solve.ts}-${dailyTestDisplaySolves.length - index}`} className="hist-row">
               <span className="hr-i">#{dailyTestDisplaySolves.length - index}</span>
               <span className="hr-track" aria-hidden="true">
-                <span className="hr-bar" style={{ width: `${slowestSolve > 0 ? Math.max(12, solve.ms / slowestSolve * 100) : 0}%` }} />
+                <span className="hr-bar" style={{ width: `${fastestSolve > 0 ? Math.max(12, fastestSolve / solve.ms * 100) : 0}%` }} />
               </span>
               <span className={`hr-m${solve.source === "timer" ? " source-timer" : ""}`}>
                 {solve.source === "timer" ? t("计时") : solve.moves == null ? "—" : t(`${solve.moves}步`)}

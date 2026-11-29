@@ -90,6 +90,9 @@ export type CubeVisualState = {
 
 export type CubeMoveSignal = {
   serial: number;
+  cubeTimestamp?: number | null;
+  localTimestamp?: number | null;
+  receivedAt?: number;
 };
 
 export type CubeFaceletsSignal = {
@@ -791,7 +794,12 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
             lastMove: mappedMove,
             updatedAt: formatTimestamp(),
           }));
-          const accepted = publishMove(mappedMove, { serial: event.serial });
+          const accepted = publishMove(mappedMove, {
+            serial: event.serial,
+            cubeTimestamp: event.cubeTimestamp,
+            localTimestamp: event.localTimestamp,
+            receivedAt: event.timestamp ?? event.localTimestamp ?? performance.now(),
+          });
           if (accepted) {
             const nextVisualMoves = [...rawVisualMovesSinceBaseRef.current, rawMoveEntry].slice(-MAX_VISUAL_RECOVERY_MOVES);
             rawVisualMovesSinceBaseRef.current = nextVisualMoves;

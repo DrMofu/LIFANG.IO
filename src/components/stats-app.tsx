@@ -1446,13 +1446,13 @@ export function StatsApp() {
               </div>
               <div className="dl-head-actions">
                 {!todayDailyLevel && (
-                  <Link className="dl-start-link dl-title-start-link" href="/practice">
+                  <Link className="ui-setting-action ui-setting-action-primary dl-start-link dl-title-start-link" href="/practice">
                     {t("开始今日测试")}
                   </Link>
                 )}
                 <button
                   type="button"
-                  className="dl-history-open"
+                  className="ui-setting-action dl-history-open"
                   aria-haspopup="dialog"
                   aria-expanded={isDailyHistoryOpen}
                   onClick={() => setIsDailyHistoryOpen(true)}
@@ -1464,7 +1464,7 @@ export function StatsApp() {
             {dailyLevels.length === 0 ? (
               <div className="dl-empty">
                 <p>{t("无数据")}</p>
-                <Link className="dl-start-link" href="/practice">{t("开始今日测试")}</Link>
+                <Link className="ui-setting-action ui-setting-action-primary dl-start-link" href="/practice">{t("开始今日测试")}</Link>
               </div>
             ) : (
               <div className="daily-level-board">
