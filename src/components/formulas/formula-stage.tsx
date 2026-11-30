@@ -980,6 +980,7 @@ export function FormulaStage({
                 onClear={clearResearchMoves}
                 deleteLabel={t("删除")}
                 clearLabel={t("清空")}
+                moveLabel={t("转动")}
               />
             </div>
           ) : (

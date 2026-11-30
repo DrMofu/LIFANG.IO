@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Fragment } from "react";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { TutorialStaticCube } from "@/components/tutorials/tutorial-static-cube";
@@ -16,11 +17,12 @@ export type TutorialCubeSequenceProps = {
 };
 
 export function TutorialCubeSequence({ cubes, transitions, content }: TutorialCubeSequenceProps) {
+  const { t } = useLanguage();
   const { faceColors, orientation } = useCubeAppearance();
 
   return (
     <figure className="tutorial-cube-sequence">
-      <div className="tutorial-cube-sequence-scroll" tabIndex={0} aria-label="魔方转动过程">
+      <div className="tutorial-cube-sequence-scroll" tabIndex={0} aria-label={t("魔方转动过程")}>
         <div className="tutorial-cube-sequence-track">
           {cubes.map(({ facelets, cameraLatitude = 25, cameraLongitude = 35 }, index) => (
             <Fragment key={index}>
@@ -32,7 +34,7 @@ export function TutorialCubeSequence({ cubes, transitions, content }: TutorialCu
                   </svg>
                 </div>
               ) : null}
-              <div className="tutorial-cube-sequence-cube" role="img" aria-label={`魔方状态 ${index + 1}`}>
+              <div className="tutorial-cube-sequence-cube" role="img" aria-label={`${t("魔方状态")} ${index + 1}`}>
                 <TutorialStaticCube
                   formulaFacelets={facelets}
                   faceColors={faceColors}

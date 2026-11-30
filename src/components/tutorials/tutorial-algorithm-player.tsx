@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import {
   expandMoveNotation,
@@ -44,6 +45,7 @@ export function TutorialAlgorithmPlayer({
   note: string;
   setupAlgorithm?: string;
 }) {
+  const { t } = useLanguage();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const apiRef = useRef<SmartCubeApi | null>(null);
   const animationWaitRef = useRef<AbortController | null>(null);
@@ -193,21 +195,21 @@ export function TutorialAlgorithmPlayer({
   }
 
   const status = step >= moves.length
-    ? "演示完成，可以重置后再练一遍"
-    : `第 ${step + 1} / ${moves.length} 步 · 下一步 ${moves[step]}`;
+    ? t("演示完成，可以重置后再练一遍")
+    : `${t("步骤")} ${step + 1} / ${moves.length} · ${t("下一步")} ${moves[step]}`;
 
   return (
-    <section className="tutorial-algorithm-player" aria-label={`${title}公式演示`}>
+    <section className="tutorial-algorithm-player" aria-label={`${title} · ${t("公式演示")}`}>
       <div className="tutorial-algorithm-visual">
         <div className="tutorial-algorithm-mount" ref={mountRef} />
-        {!ready ? <span className="tutorial-algorithm-loading">正在准备 3D 演示…</span> : null}
+        {!ready ? <span className="tutorial-algorithm-loading">{t("正在准备 3D 演示…")}</span> : null}
         <button
           className="tutorial-algorithm-view-reset"
           type="button"
           onClick={() => apiRef.current?.resetDisplayOrientation()}
           disabled={!ready}
         >
-          视角归位
+          {t("视角归位")}
         </button>
       </div>
 
@@ -216,7 +218,7 @@ export function TutorialAlgorithmPlayer({
           <h3>{title}</h3>
           <p>{note}</p>
         </div>
-        <div className="tutorial-algorithm-tokens" aria-label={`公式 ${algorithm}`}>
+        <div className="tutorial-algorithm-tokens" aria-label={`${t("公式")} ${algorithm}`}>
           {moves.map((move, index) => (
             <button
               className={index < step ? "is-complete" : index === step ? "is-current" : ""}
@@ -224,7 +226,7 @@ export function TutorialAlgorithmPlayer({
               key={`${move}-${index}`}
               onClick={() => jumpTo(index)}
               disabled={!ready || playing}
-              aria-label={`查看第 ${index + 1} 步 ${move}`}
+              aria-label={`${t("查看步骤")} ${index + 1}: ${move}`}
             >
               {move}
             </button>
@@ -233,12 +235,12 @@ export function TutorialAlgorithmPlayer({
         <div className="tutorial-algorithm-status" aria-live="polite">{status}</div>
         <div className="tutorial-algorithm-actions">
           <button className="is-primary" type="button" onClick={() => void playAll()} disabled={!ready || playing}>
-            {step >= moves.length ? "重新播放" : "播放公式"}
+            {t(step >= moves.length ? "重新播放" : "播放公式")}
           </button>
           <button type="button" onClick={() => void playNext()} disabled={!ready || playing || step >= moves.length}>
-            下一步
+            {t("下一步")}
           </button>
-          <button type="button" onClick={resetCase} disabled={!ready}>重置情形</button>
+          <button type="button" onClick={resetCase} disabled={!ready}>{t("重置情形")}</button>
         </div>
       </div>
     </section>
