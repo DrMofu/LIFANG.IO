@@ -146,7 +146,6 @@ type TrainerHintPanelProps = {
   selectedMethod: string;
   methodLocked: boolean;
   onMethodChange(id: string): void;
-  formulaHintCounter: number;
   formulaHintMoves: string[];
   formulaHintUndoDisplay: string[];
   formulaHintRows: { moves: Array<{ move: string; index: number; }>; }[];
@@ -155,7 +154,7 @@ type TrainerHintPanelProps = {
   formulaHintStatus: FormulaHintStepStatus[];
 };
 
-export function TrainerHintPanel({ phase, rotation, methods, selectedMethod, methodLocked, onMethodChange, formulaHintCounter, formulaHintMoves, formulaHintUndoDisplay, formulaHintRows, formulaHintIndex, formulaHintWrong, formulaHintStatus }: TrainerHintPanelProps) {
+export function TrainerHintPanel({ phase, rotation, methods, selectedMethod, methodLocked, onMethodChange, formulaHintMoves, formulaHintUndoDisplay, formulaHintRows, formulaHintIndex, formulaHintWrong, formulaHintStatus }: TrainerHintPanelProps) {
   const { t } = useLanguage();
   return (
 <div className="trainer-formula-panel ui-info-panel" role="status" aria-label={t("公式提示")}>
@@ -163,11 +162,6 @@ export function TrainerHintPanel({ phase, rotation, methods, selectedMethod, met
                 <div className="ui-section-title-line"><div className="ui-section-title">{t("公式提示")}</div><span className="ui-section-kicker" aria-hidden="true">HINT</span></div>
                 <div className="sh-actions">
                   {methods.length > 0 && <TrainerMethodPicker key={`${phase}:${methodLocked}`} methods={methods} value={selectedMethod} disabled={methodLocked} onChange={onMethodChange} phase={phase} rotation={rotation} />}
-                  <div className="sh-counter">
-                    <span className="sh-counter-num">{formulaHintCounter}</span>
-                    <span className="sh-counter-sep">/</span>
-                    <span className="sh-counter-total">{formulaHintMoves.length}</span>
-                  </div>
                 </div>
               </div>
               {formulaHintUndoDisplay.length > 0 && (
@@ -277,7 +271,7 @@ type TrainerScorePanelProps = {
 export function TrainerScorePanel({ summary, isSmallScreen, historyList }: TrainerScorePanelProps) {
   const { t } = useLanguage();
   return (
-    <div className="stats trainer-results-panel ui-info-panel" aria-live="polite">
+    <div className={`stats trainer-results-panel ui-info-panel${summary.kind === "recognition" ? " trainer-recognition-results" : ""}`} aria-live="polite">
       <div className="practice-card-head">
         <div className="practice-title-line">
           <div className="practice-card-title">{t("当前成绩")}</div>
@@ -323,7 +317,7 @@ export function TrainerScorePanel({ summary, isSmallScreen, historyList }: Train
           </div>
         </div>
       )}
-      {!isSmallScreen && historyList}
+      {(!isSmallScreen || summary.kind === "recognition") && historyList}
     </div>
   );
 }

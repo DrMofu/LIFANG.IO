@@ -9,8 +9,9 @@ import { useNotification } from "@/components/notifications/notification-provide
 import { DailyTestResultDialog } from "@/components/practice/daily-test-result-dialog";
 import { PracticeMobileDialog,PracticeMobilePanels,PracticeSettingsButton } from "@/components/practice/practice-mobile-panels";
 import { PracticeDailyTestPanel,PracticeRecognitionPanel,PracticeSettingsPanel } from "@/components/practice/practice-panels";
-import { HISTORY_PREVIEW_LIMIT,HISTORY_ROW_SIZE,PracticeHistoryPanel,PracticeScorePanel,type HistoryCfopTip } from "@/components/practice/practice-results";
+import { PracticeHistoryPanel,PracticeScorePanel,type HistoryCfopTip } from "@/components/practice/practice-results";
 import { PracticeScramblePanel } from "@/components/practice/practice-scramble-panel";
+import { useHistoryPreview } from "@/components/practice/use-history-preview";
 import { useInspectionAudio } from "@/components/practice/use-inspection-audio";
 import { SolveHistoryDialog } from "@/components/records/solve-history-dialog";
 import { SolveRecordDetails,SOLVE_RECORD_TIP_HEIGHT as HISTORY_CFOP_TIP_HEIGHT,SOLVE_RECORD_TIP_WIDTH as HISTORY_CFOP_TIP_WIDTH,} from "@/components/records/solve-record-details";
@@ -43,7 +44,7 @@ import type { SolveTimelineRecord } from "@/lib/training/practice-model";
 import { DAILY_TEST_TARGET,F2L_SUBPHASES,toHistoryCfopMetrics,toHistoryF2lSubphaseMetrics,type CfopPhaseKey,type CurrentPracticeResult,type DailyTestRun,type FreePracticeState,type LiveCfopMetrics,type LiveF2lSubphaseMetrics,type ManualTimerArmState,type Phase,type ScrambleStepStatus,type SmartSolveStatus,type SmartSolveStepStatus } from "@/lib/training/practice-model";
 import { PRACTICE_CUBE_CAMERA_PRESET,PRACTICE_UI_PREFERENCES_KEY,isDefaultDisplayState,loadPracticeDisplayState,loadPracticeFormulaRecognitionEnabled,loadPracticeUiPreferences,savePracticeDisplayState,savePracticeFormulaRecognitionEnabled,savePracticeUiPreferences,type PracticeMode,type TimingMode,} from "@/lib/training/practice-preferences";
 import { fmtShort,fmtTime } from "@/lib/utils/format";
-import { useCallback,useEffect,useEffectEvent,useLayoutEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent } from "react";
 
 const SCRAMBLE_MOVES: CubeFace[] = ["U", "D", "L", "R", "F", "B"];
 
@@ -187,7 +188,6 @@ export function CubePracticeApp() {
   }, []);
   const cubeMountRef = useRef<HTMLDivElement | null>(null);
   const cubeApiRef = useRef<SmartCubeApi | null>(null);
-  const historyListRef = useRef<HTMLDivElement | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const autoNextScrambleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const beginAutoNextScrambleRef = useRef<() => void>(() => undefined);
@@ -306,8 +306,7 @@ export function CubePracticeApp() {
   const [historyCfopTip, setHistoryCfopTip] = useState<HistoryCfopTip | null>(null);
   const portalReady = useClientReady();
   const canResetDisplayOrientation = viewResetEnabled || !gyroDisabled;
-  const [historyRows, setHistoryRows] = useState(HISTORY_PREVIEW_LIMIT);
-  const [historyRowSize, setHistoryRowSize] = useState(HISTORY_ROW_SIZE);
+  const { historyListRef, historyRows, historyRowSize } = useHistoryPreview(history.length, isSmallScreen);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [dailySolveDetails, setDailySolveDetails] = useState<{ entry: SolveHistoryEntry; index: number } | null>(null);
 
@@ -423,51 +422,6 @@ export function CubePracticeApp() {
   useEffect(() => {
     smartSolveIndexRef.current = smartSolveIndex;
   }, [smartSolveIndex]);
-
-  useLayoutEffect(() => {
-    const list = historyListRef.current;
-    const summary = list?.closest<HTMLElement>(".stats");
-    const sidebar = summary?.closest<HTMLElement>(".practice-right");
-    const more = summary?.querySelector<HTMLElement>(".hist-more-btn");
-    if (!list || !summary || !more) return;
-    const desktop = window.matchMedia("(width > 1240px)");
-
-    const updateRows = () => {
-      if (!desktop.matches) {
-        setHistoryRows(HISTORY_PREVIEW_LIMIT);
-        setHistoryRowSize(HISTORY_ROW_SIZE);
-        return;
-      }
-      if (!sidebar) return;
-      const sidebarStyle = window.getComputedStyle(sidebar);
-      const summaryStyle = window.getComputedStyle(summary);
-      const moreStyle = window.getComputedStyle(more);
-      const available = sidebar.getBoundingClientRect().bottom
-        - parseFloat(sidebarStyle.paddingBottom)
-        - parseFloat(summaryStyle.paddingBottom)
-        - parseFloat(summaryStyle.borderBottomWidth)
-        - list.getBoundingClientRect().top
-        - more.getBoundingClientRect().height
-        - parseFloat(moreStyle.marginTop);
-      const space = Math.max(0, available);
-      const rows = Math.min(HISTORY_PREVIEW_LIMIT, Math.floor(space / (HISTORY_ROW_SIZE - 2)));
-      setHistoryRows(rows);
-      setHistoryRowSize(rows > 0 ? Math.min(HISTORY_ROW_SIZE, Math.floor(space / rows * 64) / 64) : HISTORY_ROW_SIZE);
-    };
-
-    updateRows();
-    if (!sidebar) return;
-    const observer = new ResizeObserver(updateRows);
-    observer.observe(sidebar);
-    observer.observe(summary);
-    const score = sidebar.querySelector<HTMLElement>(".practice-score-panel");
-    if (score) observer.observe(score);
-    desktop.addEventListener("change", updateRows);
-    return () => {
-      observer.disconnect();
-      desktop.removeEventListener("change", updateRows);
-    };
-  }, [history.length, isSmallScreen]);
 
   const clearSolveTick = useCallback(() => {
     if (tickRef.current) {

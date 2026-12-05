@@ -36,6 +36,7 @@ export const englishSourceMessages: Record<string, string> = {
   "OLL专项": "OLL training",
   "PLL专项": "PLL training",
   "暂无记录": "No records",
+  "删除失败，请重试": "Could not delete the result. Please try again",
   "未能同步魔方状态，请转动一下面或重新连接。": "Could not sync the cube. Turn a face or reconnect.",
   "请连接魔方并复原。": "Connect and solve the cube.",
   "请先复原魔方，等待状态同步。": "Solve the cube and wait for it to sync.",

@@ -297,10 +297,6 @@ export function PracticeScorePanel({
   );
 }
 
-export const HISTORY_ROW_SIZE = 44;
-
-export const HISTORY_PREVIEW_LIMIT = 5;
-
 export type HistoryCfopTip = {
   entry: SolveHistoryEntry;
   historyNumber: number;

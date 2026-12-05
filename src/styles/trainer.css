@@ -13,6 +13,18 @@
   display: inline-flex;
 }
 
+.trainer-focus-app .trainer-recognition-history-dialog {
+  max-height: min(60dvh, 480px);
+  overflow-y: auto;
+  grid-template-columns: max-content minmax(12px, 1fr) repeat(2, max-content) 44px;
+}
+
+.trainer-recognition-history-dialog .hist-row { padding-block: 0; }
+
+.trainer-focus-app .trainer-recognition-history .hr-m {
+  padding-left: 10px;
+}
+
 .trainer-focus-app .trainer-phase-list {
   grid-template-columns: 1fr;
 }
@@ -328,24 +340,24 @@
     height: 100%;
   }
 
-  .trainer-focus-app .practice-mobile-panels .trainer-results-panel {
+  .trainer-focus-app .practice-mobile-panels .trainer-results-panel:not(.trainer-recognition-results) {
     display: flex;
     flex-direction: column;
   }
 
-  .trainer-focus-app .practice-mobile-panels .trainer-results-panel .practice-card-head {
+  .trainer-focus-app .practice-mobile-panels .trainer-results-panel:not(.trainer-recognition-results) .practice-card-head {
     padding-right: 0;
     margin-bottom: 12px;
   }
 
-  .trainer-focus-app .practice-mobile-panels .trainer-results-panel .stat-grid {
+  .trainer-focus-app .practice-mobile-panels .trainer-results-panel:not(.trainer-recognition-results) .stat-grid {
     flex: 1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: none;
     grid-auto-rows: minmax(0, 1fr);
   }
 
-  .trainer-focus-app .practice-mobile-panels .trainer-results-panel .st:last-child:nth-child(odd) {
+  .trainer-focus-app .practice-mobile-panels .trainer-results-panel:not(.trainer-recognition-results) .st:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 
@@ -428,4 +440,4 @@
 .trainer-method-name { font-size: 12px; font-weight: 700; }
 .trainer-method-algo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #7382a0; font: 700 11px var(--mono); }
 .trainer-method-check { color: #2f6ff2; font-weight: 700; }
-.trainer-method-header .ui-section-title-line, .trainer-method-header .sh-counter { align-self: center; }
+.trainer-method-header .ui-section-title-line { align-self: center; }

@@ -1631,8 +1631,6 @@
   align-items: baseline;
   gap: 10px;
   min-width: 0;
-  border-left: 3px solid var(--tech-blue);
-  padding-left: 10px;
 }
 
 .hm-focus-k {

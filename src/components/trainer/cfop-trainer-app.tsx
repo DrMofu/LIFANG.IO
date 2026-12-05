@@ -10,6 +10,7 @@ import { PracticeMobileDialog,PracticeMobilePanels,PracticeSettingsButton } from
 import { AppFooter,AppTopbar } from "@/components/shell/app-shell";
 import { FormulaLibraryDialog } from "@/components/trainer/formula-library-dialog";
 import { TrainerCatalogPanel,TrainerHintPanel,TrainerRecognitionPanel,TrainerScorePanel,TrainerSettingsPanel } from "@/components/trainer/trainer-panels";
+import { TrainerRecognitionHistory } from "@/components/trainer/trainer-recognition-history";
 import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { readTrainerHintMethods,saveTrainerHintMethods } from "@/lib/training/trainer-preferences";
 import type { CfopTrainerScenario } from "@/lib/training/cfop-trainer";
@@ -33,6 +34,7 @@ import { TRAINER_F2L_EDGE_ONLY_KEY,TRAINER_FORMULA_HINT_KEY,TRAINER_RECOGNITION_
 import type { TrainerSpecialty } from "@/lib/training/trainer-session-model";
 import { type FormulaHintStepStatus,type TrainerRoundResult,type TrainerState } from "@/lib/training/trainer-session-model";
 import { createTurnRecognitionSequence } from "@/lib/training/turn-recognition-trainer";
+import { appendTurnRecognitionResult, deleteTurnRecognitionResult, loadTurnRecognitionHistory } from "@/lib/training/turn-recognition-history";
 import { fmtShort,fmtTime } from "@/lib/utils/format";
 import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState } from "react";
 
@@ -113,6 +115,7 @@ function CfopTrainerClient() {
   const recognitionMovesRef = useRef<string[]>([]);
   const recognitionStatusesRef = useRef<AlgorithmStepStatus[]>([]);
   const recognitionIndexRef = useRef(0);
+  const recognitionHistorySavedRef = useRef(false);
 
   const [selectedPhase, setSelectedPhase] = useState<TrainerSpecialty>(readStoredTrainerPhase);
   const [state, setState] = useState<TrainerState>("idle");
@@ -161,6 +164,7 @@ function CfopTrainerClient() {
   const [recognitionCorrect, setRecognitionCorrect] = useState(0);
   const [recognitionWrong, setRecognitionWrong] = useState(0);
   const [recognitionAverageResponseMs, setRecognitionAverageResponseMs] = useState<number | null>(null);
+  const [recognitionHistory, setRecognitionHistory] = useState(loadTurnRecognitionHistory);
 
   const { connectionState, connectRealCube, getFacelets, getVisualState, getLatestGyro, subscribeMove, subscribeGyro, subscribeFacelets } = useCubeConnection();
   const idleFaceletsSyncRef = useRef(new CubeIdleFaceletsSync());
@@ -172,7 +176,6 @@ function CfopTrainerClient() {
   const canResetDisplayOrientation = viewResetEnabled || !gyroDisabled;
   const canUseFocusMode = isFormulaTrainerPhase(selectedPhase) && canUseFocusModeForPhase(selectedPhase);
   const formulaHintVisible = formulaHintEnabled && formulaHintMoves.length > 0;
-  const formulaHintCounter = formulaHintMoves.length > 0 ? Math.min(formulaHintIndex + 1, formulaHintMoves.length) : 0;
   const sessionRoundCount = sessionResults.length;
   const recognitionAttemptCount = recognitionCorrect + recognitionWrong;
   const recognitionAccuracy = recognitionAttemptCount > 0
@@ -332,6 +335,7 @@ function CfopTrainerClient() {
   }, []);
 
   const resetRecognitionResults = useCallback(() => {
+    recognitionHistorySavedRef.current = false;
     recognitionExpectedMoveRef.current = null;
     recognitionPendingMovesRef.current = [];
     recognitionCoordinateRef.current = createMoveCoordinateState();
@@ -551,7 +555,20 @@ function CfopTrainerClient() {
     renderTrainerCubeFacelets(SOLVED_FACELETS);
   }, [clearAutoNextTimer, discardVisualPendingMoves, renderTrainerCubeFacelets, resetFormulaHint, resetRecognitionResults, resetSessionResults, setObserveMs, setSolveMs, updateTrainerState]);
 
+  const saveRecognitionResult = useCallback(() => {
+    if (selectedPhaseRef.current !== "turn-recognition" || recognitionHistorySavedRef.current) return;
+    if (recognitionCorrectRef.current + recognitionWrongRef.current === 0) return;
+    recognitionHistorySavedRef.current = true;
+    setRecognitionHistory(appendTurnRecognitionResult({
+      correct: recognitionCorrectRef.current,
+      wrong: recognitionWrongRef.current,
+      responseTotalMs: recognitionResponseTotalRef.current,
+      roundLimit: sessionRoundLimit,
+    }));
+  }, [sessionRoundLimit]);
+
   const cancelRun = useCallback(() => {
+    saveRecognitionResult();
     runIdRef.current += 1;
     clearAutoNextTimer();
     resetSessionResults();
@@ -568,7 +585,7 @@ function CfopTrainerClient() {
     setRecognitionExpectedMove(null);
     updateTrainerState("cancelled");
     setSessionInProgress(false);
-  }, [clearAutoNextTimer, flushVisualPendingMove, resetSessionResults, setObserveMs, setSolveMs, updateTrainerState]);
+  }, [clearAutoNextTimer, flushVisualPendingMove, resetSessionResults, saveRecognitionResult, setObserveMs, setSolveMs, updateTrainerState]);
 
   const handleDisconnect = useEffectEvent(() => {
     if (sessionInProgress) {
@@ -598,6 +615,7 @@ function CfopTrainerClient() {
 
   const endTraining = useCallback(() => {
     if (!sessionInProgress) return;
+    saveRecognitionResult();
     runIdRef.current += 1;
     clearAutoNextTimer();
     flushVisualPendingMove();
@@ -606,7 +624,7 @@ function CfopTrainerClient() {
     if (stateRef.current === "solving") setSolveMs(Math.max(0, now - solveStartRef.current));
     updateTrainerState("ended");
     setSessionInProgress(false);
-  }, [clearAutoNextTimer, flushVisualPendingMove, sessionInProgress, setObserveMs, setSolveMs, updateTrainerState]);
+  }, [clearAutoNextTimer, flushVisualPendingMove, saveRecognitionResult, sessionInProgress, setObserveMs, setSolveMs, updateTrainerState]);
 
   const finishRun = useCallback((facelets: string) => {
     completeRound({
@@ -741,11 +759,12 @@ function CfopTrainerClient() {
     setRecognitionIndex(nextIndex);
     setRecognitionExpectedMove(moves[nextIndex] ?? null);
     if (nextAttemptCount >= sessionRoundLimit) {
+      saveRecognitionResult();
       setSolveMs(Math.max(0, now - solveStartRef.current));
       updateTrainerState("done");
       setSessionInProgress(false);
     }
-  }, [sessionRoundLimit, setSolveMs, updateTrainerState]);
+  }, [saveRecognitionResult, sessionRoundLimit, setSolveMs, updateTrainerState]);
 
   const processRecognitionMove = useCallback((move: string) => {
     if (stateRef.current !== "solving" || selectedPhaseRef.current !== "turn-recognition") return;
@@ -891,17 +910,22 @@ function CfopTrainerClient() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== " ") return;
+      if (event.key !== " " && event.key !== "Enter") return;
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (document.querySelector("dialog[open]") || formulaLibraryOpen || isTextEntryTarget(event.target)) return;
+      if (event.key === "Enter" && (isRecognitionSpecialty || !roundInProgress)) return;
 
       event.preventDefault();
       if (event.repeat || connecting) return;
-      void startTraining();
+      if (event.key === "Enter") {
+        abandonRound();
+      } else {
+        void startTraining();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [connecting, formulaLibraryOpen, startTraining]);
+  }, [abandonRound, connecting, formulaLibraryOpen, isRecognitionSpecialty, roundInProgress, startTraining]);
 
   const enqueueMove = useCallback(
     (move: string) => {
@@ -997,7 +1021,7 @@ function CfopTrainerClient() {
     <ol className="hist-list hist-list-no-moves trainer-tps-history" aria-label={t("最近记录")}>
       {recentHistory.map((entry, index) => (
         <li key={sessionResults.length - index} className="hist-row">
-          <span className="hr-i">#{String(sessionResults.length - index).padStart(3, "0")}</span>
+          <span className="hr-i">#{sessionResults.length - index}</span>
           <span className="hr-track" aria-hidden="true">
             {!entry.dnf && fastestHistoryMs > 0 && (
               <span className="hr-bar" style={{ width: `${Math.max(12, fastestHistoryMs / entry.solveMs * 100)}%` }} />
@@ -1084,7 +1108,7 @@ function CfopTrainerClient() {
       ? { kind: "recognition", recognitionCorrect, recognitionWrong, recognitionAccuracy, recognitionAverageResponseMs }
       : { kind: "cfop", sessionAverageObserveMs, sessionAverageSolveMs, sessionTps, sessionSuccessRate }}
     isSmallScreen={isSmallScreen}
-    historyList={historyList}
+    historyList={isRecognitionSpecialty ? <TrainerRecognitionHistory history={recognitionHistory} isSmallScreen={isSmallScreen} onDelete={(id) => setRecognitionHistory(deleteTurnRecognitionResult(id))} /> : historyList}
   />
   );
   const hintPanel = (
@@ -1105,7 +1129,6 @@ formulaHintVisible && (
       const runId = ++runIdRef.current;
       void beginFormulaScenario(selectedPhase, runId, hintScenario.caseId, hintScenario.rotation);
     }}
-    formulaHintCounter={formulaHintCounter}
     formulaHintMoves={formulaHintMoves}
     formulaHintUndoDisplay={formulaHintUndoDisplay}
     formulaHintRows={formulaHintRows}
@@ -1134,7 +1157,7 @@ recognitionSequenceVisible ? (
     </div>
   );
   const abandonButton = !isRecognitionSpecialty && roundInProgress ? (
-    <button className="practice-btn practice-btn-ghost trainer-abandon-btn" type="button" onClick={abandonRound}>
+    <button className="practice-btn practice-btn-ghost trainer-abandon-btn" type="button" onClick={abandonRound} aria-keyshortcuts={showKeyboardHints ? "Enter" : undefined}>
       <span>{t("放弃本局")}</span>
     </button>
   ) : null;
@@ -1186,9 +1209,7 @@ recognitionSequenceVisible ? (
                   aria-keyshortcuts={showKeyboardHints ? "Space" : undefined}
                 >
                   <span>{sessionInProgress
-                    ? isRecognitionSpecialty
-                      ? t(showKeyboardHints ? "结束 · 按 SPACE" : "结束")
-                      : t(showKeyboardHints ? "结束测试 · 按 SPACE" : "结束测试")
+                    ? t(showKeyboardHints ? "结束测试 · 按 SPACE" : "结束测试")
                     : connected ? t(showKeyboardHints ? "开始 · 按 SPACE" : "开始") : t("连接智能魔方")}</span>
                 </button>
                 {!isRecognitionSpecialty && sessionInProgress && state === "error" && (

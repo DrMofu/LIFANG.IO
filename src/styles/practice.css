@@ -600,8 +600,7 @@
   transform: translateY(0);
 }
 :is(.lf-practice-app, .lf-tech-app) .hist-empty {
-  border-left: 3px solid var(--tech-line);
-  padding: 6px 0 6px 12px;
+  padding: 6px 0;
   color: var(--tech-muted);
   font-size: 13px;
 }
@@ -2193,7 +2192,8 @@
   }
   .daily-solve-details::after { display: none; }
 
-  .practice-focus-app .practice-mobile-panels .stats:not(.trainer-results-panel) {
+  .practice-focus-app .practice-mobile-panels .stats:not(.trainer-results-panel),
+  .practice-focus-app .practice-mobile-panels .stats.trainer-recognition-results {
     display: grid;
     height: 100%;
     grid-template-columns: minmax(112px, 0.8fr) minmax(0, 1.2fr);
