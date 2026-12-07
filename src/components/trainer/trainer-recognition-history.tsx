@@ -49,7 +49,7 @@ export function TrainerRecognitionHistory({ history, isSmallScreen, onDelete }: 
         </div>
       )}
       <button className="hist-more-btn" type="button" aria-label={t("查看更多")} aria-haspopup="dialog" aria-expanded={expanded} onClick={() => setExpanded(true)}>{t("更多")}</button>
-      {expanded && createPortal(<PracticeMobileDialog title={t("历史成绩")} onClose={() => { setExpanded(false); setDeleteError(false); }}>
+      {expanded && createPortal(<PracticeMobileDialog title={t("历史成绩")} restoreFocus={false} onClose={() => { setExpanded(false); setDeleteError(false); }}>
         {deleteError && <div className="sh-notice error" role="alert">{t("删除失败，请重试")}</div>}
         {history.length === 0 ? <div className="hist-empty">{t("尚无记录")}</div> : <div className="hist-list hist-list-no-moves trainer-recognition-history trainer-recognition-history-dialog">{rows(history, true)}</div>}
         {deleteConfirmation}

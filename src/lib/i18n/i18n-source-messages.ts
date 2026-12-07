@@ -187,7 +187,7 @@ export const englishSourceMessages: Record<string, string> = {
   "十局专项完成": "Ten-round set complete",
   "十局专项计时器": "Ten-round training timer",
   "取消 · 按 SPACE": "Cancel · Press SPACE",
-  "放弃本局": "Give up round",
+  "跳过本局": "Skip round",
   "开始 · 按 SPACE": "Start · Press SPACE",
   "开始": "Start",
   "结束": "Finish",

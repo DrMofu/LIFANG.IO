@@ -5,7 +5,7 @@ import { useLanguage } from "@/components/i18n/language-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { FormulaCubeImage,FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { getFaceHexColors } from "@/lib/cube/cube-appearance";
-import { rotateAlgorithmByYOffset,rotateFaceletsByYOffset,type FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
+import { alignLastLayerAlgorithm,rotateAlgorithmByYOffset,rotateFaceletsByYOffset,type FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
 
 export type TrainerMethod = { id: string; name: string; algo: string; facelets?: string };
 
@@ -60,7 +60,7 @@ export function TrainerMethodPicker({ methods,value,disabled,onChange,phase,rota
         }}>
         {methods.map(method => {
           const facelets=rotateFaceletsByYOffset(method.facelets,rotation);
-          const algo=rotateAlgorithmByYOffset(method.algo,rotation);
+          const algo=phase==="f2l" ? rotateAlgorithmByYOffset(method.algo,rotation) : alignLastLayerAlgorithm(method.algo,rotation);
           return <button key={method.id} type="button" role="option" aria-selected={value===method.id} className="trainer-method-option"
             onClick={()=>{close();onChange(method.id);buttonRef.current?.focus();}}>
             {facelets ? phase==="f2l" ? <FormulaCubeImage facelets={facelets} faceColors={faceColors} className="trainer-method-image"/> : <FormulaTopViewImage transparentBackground facelets={facelets} faceColors={topColors} className="trainer-method-image"/> : <span className="trainer-method-image"/>}

@@ -30,7 +30,7 @@ import { mountSmartCube,type CubeDisplayState,type CubeQuaternion,type SmartCube
 import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
 import { TurnCounter,calculateTps,formatTps } from "@/lib/records/tps";
 import { F2L_FOCUS_SOLVED_FACELETS,SOLVED_FACELETS,canUseFocusModeForPhase,createFormulaTrainerScenario,displayFaceletsToHardwareFacelets,focusSolvedFaceletsForPhase,phaseComplete,type CfopTrainerPhase } from "@/lib/training/cfop-trainer";
-import { TRAINER_F2L_EDGE_ONLY_KEY,TRAINER_FORMULA_HINT_KEY,TRAINER_RECOGNITION_HINT_KEY,TRAINER_RECOGNITION_SLICES_KEY,TRAINER_RECOGNITION_WIDE_KEY,TRAINER_ROTATION_ARROW_KEY,TRAINER_ROTATION_VARIANTS_KEY,isFormulaTrainerPhase,normalizeTrainerSessionRounds,readF2lFocusModeEnabled,readStoredFormulaCases,readStoredTrainerBoolean,readStoredTrainerPhase,readStoredTrainerSessionRounds,saveF2lFocusModeEnabled,saveStoredTrainerBoolean,saveStoredTrainerPhase,saveStoredTrainerSessionRounds,trainerLibraryKey,} from "@/lib/training/trainer-preferences";
+import { TRAINER_F2L_EDGE_ONLY_KEY,TRAINER_FORMULA_HINT_KEY,TRAINER_RECOGNITION_HINT_KEY,TRAINER_RECOGNITION_SLICES_KEY,TRAINER_RECOGNITION_WIDE_KEY,TRAINER_ROTATION_ARROW_KEY,isFormulaTrainerPhase,normalizeTrainerSessionRounds,readF2lFocusModeEnabled,readStoredFormulaCases,readStoredTrainerBoolean,readStoredTrainerPhase,readStoredTrainerRotationVariants,readStoredTrainerSessionRounds,saveF2lFocusModeEnabled,saveStoredTrainerBoolean,saveStoredTrainerPhase,saveStoredTrainerSessionRounds,trainerLibraryKey,trainerRotationVariantsKey,} from "@/lib/training/trainer-preferences";
 import type { TrainerSpecialty } from "@/lib/training/trainer-session-model";
 import { type FormulaHintStepStatus,type TrainerRoundResult,type TrainerState } from "@/lib/training/trainer-session-model";
 import { createTurnRecognitionSequence } from "@/lib/training/turn-recognition-trainer";
@@ -132,7 +132,11 @@ function CfopTrainerClient() {
     pll: readStoredFormulaCases("pll"),
   }));
   const [formulaLibraryOpen, setFormulaLibraryOpen] = useState(false);
-  const [formulaRotationVariants, setFormulaRotationVariants] = useState(() => readStoredTrainerBoolean(TRAINER_ROTATION_VARIANTS_KEY));
+  const [formulaRotationVariants, setFormulaRotationVariants] = useState(() => ({
+    f2l: readStoredTrainerRotationVariants("f2l"),
+    oll: readStoredTrainerRotationVariants("oll"),
+    pll: readStoredTrainerRotationVariants("pll"),
+  }));
   const [formulaHintEnabled, setFormulaHintEnabled] = useState(() => readStoredTrainerBoolean(TRAINER_FORMULA_HINT_KEY));
   const [formulaArrowEnabled, setFormulaArrowEnabled] = useState(() => readStoredTrainerBoolean(TRAINER_ROTATION_ARROW_KEY));
   const [f2lEdgeOnly, setF2lEdgeOnly] = useState(() => readStoredTrainerBoolean(TRAINER_F2L_EDGE_ONLY_KEY));
@@ -409,25 +413,17 @@ function CfopTrainerClient() {
     formulaHintCoordinateRef.current = createMoveCoordinateState();
     formulaHintAnimationRef.current = { animatedCount: 0, animatedPartialMove: null };
     formulaHintUndoAnimationRef.current = { animatedCount: 0, animatedPartialMove: null };
-    const advanced = advanceFormulaRotationSteps(
-      moves, 0, formulaHintCoordinateRef.current,
-    );
-    const nextIndex = formulaHintEnabledRef.current ? advanced.nextIndex : 0;
-    if (formulaHintEnabledRef.current) {
-      animateCubeMoves(advanced.rotations, 0);
-      formulaHintCoordinateRef.current = advanced.coordinate;
-    }
-    formulaHintIndexRef.current = nextIndex;
+    formulaHintIndexRef.current = 0;
     setFormulaHintMoves(moves);
-    setFormulaHintIndex(nextIndex);
-    setFormulaHintStatus(freshFormulaHintStatus(moves).map((status, index) => index < nextIndex ? "correct" : status));
+    setFormulaHintIndex(0);
+    setFormulaHintStatus(freshFormulaHintStatus(moves));
     setFormulaHintWrong(false);
     setFormulaHintUndoDisplay([]);
-  }, [animateCubeMoves]);
+  }, []);
 
   const updateFormulaHintMove = useCallback((move: string) => {
     const moves = formulaHintMovesRef.current;
-    const actual = normalizeMoveCoordinate(normalizeMove(move), formulaHintCoordinateRef.current);
+    let actual = normalizeMoveCoordinate(normalizeMove(move), formulaHintCoordinateRef.current);
     const undoStack = formulaHintUndoStackRef.current;
 
     if (undoStack.length > 0) {
@@ -455,6 +451,19 @@ function CfopTrainerClient() {
         if (formulaHintUndoStackRef.current.length === 0) setFormulaHintWrong(false);
       }
       return;
+    }
+
+    // Apply leading rotations only when the device turn can match the next formula step.
+    const advanced = advanceFormulaRotationSteps(moves, formulaHintIndexRef.current, formulaHintCoordinateRef.current);
+    const nextExpected = moves[advanced.nextIndex];
+    const rotatedActual = normalizeMoveCoordinate(normalizeMove(move), advanced.coordinate);
+    if (advanced.rotations.length > 0 && nextExpected && moveCanStillMatchExpected([rotatedActual], nextExpected)) {
+      animateCubeMoves(advanced.rotations);
+      formulaHintCoordinateRef.current = advanced.coordinate;
+      formulaHintIndexRef.current = advanced.nextIndex;
+      setFormulaHintIndex(advanced.nextIndex);
+      setFormulaHintStatus((prev) => prev.map((status, index) => index < advanced.nextIndex ? "correct" : status));
+      actual = rotatedActual;
     }
 
     const currentIndex = formulaHintIndexRef.current;
@@ -809,7 +818,7 @@ function CfopTrainerClient() {
   const beginFormulaScenario = useCallback(async (phase: CfopTrainerPhase, runId: number, caseId?: string, rotation?: CfopTrainerScenario["rotation"]) => {
     updateTrainerState("loading");
     try {
-      const nextScenario = await createFormulaTrainerScenario(phase, { includeRotations: formulaRotationVariants, selectedCaseIds: caseId ? [caseId] : selectedCaseIds[phase], methodPreferences: hintMethodsRef.current, rotation });
+      const nextScenario = await createFormulaTrainerScenario(phase, { includeRotations: formulaRotationVariants[phase], selectedCaseIds: caseId ? [caseId] : selectedCaseIds[phase], methodPreferences: hintMethodsRef.current, rotation, useStandardAlgorithm: formulaHintEnabledRef.current });
       if (!mountedRef.current || runIdRef.current !== runId || selectedPhaseRef.current !== phase) return;
       const focusSolvedFacelets = focusSolvedFaceletsForPhase(phase);
       const nextFocusFacelets = focusSolvedFacelets
@@ -1158,7 +1167,7 @@ recognitionSequenceVisible ? (
   );
   const abandonButton = !isRecognitionSpecialty && roundInProgress ? (
     <button className="practice-btn practice-btn-ghost trainer-abandon-btn" type="button" onClick={abandonRound} aria-keyshortcuts={showKeyboardHints ? "Enter" : undefined}>
-      <span>{t("放弃本局")}</span>
+      <span>{t("跳过本局")}</span>
     </button>
   ) : null;
   return (
@@ -1236,12 +1245,12 @@ recognitionSequenceVisible ? (
         {settingsPanel}
       </PracticeMobileDialog>}
       {formulaLibraryOpen && isFormulaTrainerPhase(selectedPhase) && (
-        <FormulaLibraryDialog phase={selectedPhase} selectedIds={selectedCaseIds[selectedPhase]} includeRotations={formulaRotationVariants}
+        <FormulaLibraryDialog phase={selectedPhase} selectedIds={selectedCaseIds[selectedPhase]} includeRotations={formulaRotationVariants[selectedPhase]}
           onClose={() => setFormulaLibraryOpen(false)}
           onSave={(ids, rotations) => {
             setSelectedCaseIds((current) => ({ ...current, [selectedPhase]: ids }));
-            setFormulaRotationVariants(rotations);
-    saveStoredTrainerBoolean(TRAINER_ROTATION_VARIANTS_KEY, rotations);
+            setFormulaRotationVariants((current) => ({ ...current, [selectedPhase]: rotations }));
+            saveStoredTrainerBoolean(trainerRotationVariantsKey(selectedPhase), rotations);
             try {
               window.localStorage.setItem(getArchiveScopedStorageKey(trainerLibraryKey(selectedPhase)), JSON.stringify(ids));
             } catch {

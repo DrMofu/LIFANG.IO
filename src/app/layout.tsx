@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
       default: getSiteTitle(locale),
       template: `${locale === "zh" ? "立方" : "LIFANG.IO"} | %s`,
     },
-    description: locale === "zh" ? "魔方练习小站" : "Smart cube practice",
+    description: locale === "zh" ? "魔方练习小站" : "Rubik's Cube practice and algorithm learning",
     icons: {
       icon: "/li-fang-logo.png",
     },

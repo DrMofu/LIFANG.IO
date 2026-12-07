@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
 
-export function PracticeMobileDialog({ title, kicker, children, onClose }: { title: string; kicker?: string; children: ReactNode; onClose: () => void }) {
+export function PracticeMobileDialog({ title, kicker, children, onClose, restoreFocus = true }: { title: string; kicker?: string; children: ReactNode; onClose: () => void; restoreFocus?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { t } = useLanguage();
   useEffect(() => {
@@ -12,9 +12,12 @@ export function PracticeMobileDialog({ title, kicker, children, onClose }: { tit
     dialog?.showModal();
     return () => {
       dialog?.close();
-      if (focus instanceof HTMLElement) focus.focus();
+      if (focus instanceof HTMLElement) {
+        if (restoreFocus) focus.focus();
+        else focus.blur();
+      }
     };
-  }, []);
+  }, [restoreFocus]);
   return (
     <dialog ref={ref} className="daily-result-dialog practice-mobile-dialog ui-info-panel" aria-label={title}
       onCancel={onClose} onClick={(event) => {

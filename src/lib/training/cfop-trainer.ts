@@ -1,7 +1,7 @@
 import { formulaToHardwareMoves,invertMoveNotation } from "@/lib/cube/algorithms";
 import { detectCfopMilestones,detectF2lTargetEdgeSolved,isSolvedFacelets,type F2lTargetSlot } from "@/lib/cube/cube-state";
 import { applyMovesToFacelets } from "@/lib/cube/facelets-pattern";
-import { rotateAlgorithmByYOffset,type FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
+import { alignLastLayerAlgorithm,rotateAlgorithmByYOffset,type FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
 import { FORMULAS,type FormulaItem } from "@/lib/formulas/formulas-data";
 
 export { displayFaceletsToHardwareFacelets } from "@/lib/cube/cube-appearance";
@@ -40,7 +40,7 @@ function randomItem<T>(items: T[]) {
 
 export async function createFormulaTrainerScenario(
   phase: CfopTrainerPhase,
-  options: { includeRotations?: boolean; selectedCaseIds?: readonly string[]; methodPreferences?: Record<string, string>; rotation?: FormulaRotationOffset } = {},
+  options: { includeRotations?: boolean; selectedCaseIds?: readonly string[]; methodPreferences?: Record<string, string>; rotation?: FormulaRotationOffset; useStandardAlgorithm?: boolean } = {},
 ): Promise<CfopTrainerScenario> {
   const category = FORMULAS[phase];
   const algos = category.items
@@ -51,7 +51,9 @@ export async function createFormulaTrainerScenario(
   const variant = item.algos?.find((v) => v.id === options.methodPreferences?.[item.id]) ?? item.algos?.[0];
   const selectedAlgo = variant?.algo ?? item.algo!;
   const rotation = options.rotation ?? (options.includeRotations ? Math.floor(Math.random() * 4) : 0) as FormulaRotationOffset;
-  const sourceAlgo = rotateAlgorithmByYOffset(selectedAlgo, rotation);
+  const sourceAlgo = options.useStandardAlgorithm && phase !== "f2l"
+    ? alignLastLayerAlgorithm(selectedAlgo, rotation)
+    : rotateAlgorithmByYOffset(selectedAlgo, rotation);
   const setupMoves = formulaToHardwareMoves(sourceAlgo).toReversed().map(invertMoveNotation);
   const startFacelets = await applyMovesToFacelets(SOLVED_FACELETS, setupMoves);
 

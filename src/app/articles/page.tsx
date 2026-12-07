@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: getPageTitle(locale, "articles"),
     description: locale === "en"
-      ? "Learn cube notation, algorithms, and solving methods."
+      ? "Learn Rubik's Cube notation, algorithms, and solving methods."
       : "系统学习魔方符号、公式与复原方法。",
   };
 }

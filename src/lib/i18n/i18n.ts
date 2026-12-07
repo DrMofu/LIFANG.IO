@@ -6,13 +6,13 @@ export const LANGUAGE_COOKIE_KEY = "cube-language";
 export const LANGUAGE_STORAGE_KEY = "cube-language";
 
 const PAGE_TITLES = {
-  home: { zh: "魔方练习与公式学习", en: "Cube Practice and Algorithm Learning" },
-  practice: { zh: "魔方在线练习与计时", en: "Online Cube Practice and Timer" },
-  trainer: { zh: "魔方CFOP专项练习", en: "Cube CFOP Training" },
-  formulas: { zh: "魔方公式库", en: "Cube Algorithm Library" },
+  home: { zh: "魔方练习与公式学习", en: "Rubik's Cube Practice and Algorithm Learning" },
+  practice: { zh: "魔方在线练习与计时", en: "Online Rubik's Cube Practice and Timer" },
+  trainer: { zh: "魔方CFOP专项练习", en: "Rubik's Cube CFOP Training" },
+  formulas: { zh: "魔方公式库", en: "Rubik's Cube Algorithm Library" },
   articles: { zh: "教程", en: "Tutorials" },
   settings: { zh: "设置", en: "Settings" },
-  stats: { zh: "魔方练习可视化统计", en: "Cube Practice Statistics and Visualization" },
+  stats: { zh: "魔方练习可视化统计", en: "Rubik's Cube Practice Statistics and Visualization" },
 } as const;
 
 export function getPageTitle(locale: Locale, page: keyof typeof PAGE_TITLES) {

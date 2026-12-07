@@ -189,7 +189,7 @@ export const messages = {
     "dailyResult.continue": "Continue practicing",
 
     "brand.name": "LIFANG.IO",
-    "brand.subtitle": "Smart Cube Practice",
+    "brand.subtitle": "Rubik's Cube Practice",
     "nav.home": "Back to home",
     "nav.switchLanguage": "切换到中文",
     "nav.main": "Main navigation",

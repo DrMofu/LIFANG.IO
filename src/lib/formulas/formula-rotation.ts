@@ -60,6 +60,11 @@ export function rotateAlgorithmByYOffset(algo: string, offset: FormulaRotationOf
     .join(" ");
 }
 
+export function alignLastLayerAlgorithm(algo: string, offset: FormulaRotationOffset) {
+  const alignment = ["", "U'", "U2", "U"][offset];
+  return alignment ? `(${alignment}) ${algo}` : algo;
+}
+
 function rotateYVector([x, y, z]: Vec3, offset: FormulaRotationOffset): Vec3 {
   if (offset === 1) return [z, y, -x];
   if (offset === 2) return [-x, y, -z];

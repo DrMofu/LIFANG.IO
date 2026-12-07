@@ -19,7 +19,22 @@ const TRAINER_SESSION_ROUNDS_KEY = "cfop-trainer-session-rounds-v2";
 
 const LEGACY_TRAINER_SESSION_ROUNDS_KEY = "cfop-trainer-session-rounds";
 
-export const TRAINER_ROTATION_VARIANTS_KEY = "cfop-trainer-rotation-variants";
+const LEGACY_TRAINER_ROTATION_VARIANTS_KEY = "cfop-trainer-rotation-variants";
+
+export function trainerRotationVariantsKey(phase: CfopTrainerPhase) {
+  return `cfop-trainer-${phase}-rotation-variants`;
+}
+
+export function readStoredTrainerRotationVariants(phase: CfopTrainerPhase) {
+  if (typeof window === "undefined") return false;
+  try {
+    const stored = window.localStorage.getItem(getArchiveScopedStorageKey(trainerRotationVariantsKey(phase)))
+      ?? window.localStorage.getItem(getArchiveScopedStorageKey(LEGACY_TRAINER_ROTATION_VARIANTS_KEY));
+    return JSON.parse(stored ?? "false") === true;
+  } catch {
+    return false;
+  }
+}
 
 export function trainerLibraryKey(phase: CfopTrainerPhase) {
   return `cfop-trainer-${phase}-library-v1`;
