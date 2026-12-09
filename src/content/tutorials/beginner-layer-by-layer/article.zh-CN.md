@@ -57,22 +57,17 @@
 
 <!-- tutorial-widget:cube-stage {"title":"底层","items":[{"title":"本阶段目标","content":"底面完整，四个侧面的最下排与各自中心同色。","facelets":"XXXXUXXXXXXXXRXRRRXXXXFXFFFDDDDDDDDDXXXXLXLLLXXXXBXBBB","cameraLatitude":-28}]} -->
 
-底面继续朝下。这一步补齐四个底角。
+本步目标是把底部完全复原。
 
-1. 在顶层找一颗带底面贴纸的角块，读出它另外两张贴纸。
-2. 找到这两个侧面中心之间的底层角槽，水平转动整颗魔方，把角槽放在右前下方。
-3. 转动 `U`，把目标角块放到角槽正上方，也就是右前上方。
-4. 重复下面四步，直到这个底角的三张贴纸分别与三个中心同色。
-
-<!-- tutorial-widget:algorithm-player {"title":"底角插入","algorithm":"R U R' U'","note":"目标角块在右前上方，目标槽在右前下方。每次做完四步再检查；未归位就继续做同一组。"} -->
-
-底面贴纸可能朝右、朝前或朝上，三种情况都用同一条公式。中间不要加 `U`，也不要转整颗魔方。
+1. 在顶层找一颗带底色`face:D`贴纸贴纸的角块。
+2. 转动顶层`U`，直到该角块左右两面的中心块颜色正好是本角块除`face:D`以外的颜色。
 
 <!-- tutorial-widget:cube-stage {"title":"右前上角的三种朝向","items":[{"title":"底面贴纸朝右","content":"角块放在目标槽正上方，重复插角公式。","facelets":"XXXXUXXXRDXXXRXXRXXXFXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX"},{"title":"底面贴纸朝前","content":"做完整组后再检查，不在公式中途加转动。","facelets":"XXXXUXXXFRXXXRXXRXXXDXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX"},{"title":"底面贴纸朝上","content":"仍用同一条插角公式，直到目标底角三面归位。","facelets":"XXXXUXXXDFXXXRXXRXXXRXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX"}]} -->
 
-若目标角块已经在底层，但位置或朝向不对，把它放在右前下方，做一次插角公式将它送到顶层，再重新摆位。
+3. 不停使用公式 `R U R' U'` 直到角块到达底部。
 
-四个底角全部归位后，底面完整，四个侧面的最下排也分别与中心同色。
+若目标角块已经在底层，但位置或朝向不对，把它放在右前下方，做一次`R U R' U`公式将它送到顶层，再重新摆位。
+
 
 ## 第四步：复原中间层
 

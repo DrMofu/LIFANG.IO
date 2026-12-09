@@ -99,7 +99,6 @@ export const englishSourceMessages: Record<string, string> = {
   "每日测试趋势": "Daily test trend",
   "近期整体提升": "Recent improvement",
   "近期整体变慢": "Recent slowdown",
-  "最近 5 次每日测试": "Last 5 daily tests",
   "快": "Faster",
   "慢": "Slower",
   "每日测试": "Daily test",

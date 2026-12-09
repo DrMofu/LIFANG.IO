@@ -111,7 +111,7 @@ type HeatmapCell = {
 
 type DailyLevelTip = {
   entry: DailyLevelEntry;
-  pointKey: string;
+  followTable?: boolean;
   left: number;
   top: number;
   arrowLeft: number;
@@ -142,6 +142,7 @@ const DL_TIP_WIDTH = 204;
 const DL_TIP_HEIGHT = 210;
 const DL_TIP_GAP = 12;
 const DL_TIP_MARGIN = 14;
+const DL_HOVER_SCROLL_DELAY_MS = 120;
 const TREND_DOMAIN_MIN_POINTS = 40;
 const TREND_DOMAIN_LOWER_QUANTILE = 0;
 const TREND_DOMAIN_UPPER_QUANTILE = 0.99;
@@ -167,6 +168,34 @@ function getTrendTipPosition(point: SVGCircleElement): Pick<TrendCfopTip, "left"
     : anchorY + TREND_TIP_GAP;
   const top = Math.min(maxTop, Math.max(TREND_TIP_MARGIN, idealTop));
   return { left, top, arrowLeft, placement };
+}
+
+function getDailyLevelTipPosition(point: SVGCircleElement): Omit<DailyLevelTip, "entry"> {
+  const rect = point.getBoundingClientRect();
+  const anchorX = rect.left + rect.width / 2;
+  const anchorY = rect.top + rect.height / 2;
+  const chartRight = point.closest(".dl-chart-column")?.getBoundingClientRect().right ?? window.innerWidth;
+  const maxLeft = Math.min(chartRight, window.innerWidth) - DL_TIP_WIDTH - DL_TIP_MARGIN;
+  const left = Math.max(DL_TIP_MARGIN, Math.min(maxLeft, anchorX - DL_TIP_WIDTH / 2));
+  const maxTop = window.innerHeight - DL_TIP_HEIGHT - DL_TIP_MARGIN;
+  const placement = anchorY > DL_TIP_HEIGHT + DL_TIP_GAP + DL_TIP_MARGIN ? "above" : "below";
+  const idealTop = placement === "above"
+    ? anchorY - DL_TIP_HEIGHT - DL_TIP_GAP
+    : anchorY + DL_TIP_GAP;
+  const top = Math.min(maxTop, Math.max(DL_TIP_MARGIN, idealTop));
+  const arrowLeft = Math.min(DL_TIP_WIDTH - 22, Math.max(22, anchorX - left));
+  return { left, top, arrowLeft, placement };
+}
+
+function revealDailyLevelRow(table: HTMLTableElement | null, index: number, behavior: ScrollBehavior = "instant") {
+  const scroller = table?.tBodies[0];
+  const row = scroller?.rows[index];
+  if (!scroller || !row) return;
+
+  const { top, bottom } = row.getBoundingClientRect();
+  const viewport = scroller.getBoundingClientRect();
+  if (top < viewport.top - 0.5) scroller.scrollBy({ top: top - viewport.top, behavior });
+  else if (bottom > viewport.bottom + 0.5) scroller.scrollBy({ top: bottom - viewport.bottom, behavior });
 }
 
 function fmtStatsTime(ms: number | null) {
@@ -532,7 +561,9 @@ export function StatsApp() {
   const trendSvgRef = useRef<SVGSVGElement | null>(null);
   const [trendChartSize, setTrendChartSize] = useState(TREND_INITIAL_SIZE);
   const dailyLevelChartRef = useRef<SVGSVGElement | null>(null);
-  const [dailyLevelChartWidth, setDailyLevelChartWidth] = useState(960);
+  const dailyLevelTableRef = useRef<HTMLTableElement | null>(null);
+  const [dailyLevelChartSize, setDailyLevelChartSize] = useState({ width: 720, height: 280 });
+  const [selectedDailyLevelId, setSelectedDailyLevelId] = useState<string | null>(null);
   const [openTrendDropdown, setOpenTrendDropdown] = useState<"metric" | "phase" | "range" | "dailyRange" | null>(null);
   const [heatmapTip, setHeatmapTip] = useState<HeatmapTip | null>(null);
   const [dailyLevelTip, setDailyLevelTip] = useState<DailyLevelTip | null>(null);
@@ -760,55 +791,53 @@ export function StatsApp() {
       todayLocalDate,
     ).trend;
   }, [dailyLevels, dailyLevelRange, dailyLevelSummary, todayLocalDate]);
-  const recentDailyLevels = dailyLevelRows.slice(0, 5);
+  const dailyBoardRows = useMemo(() => dailyLevelTrend.entries.toReversed(), [dailyLevelTrend.entries]);
+  const selectedDailyLevel = dailyBoardRows.find((entry) => entry.id === selectedDailyLevelId) ?? dailyBoardRows[0];
+  const activeDailyLevelId = dailyLevelTip?.entry.id ?? selectedDailyLevel?.id;
   const recentSevenDailyAverage = dailyLevelRows.length === 0
     ? null
     : dailyLevelRows.slice(0, 7).reduce((sum, entry) => sum + entry.averageMs, 0) / Math.min(7, dailyLevelRows.length);
+  const hasDailyLevelPoints = dailyLevelTrend.points.length > 0;
   useEffect(() => {
+    if (!hasDailyLevelPoints) return;
     const svg = dailyLevelChartRef.current;
     if (!svg) return;
-    const updateWidth = () => {
-      const nextWidth = Math.max(1, Math.round(svg.getBoundingClientRect().width));
-      setDailyLevelChartWidth((current) => current === nextWidth ? current : nextWidth);
+    const updateChartSize = () => {
+      const { width, height } = svg.getBoundingClientRect();
+      if (width <= 0 || height <= 0) return;
+      setDailyLevelChartSize((current) => current.width === width && current.height === height ? current : { width, height });
     };
-    updateWidth();
-    const observer = new ResizeObserver(updateWidth);
+    updateChartSize();
+    const observer = new ResizeObserver(updateChartSize);
     observer.observe(svg);
     return () => observer.disconnect();
-  }, [dailyLevelTrend.points.length]);
+  }, [hasDailyLevelPoints]);
+
+  const dailyLevelTipEntryId = dailyLevelTip?.entry.id;
+  const hoveredDailyLevelId = dailyLevelTip?.followTable ? dailyLevelTipEntryId : undefined;
+  useEffect(() => {
+    if (hoveredDailyLevelId == null) return;
+    const index = dailyBoardRows.findIndex((entry) => entry.id === hoveredDailyLevelId);
+    if (index < 0) return;
+
+    const timeout = window.setTimeout(() => {
+      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+      revealDailyLevelRow(dailyLevelTableRef.current, index, behavior);
+    }, DL_HOVER_SCROLL_DELAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [dailyBoardRows, hoveredDailyLevelId]);
 
   useEffect(() => {
-    if (!dailyLevelTip) return;
+    if (dailyLevelTipEntryId == null) return;
 
-    function refreshDailyLevelTipPosition() {
+    function refreshDailyLevelTipPosition(event: Event) {
+      if (event.target === dailyLevelTableRef.current?.tBodies[0]) return;
       setDailyLevelTip((current) => {
         if (!current) return current;
-        const index = dailyLevelTrend.entries.findIndex((entry, entryIndex) => current.pointKey === `${entry.id}-${entryIndex}`);
+        const index = dailyLevelTrend.entries.findIndex((entry) => current.entry.id === entry.id);
         const entry = dailyLevelTrend.entries[index];
-        const target = document.querySelector<SVGCircleElement>(`.daily-level-hit-point[data-point-index="${index}"]`);
-        if (!entry || !target) return current;
-        const rect = target.getBoundingClientRect();
-        const anchorX = rect.left + rect.width / 2;
-        const anchorY = rect.top + rect.height / 2;
-        const maxLeft = window.innerWidth - DL_TIP_WIDTH - DL_TIP_MARGIN;
-        const maxTop = window.innerHeight - DL_TIP_HEIGHT - DL_TIP_MARGIN;
-        const placement = anchorY > DL_TIP_HEIGHT + DL_TIP_GAP + DL_TIP_MARGIN ? "above" : "below";
-        const idealLeft = anchorX - DL_TIP_WIDTH / 2;
-        const left = Math.min(maxLeft, Math.max(DL_TIP_MARGIN, idealLeft));
-        const idealTop = placement === "above"
-          ? anchorY - DL_TIP_HEIGHT - DL_TIP_GAP
-          : anchorY + DL_TIP_GAP;
-        const top = Math.min(maxTop, Math.max(DL_TIP_MARGIN, idealTop));
-        const arrowLeft = Math.min(DL_TIP_WIDTH - 22, Math.max(22, anchorX - left));
-        return {
-          ...current,
-          entry,
-          pointKey: `${entry.id}-${index}`,
-          left,
-          top,
-          arrowLeft,
-          placement,
-        };
+        const target = dailyLevelChartRef.current?.querySelector<SVGCircleElement>(`[data-point-index="${index}"]`);
+        return entry && target ? { ...current, entry, ...getDailyLevelTipPosition(target) } : null;
       });
     }
 
@@ -818,7 +847,7 @@ export function StatsApp() {
       window.removeEventListener("scroll", refreshDailyLevelTipPosition, true);
       window.removeEventListener("resize", refreshDailyLevelTipPosition);
     };
-  }, [dailyLevelTip, dailyLevelTrend]);
+  }, [dailyLevelTipEntryId, dailyLevelTrend.entries]);
 
   useEffect(() => {
     if (!isDailyHistoryOpen) return;
@@ -853,18 +882,11 @@ export function StatsApp() {
     setTrendCfopTip(null);
   }
 
-  function showDailyLevelTipAt(entry: DailyLevelEntry, pointKey: string, anchorX: number, anchorY: number) {
-    const maxLeft = window.innerWidth - DL_TIP_WIDTH - DL_TIP_MARGIN;
-    const maxTop = window.innerHeight - DL_TIP_HEIGHT - DL_TIP_MARGIN;
-    const placement = anchorY > DL_TIP_HEIGHT + DL_TIP_GAP + DL_TIP_MARGIN ? "above" : "below";
-    const idealLeft = anchorX - DL_TIP_WIDTH / 2;
-    const left = Math.min(maxLeft, Math.max(DL_TIP_MARGIN, idealLeft));
-    const idealTop = placement === "above"
-      ? anchorY - DL_TIP_HEIGHT - DL_TIP_GAP
-      : anchorY + DL_TIP_GAP;
-    const top = Math.min(maxTop, Math.max(DL_TIP_MARGIN, idealTop));
-    const arrowLeft = Math.min(DL_TIP_WIDTH - 22, Math.max(22, anchorX - left));
-    setDailyLevelTip({ entry, pointKey, left, top, arrowLeft, placement });
+  function selectDailyChartPoint(index: number) {
+    const entry = dailyLevelTrend.entries[index];
+    if (!entry) return;
+    setSelectedDailyLevelId(entry.id);
+    revealDailyLevelRow(dailyLevelTableRef.current, dailyBoardRows.length - 1 - index);
   }
 
   function showHeatmapTip(cell: HeatmapCell, event: ReactPointerEvent<HTMLDivElement>) {
@@ -1030,130 +1052,117 @@ export function StatsApp() {
   };
 
   const renderDailyLevelChart = () => {
-    const W = dailyLevelChartWidth, H = W <= 526 ? 236 : 262;
-    const padLeft = W <= 526 ? 36 : 48, padRight = W <= 526 ? 16 : 20, padTop = 16, padBot = 32;
     const { entries, points, min, max } = dailyLevelTrend;
-
     if (points.length === 0) return <div className="chart-empty">{t("暂无每日测试数据")}</div>;
-    const rawRange = Math.max(1, max - min);
-    const domainPadding = Math.max(500, rawRange * 0.12);
-    const domainMin = Math.max(0, min - domainPadding);
-    const domainMax = max + domainPadding;
-    const range = Math.max(1, domainMax - domainMin);
-    const chartW = W - padLeft - padRight;
-    const chartH = H - padTop - padBot;
-    const xv = (i: number) => padLeft + chartW * (points.length === 1 ? 0.5 : i / (points.length - 1));
-    const yv = (v: number) => padTop + chartH * (1 - (v - domainMin) / range);
-    const yTicks = [domainMax, domainMin + range / 2, domainMin];
-    const xTickIndexes = sampledTickIndexes(points.length, 6);
 
-    const coords = points.map((v, i) => ({ x: xv(i), y: yv(v) }));
-    const linePath = createMonotoneCubicPath(coords);
-    const areaPath = `${linePath} L${xv(points.length - 1).toFixed(1)},${H - padBot} L${xv(0).toFixed(1)},${H - padBot} Z`;
-    const activeDlIndex = dailyLevelTip
-      ? entries.findIndex((entry, index) => dailyLevelTip.pointKey === `${entry.id}-${index}`)
-      : -1;
+    const { width, height } = dailyLevelChartSize;
+    const padding = Math.max(120, (max - min) * 0.03);
+    const axis = trendAxisScale(Math.max(0, min - padding), max + padding, "time");
+    const yLabels = axis.ticks.map((tick) => fmtTrendAxisValue(tick, "time"));
+    const padLeft = Math.max(32, 10 + Math.max(...yLabels.map((label) => label.length)) * 7);
+    const padTop = 10;
+    const plotRight = width - 12;
+    const plotBottom = height - 20;
+    const plotWidth = Math.max(1, plotRight - padLeft);
+    const plotHeight = plotBottom - padTop;
+    const x = (index: number) => padLeft + plotWidth * (points.length === 1 ? 0.5 : index / (points.length - 1));
+    const y = (ms: number) => plotBottom - plotHeight * (ms - axis.min) / (axis.max - axis.min);
+    const xTickIndexes = sampledTickIndexes(points.length, clampStatsInteger(Math.floor(plotWidth / 122) + 1, 2, 6));
+    const spansYears = entries[0].localDate.slice(0, 4) !== entries.at(-1)?.localDate.slice(0, 4);
+    const linePath = createMonotoneCubicPath(points.map((ms, index) => ({ x: x(index), y: y(ms) })));
+    const hoverIndex = dailyLevelTip ? entries.findIndex((entry) => entry.id === dailyLevelTip.entry.id) : -1;
 
-    function activateDlPoint(index: number, svg: SVGSVGElement) {
-      const entry = entries[index];
-      if (!entry) return;
-      const pointKey = `${entry.id}-${index}`;
+    function dailyPointIndex(svg: SVGSVGElement, clientX: number) {
       const rect = svg.getBoundingClientRect();
-      const scale = Math.min(rect.width / W, rect.height / H);
-      const viewLeft = rect.left + (rect.width - W * scale) / 2;
-      const viewTop = rect.top + (rect.height - H * scale) / 2;
-      const anchorX = viewLeft + xv(index) * scale;
-      const anchorY = viewTop + yv(points[index]) * scale;
-      showDailyLevelTipAt(entry, pointKey, anchorX, anchorY);
+      const svgX = (clientX - rect.left) * width / Math.max(1, rect.width);
+      const rawIndex = (svgX - padLeft) / plotWidth * (points.length - 1);
+      return Math.min(points.length - 1, Math.max(0, Math.round(rawIndex)));
     }
 
-    function handleDlPointerMove(event: ReactPointerEvent<SVGSVGElement>) {
-      if (points.length === 0) return;
-      const rect = event.currentTarget.getBoundingClientRect();
-      const scale = Math.min(rect.width / W, rect.height / H);
-      const viewLeft = rect.left + (rect.width - W * scale) / 2;
-      const svgX = (event.clientX - viewLeft) / Math.max(0.001, scale);
-      const rawIndex = points.length === 1 ? 0 : ((svgX - padLeft) / chartW) * (points.length - 1);
-      const index = Math.min(points.length - 1, Math.max(0, Math.round(rawIndex)));
-      activateDlPoint(index, event.currentTarget);
+    function handleDailyPointerMove(event: ReactPointerEvent<SVGSVGElement>) {
+      const svg = event.currentTarget;
+      const index = dailyPointIndex(svg, event.clientX);
+      const entry = entries[index];
+      const followTable = event.pointerType === "mouse" && event.buttons === 0;
+      if (entry.id === dailyLevelTipEntryId && followTable === Boolean(dailyLevelTip?.followTable)) return;
+      const point = svg.querySelector<SVGCircleElement>(`[data-point-index="${index}"]`);
+      if (point) setDailyLevelTip({ entry, followTable, ...getDailyLevelTipPosition(point) });
     }
 
     return (
       <svg
         ref={dailyLevelChartRef}
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
         className="daily-level-svg"
         role="img"
         aria-label={t("每日能力水平变化趋势")}
-        onPointerMove={handleDlPointerMove}
+        onPointerMove={handleDailyPointerMove}
         onPointerLeave={() => setDailyLevelTip(null)}
         onMouseLeave={() => setDailyLevelTip(null)}
       >
-        <defs>
-          <linearGradient id="dailyLevelArea" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#2f6ff2" stopOpacity="0.2" />
-            <stop offset="88%" stopColor="#2f6ff2" stopOpacity="0.03" />
-            <stop offset="100%" stopColor="#2f6ff2" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        {yTicks.map((tick) => (
+        {axis.ticks.map((tick, index) => (
           <g key={tick}>
-            <line x1={padLeft} y1={yv(tick)} x2={W - padRight} y2={yv(tick)} stroke="rgba(47,111,242,0.1)" strokeWidth="1" strokeDasharray="3 7" />
-            <text x={padLeft - 10} y={yv(tick)} fill="rgba(104,122,154,0.82)" fontFamily="JetBrains Mono" fontSize="9" fontWeight="800" textAnchor="end" dominantBaseline="middle">
-              {fmtStatsTime(tick)}
+            <line className="trend-grid-line" x1={padLeft} x2={plotRight} y1={y(tick)} y2={y(tick)} />
+            <text className="trend-axis-label" x={padLeft - 9} y={y(tick)} textAnchor="end" dominantBaseline="middle">
+              {yLabels[index]}
             </text>
           </g>
         ))}
-
         {xTickIndexes.map((index) => (
-          <text key={entries[index].id} x={xv(index)} y={H - 8} fill="rgba(104,122,154,0.82)" fontFamily="JetBrains Mono" fontSize="9" fontWeight="800" textAnchor="middle">
-            {entries[index].localDate.slice(5)}
+          <text
+            key={entries[index].id}
+            className="trend-axis-label"
+            x={x(index)}
+            y={height - 4}
+            textAnchor={points.length === 1 ? "middle" : index === 0 ? "start" : index === points.length - 1 ? "end" : "middle"}
+          >
+            {entries[index].localDate.slice(spansYears ? 2 : 5).replaceAll("-", "/")}
           </text>
         ))}
-
-        <path d={areaPath} fill="url(#dailyLevelArea)" />
-        <path d={linePath} fill="none" stroke="#2f6ff2" strokeWidth="2.2"
-          strokeLinecap="round" strokeLinejoin="round" />
-
-        {activeDlIndex >= 0 && (
-          <line
-            className="dl-snap-line"
-            x1={xv(activeDlIndex)} y1={padTop}
-            x2={xv(activeDlIndex)} y2={H - padBot}
-          />
+        <path className="trend-result-line" d={linePath} />
+        {hoverIndex >= 0 && (
+          <line className="dl-snap-line" x1={x(hoverIndex)} x2={x(hoverIndex)} y1={padTop} y2={plotBottom} />
         )}
-
-        {points.map((value, index) => {
-          const isBest = value === bestDailyLevel;
-          const isActive = index === activeDlIndex;
-          const cx = xv(index);
-          const cy = yv(value);
+        {entries.map((entry, index) => {
+          const isBest = entry.averageMs === bestDailyLevel;
+          const isActive = entry.id === activeDailyLevelId;
+          const cx = x(index);
+          const cy = y(entry.averageMs);
           return (
-            <g key={`${entries[index]?.id ?? index}`}>
+            <g key={entry.id}>
+              {isActive ? (
+                <circle className={`dl-selected-point${isBest ? " is-best" : ""}`} cx={cx} cy={cy} r={isBest ? 4.8 : 4} />
+              ) : isBest ? (
+                <>
+                  <circle className="dl-best-point" cx={cx} cy={cy} r="4.8" />
+                  <circle className="dl-best-core" cx={cx} cy={cy} r="1.8" />
+                </>
+              ) : (
+                <circle className="dl-point" cx={cx} cy={cy} r="2.8" />
+              )}
               <circle
                 className="daily-level-hit-point"
                 data-point-index={index}
                 cx={cx}
                 cy={cy}
-                r="11"
+                r="9"
                 fill="transparent"
                 tabIndex={0}
-                onFocus={(event) => activateDlPoint(index, event.currentTarget.ownerSVGElement!)}
+                aria-label={`${entry.localDate} ${fmtShort(entry.averageMs)}`}
+                onClick={(event) => {
+                  const svg = event.currentTarget.ownerSVGElement;
+                  if (svg) selectDailyChartPoint(dailyPointIndex(svg, event.clientX));
+                }}
+                onFocus={(event) => setDailyLevelTip({ entry, ...getDailyLevelTipPosition(event.currentTarget) })}
                 onBlur={() => setDailyLevelTip(null)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    selectDailyChartPoint(index);
+                  }
+                }}
               />
-              {isActive && (
-                <circle cx={cx} cy={cy} r={isBest ? 9 : 8}
-                  fill={isBest ? "rgba(201,53,42,0.26)" : "rgba(47,111,242,0.22)"} />
-              )}
-              {isBest ? (
-                <>
-                  <circle cx={cx} cy={cy} r="4.8" fill="#c9352a" />
-                  <circle cx={cx} cy={cy} r="1.8" fill="rgba(255,255,255,0.65)" />
-                </>
-              ) : (
-                <circle cx={cx} cy={cy} r="2.8" fill="#2f6ff2" />
-              )}
             </g>
           );
         })}
@@ -1256,7 +1265,7 @@ export function StatsApp() {
             onPointerLeave={() => setDailyLevelTip(null)}
             onMouseLeave={() => setDailyLevelTip(null)}
           >
-            <div className="st-daily-level-head">
+            <div className="ui-section-head st-daily-level-head">
               <div className="st-daily-title-block">
                 <div className="ui-section-title-line">
                   <div className="ui-section-title">{t("每日能力水平")}</div>
@@ -1269,72 +1278,99 @@ export function StatsApp() {
                   </div>
                 )}
               </div>
-              <div className="dl-head-summary">
-                <div className="st-record dl-head-metric">
-                  <span className="st-record-label">{t("历史最佳")}</span>
-                  <b className="st-record-value">
-                    {fmtStatsTime(bestDailyLevel)}
-                    {bestDailyLevel != null && Number.isFinite(bestDailyLevel) && bestDailyLevel < 60000 && <span className="st-record-unit">s</span>}
-                  </b>
+              <div className="dl-head-controls">
+                <dl className="dl-head-summary">
+                  {[
+                    { label: "近 7 次平均", value: recentSevenDailyAverage },
+                    { label: "历史最佳", value: bestDailyLevel },
+                  ].map(({ label, value }) => (
+                    <div key={label} className="dl-head-metric">
+                      <dt className="st-record-label">{t(label)}</dt>
+                      <dd className="st-record-value">
+                        {fmtStatsTime(value)}
+                        {value != null && Number.isFinite(value) && value < 60000 && <span className="st-record-unit">s</span>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="dl-head-actions">
+                  {!todayDailyLevel && (
+                    <Link className="ui-setting-action ui-setting-action-primary dl-start-link" href="/practice">
+                      {t("开始今日测试")}
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    className="ui-setting-action dl-history-open"
+                    aria-haspopup="dialog"
+                    aria-expanded={isDailyHistoryOpen}
+                    onClick={() => { setDailyLevelTip(null); setIsDailyHistoryOpen(true); }}
+                  >
+                    {t("查看全部成绩")}
+                  </button>
                 </div>
-                <div className="st-record dl-head-metric">
-                  <span className="st-record-label">{t("近 7 次平均")}</span>
-                  <b className="st-record-value">
-                    {fmtStatsTime(recentSevenDailyAverage)}
-                    {recentSevenDailyAverage != null && Number.isFinite(recentSevenDailyAverage) && recentSevenDailyAverage < 60000 && <span className="st-record-unit">s</span>}
-                  </b>
-                </div>
-              </div>
-              <div className="dl-head-actions">
-                {!todayDailyLevel && (
-                  <Link className="ui-setting-action ui-setting-action-primary dl-start-link dl-title-start-link" href="/practice">
-                    {t("开始今日测试")}
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  className="ui-setting-action dl-history-open"
-                  aria-haspopup="dialog"
-                  aria-expanded={isDailyHistoryOpen}
-                  onClick={() => setIsDailyHistoryOpen(true)}
-                >
-                  {t("查看全部成绩")}
-                </button>
               </div>
             </div>
             {dailyLevels.length === 0 ? (
-              <div className="dl-empty">
-                <p>{t("无数据")}</p>
-                <Link className="ui-setting-action ui-setting-action-primary dl-start-link" href="/practice">{t("开始今日测试")}</Link>
-              </div>
+              <div className="dl-empty">{t("暂无每日测试数据")}</div>
             ) : (
               <div className="daily-level-board">
-                <div className="dl-chart-summary">
-                  {renderTrendDropdown({
-                    id: "dailyRange",
-                    label: t("每日能力水平显示范围"),
-                    value: dailyLevelRange,
-                    options: DAILY_LEVEL_RANGE_OPTIONS,
-                    onSelect: setDailyLevelRange,
-                  })}
+                <div className="dl-chart-column">
+                  <div className="dl-chart-toolbar">
+                    <span className="dl-axis-unit">{t("用时")} (s)</span>
+                    {renderTrendDropdown({
+                      id: "dailyRange",
+                      label: t("每日能力水平显示范围"),
+                      value: dailyLevelRange,
+                      options: DAILY_LEVEL_RANGE_OPTIONS,
+                      onSelect: (range) => {
+                        if (range === dailyLevelRange) return;
+                        setDailyLevelRange(range);
+                        setSelectedDailyLevelId(null);
+                        setDailyLevelTip(null);
+                      },
+                    })}
+                  </div>
+                  <div className="dl-chart">{renderDailyLevelChart()}</div>
                 </div>
-                <div className="dl-chart">
-                  {renderDailyLevelChart()}
-                </div>
-                <div className="dl-recent" aria-label={t("最近 5 次每日测试")}>
-                  {recentDailyLevels.map((entry, index) => {
-                    const previous = dailyLevelRows[index + 1];
-                    const delta = previous ? previous.averageMs - entry.averageMs : null;
-                    return (
-                      <div key={entry.id} className="dl-row">
-                        <span className="dl-date">{entry.localDate}</span>
-                        <b>{fmtShort(entry.averageMs)}</b>
-                        <em className={delta == null ? "" : delta >= 0 ? "faster" : "slower"}>
-                          {delta == null ? "—" : `${t(delta >= 0 ? "快" : "慢")} ${fmtStatsTime(Math.abs(delta))}`}
-                        </em>
-                      </div>
-                    );
-                  })}
+                <div className="dl-score-panel">
+                  <table className="dl-score-table" ref={dailyLevelTableRef} role="table" aria-label={t("每日成绩")}>
+                    <thead role="rowgroup">
+                      <tr role="row">
+                        <th scope="col" role="columnheader">{t("日期")}</th>
+                        <th scope="col" role="columnheader">{t("用时")}</th>
+                      </tr>
+                    </thead>
+                    <tbody key={dailyLevelRange} className="dl-score-scroll" tabIndex={0} role="rowgroup">
+                      {dailyBoardRows.map((entry) => (
+                        <tr
+                          key={entry.id}
+                          role="row"
+                          className={entry.id === activeDailyLevelId ? "active" : undefined}
+                          onClick={() => {
+                            setSelectedDailyLevelId(entry.id);
+                            setDailyLevelTip(null);
+                          }}
+                        >
+                          <td role="cell">
+                            <button
+                              className="dl-score-select"
+                              type="button"
+                              aria-label={`${entry.localDate} ${fmtShort(entry.averageMs)}`}
+                              aria-pressed={entry.id === selectedDailyLevel?.id}
+                            >
+                              <time dateTime={entry.localDate}>
+                                {entry.localDate.startsWith(todayLocalDate.slice(0, 4))
+                                  ? entry.localDate.slice(5).replace("-", "/")
+                                  : entry.localDate}
+                              </time>
+                            </button>
+                          </td>
+                          <td className="dl-score-time" role="cell">{fmtShort(entry.averageMs)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}
