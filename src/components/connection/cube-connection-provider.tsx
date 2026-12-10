@@ -98,22 +98,24 @@ export type CubeMoveSignal = {
 export type CubeFaceletsSignal = {
   serial: number;
   source: "remote" | "local";
+  stateReset?: true;
 };
 
 type MoveHandler = (move: string, signal: CubeMoveSignal) => boolean | void;
 type GyroHandler = (quaternion: CubeQuaternion) => void;
 type FaceletsHandler = (facelets: string, signal: CubeFaceletsSignal) => void;
-type LocalFaceletsSnapshot = {
-  facelets: string;
-  serial: number;
-  source: CubeFaceletsSignal["source"];
-};
+type LocalFaceletsSnapshot = CubeFaceletsSignal & { facelets: string };
 type PendingSerialMove = SmartCubeMove & {
   serial: number;
 };
 type RequestBatteryOptions = {
   force?: boolean;
   minIntervalMs?: number;
+};
+
+type CubeResetConfirmation = {
+  deviceName: string;
+  confirm(): Promise<"success" | "connection-changed" | "unverified">;
 };
 
 type CubeConnectionContextValue = {
@@ -131,6 +133,7 @@ type CubeConnectionContextValue = {
   disconnectCube(): Promise<void>;
   requestBattery(options?: RequestBatteryOptions): Promise<void>;
   requestFacelets(): Promise<void>;
+  prepareCubeReset(): CubeResetConfirmation | null;
   getLatestGyro(): CubeQuaternion | null;
   getLiveTps(): number;
   subscribeMove(handler: MoveHandler): () => void;
@@ -502,7 +505,11 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       localFaceletsRef.current = next;
       localFaceletsRevisionRef.current += 1;
       setFacelets(next.facelets);
-      publishFacelets(next.facelets, { serial: next.serial, source: next.source });
+      publishFacelets(next.facelets, {
+        serial: next.serial,
+        source: next.source,
+        ...(next.stateReset && { stateReset: true }),
+      });
     },
     [publishFacelets, setFacelets],
   );
@@ -576,8 +583,15 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   );
 
   const acceptRemoteFacelets = useCallback(
-    (nextFacelets: string, serial: number) => {
+    (nextFacelets: string, serial: number, stateReset?: true) => {
       const normalizedSerial = normalizeCubeSerial(serial);
+      if (stateReset) {
+        pendingMoveBySerialRef.current.clear();
+        lastMovesRef.current = [];
+        liveTpsRef.current.reset();
+        updateLocalFacelets({ facelets: nextFacelets, serial: normalizedSerial, source: "remote", stateReset });
+        return;
+      }
       const local = localFaceletsRef.current;
       if (local?.source === "local" && local.serial === normalizedSerial && local.facelets !== nextFacelets) {
         console.warn("[LI-FANG Cube] Local facelets mismatch with remote FACELETS", {
@@ -840,7 +854,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
           visualBaseFaceletsRef.current = event.facelets;
           rawVisualMovesSinceBaseRef.current = [];
           saveStoredVisualStateNow(event.facelets, []);
-          acceptRemoteFacelets(event.facelets, event.serial);
+          acceptRemoteFacelets(event.facelets, event.serial, event.stateReset);
           setTelemetry((prev) => ({
             ...prev,
             updatedAt: formatTimestamp(),
@@ -896,6 +910,23 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       await sendCubeCommand(conn, { type: "REQUEST_FACELETS" });
     }
   }, [sendCubeCommand]);
+
+  const prepareCubeReset = useCallback((): CubeResetConfirmation | null => {
+    const conn = connRef.current;
+    if (!conn) return null;
+    return {
+      deviceName: conn.deviceName,
+      async confirm() {
+        if (connRef.current !== conn) return "connection-changed";
+        try {
+          await conn.resetCubeState();
+          return connRef.current === conn ? "success" : "unverified";
+        } catch {
+          return "unverified";
+        }
+      },
+    };
+  }, []);
 
   const subscribeMove = useCallback((handler: MoveHandler) => {
     moveHandlersRef.current.add(handler);
@@ -955,6 +986,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       disconnectCube,
       requestBattery,
       requestFacelets,
+      prepareCubeReset,
       getLatestGyro,
       getLiveTps,
       subscribeMove,
@@ -974,6 +1006,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       getLatestGyro,
       getLiveTps,
       requestFacelets,
+      prepareCubeReset,
       requestBattery,
       subscribeFacelets,
       subscribeGyro,

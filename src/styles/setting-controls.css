@@ -73,6 +73,8 @@
 .ui-setting-action-primary:hover:not(:disabled) { background: var(--tech-blue-2); color: white; }
 .ui-setting-action-danger { color: #b83228; border-color: #e8bdb8; }
 .ui-setting-action-danger:hover:not(:disabled) { color: #a82a21; background: #fff0ef; border-color: #d49c96; }
+.ui-setting-action-danger-primary { background: #ae4542; border-color: #ae4542; color: white; }
+.ui-setting-action-danger-primary:hover:not(:disabled) { background: #9a3936; border-color: #9a3936; color: white; }
 .ui-setting-action:disabled { border-color: var(--tech-line); color: var(--tech-muted); background: #f0f4fa; cursor: not-allowed; }
 .ui-number-field { display: grid; min-width: 0; gap: 4px; }
 .ui-number-field input {
@@ -105,6 +107,7 @@
 .ui-settings-dialog::backdrop { background: #192d4b52; backdrop-filter: blur(5px); }
 .ui-settings-dialog form { display: grid; gap: 16px; }
 .ui-settings-dialog p { margin: 0; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-line; }
+.ui-settings-dialog .ui-settings-dialog-detail { margin-top: 4px; color: var(--tech-muted); }
 .ui-settings-dialog .settings-auth-field span { font-size: 12px; font-weight: 600; }
 
 @media (width <= 700px) {

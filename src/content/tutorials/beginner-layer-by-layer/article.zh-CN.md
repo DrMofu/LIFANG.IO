@@ -62,11 +62,17 @@
 1. 在顶层找一颗带底色`face:D`贴纸贴纸的角块。
 2. 转动顶层`U`，直到该角块左右两面的中心块颜色正好是本角块除`face:D`以外的颜色。
 
-<!-- tutorial-widget:cube-stage {"title":"右前上角的三种朝向","items":[{"title":"底面贴纸朝右","content":"角块放在目标槽正上方，重复插角公式。","facelets":"XXXXUXXXRDXXXRXXRXXXFXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX"},{"title":"底面贴纸朝前","content":"做完整组后再检查，不在公式中途加转动。","facelets":"XXXXUXXXFRXXXRXXRXXXDXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX"},{"title":"底面贴纸朝上","content":"仍用同一条插角公式，直到目标底角三面归位。","facelets":"XXXXUXXXDFXXXRXXRXXXRXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX"}]} -->
+<!-- tutorial-widget:cube-sequence {"cubes":[{"facelets":"XXXXUXXXRDXXXRXXRXXXFXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX","cameraLatitude":25,"cameraLongitude":35},{"facelets":"XXXXUXXXXXXXXRXRRXXXXXFXXFFXDDDDDXDXXXXXLXXLXXXXXBXXBX","cameraLatitude":-28,"cameraLongitude":35}],"transitions":["R U R' U'"],"content":"情况一：底面贴纸朝右"} -->
 
-3. 不停使用公式 `R U R' U'` 直到角块到达底部。
+<!-- tutorial-widget:cube-sequence {"cubes":[{"facelets":"XXXXUXXXFRXXXRXXRXXXDXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX","cameraLatitude":25,"cameraLongitude":35},{"facelets":"XXXXUXXXXXXXXRXRRXXXXXFXXFFXDDDDDXDXXXXXLXXLXXXXXBXXBX","cameraLatitude":-28,"cameraLongitude":35}],"transitions":["(R U R' U') * 5"],"content":"情况二：底面贴纸朝前"} -->
 
-若目标角块已经在底层，但位置或朝向不对，把它放在右前下方，做一次`R U R' U`公式将它送到顶层，再重新摆位。
+<!-- tutorial-widget:cube-sequence {"cubes":[{"facelets":"XXXXUXXXDFXXXRXXRXXXRXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX","cameraLatitude":25,"cameraLongitude":35},{"facelets":"XXXXUXXXXXXXXRXRRXXXXXFXXFFXDDDDDXDXXXXXLXXLXXXXXBXXBX","cameraLatitude":-28,"cameraLongitude":35}],"transitions":["(R U R' U') * 3"],"content":"情况三：底面贴纸朝上"} -->
+
+3. 连续使用公式 `R U R' U'` 直到角块到达底部。
+
+若目标角块已经在底层，但位置或朝向不对，把它放在右前下方，做一次`R U R' U'`公式将它送到顶层，再重新摆位。
+
+<!-- tutorial-widget:cube-sequence {"cubes":[{"facelets":"XXXXUXXXXXXXXRXFRXXXXXFXXFDXDRDDDXDXXXXXLXXLXXXXXBXXBX","cameraLatitude":-28,"cameraLongitude":35},{"facelets":"XXXXUXXXDFXXXRXXRXXXRXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX","cameraLatitude":25,"cameraLongitude":35}],"transitions":["R U R' U'"],"content":"底层角块朝向不对：先送回顶层，再重新摆位。"} -->
 
 
 ## 第四步：复原中间层

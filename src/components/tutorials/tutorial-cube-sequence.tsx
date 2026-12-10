@@ -27,10 +27,15 @@ export function TutorialCubeSequence({ cubes, transitions, content }: TutorialCu
           {cubes.map(({ facelets, cameraLatitude = 25, cameraLongitude = 35 }, index) => (
             <Fragment key={index}>
               {index > 0 ? (
-                <div className="tutorial-cube-sequence-transition">
-                  <MoveToken move={transitions[index - 1]} />
-                  <svg viewBox="0 0 48 24" aria-hidden="true">
-                    <path d="M2 12h40M32 3l10 9-10 9" />
+                <div className={`tutorial-cube-sequence-transition${transitions[index - 1].includes(" ") ? " tutorial-cube-sequence-transition-formula" : ""}`}>
+                  {transitions[index - 1].includes(" ")
+                    ? <span>{transitions[index - 1]}</span>
+                    : <MoveToken move={transitions[index - 1]} />}
+                  <svg aria-hidden="true">
+                    <line x1="2" y1="10" x2="100%" y2="10" />
+                    <svg x="100%" width="12" height="20" overflow="visible">
+                      <path d="M-8 3l8 7-8 7" />
+                    </svg>
                   </svg>
                 </div>
               ) : null}

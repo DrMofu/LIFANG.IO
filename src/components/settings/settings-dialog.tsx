@@ -6,11 +6,12 @@ import { useLanguage } from "@/components/i18n/language-provider";
 
 type DialogOptions = {
   title: string;
+  detail?: string;
   message?: string;
   confirmLabel: string;
   inputLabel?: string;
   initialValue?: string;
-  danger?: boolean;
+  danger?: boolean | "primary";
 };
 
 export function useSettingsDialog() {
@@ -62,17 +63,21 @@ function SettingsDialog({ options, onFinish }: { options: DialogOptions; onFinis
     };
   }, []);
   return createPortal(
-    <dialog ref={ref} className="ui-settings-dialog" aria-labelledby={`${id}-title`} aria-describedby={options.message ? `${id}-message` : undefined}
+    <dialog ref={ref} className="ui-settings-dialog" aria-labelledby={`${id}-title`}
+      aria-describedby={[options.detail && `${id}-detail`, options.message && `${id}-message`].filter(Boolean).join(" ") || undefined}
       onCancel={(event) => { event.preventDefault(); onFinish(null); }}>
       <form onSubmit={(event) => { event.preventDefault(); if (!options.inputLabel || name.trim()) onFinish(name.trim()); }}>
-        <h2 id={`${id}-title`} className="ui-section-title">{options.title}</h2>
+        <div className="ui-settings-dialog-heading">
+          <h2 id={`${id}-title`} className="ui-section-title">{options.title}</h2>
+          {options.detail && <p className="ui-settings-dialog-detail" id={`${id}-detail`}>{options.detail}</p>}
+        </div>
         {options.message && <p id={`${id}-message`}>{options.message}</p>}
         {options.inputLabel && <label className="settings-auth-field"><span>{options.inputLabel}</span>
           <input value={name} maxLength={80} required onChange={(event) => setName(event.target.value)} />
         </label>}
         <div className="ui-setting-actions">
           <button type="button" className="ui-setting-action" onClick={() => onFinish(null)}>{t("取消")}</button>
-          <button type="submit" className={`ui-setting-action ${options.danger ? "ui-setting-action-danger" : "ui-setting-action-primary"}`}
+          <button type="submit" className={`ui-setting-action ${options.danger ? "ui-setting-action-danger" : "ui-setting-action-primary"}${options.danger === "primary" ? " ui-setting-action-danger-primary" : ""}`}
             disabled={!!options.inputLabel && !name.trim()}>{options.confirmLabel}</button>
         </div>
       </form>

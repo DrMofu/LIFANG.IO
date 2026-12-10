@@ -29,7 +29,7 @@ export type SmartCubeMove = {
 
 export type SmartCubeEvent =
   | ({ type: "MOVE"; serial: number } & SmartCubeMove)
-  | { type: "FACELETS"; serial: number; facelets: string }
+  | { type: "FACELETS"; serial: number; facelets: string; stateReset?: true }
   | {
       type: "GYRO";
       quaternion: { x: number; y: number; z: number; w: number };
@@ -52,6 +52,7 @@ export type SmartCubeConnection = {
   readonly deviceId: string;
   readonly events$: Observable<SmartCubeEvent>;
   sendCommand(command: SmartCubeCommand): Promise<void>;
+  resetCubeState(): Promise<void>;
   calculateClockSkew(moves: SmartCubeMove[]): number | null;
   disconnect(): Promise<void>;
 };
@@ -74,6 +75,9 @@ const ganAdapter: SmartCubeProtocolAdapter = {
       events$: connection.events$ as Observable<SmartCubeEvent>,
       sendCommand(command) {
         return connection.sendCubeCommand(command);
+      },
+      resetCubeState() {
+        return connection.resetCubeState();
       },
       calculateClockSkew(moves) {
         if (moves.length <= 10) return null;

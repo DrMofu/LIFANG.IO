@@ -836,12 +836,12 @@
 
 .cfop-overview-details {
   display: grid;
+  grid-template-rows: auto minmax(40px, auto) auto;
   align-content: space-around;
   gap: 16px;
 }
 
-.cfop-overview-details[aria-hidden="true"],
-.cfop-range[aria-hidden="true"] {
+.cfop-overview-details[aria-hidden="true"] {
   visibility: hidden;
 }
 
@@ -853,6 +853,9 @@
 }
 
 .cfop-overview-primary span,
+.cfop-single-metrics dt,
+.cfop-single-metrics dd span,
+.cfop-single-date,
 .cfop-range-limit span {
   color: var(--tech-muted);
   font-size: var(--ui-type-sm);
@@ -860,6 +863,7 @@
 }
 
 .cfop-overview-primary b,
+.cfop-single-metrics dd,
 .cfop-range-limit b,
 .cfop-phase-row b {
   font-variant-numeric: tabular-nums;
@@ -872,6 +876,36 @@
   font-size: clamp(28px, 2.7vw, 36px);
   letter-spacing: -0.035em;
   line-height: 1.1;
+}
+
+.cfop-single-metrics,
+.cfop-single-date {
+  display: flex;
+  align-items: center;
+}
+
+.cfop-single-metrics {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.cfop-single-metrics > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.cfop-single-metrics > div + div {
+  border-inline-start: 1px solid var(--tech-line);
+  padding-inline-start: 16px;
+}
+
+.cfop-single-metrics dd {
+  margin: 0;
+  color: var(--tech-ink);
+  font-size: var(--ui-type-lg);
+  line-height: 1.2;
 }
 
 .cfop-range {

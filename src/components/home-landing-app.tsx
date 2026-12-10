@@ -82,8 +82,8 @@ export function HomeLandingApp() {
     });
   }), [subscribeMove]);
 
-  useEffect(() => subscribeFacelets((nextFacelets) => {
-    if (hasRealtimeMovesRef.current && cubeApiRef.current?.isAnimating()) {
+  useEffect(() => subscribeFacelets((nextFacelets, signal) => {
+    if (!signal.stateReset && hasRealtimeMovesRef.current && cubeApiRef.current?.isAnimating()) {
       lastAppliedFaceletsRef.current = nextFacelets;
       return;
     }

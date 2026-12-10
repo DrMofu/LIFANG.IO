@@ -59,6 +59,8 @@ type GanCubeState = {
  */
 type GanCubeFaceletsEvent = {
     type: "FACELETS";
+    /** This snapshot verified an explicit reset of the device state. */
+    stateReset?: true;
     /** Serial number, value range 0-255, increased in a circle on each facelets state change */
     serial: number;
     /** Cube facelets state in the Kociemba notation like "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB" */
@@ -145,12 +147,15 @@ interface GanCubeConnection {
     events$: Observable<GanCubeEvent>;
     /** Method to send command to the cube */
     sendCubeCommand(command: GanCubeCommand): Promise<void>;
+    /** Reset the device and verify its new state before publishing a FACELETS event. */
+    resetCubeState(): Promise<void>;
     /** Close this connection */
     disconnect(): Promise<void>;
 }
 /** Raw connection interface for internal use */
 interface GanCubeRawConnection {
     sendCommandMessage(message: Uint8Array): Promise<void>;
+    requestFaceletsAudit(isStable: () => boolean): Promise<void>;
     disconnect(): Promise<void>;
 }
 /** Protocol Driver interface */
@@ -158,10 +163,11 @@ interface GanProtocolDriver {
     /** Create binary command message for cube device */
     createCommandMessage(command: GanCubeCommand): Uint8Array | undefined;
     /** Handle binary event messages from cube device */
-    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt?: number): Promise<GanCubeEvent[]>;
+    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt: number, faceletsUse: GanFaceletsUse): Promise<GanCubeEvent[]>;
     /** Stop driver-owned timers and pending recovery work */
     dispose?(): void;
 }
+type GanFaceletsUse = (facelets: string) => "live" | "audit" | "stable-audit" | "reset" | "ignore";
 /**
  * Implementation of classic command/response connection with GAN Smart Cube device
  */
@@ -174,14 +180,24 @@ declare class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawC
     events$: Subject<GanCubeEvent>;
     private commandQueue;
     private stateEventQueue;
+    private faceletsQueue;
+    private notificationCount;
+    private faceletsRead;
+    private faceletsReplyMissing;
+    private resetting;
     private disconnected;
     private constructor();
     static create(device: BluetoothDeviceWithMAC, commandCharacteristic: BluetoothRemoteGATTCharacteristic, stateCharacteristic: BluetoothRemoteGATTCharacteristic, encrypter: GanCubeEncrypter, driver: GanProtocolDriver): Promise<GanCubeConnection>;
     get deviceName(): string;
     get deviceMAC(): string;
-    sendCommandMessage(message: Uint8Array): Promise<void>;
+    sendCommandMessage(message: Uint8Array, beforeWrite?: () => void): Promise<void>;
+    private enqueueFacelets;
+    private readFacelets;
+    requestFaceletsAudit(isStable: () => boolean): Promise<void>;
+    resetCubeState(): Promise<void>;
     onStateUpdate: (evt: Event) => void;
     onDisconnect: () => Promise<any>;
+    private writeCubeCommand;
     sendCubeCommand(command: GanCubeCommand): Promise<void>;
     disconnect(): Promise<void>;
 }
@@ -200,7 +216,7 @@ declare class GanGen2ProtocolDriver implements GanProtocolDriver {
     private lastMoveTimestamp;
     private cubeTimestamp;
     createCommandMessage(command: GanCubeCommand): Uint8Array | undefined;
-    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt?: number): Promise<GanCubeEvent[]>;
+    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt: number, faceletsUse: GanFaceletsUse): Promise<GanCubeEvent[]>;
 }
 /**
  * Driver implementation for GAN Gen3 protocol, supported cubes:
@@ -217,8 +233,6 @@ declare class GanGen3ProtocolDriver implements GanProtocolDriver {
     createCommandMessage(command: GanCubeCommand): Uint8Array | undefined;
     /** Private cube command for requesting move history */
     private requestMoveHistory;
-    /** Private cube command for requesting a low-latency facelets watermark audit */
-    private requestFaceletsAudit;
     /**
      * Evict move events from FIFO buffer until missing move event detected
      * In case of missing move, and if connection is provided, submit request for move history to fill gap in buffer
@@ -236,7 +250,7 @@ declare class GanGen3ProtocolDriver implements GanProtocolDriver {
     /** Recover a single missed move directly from the authoritative cube state when possible. */
     private recoverMissedMoves;
     dispose(): void;
-    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt?: number): Promise<GanCubeEvent[]>;
+    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt: number, faceletsUse: GanFaceletsUse): Promise<GanCubeEvent[]>;
 }
 /**
  * Driver implementation for GAN Gen4 protocol, supported cubes:
@@ -255,8 +269,6 @@ declare class GanGen4ProtocolDriver implements GanProtocolDriver {
     createCommandMessage(command: GanCubeCommand): Uint8Array | undefined;
     /** Private cube command for requesting move history */
     private requestMoveHistory;
-    /** Private cube command for requesting a low-latency facelets watermark audit */
-    private requestFaceletsAudit;
     /**
      * Evict move events from FIFO buffer until missing move event detected
      * In case of missing move, and if connection is provided, submit request for move history to fill gap in buffer
@@ -274,7 +286,7 @@ declare class GanGen4ProtocolDriver implements GanProtocolDriver {
     /** Recover a single missed move directly from the authoritative cube state when possible. */
     private recoverMissedMoves;
     dispose(): void;
-    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt?: number): Promise<GanCubeEvent[]>;
+    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt: number, faceletsUse: GanFaceletsUse): Promise<GanCubeEvent[]>;
 }
 export type { BluetoothDeviceWithMAC, GanCubeConnection, GanCubeEvent, GanCubeCommand, GanCubeMove, GanProtocolDriver };
 export { GanCubeClassicConnection, GanGen2ProtocolDriver, GanGen3ProtocolDriver, GanGen4ProtocolDriver };

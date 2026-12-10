@@ -70,6 +70,8 @@ type GanCubeState = {
  */
 type GanCubeFaceletsEvent = {
     type: "FACELETS";
+    /** This snapshot verified an explicit reset of the device state. */
+    stateReset?: true;
     /** Serial number, value range 0-255, increased in a circle on each facelets state change */
     serial: number;
     /** Cube facelets state in the Kociemba notation like "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB" */
@@ -163,6 +165,8 @@ interface GanCubeConnection {
     events$: Observable<GanCubeEvent>;
     /** Method to send command to the cube */
     sendCubeCommand(command: GanCubeCommand): Promise<void>;
+    /** Reset the device and verify its new state before publishing a FACELETS event. */
+    resetCubeState(): Promise<void>;
     /** Close this connection */
     disconnect(): Promise<void>;
 }
@@ -170,6 +174,7 @@ interface GanCubeConnection {
 /** Raw connection interface for internal use */
 interface GanCubeRawConnection {
     sendCommandMessage(message: Uint8Array): Promise<void>;
+    requestFaceletsAudit(isStable: () => boolean): Promise<void>;
     disconnect(): Promise<void>;
 }
 
@@ -178,7 +183,7 @@ interface GanProtocolDriver {
     /** Create binary command message for cube device */
     createCommandMessage(command: GanCubeCommand): Uint8Array | undefined;
     /** Handle binary event messages from cube device */
-    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt?: number): Promise<GanCubeEvent[]>;
+    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt: number, faceletsUse: GanFaceletsUse): Promise<GanCubeEvent[]>;
     /** Stop driver-owned timers and pending recovery work */
     dispose?(): void;
 }
@@ -187,7 +192,17 @@ interface GanProtocolDriver {
 const sum: (arr: Array<number>) => number = arr => arr.reduce((a, v) => a + v, 0);
 
 const MOVE_RECOVERY_AUDIT_IDLE_MS = 100;
-const MOVE_RECOVERY_AUDIT_TIMEOUT_MS = 1000;
+const FACELETS_TIMEOUT_MS = 1000;
+const RESET_TIMEOUT_MS = 3000;
+const SOLVED_FACELETS = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
+
+type GanFaceletsUse = (facelets: string) => "live" | "audit" | "stable-audit" | "reset" | "ignore";
+type GanFaceletsRequest = { type: "live" | "reset" } | { type: "audit"; isStable: () => boolean };
+type PendingFaceletsRead = {
+    request: GanFaceletsRequest;
+    afterNotification: number;
+    finish: (error?: Error) => void;
+};
 
 type GanCubeMoveTransform = {
     CP: Array<number>;
@@ -288,21 +303,16 @@ function inferSingleMissingMove(before: GanCubeState, after: GanCubeState): { fa
     return candidate;
 }
 
-type MoveRecoveryAuditResult = {
-    internal: boolean;
-    stable: boolean;
-};
-
 /** Trailing-edge facelets audit used to detect a missing final MOVE notification. */
 class GanMoveRecoveryAuditor {
 
     private generation = 0;
     private idleTimer: ReturnType<typeof setTimeout> | null = null;
-    private inFlight: { generation: number; timeout: ReturnType<typeof setTimeout> } | null = null;
-    private queuedRequest: (() => Promise<void>) | null = null;
+    private inFlight = false;
+    private queuedRequest: ((isStable: () => boolean) => Promise<void>) | null = null;
     private queuedReady = false;
 
-    noteMove(request: () => Promise<void>) {
+    noteMove(request: (isStable: () => boolean) => Promise<void>) {
         this.generation++;
         this.queuedRequest = request;
         this.queuedReady = false;
@@ -315,24 +325,11 @@ class GanMoveRecoveryAuditor {
         }, MOVE_RECOVERY_AUDIT_IDLE_MS);
     }
 
-    consumeFacelets(): MoveRecoveryAuditResult {
-        if (!this.inFlight)
-            return { internal: false, stable: false };
-        const audit = this.inFlight;
-        clearTimeout(audit.timeout);
-        this.inFlight = null;
-        const result = { internal: true, stable: audit.generation == this.generation };
-        this.beginAuditIfReady();
-        return result;
-    }
-
     dispose() {
         if (this.idleTimer != null)
             clearTimeout(this.idleTimer);
-        if (this.inFlight)
-            clearTimeout(this.inFlight.timeout);
         this.idleTimer = null;
-        this.inFlight = null;
+        this.generation++;
         this.queuedRequest = null;
         this.queuedReady = false;
     }
@@ -344,18 +341,9 @@ class GanMoveRecoveryAuditor {
         const generation = this.generation;
         this.queuedRequest = null;
         this.queuedReady = false;
-        const timeout = setTimeout(() => {
-            if (!this.inFlight || this.inFlight.generation != generation)
-                return;
-            this.inFlight = null;
-            this.beginAuditIfReady();
-        }, MOVE_RECOVERY_AUDIT_TIMEOUT_MS);
-        this.inFlight = { generation: generation, timeout: timeout };
-        request().catch(() => {
-            if (!this.inFlight || this.inFlight.generation != generation)
-                return;
-            clearTimeout(this.inFlight.timeout);
-            this.inFlight = null;
+        this.inFlight = true;
+        void request(() => generation == this.generation).catch(() => { }).finally(() => {
+            this.inFlight = false;
             this.beginAuditIfReady();
         });
     }
@@ -378,6 +366,11 @@ class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawConnectio
 
     private commandQueue: Promise<void> = Promise.resolve();
     private stateEventQueue: Promise<void> = Promise.resolve();
+    private faceletsQueue: Promise<void> = Promise.resolve();
+    private notificationCount = 0;
+    private faceletsRead: PendingFaceletsRead | null = null;
+    private faceletsReplyMissing = false;
+    private resetting = false;
     private disconnected = false;
 
     private constructor(
@@ -417,15 +410,90 @@ class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawConnectio
         return this.device.mac || "00:00:00:00:00:00";
     }
 
-    async sendCommandMessage(message: Uint8Array): Promise<void> {
+    async sendCommandMessage(message: Uint8Array, beforeWrite?: () => void): Promise<void> {
         var encryptedMessage = this.encrypter.encrypt(message);
         const operation = this.commandQueue.catch(() => { }).then(async () => {
             if (this.disconnected)
                 throw new Error('Cube connection is closed');
+            beforeWrite?.();
             await this.commandCharacteristic.writeValue(encryptedMessage);
         });
         this.commandQueue = operation.catch(() => { });
         return operation;
+    }
+
+    // GAN FACELETS replies have no request ID. Keep audits, ordinary reads, and reset
+    // verification on the same queue while other commands can still be written.
+    private enqueueFacelets(read: () => Promise<void>): Promise<void> {
+        const operation = this.faceletsQueue.then(read);
+        this.faceletsQueue = operation.catch(() => { });
+        return operation;
+    }
+
+    private readFacelets(request: GanFaceletsRequest, onWritten?: () => void): Promise<void> {
+        if (this.disconnected)
+            return Promise.reject(new Error('Cube connection is closed'));
+
+        return new Promise((resolve, reject) => {
+            const read: PendingFaceletsRead = {
+                request,
+                afterNotification: Infinity,
+                finish: (error) => {
+                    if (this.faceletsRead !== read)
+                        return;
+                    this.faceletsRead = null;
+                    clearTimeout(timeout);
+                    if (error) reject(error);
+                    else resolve();
+                },
+            };
+            const failRead = (error: unknown) => {
+                if (this.faceletsRead !== read)
+                    return;
+                if (Number.isFinite(read.afterNotification))
+                    this.faceletsReplyMissing = true;
+                read.finish(error instanceof Error ? error : new Error('Cube command write failed'));
+            };
+            const timeout = setTimeout(() => failRead(new Error('Cube did not reply to the facelets request')),
+                request.type === 'reset' ? RESET_TIMEOUT_MS : FACELETS_TIMEOUT_MS);
+            this.faceletsRead = read;
+
+            const requireActiveRead = () => {
+                if (this.faceletsRead !== read)
+                    throw new Error('Cube facelets request expired');
+            };
+            const write = async () => {
+                if (request.type === 'reset')
+                    await this.writeCubeCommand({ type: 'REQUEST_RESET' }, requireActiveRead);
+                await this.writeCubeCommand({ type: 'REQUEST_FACELETS' }, () => {
+                    requireActiveRead();
+                    read.afterNotification = this.notificationCount;
+                });
+                onWritten?.();
+            };
+            void write().catch(failRead);
+        });
+    }
+
+    requestFaceletsAudit(isStable: () => boolean): Promise<void> {
+        if (this.resetting)
+            return Promise.resolve();
+        return this.enqueueFacelets(() => this.readFacelets({ type: 'audit', isStable }));
+    }
+
+    async resetCubeState(): Promise<void> {
+        if (this.resetting)
+            throw new Error('Cube reset is already in progress');
+        this.resetting = true;
+        try {
+            await this.enqueueFacelets(() => {
+                if (this.faceletsReplyMissing)
+                    throw new Error('Reconnect before resetting the cube after a missing facelets reply');
+                return this.readFacelets({ type: 'reset' });
+            });
+        } finally {
+            this.resetting = false;
+        }
     }
 
     onStateUpdate = (evt: Event) => {
@@ -435,11 +503,30 @@ class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawConnectio
             var encryptedMessage = new Uint8Array(eventMessage.buffer, eventMessage.byteOffset, eventMessage.byteLength);
             var receivedAt = now();
             var decryptedMessage = this.encrypter.decrypt(encryptedMessage);
+            const notification = ++this.notificationCount;
             this.stateEventQueue = this.stateEventQueue.then(async () => {
                 if (this.disconnected)
                     return;
-                var cubeEvents = await this.driver.handleStateEvent(this, decryptedMessage, receivedAt);
-                cubeEvents.forEach(e => this.events$.next(e));
+                const read = this.faceletsRead;
+                let matched = false;
+                let unsolvedReset = false;
+                const faceletsUse: GanFaceletsUse = (facelets) => {
+                    if (!read || notification <= read.afterNotification)
+                        return this.resetting ? 'ignore' : 'live';
+                    matched = true;
+                    if (read.request.type === 'audit')
+                        return read.request.isStable() ? 'stable-audit' : 'audit';
+                    if (read.request.type !== 'reset')
+                        return this.resetting ? 'ignore' : 'live';
+                    unsolvedReset = facelets !== SOLVED_FACELETS;
+                    return unsolvedReset ? 'ignore' : 'reset';
+                };
+                const cubeEvents = await this.driver.handleStateEvent(this, decryptedMessage, receivedAt, faceletsUse);
+                if (!this.disconnected) {
+                    cubeEvents.forEach(event => this.events$.next(event));
+                    if (matched)
+                        read?.finish(unsolvedReset ? new Error('Cube reset readback was not solved') : undefined);
+                }
             }).catch(() => { });
         }
     }
@@ -448,6 +535,7 @@ class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawConnectio
         if (this.disconnected)
             return;
         this.disconnected = true;
+        this.faceletsRead?.finish(new Error('Cube connection is closed'));
         this.driver.dispose?.();
         this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
         this.stateCharacteristic.removeEventListener('characteristicvaluechanged', this.onStateUpdate);
@@ -456,11 +544,21 @@ class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawConnectio
         return this.stateCharacteristic.stopNotifications().catch(() => { });
     }
 
-    async sendCubeCommand(command: GanCubeCommand): Promise<void> {
+    private async writeCubeCommand(command: GanCubeCommand, beforeWrite?: () => void): Promise<void> {
         var commandMessage = this.driver.createCommandMessage(command);
         if (commandMessage) {
-            return this.sendCommandMessage(commandMessage);
+            return this.sendCommandMessage(commandMessage, beforeWrite);
         }
+    }
+
+    async sendCubeCommand(command: GanCubeCommand): Promise<void> {
+        if (command.type === 'REQUEST_FACELETS') {
+            // Preserve the public promise's write-completion semantics.
+            return new Promise((resolve, reject) => {
+                void this.enqueueFacelets(() => this.readFacelets({ type: 'live' }, resolve)).catch(reject);
+            });
+        }
+        return this.writeCubeCommand(command);
     }
 
     async disconnect(): Promise<void> {
@@ -537,7 +635,7 @@ class GanGen2ProtocolDriver implements GanProtocolDriver {
         return msg;
     }
 
-    async handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt = now()): Promise<GanCubeEvent[]> {
+    async handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt: number, faceletsUse: GanFaceletsUse): Promise<GanCubeEvent[]> {
 
         var timestamp = receivedAt;
 
@@ -611,9 +709,6 @@ class GanGen2ProtocolDriver implements GanProtocolDriver {
 
             let serial = msg.getBitWord(4, 8);
 
-            if (this.lastSerial == -1)
-                this.lastSerial = serial;
-
             // Corner/Edge Permutation/Orientation
             let cp: Array<number> = [];
             let co: Array<number> = [];
@@ -636,11 +731,19 @@ class GanGen2ProtocolDriver implements GanProtocolDriver {
             ep.push(66 - sum(ep));
             eo.push((2 - (sum(eo) % 2)) % 2);
 
+            const facelets = toKociembaFacelets(cp, co, ep, eo);
+            const use = faceletsUse(facelets);
+            if (use === 'ignore')
+                return cubeEvents;
+            if (this.lastSerial == -1 || use === 'reset')
+                this.lastSerial = serial;
+
             cubeEvents.push({
                 type: "FACELETS",
                 serial: serial,
                 timestamp: timestamp,
-                facelets: toKociembaFacelets(cp, co, ep, eo),
+                facelets,
+                ...(use === 'reset' && { stateReset: true as const }),
                 state: {
                     CP: cp,
                     CO: co,
@@ -744,13 +847,6 @@ class GanGen3ProtocolDriver implements GanProtocolDriver {
         return conn.sendCommandMessage(msg).catch(() => {
             // Retry on a later move or facelets audit, without blocking notifications.
         }).finally(() => { this.historyRequestPending = false; });
-    }
-
-    /** Private cube command for requesting a low-latency facelets watermark audit */
-    private async requestFaceletsAudit(conn: GanCubeRawConnection): Promise<void> {
-        var msg = new Uint8Array(16).fill(0);
-        msg.set([0x68, 0x01]);
-        return conn.sendCommandMessage(msg);
     }
 
     /**
@@ -862,7 +958,7 @@ class GanGen3ProtocolDriver implements GanProtocolDriver {
         this.recoveryAuditor.dispose();
     }
 
-    async handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt = now()): Promise<GanCubeEvent[]> {
+    async handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt: number, faceletsUse: GanFaceletsUse): Promise<GanCubeEvent[]> {
 
         var timestamp = receivedAt;
 
@@ -904,7 +1000,7 @@ class GanGen3ProtocolDriver implements GanProtocolDriver {
                     // evict move events from FIFO buffer
                     cubeEvents = await this.evictMoveBuffer(conn);
                     if (face >= 0) {
-                        this.recoveryAuditor.noteMove(() => this.requestFaceletsAudit(conn));
+                        this.recoveryAuditor.noteMove(isStable => conn.requestFaceletsAudit(isStable));
                     }
 
                 }
@@ -938,8 +1034,7 @@ class GanGen3ProtocolDriver implements GanProtocolDriver {
 
             } else if (eventType == 0x02) { // FACELETS
 
-                let serial = this.serial = msg.getBitWord(24, 16, true);
-                const audit = this.recoveryAuditor.consumeFacelets();
+                const serial = msg.getBitWord(24, 16, true);
 
                 // Corner/Edge Permutation/Orientation
                 let cp: Array<number> = [];
@@ -964,14 +1059,24 @@ class GanGen3ProtocolDriver implements GanProtocolDriver {
                 eo.push((2 - (sum(eo) % 2)) % 2);
 
                 const state = { CP: cp, CO: co, EP: ep, EO: eo };
+                const facelets = toKociembaFacelets(cp, co, ep, eo);
+                const use = faceletsUse(facelets);
+                if (use === 'ignore')
+                    return cubeEvents;
+                this.serial = serial;
 
-                if (this.lastSerial == -1) {
+                if (use === 'reset') {
+                    this.moveBuffer = [];
+                    this.lastLocalTimestamp = null;
+                    this.recoveryAuditor.dispose();
+                }
+                if (this.lastSerial == -1 || use === 'reset') {
                     this.lastSerial = serial;
                     this.predictedState = cloneCubeState(state);
                 } else {
                     const diff = (serial - this.lastSerial) & 0xFF;
-                    const shouldRecover = audit.stable
-                        || (!audit.internal && this.lastLocalTimestamp != null && (timestamp - this.lastLocalTimestamp) > 500);
+                    const shouldRecover = use === 'stable-audit'
+                        || (use === 'live' && this.lastLocalTimestamp != null && (timestamp - this.lastLocalTimestamp) > 500);
                     if (shouldRecover && diff > 0) {
                         cubeEvents = await this.recoverMissedMoves(conn, state, timestamp);
                         // Do not expose a state watermark ahead of the MOVE stream. Recovered moves must be emitted first.
@@ -987,14 +1092,15 @@ class GanGen3ProtocolDriver implements GanProtocolDriver {
                 }
 
                 // Facelets requested by the recovery auditor are internal watermarks, not UI state resets.
-                if (audit.internal)
+                if (use === 'audit' || use === 'stable-audit')
                     return cubeEvents;
 
                 cubeEvents.push({
                     type: "FACELETS",
                     serial: serial,
                     timestamp: timestamp,
-                    facelets: toKociembaFacelets(cp, co, ep, eo),
+                    facelets,
+                    ...(use === 'reset' && { stateReset: true as const }),
                     state: state,
                 });
 
@@ -1099,13 +1205,6 @@ class GanGen4ProtocolDriver implements GanProtocolDriver {
         return conn.sendCommandMessage(msg).catch(() => {
             // Retry on a later move or facelets audit, without blocking notifications.
         }).finally(() => { this.historyRequestPending = false; });
-    }
-
-    /** Private cube command for requesting a low-latency facelets watermark audit */
-    private async requestFaceletsAudit(conn: GanCubeRawConnection): Promise<void> {
-        var msg = new Uint8Array(20).fill(0);
-        msg.set([0xDD, 0x04, 0x00, 0xED, 0x00, 0x00]);
-        return conn.sendCommandMessage(msg);
     }
 
     /**
@@ -1217,7 +1316,7 @@ class GanGen4ProtocolDriver implements GanProtocolDriver {
         this.recoveryAuditor.dispose();
     }
 
-    async handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt = now()): Promise<GanCubeEvent[]> {
+    async handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt: number, faceletsUse: GanFaceletsUse): Promise<GanCubeEvent[]> {
 
         var timestamp = receivedAt;
 
@@ -1256,7 +1355,7 @@ class GanGen4ProtocolDriver implements GanProtocolDriver {
                 // evict move events from FIFO buffer
                 cubeEvents = await this.evictMoveBuffer(conn);
                 if (face >= 0) {
-                    this.recoveryAuditor.noteMove(() => this.requestFaceletsAudit(conn));
+                    this.recoveryAuditor.noteMove(isStable => conn.requestFaceletsAudit(isStable));
                 }
 
             }
@@ -1290,8 +1389,7 @@ class GanGen4ProtocolDriver implements GanProtocolDriver {
 
         } else if (eventType == 0xED) { // FACELETS
 
-            let serial = this.serial = msg.getBitWord(16, 16, true);
-            const audit = this.recoveryAuditor.consumeFacelets();
+            const serial = msg.getBitWord(16, 16, true);
 
             // Corner/Edge Permutation/Orientation
             let cp: Array<number> = [];
@@ -1316,14 +1414,24 @@ class GanGen4ProtocolDriver implements GanProtocolDriver {
             eo.push((2 - (sum(eo) % 2)) % 2);
 
             const state = { CP: cp, CO: co, EP: ep, EO: eo };
+            const facelets = toKociembaFacelets(cp, co, ep, eo);
+            const use = faceletsUse(facelets);
+            if (use === 'ignore')
+                return cubeEvents;
+            this.serial = serial;
 
-            if (this.lastSerial == -1) {
+            if (use === 'reset') {
+                this.moveBuffer = [];
+                this.lastLocalTimestamp = null;
+                this.recoveryAuditor.dispose();
+            }
+            if (this.lastSerial == -1 || use === 'reset') {
                 this.lastSerial = serial;
                 this.predictedState = cloneCubeState(state);
             } else {
                 const diff = (serial - this.lastSerial) & 0xFF;
-                const shouldRecover = audit.stable
-                    || (!audit.internal && this.lastLocalTimestamp != null && (timestamp - this.lastLocalTimestamp) > 500);
+                const shouldRecover = use === 'stable-audit'
+                    || (use === 'live' && this.lastLocalTimestamp != null && (timestamp - this.lastLocalTimestamp) > 500);
                 if (shouldRecover && diff > 0) {
                     cubeEvents = await this.recoverMissedMoves(conn, state, timestamp);
                     // Do not expose a state watermark ahead of the MOVE stream. Recovered moves must be emitted first.
@@ -1339,14 +1447,15 @@ class GanGen4ProtocolDriver implements GanProtocolDriver {
             }
 
             // Facelets requested by the recovery auditor are internal watermarks, not UI state resets.
-            if (audit.internal)
+            if (use === 'audit' || use === 'stable-audit')
                 return cubeEvents;
 
             cubeEvents.push({
                 type: "FACELETS",
                 serial: serial,
                 timestamp: timestamp,
-                facelets: toKociembaFacelets(cp, co, ep, eo),
+                facelets,
+                ...(use === 'reset' && { stateReset: true as const }),
                 state: state,
             });
 

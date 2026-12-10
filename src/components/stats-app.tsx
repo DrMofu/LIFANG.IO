@@ -762,6 +762,10 @@ export function StatsApp() {
   }, [cfopAverageSize, history]);
 
   const selectedSolve = trendCfopTip?.entry;
+  const selectedSolveMoves = selectedSolve && selectedSolve.source !== "timer"
+    ? trendPointValue(selectedSolve, "moves", "all")
+    : null;
+  const selectedSolveTps = selectedSolve ? calculateTps(selectedSolveMoves, selectedSolve.ms) : null;
   const cfopPhaseTimes = selectedSolve
     ? CFOP_OVERVIEW_PHASES.map(({ key }) => phaseDuration(selectedSolve, key))
     : cfopBreakdown.phaseTimes;
@@ -771,7 +775,6 @@ export function StatsApp() {
   const cfopAveragePosition = cfopDistribution?.averagePosition;
   const cfopAverageText = fmtShort(cfopBreakdown.average);
   const cfopOverviewEmpty = !selectedSolve && !cfopDistribution;
-  const hideCfopRange = Boolean(selectedSolve) || !cfopDistribution;
 
   const todayLocalDate = getDailyTestDateKey();
   const dailyLevelSummary = useMemo(
@@ -1670,37 +1673,56 @@ export function StatsApp() {
                   <b>{fmtShort(selectedSolve?.ms ?? cfopBreakdown.average)}</b>
                 </div>
 
-                <div className="cfop-range" aria-hidden={hideCfopRange || undefined}>
-                  <div className="cfop-range-limit">
-                    <span>{t("最快")}</span>
-                    <b>{fmtShort(cfopDistribution?.fastest ?? null)}</b>
+                {selectedSolve ? (
+                  selectedSolveMoves != null ? (
+                    <dl className="cfop-single-metrics">
+                      <div>
+                        <dt>{t("步数")}</dt>
+                        <dd>{selectedSolveMoves} <span>{t("步")}</span></dd>
+                      </div>
+                      <div>
+                        <dt>TPS</dt>
+                        <dd>{formatTps(selectedSolveTps)}</dd>
+                      </div>
+                    </dl>
+                  ) : (
+                    <time className="cfop-single-date">
+                      {fmtSolveDate(selectedSolve.ts)} {new Date(selectedSolve.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}
+                    </time>
+                  )
+                ) : (
+                  <div className="cfop-range">
+                    <div className="cfop-range-limit">
+                      <span>{t("最快")}</span>
+                      <b>{fmtShort(cfopDistribution?.fastest ?? null)}</b>
+                    </div>
+                    <div
+                      className="cfop-range-track"
+                      role="img"
+                      aria-label={`${t("近期成绩区间")}. ${t("近期平均")} ${cfopAverageText}`}
+                      style={{ "--cfop-average-position": `${cfopAveragePosition ?? 50}%` } as CSSProperties}
+                    >
+                      {cfopDistribution?.points.map(({ ms, position }, index) => (
+                        <span
+                          key={index}
+                          className="cfop-range-point"
+                          style={{ left: `${position}%` }}
+                          title={fmtShort(ms)}
+                        />
+                      ))}
+                      {cfopAveragePosition != null && (
+                        <>
+                          <span className="cfop-range-average-tick" aria-hidden="true" />
+                          <span className="cfop-range-average-value">{cfopAverageText}</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="cfop-range-limit">
+                      <span>{t("最慢")}</span>
+                      <b>{fmtShort(cfopDistribution?.slowest ?? null)}</b>
+                    </div>
                   </div>
-                  <div
-                    className="cfop-range-track"
-                    role="img"
-                    aria-label={`${t("近期成绩区间")}. ${t("近期平均")} ${cfopAverageText}`}
-                    style={{ "--cfop-average-position": `${cfopAveragePosition ?? 50}%` } as CSSProperties}
-                  >
-                    {cfopDistribution?.points.map(({ ms, position }, index) => (
-                      <span
-                        key={index}
-                        className="cfop-range-point"
-                        style={{ left: `${position}%` }}
-                        title={fmtShort(ms)}
-                      />
-                    ))}
-                    {cfopAveragePosition != null && (
-                      <>
-                        <span className="cfop-range-average-tick" aria-hidden="true" />
-                        <span className="cfop-range-average-value">{cfopAverageText}</span>
-                      </>
-                    )}
-                  </div>
-                  <div className="cfop-range-limit">
-                    <span>{t("最慢")}</span>
-                    <b>{fmtShort(cfopDistribution?.slowest ?? null)}</b>
-                  </div>
-                </div>
+                )}
 
                 <div className="cfop-phases">
                   <strong>{t("CFOP 阶段用时")}</strong>

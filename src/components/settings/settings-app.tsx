@@ -12,6 +12,7 @@ import { ColorSelectField } from "@/components/settings/color-select-field";
 import { TurnSpeed } from "@/components/cube/turn-speed";
 import { CubeColorLegend } from "@/components/cube/cube-color-legend";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
+import { useCubeConnection } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useSystemNotification } from "@/components/notifications/system-notification-dialog";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
@@ -146,6 +147,8 @@ export function SettingsApp() {
     notify(kind, text, `${scope}:${text}`);
   }, [notify]);
   const { request: requestDialog, dialog: settingsDialog } = useSettingsDialog();
+  const { connectionState, prepareCubeReset, getFacelets, subscribeFacelets } = useCubeConnection();
+  const [cubeResetPending, setCubeResetPending] = useState(false);
   const { openSystemNotification } = useSystemNotification();
   const { configured: authConfigured, loading: authLoading, user, supabase } = useAuth();
   const {
@@ -216,13 +219,18 @@ export function SettingsApp() {
       interactionLocked: true,
       wheelZoomEnabled: false,
       pinchZoomEnabled: false,
+      initialFacelets: getFacelets(),
     });
     return () => {
       const api = cubeApiRef.current;
       api?.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [backFaceProjectionEnabled, faceColors, orientation, renderMaxFps]);
+  }, [backFaceProjectionEnabled, faceColors, getFacelets, orientation, renderMaxFps]);
+
+  useEffect(() => subscribeFacelets((facelets, signal) => {
+    if (signal.source === "remote") cubeApiRef.current?.setFacelets(facelets);
+  }), [subscribeFacelets]);
 
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
@@ -693,6 +701,33 @@ export function SettingsApp() {
     : cloudSnapshotMetadata
       ? new Date(getCloudSnapshotTimestamp(cloudSnapshotMetadata) ?? cloudSnapshotMetadata.updatedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", { hour12: false })
       : t("暂无云端数据");
+  async function handleCubeReset() {
+    const reset = prepareCubeReset();
+    if (!reset) return;
+
+    const confirmed = await requestDialog({
+      title: t("settings.cube.reset"),
+      detail: reset.deviceName,
+      message: t("settings.cube.resetMessage"),
+      confirmLabel: t("settings.cube.confirmReset"),
+      danger: "primary",
+    });
+    if (confirmed === null) return;
+
+    setCubeResetPending(true);
+    try {
+      const result = await reset.confirm();
+      if (result === "success") {
+        flashStatus("success", t("settings.cube.resetSuccess"), "cube-reset");
+      } else {
+        const key = result === "connection-changed" ? "settings.cube.connectionChanged" : "settings.cube.resetUnverified";
+        flashStatus("error", t(key), "cube-reset");
+      }
+    } finally {
+      setCubeResetPending(false);
+    }
+  }
+
   const localUpdatedAt = getLocalUserDataPackageUpdatedAt();
   const localUpdatedLabel = localUpdatedAt
     ? new Date(localUpdatedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", { hour12: false })
@@ -1088,6 +1123,18 @@ export function SettingsApp() {
           )}
 
           <div className="settings-debug-row">
+            {connectionState === "connected" && (
+              <button
+                type="button"
+                className="ui-setting-action ui-setting-action-subtle"
+                disabled={cubeResetPending}
+                aria-busy={cubeResetPending}
+                aria-haspopup="dialog"
+                onClick={handleCubeReset}
+              >
+                {t(cubeResetPending ? "settings.cube.resetting" : "settings.cube.reset")}
+              </button>
+            )}
             <button
               type="button"
               className={`ui-setting-action ui-setting-action-subtle settings-debug-toggle${showDebugSettings ? " active" : ""}`}

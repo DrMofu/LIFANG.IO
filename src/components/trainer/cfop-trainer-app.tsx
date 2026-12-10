@@ -392,6 +392,12 @@ function CfopTrainerClient() {
     };
     const unsubscribe = subscribeFacelets((nextFacelets, signal) => {
       if (!signal || selectedPhaseRef.current !== "turn-recognition") return;
+      if (signal.stateReset) {
+        sync.reset();
+        discardVisualPendingMoves();
+        cubeApiRef.current?.setFacelets(nextFacelets);
+        return;
+      }
       sync.receive(nextFacelets, signal.serial);
       if (timer === null) flush();
     });
@@ -400,7 +406,7 @@ function CfopTrainerClient() {
       if (timer !== null) clearTimeout(timer);
       sync.reset();
     };
-  }, [connected, hasPendingVisualMove, isRecognitionSpecialty, subscribeFacelets]);
+  }, [connected, discardVisualPendingMoves, hasPendingVisualMove, isRecognitionSpecialty, subscribeFacelets]);
 
   const resetFormulaHint = useCallback((source = "") => {
     const rows = groupAlgorithmMoves(source);

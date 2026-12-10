@@ -1497,7 +1497,11 @@ export function CubePracticeApp() {
   const handleFacelets = useCallback(
     (nextFacelets: string, signal?: CubeFaceletsSignal) => {
       faceletsRef.current = nextFacelets;
-      if (phaseRef.current !== "solving" && !hasRealtimeMovesRef.current && nextFacelets !== lastAppliedFaceletsRef.current
+      if (signal?.stateReset) {
+        if (timingModeRef.current === "smart-cube") resetAttempt();
+        hasRealtimeMovesRef.current = false;
+        syncVisualFacelets(nextFacelets);
+      } else if (phaseRef.current !== "solving" && !hasRealtimeMovesRef.current && nextFacelets !== lastAppliedFaceletsRef.current
         && cubeApiRef.current?.setFacelets(nextFacelets)) {
         lastAppliedFaceletsRef.current = nextFacelets;
       }
@@ -1575,8 +1579,10 @@ export function CubePracticeApp() {
       detectFormulaRecognition,
       finishSolve,
       markCfopTimes,
+      resetAttempt,
       setFreePracticeState,
-      syncVisualFacelets,, t
+      syncVisualFacelets,
+      t,
     ],
   );
 
