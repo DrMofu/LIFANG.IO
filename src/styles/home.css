@@ -65,8 +65,19 @@
   white-space: nowrap;
 }
 
-.home-nav .navitem span {
-  flex: 0 0 auto;
+.home-nav .nav-icon {
+  flex: none;
+}
+
+.home-nav:lang(en) {
+  grid-template-columns: repeat(5, auto);
+  justify-content: stretch;
+}
+
+.home-nav:lang(en) .navitem {
+  gap: 3px;
+  padding-inline: 0;
+  font-size: 12px;
 }
 
 .home-actions {
@@ -93,16 +104,6 @@
 
 .home-cube-mount canvas {
   filter: drop-shadow(0 34px 32px rgba(33, 55, 92, 0.2));
-}
-
-@media (width <= 1240px) {
-  .home-main {
-    padding-inline: 28px;
-  }
-
-  .home-nav .navitem small {
-    display: none;
-  }
 }
 
 @media (width <= 1240px) {
@@ -180,6 +181,12 @@
   .home-nav .nav-icon {
     width: 15px;
     height: 15px;
+  }
+
+  .home-nav:lang(en) .navitem {
+    flex-direction: column;
+    height: 44px;
+    font-size: clamp(10px, 2.8vw, 11px);
   }
 
   .home-copy p {

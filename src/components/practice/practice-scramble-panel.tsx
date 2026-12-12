@@ -13,7 +13,6 @@ type PracticeScramblePanelProps = {
   wrong: boolean;
   undoDisplay: string[];
   undoExpected: string | undefined;
-  onCancel(): void;
 } | {
   mode: "manual";
   dailyProgress: number | null;
@@ -41,12 +40,9 @@ export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
         )}
         <div className="sh-actions">
           {props.mode === "guided" ? (
-            <>
-              <div className="sh-counter">
-                <span className="sh-counter-num">{props.index + 1}</span><span className="sh-counter-sep">/</span><span className="sh-counter-total">{props.moves.length}</span>
-              </div>
-              <button className="sh-cancel" onClick={props.onCancel} aria-label={t("取消打乱")}>{t("取消")}</button>
-            </>
+            <div className="sh-counter">
+              <span className="sh-counter-num">{props.index + 1}</span><span className="sh-counter-sep">/</span><span className="sh-counter-total">{props.moves.length}</span>
+            </div>
           ) : (
             <>
               {props.dailyProgress !== null && <div className="sh-counter">

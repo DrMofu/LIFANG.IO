@@ -169,13 +169,13 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
           <Link
             href={activePracticeItem.href}
             className={`navitem navitem-button navgroup-trigger${practiceGroupActive ? " active" : ""}`}
+            aria-current={practiceGroupActive ? "page" : undefined}
             aria-haspopup="menu"
             aria-expanded={practiceMenuOpen}
             onClick={() => setPracticeMenuOpen(false)}
           >
             <NavIcon name={activePracticeItem.icon} />
             <span>{t(activePracticeItem.labelKey)}</span>
-            <small>01</small>
           </Link>
           <div className="nav-dropdown" role="menu" aria-label={t("nav.practiceMenu")}>
             {PRACTICE_NAV.map((item) => {
@@ -185,6 +185,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
                   key={item.href}
                   href={item.href}
                   className={`nav-dropdown-item${active ? " active" : ""}`}
+                  aria-current={active ? "page" : undefined}
                   role="menuitem"
                   onClick={() => {
                     try {
@@ -202,13 +203,12 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
             })}
           </div>
         </div>
-        {SECONDARY_NAV.map((item, index) => {
+        {SECONDARY_NAV.map((item) => {
           const active = navItemActive(pathname, item.href);
           return (
-            <Link key={item.href} href={item.href} className={`navitem${active ? " active" : ""}`}>
+            <Link key={item.href} href={item.href} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
               <NavIcon name={item.icon} />
               <span>{t(item.labelKey)}</span>
-              <small>{String(index + 2).padStart(2, "0")}</small>
             </Link>
           );
         })}
@@ -222,13 +222,13 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
           <button
             type="button"
             className={`navitem navitem-button navgroup-trigger${practiceGroupActive ? " active" : ""}`}
+            aria-current={practiceGroupActive ? "page" : undefined}
             aria-haspopup="menu"
             aria-expanded={practiceMenuOpen}
             onClick={() => setPracticeMenuOpen((open) => !open)}
           >
             <NavIcon name={activePracticeItem.icon} />
             <span>{t(activePracticeItem.labelKey)}</span>
-            <small>01</small>
           </button>
           <div className="nav-dropdown" role="menu" aria-label={t("nav.practiceMenu")}>
             {PRACTICE_NAV.map((item) => {
@@ -238,6 +238,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
                   key={item.href}
                   href={item.href}
                   className={`nav-dropdown-item${active ? " active" : ""}`}
+                  aria-current={active ? "page" : undefined}
                   role="menuitem"
                   onClick={() => {
                     try {
@@ -255,19 +256,18 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
             })}
           </div>
         </div>
-        {SECONDARY_NAV.map((item, index) => {
+        {SECONDARY_NAV.map((item) => {
           const active = navItemActive(pathname, item.href);
           return (
-            <Link key={item.href} href={item.href} className={`navitem${active ? " active" : ""}`}>
+            <Link key={item.href} href={item.href} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
               <NavIcon name={item.icon} />
               <span>{t(item.labelKey)}</span>
-              <small>{String(index + 2).padStart(2, "0")}</small>
             </Link>
           );
         })}
       </nav>
       <div ref={topRightRef} className="topright">
-        {showCompactConnection && <CompactConnectButton />}
+        {showCompactConnection && <CompactConnectButton showStatus />}
         <LanguageToggleButton />
         <MobileNavigation compactNavigation={navigationCollapsed} />
       </div>
@@ -475,12 +475,12 @@ export function AppFooter() {
 export function BrandMark() {
   return (
     <div className="brand-mark" aria-hidden="true">
-      <Image src="/li-fang-logo.png" alt="" width={32} height={32} />
+      <Image src="/li-fang-logo.png" alt="" width={40} height={40} />
     </div>
   );
 }
 
-export function CompactConnectButton({ tooltipAnchorSelector }: { tooltipAnchorSelector?: string }) {
+export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false }: { tooltipAnchorSelector?: string; showStatus?: boolean }) {
   const { t } = useLanguage();
   const {
     connectionState,
@@ -509,7 +509,7 @@ export function CompactConnectButton({ tooltipAnchorSelector }: { tooltipAnchorS
     ? connectionInfo.deviceName
     : connecting
       ? t("connection.connecting")
-      : t("connection.disconnected");
+      : showStatus ? t("connection.disconnected") : t("连接智能魔方");
   const tooltipOpen = connected && tooltipVisible;
 
   useLayoutEffect(() => {
@@ -620,8 +620,8 @@ export function CompactConnectButton({ tooltipAnchorSelector }: { tooltipAnchorS
           aria-controls={tooltipOpen ? "top-connect-detail" : undefined}
           aria-expanded={tooltipOpen}
         >
-          <span className="dot dot-on"></span>
-          {label}
+          <span className="dot dot-on" aria-hidden="true" />
+          <span className="top-connect-label">{label}</span>
           <BatteryIndicator level={connectionInfo.batteryLevel} />
         </button>
       ) : (
@@ -630,12 +630,13 @@ export function CompactConnectButton({ tooltipAnchorSelector }: { tooltipAnchorS
           type="button"
           onClick={() => void connectRealCube(selectedCubeBrand)}
           disabled={connecting}
+          title={showStatus && !connecting ? t("连接智能魔方") : undefined}
           aria-haspopup="dialog"
           aria-expanded={connectionPromptVisible}
           aria-controls={connectionPromptVisible ? "top-connect-prompt" : undefined}
         >
-          <span className={connecting ? "dot dot-pulse" : "dot"}></span>
-          {label}
+          <span className={connecting ? "dot dot-pulse" : "dot"} aria-hidden="true" />
+          <span className="top-connect-label">{label}</span>
         </button>
       )}
       {connectionPromptVisible && typeof document !== "undefined" && createPortal(

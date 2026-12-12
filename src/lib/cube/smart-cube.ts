@@ -194,6 +194,7 @@ const AXIS_VECTOR: Record<"x" | "y" | "z", THREE.Vector3> = {
 const HINT_LAYER_COORD_SCALE = 1;
 const HINT_MAX_RINGS = 3;
 const CUBIE_SIZE = 0.96;
+const STICKER_OFFSET = CUBIE_SIZE / 2 + 0.001;
 const STICKER_SIZE = 0.86;
 
 function freezeLocalTransform(object: THREE.Object3D) {
@@ -311,7 +312,7 @@ function makeCubie(
   freezeLocalTransform(cube);
   group.add(cube);
 
-  const offset = CUBIE_SIZE / 2 + 0.001;
+  const offset = STICKER_OFFSET;
 
   const stickers: Array<{
     face: CubeFace;
@@ -598,6 +599,8 @@ export type SmartCubeOptions = {
   pinchZoomEnabled?: boolean;
   /** Reserve the canvas edges for page scrolling. */
   compactGestureRegion?: boolean;
+  /** Keep the cube and visible back-face projections inside the canvas. */
+  fitToViewport?: boolean;
   preserveDrawingBuffer?: boolean;
   animateHintArrow?: boolean;
   initialHintMove?: string | null;
@@ -691,9 +694,15 @@ export function mountSmartCube(
   let projectionBorderVisibilityDirty = true;
   let gestureRegionDirty = true;
   const cameraSpherical = new THREE.Spherical();
+  const viewport = new THREE.Vector2();
+  let fitCenterY: number | null = null;
+  let restoringFit = false;
 
   function applyCameraViewport(width: number, height: number) {
     gestureRegionDirty = true;
+    viewport.set(width, height);
+    fitCenterY = null;
+    camera.zoom = 1;
     const insets = options.cameraViewportInsets;
     if (!insets) {
       camera.clearViewOffset();
@@ -722,6 +731,10 @@ export function mountSmartCube(
     cameraSpherical.makeSafe();
     camera.position.setFromSpherical(cameraSpherical);
     camera.lookAt(0, 0, 0);
+    if (options.fitToViewport) {
+      camera.updateMatrixWorld();
+      fitCenterY = null;
+    }
     projectionBorderVisibilityDirty = true;
     gestureRegionDirty = true;
   }
@@ -1086,12 +1099,11 @@ export function mountSmartCube(
   }
 
   function hasActiveRenderWork() {
-    return !!current || queue.length > 0 || gyroActive ||
+    return !!current || queue.length > 0 || gyroActive || restoringFit ||
       (animateHintArrow && hintArrow.group.visible) || autoRotateDegPerSecond !== 0;
   }
 
   function updateProjectionBorderVisibility() {
-    if (!showBackFaceProjection || !projectionBorderVisibilityDirty) return;
     projectionCubies.forEach((cubie) => {
       cubie.userData.faces.forEach(({ localNormal, projectionSticker, projectionBorder }) => {
         if (!projectionSticker || !projectionBorder) return;
@@ -1106,12 +1118,76 @@ export function mountSmartCube(
         projectionBorder.visible = visible;
       });
     });
-    projectionBorderVisibilityDirty = false;
   }
 
-  function renderScene() {
+  const viewMatrix = new THREE.Matrix4();
+  const corner = new THREE.Vector3();
+  function fitCubeToViewport(deltaSec: number) {
+    const { width, height } = viewport;
+    const padding = Math.min(4, width / 4, height / 4);
+    const focalLength = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    let halfWidth = 0;
+    let top = 0;
+    let bottom = 0;
+
+    // Measure in camera space before zoom, reusing the scene's current world matrices.
+    function includeCorners(object: THREE.Object3D, extent: number, flat: boolean) {
+      viewMatrix.multiplyMatrices(camera.matrixWorldInverse, object.matrixWorld);
+      for (let i = 0; i < (flat ? 4 : 8); i++) {
+        corner.set(
+          i & 1 ? extent : -extent,
+          i & 2 ? extent : -extent,
+          flat ? 0 : (i & 4 ? extent : -extent),
+        );
+        corner.applyMatrix4(viewMatrix);
+        const scale = focalLength / -corner.z;
+        halfWidth = Math.max(halfWidth, Math.abs(corner.x) * scale);
+        top = Math.max(top, corner.y * scale);
+        bottom = Math.max(bottom, -corner.y * scale);
+      }
+    }
+    for (const cubie of cubies) includeCorners(cubie, STICKER_OFFSET, false);
+    for (const surface of projectionSurfaces) {
+      if (surface.visible) includeCorners(surface, STICKER_SIZE / 2, true);
+    }
+
+    // Keep the lower edge at its original distance from the timer whenever it fits.
+    const limitY = height / 2 - padding;
+    let zoom = Math.min(1, (width / 2 - padding) / halfWidth, 2 * limitY / (top + bottom));
+    corner.copy(viewRoot.position).applyMatrix4(camera.matrixWorldInverse);
+    // Vertical coordinates are in pixels from the canvas center, positive down.
+    const centerY = focalLength * corner.y / corner.z;
+    const above = top + centerY;
+    const below = bottom - centerY;
+    let targetY = clamp(bottom - below * zoom, above * zoom - limitY, limitY - below * zoom);
+
+    // A turning layer can briefly extend past the resting silhouette. Hold the
+    // center fixed through consecutive turns and ease back only once they stop.
+    restoringFit = false;
+    if (fitCenterY !== null && (current || gyroActive)) {
+      targetY = fitCenterY;
+      zoom = Math.min(zoom, camera.zoom, (limitY + targetY) / above, (limitY - targetY) / below);
+    } else if (fitCenterY !== null && zoom - camera.zoom > 0.001) {
+      zoom = THREE.MathUtils.damp(camera.zoom, zoom, 18, deltaSec);
+      targetY = clamp(THREE.MathUtils.damp(fitCenterY, targetY, 18, deltaSec), above * zoom - limitY, limitY - below * zoom);
+      restoringFit = true;
+    }
+    if (fitCenterY === null || Math.abs(fitCenterY - targetY) > 0.01) gestureRegionDirty = true;
+    fitCenterY = targetY;
+    const offsetY = centerY * zoom - targetY;
+    const currentOffsetY = camera.view?.enabled ? camera.view.offsetY : 0;
+    if (Math.abs(camera.zoom - zoom) < 1e-9 && Math.abs(currentOffsetY - offsetY) < 1e-9) return;
+    camera.zoom = zoom;
+    camera.setViewOffset(width, height, 0, offsetY, width, height);
+  }
+
+  function renderScene(deltaSec = 0) {
     scene.updateMatrixWorld();
-    updateProjectionBorderVisibility();
+    if (showBackFaceProjection && projectionBorderVisibilityDirty) updateProjectionBorderVisibility();
+    if (options.fitToViewport && (projectionBorderVisibilityDirty || fitCenterY === null || restoringFit)) {
+      fitCubeToViewport(deltaSec);
+    }
+    projectionBorderVisibilityDirty = false;
     renderer.render(scene, camera);
     updateGestureRegion();
   }
@@ -1431,7 +1507,7 @@ export function mountSmartCube(
         if (ring.visible) ring.rotateZ(deltaSec * 0.9 * hintSpinSign);
       });
     }
-    renderScene();
+    renderScene(deltaSec);
     if (firstRenderPending) {
       firstRenderPending = false;
       options.onFirstRender?.(renderer.domElement);

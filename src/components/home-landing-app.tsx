@@ -12,12 +12,12 @@ import type { MessageKey } from "@/lib/i18n/i18n-messages";
 import { expandMoveNotation } from "@/lib/cube/algorithms";
 import { type SmartCubeApi, mountSmartCube } from "@/lib/cube/smart-cube";
 
-const HOME_NAV: Array<{ href: string; labelKey: MessageKey; icon: string; index: string }> = [
-  { href: "/practice", labelKey: "nav.practice", icon: "practice", index: "01" },
-  { href: "/formulas", labelKey: "nav.formulas", icon: "cube", index: "02" },
-  { href: "/articles", labelKey: "nav.tutorials", icon: "tutorials", index: "03" },
-  { href: "/stats", labelKey: "nav.stats", icon: "stats", index: "04" },
-  { href: "/settings", labelKey: "nav.settings", icon: "settings", index: "05" },
+const HOME_NAV: Array<{ href: string; labelKey: MessageKey; icon: string }> = [
+  { href: "/practice", labelKey: "nav.practice", icon: "practice" },
+  { href: "/formulas", labelKey: "nav.formulas", icon: "cube" },
+  { href: "/articles", labelKey: "nav.tutorials", icon: "tutorials" },
+  { href: "/stats", labelKey: "nav.stats", icon: "stats" },
+  { href: "/settings", labelKey: "nav.settings", icon: "settings" },
 ];
 
 export function HomeLandingApp() {
@@ -106,7 +106,6 @@ export function HomeLandingApp() {
                 <Link key={item.href} className="navitem" href={item.href}>
                   <NavIcon name={item.icon} />
                   <span>{t(item.labelKey)}</span>
-                  <small>{item.index}</small>
                 </Link>
               ))}
             </nav>

@@ -1629,6 +1629,7 @@ export function CubePracticeApp() {
       orientation,
       maxFps: renderMaxFps,
       compactGestureRegion: true,
+      fitToViewport: true,
       showBackFaceProjection: backFaceProjectionEnabled,
       backFaceProjectionDistance: getInitialProjectionDistance(),
       cameraDistanceRange: PRACTICE_CUBE_CAMERA_PRESET.distanceRange,
@@ -2248,14 +2249,13 @@ export function CubePracticeApp() {
   const smartSolveVisible = smartSolveStatus === "active" || smartSolveStatus === "done";
   const smartSolveBusy = smartSolveStatus === "loading" || smartSolveStatus === "active";
   const freePracticeVisible = !isManualTimer && practiceMode === "free" && isConnected && smartSolveStatus === "idle" && phase !== "solving";
-  const stageGuidanceVisible = !isManualTimer && (smartSolveVisible || phase === "scrambling" || freePracticeVisible);
+  const stageGuidanceVisible = !isManualTimer && (smartSolveVisible || freePracticeVisible);
   const canInterruptScrambleAttempt = practiceMode === "scramble" && (phase === "scrambling" || phase === "inspect");
   const canStartDailyTestFromScramble = practiceMode === "scramble" && (phase === "idle" || phase === "done" || canInterruptScrambleAttempt);
   const canStartDailyTestFromFree = practiceMode === "free" && phase !== "solving";
   const canSwitchMode = !dailyTest && !smartSolveBusy && phase !== "solving";
   const canSwitchTimingMode = !dailyTest && !smartSolveBusy && phase !== "solving" && manualTimerArmState === "idle";
   const manualScrambleVisible = isManualTimer && practiceMode === "scramble";
-  const mobileScrambleVisible = isSmallScreen && !isManualTimer && phase === "scrambling";
   const canStartDailyTestSession = (isManualTimer || isConnected) && !dailyTest && !smartSolveBusy && (canStartDailyTestFromScramble || canStartDailyTestFromFree);
   const canStartTodayDailyTest = !todayDailyLevel && canStartDailyTestSession;
   const showYesterdayMakeupTest = !todayDailyLevel && !yesterdayDailyLevel;
@@ -2369,7 +2369,7 @@ export function CubePracticeApp() {
     solveMoveCount={solveMoveCount}
     currentSolveTimeline={currentSolveTimeline}
     phase={phase}
-    stageGuidanceVisible={stageGuidanceVisible}
+    stageGuidanceVisible={stageGuidanceVisible || phase === "scrambling"}
     cfopTimes={cfopTimes}
     cfopMoves={cfopMovesRef.current}
     f2lSubTimes={f2lSubTimes}
@@ -2378,17 +2378,16 @@ export function CubePracticeApp() {
     formulaTopViewFaceColors={formulaTopViewFaceColors}
   />
   );
-  const scramblePanel = phase === "scrambling" ? (
-<PracticeScramblePanel
-    mode="guided"
-    moves={scramble}
-    index={scrambleIndex}
-    statuses={scrambleStatus}
-    wrong={scrambleWrong}
-    undoDisplay={undoDisplay}
-    undoExpected={undoExpected}
-    onCancel={cancelCurrentAttempt}
-  />
+  const scramblePanel = !isManualTimer && phase === "scrambling" ? (
+    <PracticeScramblePanel
+      mode="guided"
+      moves={scramble}
+      index={scrambleIndex}
+      statuses={scrambleStatus}
+      wrong={scrambleWrong}
+      undoDisplay={undoDisplay}
+      undoExpected={undoExpected}
+    />
   ) : null;
   return (
     <div className={`app lf-practice-app practice-focus-app${isManualTimer ? " manual-timer-mode" : ""}${isManualTimerFocused ? " manual-timer-focused" : ""}${dailyTest ? " daily-test-focused" : ""}`}>
@@ -2424,7 +2423,7 @@ export function CubePracticeApp() {
         </div>
 
         {isSmallScreen && <PracticeMobilePanels key={`${timingMode}-${formulaRecognitionEnabled}`} panels={isManualTimer ? [statsPanel, dailyPanel] : [...(recognitionPanel ? [recognitionPanel] : []), scorePanel, dailyPanel, statsPanel]}
-          overlay={mobileScrambleVisible ? scramblePanel : undefined} disabled={isManualTimerFocused}
+          overlay={scramblePanel} disabled={isManualTimerFocused}
           onChange={() => setHistoryCfopTip(null)} />}
 
         <section className="practice-center">
@@ -2465,32 +2464,37 @@ export function CubePracticeApp() {
               </div>
             )}
 
-            {!isManualTimer && (!stageGuidanceVisible || (isSmallScreen && phase === "scrambling")) && (
+            {!isManualTimer && !stageGuidanceVisible && (
               <div className="stage-timer-stack">
-                <div className={`timer practice-timer timer-${phase}${practiceMode === "free" ? ` timer-free timer-free-${freeState}` : ""}`}>
-                  {(phase === "idle" || phase === "scrambling") && <div className="t-display">{fmtTime(0)}</div>}
-                  {phase === "inspect" && (
-                    <div className="t-display t-warn">
-                      {inspectionDurationMs === null ? (
-                        <svg
-                          className="practice-infinity-symbol"
-                          viewBox="0 0 72 40"
-                          role="img"
-                          aria-label={t("无限观察")}
-                        >
-                          <path d="M36 20C29 10 24 6 17 6C9 6 4 12 4 20C4 28 9 34 17 34C24 34 29 30 36 20C43 10 48 6 55 6C63 6 68 12 68 20C68 28 63 34 55 34C48 34 43 30 36 20Z" />
-                        </svg>
-                      ) : Math.ceil(inspectMs / 1000)}
-                      {inspectionDurationMs !== null && <span className="t-unit">s</span>}
-                    </div>
-                  )}
-                  {(phase === "solving" || phase === "done") && <LiveTime store={solveTime} />}
-                  <TurnSpeed inline />
-                </div>
+                {!isSmallScreen && scramblePanel ? scramblePanel : (
+                  <div className={`timer practice-timer timer-${phase}${practiceMode === "free" ? ` timer-free timer-free-${freeState}` : ""}`}>
+                    {(phase === "idle" || phase === "scrambling") && <div className="t-display">{fmtTime(0)}</div>}
+                    {phase === "inspect" && (
+                      <div className="t-display t-warn">
+                        {inspectionDurationMs === null ? (
+                          <svg
+                            className="practice-infinity-symbol"
+                            viewBox="0 0 72 40"
+                            role="img"
+                            aria-label={t("无限观察")}
+                          >
+                            <path d="M36 20C29 10 24 6 17 6C9 6 4 12 4 20C4 28 9 34 17 34C24 34 29 30 36 20C43 10 48 6 55 6C63 6 68 12 68 20C68 28 63 34 55 34C48 34 43 30 36 20Z" />
+                          </svg>
+                        ) : Math.ceil(inspectMs / 1000)}
+                        {inspectionDurationMs !== null && <span className="t-unit">s</span>}
+                      </div>
+                    )}
+                    {(phase === "solving" || phase === "done") && <LiveTime store={solveTime} />}
+                    <TurnSpeed inline />
+                  </div>
+                )}
 
                 <div className="timer-controls">
                   {!isConnected && phase !== "solving" && phase !== "scrambling" && (
                     <button className="practice-btn practice-btn-primary" onClick={startConnection} disabled={connectionState === "connecting" || smartSolveBusy}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M6 6l11 11-5 5V2l5 5L6 18" />
+                      </svg>
                       <span>
                         {connectionState === "connecting" ? t("等待浏览器选择器") : t("连接智能魔方")}
                       </span>
@@ -2503,8 +2507,8 @@ export function CubePracticeApp() {
                       </span>
                     </button>
                   )}
-                  {isSmallScreen && phase === "scrambling" && (
-                    <button className="practice-btn practice-btn-primary" onClick={cancelCurrentAttempt}>
+                  {phase === "scrambling" && (
+                    <button className="practice-btn practice-btn-primary" onClick={cancelCurrentAttempt} aria-label={t("取消打乱")}>
                       <span>{t("取消")}</span>
                     </button>
                   )}
@@ -2523,12 +2527,11 @@ export function CubePracticeApp() {
             )}
 
             <div className="practice-mobile-actions">
-              {((stageGuidanceVisible && !(isSmallScreen && (phase === "scrambling" || freePracticeVisible))) || (isManualTimer && !isSmallScreen)) && (
+              {isSmallScreen && stageGuidanceVisible && !freePracticeVisible && (
                 <div className="timer-controls">
-                <button type="button" className="practice-btn practice-btn-primary" disabled={isManualTimerFocused}
-                  onClick={() => isManualTimer ? resetAttempt() : cancelCurrentAttempt()}>
-                  {t(isManualTimer ? "重置" : "取消")}
-                </button>
+                  <button type="button" className="practice-btn practice-btn-primary" onClick={cancelCurrentAttempt}>
+                    {t("取消")}
+                  </button>
                 </div>
               )}
               {!(isSmallScreen && freePracticeVisible) && (
@@ -2537,7 +2540,7 @@ export function CubePracticeApp() {
               )}
             </div>
 
-            {((stageGuidanceVisible && !mobileScrambleVisible) || manualScrambleVisible) && (
+            {(stageGuidanceVisible || manualScrambleVisible) && (
               <div className="stage-bottom-stack" inert={isManualTimerFocused}>
                 {isSmallScreen && freePracticeVisible && (
                   <PracticeSettingsButton onClick={() => setMobileDialog("settings")} expanded={mobileDialog === "settings"}
@@ -2554,7 +2557,6 @@ export function CubePracticeApp() {
   />
 
                 )}
-                {!isSmallScreen && scramblePanel}
                 {smartSolveVisible && (
                 <div className="stage-hint solve-stage-hint" role="status" aria-label={t("智能求解")}>
                   <div className="sh-head">
