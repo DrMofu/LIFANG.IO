@@ -11,6 +11,7 @@
 }
 
 .lf-tech-app .fm-grid {
+  --formula-catalog-width: 390px;
   --formula-info-width: 376px;
   position: relative;
   z-index: 1;
@@ -24,7 +25,7 @@
   z-index: 5;
   inset: 14px auto 14px 14px;
   display: grid;
-  width: 390px;
+  width: var(--formula-catalog-width);
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
@@ -659,8 +660,7 @@
 
 .lf-tech-app .formula-stage-timer-stack {
   bottom: 92px;
-  width: min(430px, calc(100% - 790px));
-  min-width: 300px;
+  width: calc(100% - 2 * (var(--formula-catalog-width) + 22px));
   pointer-events: none;
 }
 
@@ -1333,12 +1333,6 @@
     gap: 8px;
   }
 
-  .lf-tech-app .formula-stage-timer-stack {
-    bottom: 118px;
-    width: min(430px, calc(100% - 20px));
-    min-width: 0;
-  }
-
   .lf-tech-app .formula-hero-title {
     align-items: center;
   }
@@ -1558,6 +1552,7 @@
 
   .lf-tech-app .formula-stage-timer-stack {
     bottom: 90px;
+    width: 100%;
   }
 
   .lf-tech-app .fm-stage > .fm-mobile-choose {
@@ -1641,13 +1636,6 @@
     inset: 18px 0 150px;
   }
 
-  .lf-tech-app .formula-stage-timer-stack {
-    bottom: 18px;
-    width: 94%;
-    /* Keep the timer above the action buttons. */
-    padding-bottom: calc(8px + 44px);
-  }
-
   .lf-tech-app .stage-controls {
     bottom: 18px;
   }
@@ -1693,8 +1681,8 @@
       clamp(94px, calc(100cqh - 150px), 126px);
   }
   .lf-tech-app:has(.practice-mobile-panels) .fm-stage > .fm-mobile-choose { top: 0; min-height: 44px; }
-  .lf-tech-app:has(.practice-mobile-panels) .formula-stage-timer-stack { bottom: 50px; width: 100%; padding: 0; }
-  .lf-tech-app:has(.practice-mobile-panels) .t-display { font-size: clamp(40px, 12cqh, 64px); }
+  .lf-tech-app .formula-stage-timer-stack { bottom: 50px; width: 100%; }
+  .lf-tech-app .practice-timer { --time-size: min(19vw, clamp(44px, 100cqh - 200px, 80px)); }
   .lf-tech-app:has(.practice-mobile-panels) .stage-controls { bottom: 0; width: 100%; gap: 6px; }
   .lf-tech-app:has(.practice-mobile-panels) .stage-controls .ui-setting-action { min-height: 44px; padding-inline: 6px; }
 

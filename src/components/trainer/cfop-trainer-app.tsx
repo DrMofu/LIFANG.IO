@@ -35,7 +35,7 @@ import type { TrainerSpecialty } from "@/lib/training/trainer-session-model";
 import { type FormulaHintStepStatus,type TrainerRoundResult,type TrainerState } from "@/lib/training/trainer-session-model";
 import { createTurnRecognitionSequence } from "@/lib/training/turn-recognition-trainer";
 import { appendTurnRecognitionResult, deleteTurnRecognitionResult, loadTurnRecognitionHistory } from "@/lib/training/turn-recognition-history";
-import { fmtShort,fmtTime } from "@/lib/utils/format";
+import { fmtShort } from "@/lib/utils/format";
 import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState } from "react";
 
 const TRAINER_MOVE_ANIMATION_MS = 100;
@@ -1166,11 +1166,6 @@ recognitionSequenceVisible ? (
       {historyList}
     </div>
   ) : null;
-  const timerPanel = (
-    <div className={`timer timer-${state}`}>
-      <div className="t-display t-active"><LiveTime store={timerKind === "observe" ? observeTime : solveTime} format={fmtTime} /></div>
-    </div>
-  );
   const abandonButton = !isRecognitionSpecialty && roundInProgress ? (
     <button className="practice-btn practice-btn-ghost trainer-abandon-btn" type="button" onClick={abandonRound} aria-keyshortcuts={showKeyboardHints ? "Enter" : undefined}>
       <span>{t("跳过本局")}</span>
@@ -1199,20 +1194,17 @@ recognitionSequenceVisible ? (
         <section className="practice-center">
           <div className="practice-stage trainer-stage">
             <div ref={cubeMountRef} className="cube-mount" />
-            <TurnSpeed />
 
             <div className={`stage-timer-stack${isRecognitionSpecialty && !isSmallScreen ? " trainer-recognition-timer-stack" : ""}`}>
               {!isSmallScreen && recognitionPanel}
-              <div className="trainer-timer-row">
-                {isSmallScreen && abandonButton && <div className="timer-controls trainer-round-actions">{abandonButton}</div>}
-                {timerPanel}
-                <div className="trainer-timer-side">
-                  <div className="trainer-session-progress" aria-live="polite">
-                    <span className="trainer-session-progress-label">{t("本组进度")}</span>
-                    <span className="trainer-session-progress-value">{isRecognitionSpecialty ? recognitionAttemptCount : sessionRoundCount}/{sessionRoundLimit}</span>
-                    {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF {sessionDnfCount}</span>}
-                  </div>
+              <div className={`timer practice-timer timer-${state}`}>
+                <div className="trainer-session-progress" aria-live="polite">
+                  <span className="trainer-session-progress-label">{t("本组进度")}</span>
+                  <span className="trainer-session-progress-value">{isRecognitionSpecialty ? recognitionAttemptCount : sessionRoundCount}/{sessionRoundLimit}</span>
+                  {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF {sessionDnfCount}</span>}
                 </div>
+                <LiveTime store={timerKind === "observe" ? observeTime : solveTime} />
+                <TurnSpeed inline />
               </div>
 
               <div className="timer-controls trainer-timer-controls">
@@ -1238,7 +1230,7 @@ recognitionSequenceVisible ? (
                     <span>{t("重试本局")}</span>
                   </button>
                 )}
-                {!isSmallScreen && abandonButton}
+                {abandonButton}
               </div>
             </div>
             <div className="practice-mobile-actions">

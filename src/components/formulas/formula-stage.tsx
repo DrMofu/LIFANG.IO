@@ -22,7 +22,7 @@ import { FORMULA_LEARNING_STATUSES as LEARNING_STATUSES,type FormulaLearningStat
 import { readFocusModeEnabled,readFormulaStats,saveFocusModeEnabled,saveFormulaCompletion } from "@/lib/formulas/formula-preferences";
 import { normalizeFormulaRotationOffset,rotateAlgorithmByYOffset,rotateFaceletsByYOffset,type FormulaRotationOffset,} from "@/lib/formulas/formula-rotation";
 import { calculateAverageTime,describeAverageTimeSettings,type AverageTimeSettings } from "@/lib/records/average-time";
-import { fmtShort } from "@/lib/utils/format";
+import { fmtShort, fmtTime } from "@/lib/utils/format";
 import { FormulaPracticeClock } from "@/lib/formulas/formula-practice-clock";
 import Image from "next/image";
 import { useEffect,useEffectEvent,useMemo,useRef,useState,useSyncExternalStore } from "react";
@@ -52,7 +52,11 @@ const FORMULA_PLAY_MOVE_DURATION_MS = 600;
 const FORMULA_PLAY_FINISH_DELAY_MS = 2000;
 
 function fmtLiveSeconds(ms: number) {
-  return Number.isFinite(ms) ? (ms / 1000).toFixed(2) : "—";
+  if (!Number.isFinite(ms)) return "—";
+  // Match the hundredths shown in formula records before adding the minute prefix.
+  const seconds = (ms / 1000).toFixed(2);
+  if (Number(seconds) < 60) return seconds;
+  return fmtTime(Math.round(Number(seconds) * 1000));
 }
 
 function freshPracticeStatus(length: number) {
@@ -1040,13 +1044,11 @@ export function FormulaStage({
         <div className="crosshair ch-bl"></div>
         <div className="crosshair ch-br"></div>
         <div className="cube-mount" ref={cubeMountRef}></div>
-        <TurnSpeed />
-        {!researchMode && (
+        {researchMode ? <TurnSpeed /> : (
           <div className="stage-timer-stack formula-stage-timer-stack">
-            <div className={`timer formula-practice-timer${practiceTiming ? " timer-solving" : ""}`} aria-label={t("实时计时")}>
-              <div className={`t-display${practiceTiming ? " t-active" : ""}`}>
-                <LiveTime store={practiceTime} format={fmtLiveSeconds} />
-              </div>
+            <div className={`timer practice-timer${practiceTiming ? " timer-solving" : ""}`} aria-label={t("实时计时")}>
+              <LiveTime store={practiceTime} format={fmtLiveSeconds} />
+              <TurnSpeed inline />
             </div>
           </div>
         )}

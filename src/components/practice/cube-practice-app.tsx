@@ -306,7 +306,7 @@ export function CubePracticeApp() {
   const [historyCfopTip, setHistoryCfopTip] = useState<HistoryCfopTip | null>(null);
   const portalReady = useClientReady();
   const canResetDisplayOrientation = viewResetEnabled || !gyroDisabled;
-  const { historyListRef, historyRows, historyRowSize } = useHistoryPreview(history.length, isSmallScreen);
+  const { historyListRef, historyRows, historyRowSize } = useHistoryPreview(history.length, isSmallScreen, timingMode === "smart-cube");
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [dailySolveDetails, setDailySolveDetails] = useState<{ entry: SolveHistoryEntry; index: number } | null>(null);
 
@@ -2363,9 +2363,8 @@ export function CubePracticeApp() {
     historyCfopTip={historyCfopTip}
   />
   );
-  const scorePanel = (
+  const scorePanel = isManualTimer ? null : (
     <PracticeScorePanel
-    isManualTimer={isManualTimer}
     solveTime={solveTime}
     solveMoveCount={solveMoveCount}
     currentSolveTimeline={currentSolveTimeline}
@@ -2432,9 +2431,6 @@ export function CubePracticeApp() {
           <div className="practice-stage">
 
             {!isManualTimer && <div className="cube-mount" ref={cubeMountRef}></div>}
-            {!isManualTimer && (
-              <TurnSpeed />
-            )}
 
             {isManualTimer && (
               <div className={`manual-timer-stage${manualScrambleVisible ? " with-scramble" : ""}`}>
@@ -2449,7 +2445,11 @@ export function CubePracticeApp() {
                   onContextMenu={(event) => event.preventDefault()}
                 >
                   <div className="manual-timer-content">
-                    <div className="manual-timer-value">{manualTimerArmState === "idle" && (phase === "solving" || phase === "done") ? <LiveTime store={solveTime} format={fmtTime} /> : fmtTime(0)}</div>
+                    <div className="manual-timer-value">
+                      {manualTimerArmState === "idle" && (phase === "solving" || phase === "done")
+                        ? <LiveTime store={solveTime} />
+                        : <div className="t-display">{fmtTime(0)}</div>}
+                    </div>
                     <div className="manual-timer-status" aria-live="polite">{manualTimerPhaseLabel}</div>
                   </div>
                 </div>
@@ -2467,7 +2467,7 @@ export function CubePracticeApp() {
 
             {!isManualTimer && (!stageGuidanceVisible || (isSmallScreen && phase === "scrambling")) && (
               <div className="stage-timer-stack">
-                <div className={`timer timer-${phase}${practiceMode === "free" ? ` timer-free timer-free-${freeState}` : ""}`}>
+                <div className={`timer practice-timer timer-${phase}${practiceMode === "free" ? ` timer-free timer-free-${freeState}` : ""}`}>
                   {(phase === "idle" || phase === "scrambling") && <div className="t-display">{fmtTime(0)}</div>}
                   {phase === "inspect" && (
                     <div className="t-display t-warn">
@@ -2484,7 +2484,8 @@ export function CubePracticeApp() {
                       {inspectionDurationMs !== null && <span className="t-unit">s</span>}
                     </div>
                   )}
-                  {(phase === "solving" || phase === "done") && <div className="t-display t-active"><LiveTime store={solveTime} format={fmtTime} /></div>}
+                  {(phase === "solving" || phase === "done") && <LiveTime store={solveTime} />}
+                  <TurnSpeed inline />
                 </div>
 
                 <div className="timer-controls">

@@ -780,8 +780,7 @@ html[lang="en"] .ui-section-kicker {
   font-variant-numeric: tabular-nums;
 }
 
-.turn-speed-value,
-.score-tps {
+.turn-speed-value {
   color: var(--tech-blue, #2464df);
 }
 
@@ -799,9 +798,7 @@ html[lang="en"] .ui-section-kicker {
   line-height: 1.2;
 }
 
-.turn-speed small,
-.score-tps small,
-.score-moves small {
+.turn-speed small {
   font-size: 10px;
   font-weight: 700;
 }
@@ -822,10 +819,4 @@ html[lang="en"] .ui-section-kicker {
 
 .hr-tps small {
   font: inherit;
-}
-
-.practice-focus-app .solve-metric-main .score-tps {
-  color: var(--tech-blue, #2464df);
-  font-size: 16px;
-  white-space: nowrap;
 }

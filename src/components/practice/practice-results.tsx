@@ -10,8 +10,12 @@ import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognitio
 import { type SolveHistoryEntry } from "@/lib/records/solve-history";
 import { calculateTps,formatTps } from "@/lib/records/tps";
 import type { SolveTimelineRecord } from "@/lib/training/practice-model";
-import { F2L_SUBPHASES,fmtSolveDate,formatF2lSubphaseMoveDelta,formatF2lSubphaseTimeDelta,formatPhaseMoveDelta,formatPhaseTimeDelta,toHistoryCfopMetrics,toHistoryF2lSubphaseMetrics,type DailyTestRun,type LiveCfopMetrics,type LiveF2lSubphaseMetrics,type Phase,} from "@/lib/training/practice-model";
-import { fmtShort } from "@/lib/utils/format";
+import {
+  F2L_SUBPHASES, fmtSolveDate, formatCurrentSolveTps, formatF2lSubphaseMoveDelta, formatF2lSubphaseTimeDelta,
+  formatPhaseMoveDelta, formatPhaseTimeDelta, toHistoryCfopMetrics, toHistoryF2lSubphaseMetrics,
+  type DailyTestRun, type LiveCfopMetrics, type LiveF2lSubphaseMetrics, type Phase,
+} from "@/lib/training/practice-model";
+import { fmtSeconds, fmtShort } from "@/lib/utils/format";
 import type { RefObject } from "react";
 import { type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -33,6 +37,10 @@ type PracticeHistoryPanelProps = {
   historyCfopTip: HistoryCfopTip | null;
 };
 
+function statTime(ms: number | null) {
+  return ms == null ? "—" : <>{fmtSeconds(ms)}<small>s</small></>;
+}
+
 export function PracticeHistoryPanel({
   dailyTest,
   stats,
@@ -50,7 +58,7 @@ export function PracticeHistoryPanel({
   historyCfopTip, }: PracticeHistoryPanelProps) {
   const { t } = useLanguage();
   return (
-    <div className="stats ui-info-panel" inert={!!dailyTest}>
+    <div className="stats practice-stats ui-info-panel" inert={!!dailyTest}>
       <div className="practice-card-head">
         <div className="practice-title-line">
           <div className="practice-card-title">{t("数据统计")}</div>
@@ -58,12 +66,12 @@ export function PracticeHistoryPanel({
         </div>
       </div>
       <div className="stat-grid">
-        <div className="st st-primary"><div className="st-l">{t("总次数")}</div><div className="st-v">{stats.count}</div></div>
-        <div className="st"><div className="st-l">{t("最佳")}</div><div className="st-v">{fmtShort(stats.best)}</div></div>
-        <div className="st"><div className="st-l">AO5</div><div className="st-v">{fmtShort(stats.avg5)}</div></div>
+        <div className="st"><div className="st-l">{t("总次数")}</div><div className="st-v">{stats.count}</div></div>
+        <div className="st"><div className="st-l">{t("最佳")}</div><div className="st-v">{statTime(stats.best)}</div></div>
+        <div className="st"><div className="st-l">AO5</div><div className="st-v">{statTime(stats.avg5)}</div></div>
         <div className="st st-stable-score" tabIndex={0}>
           <div className="st-l">{t("稳定成绩")}</div>
-          <div className="st-v">{fmtShort(stats.avg20)}</div>
+          <div className="st-v">{statTime(stats.avg20)}</div>
           <span className="stable-score-popover" role="tooltip">
             {stableScoreDescription}
           </span>
@@ -80,12 +88,11 @@ export function PracticeHistoryPanel({
           >
             {recentHistory.map((entry, index) => {
               const barWidth = recentFastest > 0 ? `${Math.max(12, (recentFastest / entry.ms) * 100)}%` : "0%";
-              const isBest = stats.best === entry.ms;
               const historyNumber = history.length - index;
               return (
                 <div
                   key={`${entry.ts}-${index}`}
-                  className={`hist-row${isBest ? " best" : ""}`}
+                  className="hist-row"
                   tabIndex={0}
                   aria-label={t(`历史记录 #${historyNumber}，${fmtShort(entry.ms)
                     }，${entry.source === "timer" ? t("纯计时器") : entry.moves == null ? t("步数未知") : t(`${entry.moves}步`)}`)}
@@ -106,7 +113,7 @@ export function PracticeHistoryPanel({
                     {entry.source === "timer" ? t("计时") : entry.moves == null ? "—" : t(`${entry.moves}步`)}
                   </span>
                   {entry.source !== "timer" && <span className="hr-tps">{formatTps(calculateTps(entry.moves, entry.ms))} <small>TPS</small></span>}
-                  <span className="hr-t">{fmtShort(entry.ms)}</span>
+                  <span className="hr-t">{statTime(entry.ms)}</span>
                 </div>
               );
             })}
@@ -150,7 +157,6 @@ export function PracticeHistoryPanel({
 }
 
 type PracticeScorePanelProps = {
-  isManualTimer: boolean;
   solveTime: SnapshotStore<number>;
   solveMoveCount: number;
   currentSolveTimeline: SolveTimelineRecord | null;
@@ -164,39 +170,33 @@ type PracticeScorePanelProps = {
   formulaTopViewFaceColors: Record<CubeFace, string>;
 };
 
-function PracticeLiveScore({ solveTime, isManualTimer, solveMoveCount, currentSolveTimeline, phase, stageGuidanceVisible }: Pick<PracticeScorePanelProps,
-  "solveTime" | "isManualTimer" | "solveMoveCount" | "currentSolveTimeline" | "phase" | "stageGuidanceVisible">) {
+function PracticeLiveScore({ solveTime, solveMoveCount, currentSolveTimeline, phase, stageGuidanceVisible }: Pick<PracticeScorePanelProps,
+  "solveTime" | "solveMoveCount" | "currentSolveTimeline" | "phase" | "stageGuidanceVisible">) {
   const { t } = useLanguage();
   const solveMs = useLiveTime(solveTime);
+  const time = fmtShort(solveMs);
+  const averageTps = formatCurrentSolveTps(solveMoveCount, solveMs);
   return (
-    <div
-      className="solve-metric-main"
-      aria-label={isManualTimer ? fmtShort(solveMs) : `${fmtShort(solveMs)}, ${solveMoveCount} ${t("步")}, ${formatTps(calculateTps(solveMoveCount, solveMs))} TPS`}
-    >
+    <div className="solve-metric-main" aria-label={`${time}, ${solveMoveCount} ${t("步")}, ${averageTps} TPS`}>
       <span
         className="solve-timeline-trigger"
         tabIndex={currentSolveTimeline ? 0 : undefined}
         aria-describedby={currentSolveTimeline ? "current-solve-timeline" : undefined}
       >
-        <em>{fmtShort(solveMs)}</em>
+        <em style={{ "--score-length": time.length } as CSSProperties}>{time}</em>
         {currentSolveTimeline && (
           <SolveTimeline record={currentSolveTimeline} label={t("CFOP 阶段用时")} moveUnit={t("步")} placementKey={`${phase}:${stageGuidanceVisible}`} />
         )}
       </span>
-      {isManualTimer ? (
-        <b className="solve-source-label">{t("纯计时器")}</b>
-      ) : (
-        <div className="solve-metric-secondary">
-          <b className="score-moves">{solveMoveCount} <small>{t("步")}</small></b>
-          <b className="score-tps">{formatTps(calculateTps(solveMoveCount, solveMs))} <small>TPS</small></b>
-        </div>
-      )}
+      <div className="solve-metric-secondary">
+        <b className="score-moves">{solveMoveCount}<small>{t("步")}</small></b>
+        <b className="score-tps">{averageTps}<small>TPS</small></b>
+      </div>
     </div>
   );
 }
 
 export function PracticeScorePanel({
-  isManualTimer,
   solveTime,
   solveMoveCount,
   currentSolveTimeline,
@@ -207,91 +207,75 @@ export function PracticeScorePanel({
   f2lSubTimes,
   f2lSubMoves,
   solveFormulas,
-  formulaTopViewFaceColors, }: PracticeScorePanelProps) {
+  formulaTopViewFaceColors,
+}: PracticeScorePanelProps) {
   const { t } = useLanguage();
+  const times = toHistoryCfopMetrics(cfopTimes);
+  const moves = toHistoryCfopMetrics(cfopMoves);
+  const f2lTimes = toHistoryF2lSubphaseMetrics(f2lSubTimes);
+  const f2lMoves = toHistoryF2lSubphaseMetrics(f2lSubMoves);
+  const stages = ["cross", "f2l", "oll", "pll"] as const;
+  const activeStage = phase === "solving" ? stages.find((key) => cfopTimes[key] === null) : null;
+
   return (
-    <div className="practice-live-panel practice-score-panel ui-info-panel">
-      <div className="solve-metrics">
-        <div className="practice-card-head">
-          <div className="practice-title-line">
-            <div className="practice-card-title">{t("当前成绩")}</div>
-            <span className="practice-kicker" aria-hidden="true">SCORE</span>
-          </div>
+    <div className="practice-score-panel ui-info-panel">
+      <div className="practice-card-head">
+        <div className="practice-title-line">
+          <div className="practice-card-title">{t("当前成绩")}</div>
+          <span className="practice-kicker" aria-hidden="true">SCORE</span>
         </div>
-        <div className={`solve-current-grid${isManualTimer ? " timer-only" : ""}`}>
-          <PracticeLiveScore
-            solveTime={solveTime}
-            isManualTimer={isManualTimer}
-            solveMoveCount={solveMoveCount}
-            currentSolveTimeline={currentSolveTimeline}
-            phase={phase}
-            stageGuidanceVisible={stageGuidanceVisible}
-          />
-          {!isManualTimer && <div className="solve-phase-grid" aria-label={t("CFOP 阶段用时")}>
-            <div className={`solve-phase-card solve-phase-card-cross${cfopTimes.cross !== null ? " completed" : phase === "solving" ? " active" : ""}`}>
-              <span>Cross</span>
-              <b>
-                {formatPhaseTimeDelta(toHistoryCfopMetrics(cfopTimes), "cross")}
-                <small className="solve-phase-moves"> / {formatPhaseMoveDelta(toHistoryCfopMetrics(cfopMoves), "cross")}</small>
-              </b>
-            </div>
+      </div>
+      <PracticeLiveScore
+        solveTime={solveTime}
+        solveMoveCount={solveMoveCount}
+        currentSolveTimeline={currentSolveTimeline}
+        phase={phase}
+        stageGuidanceVisible={stageGuidanceVisible}
+      />
+      <div className="solve-phase-grid" aria-label={t("CFOP 阶段用时")}>
+        {stages.map((key) => {
+          const formula = key === "oll" || key === "pll" ? solveFormulas[key] : undefined;
+          const tooltipId = key === "f2l" ? "current-f2l-subphase-tooltip"
+            : formula ? `current-${key}-formula-tooltip` : undefined;
+          return (
             <div
-              className={`solve-phase-card solve-phase-card-f2l${cfopTimes.f2l !== null ? " completed" : phase === "solving" && cfopTimes.cross !== null ? " active" : ""}`}
-              tabIndex={0}
-              aria-describedby="current-f2l-subphase-tooltip"
+              key={key}
+              className={`solve-phase-card solve-phase-card-${key}`}
+              aria-current={activeStage === key ? "step" : undefined}
+              tabIndex={tooltipId ? 0 : undefined}
+              aria-describedby={tooltipId}
             >
-              <span>F2L</span>
+              <span>{key === "cross" ? "Cross" : key.toUpperCase()}</span>
               <b>
-                {formatPhaseTimeDelta(toHistoryCfopMetrics(cfopTimes), "f2l")}
-                <small className="solve-phase-moves"> / {formatPhaseMoveDelta(toHistoryCfopMetrics(cfopMoves), "f2l")}</small>
+                {formatPhaseTimeDelta(times, key)}
+                <small className="solve-phase-moves"> / {t(formatPhaseMoveDelta(moves, key))}</small>
               </b>
-              <div
-                id="current-f2l-subphase-tooltip"
-                className="f2l-subphase-popover"
-                role="tooltip"
-                aria-label={t("F2L 子阶段用时和步数")}
-              >
-                {F2L_SUBPHASES.map((subphase, index) => (
-                  <span key={subphase.key}>
-                    <strong>{index + 1}/4</strong>
-                    <em>{formatF2lSubphaseTimeDelta(toHistoryCfopMetrics(cfopTimes), toHistoryF2lSubphaseMetrics(f2lSubTimes), subphase.key)}</em>
-                    <b>{formatF2lSubphaseMoveDelta(toHistoryCfopMetrics(cfopMoves), toHistoryF2lSubphaseMetrics(f2lSubMoves), subphase.key)}</b>
-                  </span>
-                ))}
-              </div>
-            </div>
-            {(["oll", "pll"] as const).map((key) => {
-              const formula = solveFormulas[key];
-              const previousPhase = key === "oll" ? "f2l" : "oll";
-              return (
-                <div
-                  key={key}
-                  className={`solve-phase-card solve-phase-card-${key}${cfopTimes[key] !== null ? " completed" : phase === "solving" && cfopTimes[previousPhase] !== null ? " active" : ""}`}
-                  tabIndex={formula ? 0 : undefined}
-                  aria-describedby={formula ? `current-${key}-formula-tooltip` : undefined}
-                >
-                  <span>{key.toUpperCase()}</span>
-                  <b>
-                    {formatPhaseTimeDelta(toHistoryCfopMetrics(cfopTimes), key)}
-                    <small className="solve-phase-moves"> / {formatPhaseMoveDelta(toHistoryCfopMetrics(cfopMoves), key)}</small>
-                  </b>
-                  {formula && (
-                    <div id={`current-${key}-formula-tooltip`} className="solve-formula-popover" role="tooltip">
-                      <strong>{t(formula.name)}</strong>
-                      <FormulaTopViewImage
-                        facelets={formula.facelets}
-                        faceColors={formulaTopViewFaceColors}
-                        arrows={formula.arrows}
-                        className="solve-formula-preview"
-                        title={t(formula.name)}
-                      />
-                    </div>
-                  )}
+              {key === "f2l" && (
+                <div id={tooltipId} className="f2l-subphase-popover" role="tooltip" aria-label={t("F2L 子阶段用时和步数")}>
+                  {F2L_SUBPHASES.map(({ key: subphase }, index) => (
+                    <span key={subphase}>
+                      <strong>{index + 1}/4</strong>
+                      <em>{formatF2lSubphaseTimeDelta(times, f2lTimes, subphase)}</em>
+                      <b>{t(formatF2lSubphaseMoveDelta(moves, f2lMoves, subphase))}</b>
+                    </span>
+                  ))}
                 </div>
-              );
-            })}
-          </div>}
-        </div>
+              )}
+              {formula && (
+                <div id={tooltipId} className="solve-formula-popover" role="tooltip">
+                  <strong>{t(formula.name)}</strong>
+                  <FormulaTopViewImage
+                    facelets={formula.facelets}
+                    faceColors={formulaTopViewFaceColors}
+                    arrows={formula.arrows}
+                    className="solve-formula-preview"
+                    title={t(formula.name)}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

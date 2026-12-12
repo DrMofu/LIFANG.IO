@@ -79,21 +79,21 @@
 
 <!-- tutorial-widget:cube-stage {"title":"前两层","items":[{"title":"本阶段目标","content":"底层保留完整，四个侧面的下两排已复原。","facelets":"XXXXUXXXXXXXRRRRRRXXXFFFFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB"}]} -->
 
-在顶层找一颗**不含顶面贴纸**的棱块。转动 `U`，让它朝向自己的贴纸与前面中心同色，再看朝上的那张贴纸属于哪一面。
+在顶层找一颗不含顶面`face:U`的棱块。转动 `U`，直到满足如下两种情况中任意一种，然后使用公式复原棱块。
 
-<!-- tutorial-widget:cube-stage {"title":"中层棱块的目标槽","items":[{"title":"插入右前槽","content":"前上棱的朝前贴纸对齐前面中心，朝上贴纸与右面中心同色。","facelets":"XXXXUXXRXXXXXRXRRRXFXXFXFFFDDDDDDDDDXXXXLXLLLXXXXBXBBB"},{"title":"插入左前槽","content":"前上棱的朝前贴纸对齐前面中心，朝上贴纸与左面中心同色。","facelets":"XXXXUXXLXXXXXRXRRRXFXXFXFFFDDDDDDDDDXXXXLXLLLXXXXBXBBB"}]} -->
+情况一：顶部颜色和右侧相同
 
-属于右面中心，插入右前槽：
+<!-- tutorial-widget:cube-sequence {"cubes":[{"facelets":"XXXXUXXRXXXXXRXRRRXFXXFXFFFDDDDDDDDDXXXXLXLLLXXXXBXBBB","cameraLatitude":25,"cameraLongitude":35},{"facelets":"XXXXUXXXXXXXRRXRRRXXXXFFFFFDDDDDDDDDXXXXLXLLLXXXXBXBBB","cameraLatitude":25,"cameraLongitude":35}],"transitions":["(U R U' R') (U' F' U F)"],"content":"情况一：插入右前槽"} -->
 
-<!-- tutorial-widget:algorithm-player {"title":"中棱向右插入","algorithm":"U R U' R' U' F' U F","note":"棱块在前上方，朝前的贴纸已对齐前面中心，朝上的贴纸与右面中心同色。"} -->
+情况二：顶部颜色和左侧相同
 
-属于左面中心，插入左前槽：
+<!-- tutorial-widget:cube-sequence {"cubes":[{"facelets":"XXXXUXXLXXXXXRXRRRXFXXFXFFFDDDDDDDDDXXXXLXLLLXXXXBXBBB","cameraLatitude":25,"cameraLongitude":-35},{"facelets":"XXXXUXXXXXXXXRXRRRXXXFFXFFFDDDDDDDDDXXXXLLLLLXXXXBXBBB","cameraLatitude":25,"cameraLongitude":-35}],"transitions":["(U' L' U L) (U F U' F')"],"content":"情况二：插入左前槽"} -->
 
-<!-- tutorial-widget:algorithm-player {"title":"中棱向左插入","algorithm":"U' L' U L U F U' F'","note":"棱块在前上方，朝前的贴纸已对齐前面中心，朝上的贴纸与左面中心同色。"} -->
+若目标棱块不在顶侧，使用`(U R U' R') (U' F' U F)`将目标棱块置换出来，再根据情况应用上述两种公式中的任意一种。
 
-如果顶层找不到目标棱，而中层还有错块，把错误槽放到右前方，做一次右插公式。错块会回到顶层，再按上面的办法插入。
+<!-- tutorial-widget:cube-sequence {"cubes":[{"facelets":"XXXXUXXXXXXXFRXRRRXXXXFRFFFDDDDDDDDDXXXXLXLLLXXXXBXBBB","cameraLatitude":25,"cameraLongitude":35},{"facelets":"XRXXUXXXXXXXXRXRRRXXXXFXFFFDDDDDDDDDXXXXLXLLLXFXXBXBBB","cameraLatitude":25,"cameraLongitude":35}],"transitions":["(U R U' R') (U' F' U F)"],"content":"目标棱块在右前槽但朝向不对：先送回顶层，再重新摆位。"} -->
 
-完成后，底面完整，四个侧面的下两排都与各自中心同色。
+
 
 ## 第五步：顶层十字
 

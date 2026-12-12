@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 export const HISTORY_ROW_SIZE = 44;
 export const HISTORY_PREVIEW_LIMIT = 5;
 
-export function useHistoryPreview(historyLength: number, isSmallScreen: boolean) {
+export function useHistoryPreview(historyLength: number, isSmallScreen: boolean, hasScorePanel = false) {
   const historyListRef = useRef<HTMLDivElement | null>(null);
   const [historyRows, setHistoryRows] = useState(HISTORY_PREVIEW_LIMIT);
   const [historyRowSize, setHistoryRowSize] = useState(HISTORY_ROW_SIZE);
@@ -33,6 +33,7 @@ export function useHistoryPreview(historyLength: number, isSmallScreen: boolean)
         - parseFloat(summaryStyle.paddingBottom)
         - parseFloat(summaryStyle.borderBottomWidth)
         - list.getBoundingClientRect().top
+        - sidebar.scrollTop
         - more.getBoundingClientRect().height
         - parseFloat(moreStyle.marginTop);
       const space = Math.max(0, available);
@@ -46,14 +47,14 @@ export function useHistoryPreview(historyLength: number, isSmallScreen: boolean)
     const observer = new ResizeObserver(updateRows);
     observer.observe(sidebar);
     observer.observe(summary);
-    const score = sidebar.querySelector<HTMLElement>(".practice-score-panel");
+    const score = hasScorePanel && sidebar.querySelector<HTMLElement>(".practice-score-panel");
     if (score) observer.observe(score);
     desktop.addEventListener("change", updateRows);
     return () => {
       observer.disconnect();
       desktop.removeEventListener("change", updateRows);
     };
-  }, [historyLength, isSmallScreen]);
+  }, [historyLength, isSmallScreen, hasScorePanel]);
 
   return { historyListRef, historyRows, historyRowSize };
 }

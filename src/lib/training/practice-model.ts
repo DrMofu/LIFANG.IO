@@ -1,6 +1,7 @@
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
 import { f2lSubphaseMetricDelta,phaseMetricDelta } from "@/lib/records/phase-metrics";
 import { MISSING_HISTORY_VALUE,type CfopPhaseMetrics,type DailyLevelSolve,type F2lSubphaseMetrics,type HistoryMetricValue,type SolveSource } from "@/lib/records/solve-history";
+import { calculateTps, formatTps } from "@/lib/records/tps";
 import { fmtShort } from "@/lib/utils/format";
 
 export const DAILY_TEST_TARGET = 5;
@@ -87,6 +88,12 @@ export type SolveTimelineRecord = {
   moveCount: number;
   f2l: Record<"one" | "two" | "three" | "four", number | null>;
 };
+
+export function formatCurrentSolveTps(moves: number, durationMs: number) {
+  // The live smart-cube counter can measure zero moves. No rate exists before time starts.
+  if (moves === 0 && Number.isFinite(durationMs) && durationMs > 0) return formatTps(0);
+  return formatTps(calculateTps(moves, durationMs));
+}
 
 export function formatPhaseTimeDelta(metrics: CfopPhaseMetrics | undefined, key: CfopPhaseKey) {
   return fmtShort(phaseMetricDelta(metrics, key));

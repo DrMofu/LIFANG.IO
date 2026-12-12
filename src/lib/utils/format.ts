@@ -8,9 +8,13 @@ export function fmtTime(ms: number | null) {
   return `${Math.floor(totalSeconds / 60)}:${secondsWithFraction}`;
 }
 
+export function fmtSeconds(ms: number) {
+  return (ms / 1000).toFixed(2);
+}
+
 export function fmtShort(ms: number | null) {
   if (ms == null) return "—";
-  return `${(ms / 1000).toFixed(2)}s`;
+  return `${fmtSeconds(ms)}s`;
 }
 
 export function fmtClock(date = new Date()) {

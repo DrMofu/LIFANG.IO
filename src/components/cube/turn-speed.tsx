@@ -6,7 +6,7 @@ import { useCubeConnection } from "@/components/connection/cube-connection-provi
 import { useLanguage } from "@/components/i18n/language-provider";
 import { formatTps } from "@/lib/records/tps";
 
-export function TurnSpeed({ preview = false }: { preview?: boolean }) {
+export function TurnSpeed({ preview = false, inline = false }: { preview?: boolean; inline?: boolean }) {
   const { tpsEnabled } = useCubeAppearance();
   const { t } = useLanguage();
   const { connectionState, getLiveTps, subscribeMove } = useCubeConnection();
@@ -28,7 +28,7 @@ export function TurnSpeed({ preview = false }: { preview?: boolean }) {
   if (!tpsEnabled) return null;
 
   return (
-    <div className="turn-speed turn-speed-overlay" role="group" aria-label={t("实时转速")}>
+    <div className={inline ? "turn-speed" : "turn-speed turn-speed-overlay"} role="group" aria-label={t("实时转速")}>
       <span className="turn-speed-value">
         {formatTps(preview ? 0 : connectionState === "connected" ? speed : null)} <small>TPS</small>
       </span>
