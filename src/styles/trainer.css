@@ -1,12 +1,22 @@
+.trainer-score-progress {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+}
+
 .trainer-focus-app .trainer-tps-history {
-  margin: 12px 0 0;
-  padding: 12px 0 0;
-  border-top: 1px solid rgba(213, 226, 246, 0.62);
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-.trainer-focus-app .trainer-tps-history .hist-row {
-  display: grid;
+.trainer-results-panel .practice-summary-history {
+  margin-top: 0;
+}
+
+.trainer-results-panel .trainer-tps-history {
+  border-top: 1px solid var(--tech-line);
+  padding-top: 8px;
 }
 
 .trainer-focus-app .trainer-tps-history .hr-tps {
@@ -330,25 +340,8 @@
     height: 100%;
   }
 
-  .trainer-focus-app .practice-mobile-panels .trainer-results-panel:not(.trainer-recognition-results) {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .trainer-focus-app .practice-mobile-panels .trainer-results-panel:not(.trainer-recognition-results) .practice-card-head {
-    padding-right: 0;
-    margin-bottom: 12px;
-  }
-
-  .trainer-focus-app .practice-mobile-panels .trainer-results-panel:not(.trainer-recognition-results) .stat-grid {
-    flex: 1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: none;
-    grid-auto-rows: minmax(0, 1fr);
-  }
-
-  .trainer-focus-app .practice-mobile-panels .trainer-results-panel:not(.trainer-recognition-results) .st:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+  .trainer-results-panel .solve-phase-card {
+    min-height: 0;
   }
 
   .trainer-focus-app .practice-mobile-scramble > .trainer-formula-panel {
@@ -356,9 +349,11 @@
     overflow-y: auto;
   }
 
-  .trainer-focus-app .trainer-history-panel .trainer-tps-history {
-    margin: 0;
-    max-height: calc(2 * var(--history-row-size) + 13px);
+  .trainer-focus-app .trainer-history-panel .hist-list {
+    grid-template-rows: none;
+    height: auto;
+    max-height: calc(2 * var(--history-row-size));
+    row-gap: 0;
     overflow-y: auto;
     touch-action: pan-y;
   }

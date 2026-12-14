@@ -12,7 +12,7 @@ export function useHistoryPreview(historyLength: number, isSmallScreen: boolean,
 
   useLayoutEffect(() => {
     const list = historyListRef.current;
-    const summary = list?.closest<HTMLElement>(".stats");
+    const summary = list?.closest<HTMLElement>(".ui-info-panel");
     const sidebar = summary?.closest<HTMLElement>(".practice-right");
     const more = summary?.querySelector<HTMLElement>(".hist-more-btn");
     if (!list || !summary || !more) return;

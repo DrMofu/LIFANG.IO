@@ -1,6 +1,7 @@
 "use client";
 import { FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { SolveMetrics } from "@/components/practice/solve-metrics";
 import { SolveTimeline } from "@/components/practice/solve-timeline";
 import { useLiveTime } from "@/components/ui/live-time";
 import type { SnapshotStore } from "@/lib/browser/snapshot-store";
@@ -174,26 +175,15 @@ function PracticeLiveScore({ solveTime, solveMoveCount, currentSolveTimeline, ph
   "solveTime" | "solveMoveCount" | "currentSolveTimeline" | "phase" | "stageGuidanceVisible">) {
   const { t } = useLanguage();
   const solveMs = useLiveTime(solveTime);
-  const time = fmtShort(solveMs);
-  const moves = solveMoveCount ?? "—";
-  const averageTps = formatCurrentSolveTps(solveMoveCount, solveMs);
   return (
-    <div className="solve-metric-main" aria-label={`${time}, ${moves} ${t("步")}, ${averageTps} TPS`}>
-      <span
-        className="solve-timeline-trigger"
-        tabIndex={currentSolveTimeline ? 0 : undefined}
-        aria-describedby={currentSolveTimeline ? "current-solve-timeline" : undefined}
-      >
-        <em style={{ "--score-length": time.length } as CSSProperties}>{time}</em>
-        {currentSolveTimeline && (
-          <SolveTimeline record={currentSolveTimeline} label={t("CFOP 阶段用时")} moveUnit={t("步")} placementKey={`${phase}:${stageGuidanceVisible}`} />
-        )}
-      </span>
-      <div className="solve-metric-secondary">
-        <b className="score-moves">{moves}<small>{t("步")}</small></b>
-        <b className="score-tps">{averageTps}<small>TPS</small></b>
-      </div>
-    </div>
+    <SolveMetrics
+      time={fmtShort(solveMs)}
+      moves={solveMoveCount}
+      tps={formatCurrentSolveTps(solveMoveCount, solveMs)}
+      timeline={currentSolveTimeline && (
+        <SolveTimeline record={currentSolveTimeline} label={t("CFOP 阶段用时")} moveUnit={t("步")} placementKey={`${phase}:${stageGuidanceVisible}`} />
+      )}
+    />
   );
 }
 

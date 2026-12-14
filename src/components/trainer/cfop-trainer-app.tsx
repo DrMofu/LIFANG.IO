@@ -1033,7 +1033,10 @@ function CfopTrainerClient() {
 
   const recentHistory = sessionResults.slice(-5).toReversed();
   const fastestHistoryMs = Math.min(...recentHistory.filter((entry) => !entry.dnf).map((entry) => entry.solveMs));
-  const historyList = !isRecognitionSpecialty && recentHistory.length > 0 ? (
+  const historyList = isRecognitionSpecialty ? (
+    <TrainerRecognitionHistory history={recognitionHistory} isSmallScreen={isSmallScreen}
+      onDelete={(id) => setRecognitionHistory(deleteTurnRecognitionResult(id))} />
+  ) : recentHistory.length > 0 ? (
     <ol className="hist-list hist-list-no-moves trainer-tps-history" aria-label={t("最近记录")}>
       {recentHistory.map((entry, index) => (
         <li key={sessionResults.length - index} className="hist-row">
@@ -1118,14 +1121,14 @@ function CfopTrainerClient() {
     canResetDisplayOrientation={canResetDisplayOrientation}
   />
   );
+  const sessionProgress = `${isRecognitionSpecialty ? recognitionAttemptCount : sessionRoundCount}/${sessionRoundLimit}`;
   const scorePanel = (
-<TrainerScorePanel
-    summary={isRecognitionSpecialty
-      ? { kind: "recognition", recognitionCorrect, recognitionWrong, recognitionAccuracy, recognitionAverageResponseMs }
-      : { kind: "cfop", sessionAverageObserveMs, sessionAverageSolveMs, sessionTps, sessionSuccessRate }}
-    isSmallScreen={isSmallScreen}
-    historyList={isRecognitionSpecialty ? <TrainerRecognitionHistory history={recognitionHistory} isSmallScreen={isSmallScreen} onDelete={(id) => setRecognitionHistory(deleteTurnRecognitionResult(id))} /> : historyList}
-  />
+    <TrainerScorePanel
+      summary={isRecognitionSpecialty
+        ? { kind: "recognition", time: solveTime, progress: sessionProgress, recognitionCorrect, recognitionWrong, recognitionAccuracy, recognitionAverageResponseMs }
+        : { kind: "cfop", lastRound: sessionResults.at(-1), sessionAverageObserveMs, sessionAverageSolveMs, sessionTps, sessionSuccessRate }}
+      historyList={isSmallScreen ? null : historyList}
+    />
   );
   const hintPanel = (
 formulaHintVisible && (
@@ -1159,7 +1162,7 @@ recognitionSequenceVisible ? (
                 <TrainerRecognitionPanel recognitionIndex={recognitionIndex} recognitionMoves={recognitionMoves} recognitionStatuses={recognitionStatuses} />
               ) : null
   );
-  const historyPanel = historyList ? (
+  const historyPanel = historyList && (!isRecognitionSpecialty || recognitionHistory.length > 0) ? (
     <div className="trainer-history-panel ui-info-panel">
       <div className="practice-card-head"><div className="practice-title-line">
         <div className="practice-card-title">{t("最近记录")}</div><span className="practice-kicker" aria-hidden="true">RECENT</span>
@@ -1201,7 +1204,7 @@ recognitionSequenceVisible ? (
               <div className={`timer practice-timer timer-${state}`}>
                 <div className="trainer-session-progress" aria-live="polite">
                   <span className="trainer-session-progress-label">{t("本组进度")}</span>
-                  <span className="trainer-session-progress-value">{isRecognitionSpecialty ? recognitionAttemptCount : sessionRoundCount}/{sessionRoundLimit}</span>
+                  <span className="trainer-session-progress-value">{sessionProgress}</span>
                   {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF {sessionDnfCount}</span>}
                 </div>
                 <LiveTime store={timerKind === "observe" ? observeTime : solveTime} />

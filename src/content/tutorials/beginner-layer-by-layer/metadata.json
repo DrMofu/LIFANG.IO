@@ -8,8 +8,8 @@
     "zh-CN": {
       "title": "层先法教程（校对中，未完成）",
       "description": "新手入门教程",
-      "contentFile": "article.zh-CN.md"
+      "contentFile": "article.zh-CN.md",
+      "cover": "cover.png"
     }
-  },
-  "cover": "cover.png"
+  }
 }

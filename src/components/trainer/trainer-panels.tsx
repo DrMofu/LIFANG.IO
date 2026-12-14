@@ -1,4 +1,10 @@
 "use client";
+import { SolveMetrics } from "@/components/practice/solve-metrics";
+import { useLiveTime } from "@/components/ui/live-time";
+import type { SnapshotStore } from "@/lib/browser/snapshot-store";
+import { calculateTps, formatTps } from "@/lib/records/tps";
+import { fmtShort } from "@/lib/utils/format";
+import type { ReactNode } from "react";
 import { TrainerMethodPicker,type TrainerMethod } from "@/components/trainer/trainer-method-picker";
 import type { FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -7,7 +13,7 @@ import { MoveToken } from "@/components/ui/move-token";
 import { SettingNumber,SettingToggle } from "@/components/ui/setting-controls";
 import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { isFormulaTrainerPhase,MAX_TRAINER_SESSION_ROUNDS,MIN_TRAINER_SESSION_ROUNDS } from "@/lib/training/trainer-preferences";
-import type { TrainerSpecialty } from "@/lib/training/trainer-session-model";
+import type { TrainerRoundResult, TrainerSpecialty } from "@/lib/training/trainer-session-model";
 import { TRAINER_SPECIALTIES,type FormulaHintStepStatus } from "@/lib/training/trainer-session-model";
 
 type TrainerSettingsPanelProps = {
@@ -242,82 +248,72 @@ export function TrainerRecognitionPanel({ recognitionIndex, recognitionMoves, re
   );
 }
 
-
-
-import { formatTps } from "@/lib/records/tps";
-import { fmtShort } from "@/lib/utils/format";
-import type { ReactNode } from "react";
-
 export type TrainerScoreSummary = {
   kind: "recognition";
+  time: SnapshotStore<number>;
+  progress: string;
   recognitionCorrect: number;
   recognitionWrong: number;
   recognitionAccuracy: number;
   recognitionAverageResponseMs: number | null;
 } | {
   kind: "cfop";
+  lastRound: TrainerRoundResult | undefined;
   sessionAverageObserveMs: number | null;
   sessionAverageSolveMs: number | null;
   sessionTps: number | null;
   sessionSuccessRate: number | null;
 };
 
-type TrainerScorePanelProps = {
-  summary: TrainerScoreSummary;
-  isSmallScreen: boolean;
-  historyList: ReactNode;
-};
+function RecognitionScore({ time, progress }: { time: SnapshotStore<number>; progress: string }) {
+  const elapsed = useLiveTime(time);
+  return <SolveMetrics time={fmtShort(elapsed)} progress={progress} />;
+}
 
-export function TrainerScorePanel({ summary, isSmallScreen, historyList }: TrainerScorePanelProps) {
-  const { t } = useLanguage();
+function RoundScore({ round }: { round?: TrainerRoundResult }) {
   return (
-    <div className={`stats trainer-results-panel ui-info-panel${summary.kind === "recognition" ? " trainer-recognition-results" : ""}`} aria-live="polite">
+    <SolveMetrics
+      time={round?.dnf ? "DNF" : fmtShort(round?.solveMs ?? 0)}
+      moves={round?.moves ?? 0}
+      tps={formatTps(round && !round.dnf ? calculateTps(round.moves, round.solveMs) : null)}
+    />
+  );
+}
+
+export function TrainerScorePanel({ summary, historyList }: { summary: TrainerScoreSummary; historyList: ReactNode }) {
+  const { t } = useLanguage();
+  const metrics = summary.kind === "recognition" ? [
+    [t("正确"), summary.recognitionCorrect],
+    [t("错误"), summary.recognitionWrong],
+    [t("正确率"), `${summary.recognitionAccuracy}%`],
+    [t("平均反应"), fmtShort(summary.recognitionAverageResponseMs)],
+  ] : [
+    [t("平均观察"), fmtShort(summary.sessionAverageObserveMs)],
+    [t("平均复原"), fmtShort(summary.sessionAverageSolveMs)],
+    [t("平均 TPS"), formatTps(summary.sessionTps)],
+    [t("复原成功率"), summary.sessionSuccessRate === null ? "—" : `${summary.sessionSuccessRate}%`],
+  ];
+
+  return (
+    <div className="practice-score-panel trainer-results-panel ui-info-panel">
       <div className="practice-card-head">
         <div className="practice-title-line">
           <div className="practice-card-title">{t("当前成绩")}</div>
           <span className="practice-kicker" aria-hidden="true">SCORE</span>
         </div>
       </div>
-      {summary.kind === "recognition" ? (
-        <div className="stat-grid">
-          <div className="st st-primary">
-            <div className="st-l">{t("正确")}</div>
-            <div className="st-v">{summary.recognitionCorrect}</div>
+      {summary.kind === "recognition"
+        ? <RecognitionScore time={summary.time} progress={summary.progress} />
+        : <RoundScore round={summary.lastRound} />}
+      <div className="solve-phase-grid" aria-live="polite">
+        {metrics.map(([label, value]) => (
+          <div className="solve-phase-card" key={label}>
+            <span>{label}</span>
+            <b>{value}</b>
           </div>
-          <div className="st">
-            <div className="st-l">{t("错误")}</div>
-            <div className="st-v">{summary.recognitionWrong}</div>
-          </div>
-          <div className="st">
-            <div className="st-l">{t("正确率")}</div>
-            <div className="st-v">{summary.recognitionAccuracy}%</div>
-          </div>
-          <div className="st">
-            <div className="st-l">{t("平均反应")}</div>
-            <div className="st-v">{fmtShort(summary.recognitionAverageResponseMs)}</div>
-          </div>
-        </div>
-      ) : (
-        <div className="stat-grid">
-          <div className="st st-primary">
-            <div className="st-l">{t("平均观察")}</div>
-            <div className="st-v">{fmtShort(summary.sessionAverageObserveMs)}</div>
-          </div>
-          <div className="st">
-            <div className="st-l">{t("平均复原")}</div>
-            <div className="st-v">{fmtShort(summary.sessionAverageSolveMs)}</div>
-          </div>
-          <div className="st">
-            <div className="st-l">{t("平均 TPS")}</div>
-            <div className="st-v">{formatTps(summary.sessionTps)}</div>
-          </div>
-          <div className="st">
-            <div className="st-l">{t("复原成功率")}</div>
-            <div className="st-v">{summary.sessionSuccessRate === null ? "—" : `${summary.sessionSuccessRate}%`}</div>
-          </div>
-        </div>
-      )}
-      {(!isSmallScreen || summary.kind === "recognition") && historyList}
+        ))}
+      </div>
+      {historyList}
     </div>
   );
 }

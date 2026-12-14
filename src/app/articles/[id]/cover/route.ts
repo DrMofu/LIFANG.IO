@@ -4,9 +4,10 @@ type CoverRouteProps = {
   params: Promise<{ id: string }>;
 };
 
-export async function GET(_request: Request, { params }: CoverRouteProps) {
+export async function GET(request: Request, { params }: CoverRouteProps) {
   const { id } = await params;
-  const cover = await getTutorialCover(id);
+  const locale = new URL(request.url).searchParams.get("locale");
+  const cover = await getTutorialCover(id, locale);
   if (!cover) return new Response("Not found", { status: 404 });
 
   return new Response(new Uint8Array(cover), {

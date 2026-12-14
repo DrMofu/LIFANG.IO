@@ -798,7 +798,7 @@
 }
 
 .practice-focus-app:not(.trainer-focus-app) :is(.dt-actions, .timer-controls) > .practice-btn,
-.trainer-focus-app .trainer-timer-controls > .practice-btn-primary,
+.timer-controls > .practice-btn-primary,
 .trainer-focus-app .timer-controls > .trainer-abandon-btn {
   min-height: 36px;
   border-radius: 999px;
@@ -831,37 +831,6 @@
 
 .practice-focus-app .practice-right > .stats {
   order: 2;
-}
-
-.trainer-results-panel .stat-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.trainer-results-panel .st {
-  min-height: 70px;
-  border: 1px solid rgba(213, 226, 246, 0.72);
-  border-radius: 14px;
-  background: #ffffff;
-  padding: 11px 10px;
-}
-
-.trainer-results-panel .st-primary {
-  border-color: rgba(47, 111, 242, 0.22);
-  background: var(--tech-blue-soft);
-}
-
-.trainer-results-panel .st-l {
-  color: #000;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.trainer-results-panel .st-v {
-  margin-top: 7px;
-  color: #153a79;
-  font: 900 18px/1.4 var(--timer-number);
 }
 
 .practice-stats {
@@ -1031,7 +1000,7 @@
 }
 
 .practice-stage:has(.stage-timer-stack),
-.formula-stage-timer-stack {
+.fm-stage {
   container-type: inline-size;
 }
 
@@ -1111,13 +1080,14 @@
   font-size: 22px;
 }
 
-.practice-focus-app .timer-controls {
+.timer-controls {
+  --timer-button-width: 260px;
   gap: 8px;
   display: grid;
-  width: min(260px, 80%);
+  width: min(var(--timer-button-width), 80%);
 }
 
-.practice-focus-app .timer-controls .practice-btn {
+.timer-controls .practice-btn {
   gap: 6px;
   box-shadow: 0 12px 28px rgba(47, 111, 242, 0.18);
 }
@@ -1227,6 +1197,10 @@
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: baseline;
+}
+
+.solve-metric-secondary > b,
+.trainer-score-progress b {
   text-align: right;
   color: var(--tech-ink-2);
   font-family: var(--timer-number);
@@ -1236,6 +1210,10 @@
 
 .solve-metric-secondary small {
   text-align: left;
+}
+
+.solve-metric-secondary small,
+.trainer-score-progress small {
   color: var(--tech-muted);
   font: 600 12px/1 var(--sans);
 }
@@ -1673,21 +1651,6 @@
   .practice-focus-app .stats .practice-card-head {
     margin-bottom: 8px;
   }
-
-  .trainer-results-panel .stat-grid {
-    gap: 6px;
-  }
-
-  .trainer-results-panel .st {
-    min-height: 54px;
-    border-radius: 10px;
-    padding: 6px 8px;
-  }
-
-  .trainer-results-panel .st-v {
-    margin-top: 3px;
-    line-height: 1.15;
-  }
 }
 
 @media (width <= 1240px) {
@@ -1759,8 +1722,11 @@
     container-type: size;
   }
 
-  .practice-focus-app .practice-stage {
+  :is(.practice-stage, .fm-stage) {
     --mobile-action-size: 44px;
+  }
+
+  .practice-focus-app .practice-stage {
     display: grid;
     width: 100%;
     grid-template-columns: minmax(0, 1fr);
@@ -1796,9 +1762,8 @@
     transform: none;
   }
 
-  .practice-focus-app .stage-timer-stack > .timer-controls,
-  .practice-focus-app .practice-mobile-actions > .timer-controls {
-    width: min(260px, calc(100% - 2 * (var(--mobile-action-size) + 8px)));
+  :is(.stage-timer-stack, .practice-mobile-actions) > .timer-controls {
+    width: min(var(--timer-button-width), calc(100% - 2 * (var(--mobile-action-size) + 8px)));
     min-height: var(--mobile-action-size);
   }
 
@@ -2020,18 +1985,13 @@
   }
   .daily-solve-details::after { display: none; }
 
-  .practice-mobile-panels :is(.practice-stats, .trainer-recognition-results) {
+  .practice-mobile-panels .practice-stats {
     display: grid;
     height: 100%;
     grid-template-columns: minmax(96px, 0.8fr) minmax(0, 1.2fr);
     grid-template-rows: auto minmax(0, 1fr);
     gap: 4px 8px;
     opacity: 1;
-  }
-
-  .practice-mobile-panels .trainer-recognition-results {
-    grid-template-columns: minmax(112px, 0.8fr) minmax(0, 1.2fr);
-    column-gap: 12px;
   }
 
   .practice-mobile-panels .stats .practice-card-head {
@@ -2052,11 +2012,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 4px;
-  }
-
-  .practice-mobile-panels .trainer-results-panel .st {
-    border-radius: 10px;
-    padding: 4px 6px;
   }
 
   .practice-mobile-panels .practice-stats .hist-row + .hist-row {
@@ -2090,7 +2045,7 @@
     padding-block: 4px;
   }
 
-  .practice-mobile-panels .hist-row:nth-child(n + 5),
+  .practice-focus-app .practice-mobile-panels .hist-row:nth-child(n + 5),
   .practice-mobile-panels .hist-row .hr-tps {
     display: none;
   }

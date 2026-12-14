@@ -19,6 +19,7 @@ type Props = {
 
 const WIDTH = 348;
 const LEFT = 14;
+const RECENT_LIMIT = 20;
 export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, count, moves, bestMs, todayPracticeCount, todayPracticeTone, compact = false, t }: Props) {
   const chartId = useId().replaceAll(":", "");
   const [history, setHistory] = useState(() => ({ times, count, distribution: buildFormulaTimeDistribution(times) }));
@@ -43,47 +44,45 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
   }, []);
 
   const recentListRef = useRef<HTMLOListElement>(null);
-  const [recentLimit, setRecentLimit] = useState(1);
 
   useEffect(() => {
     const list = recentListRef.current;
-    const side = list?.closest<HTMLElement>(".practice-mobile-slide, .fm-side");
+    const side = list?.closest<HTMLElement>(".fm-side");
     const row = list?.firstElementChild;
-    if (!list || !side || !row) return;
+    if (compact || !list || !side || !row) return;
 
-    const updateLimit = () => {
+    const updateListHeight = () => {
       const rowHeight = row.getBoundingClientRect().height;
       if (!rowHeight) return;
       // Use unscrolled panel coordinates so scrolling cannot change the row count.
       const listTop = list.getBoundingClientRect().top - side.getBoundingClientRect().top + side.scrollTop;
-      const availableHeight = !side.classList.contains("practice-mobile-slide") && getComputedStyle(side).overflowY === "visible"
-        ? window.visualViewport?.height ?? window.innerHeight
-        : side.clientHeight;
       let bottomInset = parseFloat(getComputedStyle(side).paddingBottom);
       for (let element = list.parentElement; element && element !== side; element = element.parentElement) {
         const style = getComputedStyle(element);
         bottomInset += parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth);
       }
-      const available = Math.max(0, availableHeight - listTop - bottomInset);
-      const limit = Math.max(1, Math.floor(available / 42));
-      list.style.setProperty("--fm-row-height", `${Math.max(42, Math.min(44, available / limit))}px`);
-      setRecentLimit(limit);
+      const available = Math.max(0, side.clientHeight - listTop - bottomInset);
+      const visibleRows = Math.max(1, Math.floor(available / 42));
+      list.style.setProperty("--fm-row-height", `${Math.max(42, Math.min(44, available / visibleRows))}px`);
+      list.style.setProperty("--fm-visible-rows", String(visibleRows));
     };
 
-    const observer = new ResizeObserver(updateLimit);
+    const observer = new ResizeObserver(updateListHeight);
     for (let element: Element | null = list; element; element = element.parentElement) {
       observer.observe(element);
       if (element === side) break;
     }
     for (const child of side.children) observer.observe(child);
     observer.observe(row);
-    window.addEventListener("resize", updateLimit);
-    window.visualViewport?.addEventListener("resize", updateLimit);
-    updateLimit();
+    window.addEventListener("resize", updateListHeight);
+    window.visualViewport?.addEventListener("resize", updateListHeight);
+    updateListHeight();
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", updateLimit);
-      window.visualViewport?.removeEventListener("resize", updateLimit);
+      list.style.removeProperty("--fm-row-height");
+      list.style.removeProperty("--fm-visible-rows");
+      window.removeEventListener("resize", updateListHeight);
+      window.visualViewport?.removeEventListener("resize", updateListHeight);
     };
   }, [times, chartWidth, compact]);
 
@@ -130,7 +129,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
   const medianX = x(frame.medianMs);
   // Leave room for the unit at the right and keep labels readable in narrow sidebars.
   const tickStride = Math.max(1, Math.ceil((xTicks.length - 1) / Math.max(2, Math.floor((right - LEFT) / 56))));
-  const recent = samples.slice(-recentLimit).toReversed();
+  const recent = samples.slice(-RECENT_LIMIT).toReversed();
   const fastestRecentMs = Math.min(...recent);
 
   return (
@@ -182,7 +181,15 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
         </svg>
       </section>
       <section className="fm-stats-recent" aria-label={t("最近记录")}>
-        <ol ref={recentListRef} className="hist-list-no-moves">
+        <ol
+          ref={recentListRef}
+          className="hist-list-no-moves"
+          tabIndex={0}
+          aria-label={t("最近记录")}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") event.stopPropagation();
+          }}
+        >
           {recent.map((time, index) => {
             const isBest = time === bestMs;
             const number = count - index;

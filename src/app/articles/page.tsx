@@ -29,7 +29,7 @@ export default async function ArticlesPage() {
       <main className="tutorial-scroll">
         <div className="tutorial-list-shell">
           <section className="tutorial-grid" aria-label={copy.sectionLabel}>
-            {tutorials.map((tutorial) => (
+            {tutorials.map((tutorial, index) => (
               <Link key={tutorial.id} href={tutorial.href} className="tutorial-card-link">
                 <article className="tutorial-card">
                   <div className="tutorial-card-cover">
@@ -37,14 +37,13 @@ export default async function ArticlesPage() {
                       src={tutorial.coverUrl}
                       fill
                       alt={tutorial.title}
-                      sizes="(max-width: 760px) calc(100vw - 28px), (max-width: 1500px) 45vw, 650px"
-                      preload
+                      loading={index === 0 ? "eager" : "lazy"}
                       unoptimized
                     />
                   </div>
                   <div className="tutorial-card-copy">
                     <h2>{tutorial.title}</h2>
-                    <p>{tutorial.description}</p>
+                    {locale !== "en" && <p>{tutorial.description}</p>}
                     <span className="tutorial-card-action">
                       {copy.read}
                       <svg viewBox="0 0 20 20" aria-hidden="true">

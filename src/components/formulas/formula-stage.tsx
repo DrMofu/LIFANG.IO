@@ -15,7 +15,7 @@ import { FormulaKeypad } from "@/components/ui/formula-keypad";
 import { isFormulaTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { advanceFormulaRotationSteps,appendNormalizedMoveLogMove,createMoveCoordinateState,expandMoveNotation,hintMoveForDoubleTurnProgress,invertMoveNotation,isRotationMoveNotation,movePartiallyMatchesExpectedDoubleTurn,normalizeMoveCoordinate,parseAlgorithm,parseMoveNotation,planFormulaMoveAnimation,updateMoveCoordinateStateAfterMatch,updateMoveCoordinateStateAfterMove,type MoveCoordinateState,} from "@/lib/cube/algorithms";
 import { getFaceHexColors } from "@/lib/cube/cube-appearance";
-import { CUBE_CAMERA_PRESETS } from "@/lib/cube/cube-camera-presets";
+import { CUBE_CAMERA_PRESETS,type CubeCameraPreset } from "@/lib/cube/cube-camera-presets";
 import { mountSmartCube,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { formulaPracticeStatsKey,getTodayPracticeCount,getTodayPracticeTone,usesTopViewFormulaImage,type FormulaStats,type FormulaVariantItem,} from "@/lib/formulas/formula-case-model";
 import { FORMULA_LEARNING_STATUSES as LEARNING_STATUSES,type FormulaLearningStatus as LearningStatus,} from "@/lib/formulas/formula-learning-status";
@@ -25,9 +25,7 @@ import { calculateAverageTime,describeAverageTimeSettings,type AverageTimeSettin
 import { fmtShort, fmtTime } from "@/lib/utils/format";
 import { FormulaPracticeClock } from "@/lib/formulas/formula-practice-clock";
 import Image from "next/image";
-import { useEffect,useEffectEvent,useMemo,useRef,useState,useSyncExternalStore } from "react";
-
-const FORMULAS_CUBE_CAMERA_PRESET = CUBE_CAMERA_PRESETS.formulas;
+import { useEffect,useEffectEvent,useMemo,useRef,useState,useSyncExternalStore,type ReactNode } from "react";
 
 const SMALL_FORMULA_QUERY = "(width <= 700px)";
 
@@ -59,6 +57,31 @@ function fmtLiveSeconds(ms: number) {
 function freshPracticeStatus(length: number) {
   return Array.from({ length }, () => "pending" as PracticeStatus);
 }
+
+function FormulaIconButton({ label, shortcut, pressed, onClick, children }: {
+  label: string;
+  shortcut: string;
+  pressed?: boolean;
+  onClick(): void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="ui-setting-action formula-icon-button"
+      aria-label={label}
+      aria-keyshortcuts={shortcut}
+      aria-pressed={pressed}
+      onClick={onClick}
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        {children}
+      </svg>
+    </button>
+  );
+}
+
+const rotationArrow = <path d="M20 10a8 8 0 1 1-8-6h3m-3-3 3 3-3 3" />;
 
 export function FormulaStage({
   active,
@@ -177,6 +200,7 @@ export function FormulaStage({
 
   const {
     connectionState,
+    connectRealCube,
     subscribeMove,
   } = useCubeConnection();
   const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
@@ -350,8 +374,18 @@ export function FormulaStage({
     setPracticeStatuses(advanced.statuses);
   }
 
-  function startRound() {
+  function beginPractice() {
+    if (researchModeRef.current) exitResearchMode();
+    if (playingRef.current) stopPlayback();
+    practiceActiveRef.current = true;
+    setPracticeActive(true);
     prepareRound();
+  }
+
+  function startRound() {
+    // A quick retry can arrive before the next preview has been prepared.
+    if (wrongWaitRef.current || nextRoundTimerRef.current !== null) prepareRound();
+    else setPracticeMs(0);
     inRoundRef.current = true;
     practiceTimerRef.current = window.setInterval(() => {
       setPracticeMs(roundClockRef.current.displayElapsed(performance.now()));
@@ -367,6 +401,30 @@ export function FormulaStage({
     setPracticeIndex(0);
     setPracticeStatuses(freshPracticeStatus(algoMoves.length));
     cubeApiRef.current?.setHintMove(null);
+  }
+
+  function endPractice() {
+    resetPractice();
+    setPreviewStartState();
+  }
+
+  async function togglePractice() {
+    if (practiceActiveRef.current) {
+      endPractice();
+      return;
+    }
+    if (!connected) {
+      if (playingRef.current) {
+        stopPlayback();
+        setPreviewStartState();
+      }
+      const cube = cubeApiRef.current;
+      const playRun = playRunRef.current;
+      if (!(await connectRealCube())) return;
+      // A move, formula switch or playback may have taken over during pairing.
+      if (practiceActiveRef.current || cubeApiRef.current !== cube || playRunRef.current !== playRun) return;
+    }
+    beginPractice();
   }
 
   function resetDisplayOrientation() {
@@ -500,12 +558,10 @@ export function FormulaStage({
         return;
       }
       if (key === "p") {
-        play();
+        togglePlayback();
         return;
       }
-      if (viewResetEnabled) {
-        resetDisplayOrientation();
-      }
+      resetDisplayOrientation();
     }
 
     window.addEventListener("keydown", onKeyDown);
@@ -517,6 +573,7 @@ export function FormulaStage({
   useEffect(() => {
     if (!cubeMountRef.current) return;
     setViewResetEnabled(false);
+    const { displayState, distanceRange, sceneOffset }: CubeCameraPreset = compactLayout ? CUBE_CAMERA_PRESETS.practice : CUBE_CAMERA_PRESETS.formulas;
     const api = mountSmartCube(cubeMountRef.current, {
       cubeStyle,
       faceColors,
@@ -526,10 +583,16 @@ export function FormulaStage({
       transparentFormulaFacelets: transparentDisplayRef.current,
       showBackFaceProjection: backFaceProjectionEnabled,
       backFaceProjectionDistance: getInitialProjectionDistance(),
-      defaultDisplayState: compactLayout ? CUBE_CAMERA_PRESETS.practice.displayState : FORMULAS_CUBE_CAMERA_PRESET.displayState,
-      cameraDistanceRange: compactLayout ? CUBE_CAMERA_PRESETS.practice.distanceRange : undefined,
-      sceneOffset: compactLayout ? CUBE_CAMERA_PRESETS.practice.sceneOffset : undefined,
-      onDisplayOrientationChange: () => setViewResetEnabled(true),
+      defaultDisplayState: displayState,
+      cameraDistanceRange: distanceRange,
+      sceneOffset,
+      onDisplayOrientationChange: () => {
+        const { cameraLatitude, cameraLongitude } = api.getDisplayState();
+        setViewResetEnabled(
+          Math.abs(cameraLatitude - displayState.cameraLatitude) > 0.001 ||
+          Math.abs(cameraLongitude - displayState.cameraLongitude) > 0.001,
+        );
+      },
     });
     cubeApiRef.current = api;
     if (!researchModeRef.current) setPreviewStartStateEffect();
@@ -582,18 +645,8 @@ export function FormulaStage({
       return;
     }
 
-    if (!practiceActiveRef.current) {
-      stopPlayback();
-      practiceActiveRef.current = true;
-      setPracticeActive(true);
-      startRound();
-    } else if (!inRoundRef.current && !wrongWaitRef.current) {
-      startRound();
-    }
-
-    if (wrongWaitRef.current) {
-      startRound();
-    }
+    if (!practiceActiveRef.current) beginPractice();
+    if (!inRoundRef.current) startRound();
 
     const normalizedMove = normalizeMoveCoordinate(parsed.notation, moveCoordinateRef.current);
 
@@ -681,7 +734,7 @@ export function FormulaStage({
   }
 
   const resetDisconnectedPractice = useEffectEvent(() => {
-    if (practiceActiveRef.current && inRoundRef.current) resetPractice();
+    if (practiceActiveRef.current) endPractice();
   });
   useEffect(() => {
     if (!connected) resetDisconnectedPractice();
@@ -713,10 +766,14 @@ export function FormulaStage({
     cube.setHintMove(expected ? hintMoveForDoubleTurnProgress(pendingPracticeMovesRef.current, expected) : null);
   }, [researchMode, practiceActive, practiceIndex, practiceStatus, algoMoves]);
 
-  function play() {
+  function togglePlayback() {
     if (!cubeApiRef.current) return;
+    if (playingRef.current) {
+      stopPlayback();
+      setPreviewStartState();
+      return;
+    }
     if (researchModeRef.current) exitResearchMode();
-    if (playingRef.current) stopPlayback();
     if (practiceActiveRef.current) resetPractice();
     clearPlayTimers();
     playingRef.current = true;
@@ -738,11 +795,7 @@ export function FormulaStage({
         if (index === algoMoves.length - 1) {
           const resetTimer = window.setTimeout(() => {
             if (playRunRef.current !== playRun) return;
-            playingRef.current = false;
-            setPlaybackActive(false);
-            setPlaybackStatus(freshPracticeStatus(algoMoves.length));
-            clearPlayTimers();
-            cubeApiRef.current?.setHintMove(getCurrentPracticeHintMove());
+            stopPlayback();
             if (shouldSolveToReset) setPreviewStartState();
           }, FORMULA_PLAY_FINISH_DELAY_MS);
           playTimerRefs.current.push(resetTimer);
@@ -942,25 +995,9 @@ export function FormulaStage({
                   ))}
                 </div>
               )}
-              {(canRotateF2lVariant || researchMode) && <div className="formula-practice-actions">
-                {canRotateF2lVariant && !researchMode && (
-                  <>
-                    <button
-                      className="ui-setting-action formula-rotate-btn"
-                      onClick={rotateFormulaClockwise}
-                      type="button"
-                    >{t("顺时针旋转")}</button>
-                    <button
-                      className="ui-setting-action formula-rotate-btn"
-                      onClick={rotateFormulaCounterClockwise}
-                      type="button"
-                    >{t("逆时针旋转")}</button>
-                  </>
-                )}
-                {researchMode && (
-                  <button className="ui-setting-action ui-setting-action-primary" onClick={() => void copyResearchMoves()} disabled={researchMoves.length === 0}>{t("复制记录")}</button>
-                )}
-              </div>}
+              {researchMode && (
+                <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={() => void copyResearchMoves()} disabled={researchMoves.length === 0}>{t("复制记录")}</button>
+              )}
             </div>
           </div>
   );
@@ -1042,37 +1079,57 @@ export function FormulaStage({
         <div className="crosshair ch-bl"></div>
         <div className="crosshair ch-br"></div>
         <div className="cube-mount" ref={cubeMountRef}></div>
-        {!researchMode && (
-          <div className="stage-timer-stack formula-stage-timer-stack">
+        <div className="stage-timer-stack formula-stage-timer-stack">
+          {!researchMode && (
             <div className={`timer practice-timer${practiceTiming ? " timer-solving" : ""}`} aria-label={t("实时计时")}>
               <LiveTime store={practiceTime} format={fmtLiveSeconds} />
               <TurnSpeed />
             </div>
+          )}
+          <div className="timer-controls formula-timer-controls" role="group" aria-label={t("公式显示控制")}>
+            <div className="formula-playback-controls">
+              {viewResetEnabled && (
+                <FormulaIconButton label={t("视角归位")} shortcut="R" onClick={resetDisplayOrientation}>
+                  <path d="M21 6a10 10 0 1 0 0 12M21 2.5V6h-3.5" />
+                  <path d="m12 6.5 5 2.75v5.5l-5 2.75-5-2.75v-5.5zM7 9.25 12 12l5-2.75M12 12v5.5" strokeWidth="1.5" />
+                </FormulaIconButton>
+              )}
+              <FormulaIconButton label={t(playbackActive ? "停止播放" : "播放公式")} shortcut="P" onClick={togglePlayback}>
+                {playbackActive
+                  ? <rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none" />
+                  : <path d="M6 5a1.5 1.5 0 0 1 2.25-1.3l12 7a1.5 1.5 0 0 1 0 2.6l-12 7A1.5 1.5 0 0 1 6 19Z" fill="currentColor" stroke="none" />}
+              </FormulaIconButton>
+            </div>
+            <button
+              className="practice-btn practice-btn-primary"
+              onClick={togglePractice}
+              disabled={connectionState === "connecting"}
+              type="button"
+            >
+              {t(practiceActive ? "结束练习" : connectionState === "connecting" ? "连接中" : "开始练习")}
+            </button>
+            {canUseTransparentDisplay && (
+              <FormulaIconButton label={t("透明显示")} shortcut="T" pressed={transparentDisplay} onClick={toggleTransparentDisplay}>
+                <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" />
+              </FormulaIconButton>
+            )}
+            {canRotateF2lVariant && !researchMode && (
+              <div className="formula-rotation-controls">
+                <FormulaIconButton label={t("顺时针旋转")} shortcut="ArrowLeft" onClick={rotateFormulaClockwise}>
+                  {rotationArrow}
+                </FormulaIconButton>
+                <FormulaIconButton label={t("逆时针旋转")} shortcut="ArrowRight" onClick={rotateFormulaCounterClockwise}>
+                  <g transform="translate(24 0) scale(-1 1)">{rotationArrow}</g>
+                </FormulaIconButton>
+              </div>
+            )}
+            {canUseFocusMode && (
+              <FormulaIconButton label={t("专注模式")} shortcut="H" pressed={lowerLayerHidden} onClick={toggleLowerLayerHidden}>
+                <path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4" strokeWidth="2.3" />
+                <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+              </FormulaIconButton>
+            )}
           </div>
-        )}
-        <div className="stage-controls" aria-label={t("公式显示控制")}>
-          <button className={`ui-setting-action formula-play-button${playbackActive ? " active" : ""}`} onClick={play} aria-pressed={playbackActive} type="button">
-            {t("播放公式")}</button>
-          <button className="ui-setting-action" onClick={resetDisplayOrientation} disabled={!viewResetEnabled} type="button">
-            {t("视角归位")}</button>
-          {canUseTransparentDisplay ? (
-            <button
-              className={`ui-setting-action${transparentDisplay ? " active" : ""}`}
-              onClick={toggleTransparentDisplay}
-              aria-pressed={transparentDisplay}
-              type="button"
-            >
-              {t("透明显示")}</button>
-          ) : null}
-          {canUseFocusMode ? (
-            <button
-              className={`ui-setting-action${lowerLayerHidden ? " active" : ""}`}
-              onClick={toggleLowerLayerHidden}
-              aria-pressed={lowerLayerHidden}
-              type="button"
-            >
-              {t("专注模式")}</button>
-          ) : null}
         </div>
       </div>
       <div className={`fm-side${researchMode ? " is-research" : " is-practice"}`}>

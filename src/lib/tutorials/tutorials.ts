@@ -11,6 +11,7 @@ type TutorialLocaleMetadata = {
   title: string;
   description: string;
   contentFile: string;
+  cover: string;
 };
 
 type TutorialMetadata = {
@@ -20,7 +21,6 @@ type TutorialMetadata = {
   order: number;
   defaultLocale: string;
   locales: Record<string, TutorialLocaleMetadata>;
-  cover: string;
 };
 
 export type TutorialSummary = TutorialLocaleMetadata & {
@@ -54,14 +54,12 @@ function parseMetadata(value: unknown, directoryName: string): TutorialMetadata 
     throw new Error(`Invalid tutorial metadata in ${directoryName}`);
   }
 
-  const { draft, order, defaultLocale, locales, cover } = value;
+  const { draft, order, defaultLocale, locales } = value;
   if (
     (draft !== undefined && typeof draft !== "boolean") ||
     typeof order !== "number" ||
     typeof defaultLocale !== "string" ||
-    !isRecord(locales) ||
-    typeof cover !== "string" ||
-    !isSafeFileName(cover)
+    !isRecord(locales)
   ) {
     throw new Error(`Incomplete tutorial metadata in ${directoryName}`);
   }
@@ -72,7 +70,9 @@ function parseMetadata(value: unknown, directoryName: string): TutorialMetadata 
       typeof entry.title !== "string" ||
       typeof entry.description !== "string" ||
       typeof entry.contentFile !== "string" ||
-      !isSafeFileName(entry.contentFile)
+      !isSafeFileName(entry.contentFile) ||
+      typeof entry.cover !== "string" ||
+      !isSafeFileName(entry.cover)
     ) {
       throw new Error(`Invalid ${locale} tutorial content metadata in ${directoryName}`);
     }
@@ -105,7 +105,7 @@ function toSummary(metadata: TutorialMetadata, requestedLocale: string): Tutoria
     slug: metadata.slug,
     resolvedLocale,
     ...content,
-    coverUrl: `/articles/${metadata.id}/cover?v=2`,
+    coverUrl: `/articles/${metadata.id}/cover?locale=${encodeURIComponent(resolvedLocale)}&v=3`,
     href: `/articles/${encodeURIComponent(content.title)}`,
   };
 }
@@ -178,11 +178,13 @@ export const getTutorial = cache(async function getTutorial(
   }
 });
 
-export async function getTutorialCover(articleId: string) {
+export async function getTutorialCover(articleId: string, locale: string | null) {
   try {
     const metadata = await findVisibleMetadataById(articleId);
     if (!metadata) return null;
-    return fs.readFile(path.join(TUTORIALS_ROOT, metadata.slug, metadata.cover));
+    const cover = metadata.locales[locale ?? metadata.defaultLocale]?.cover;
+    if (!cover) return null;
+    return await fs.readFile(path.join(TUTORIALS_ROOT, metadata.slug, cover));
   } catch (error) {
     if (isMissingFileError(error)) return null;
     throw error;

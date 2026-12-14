@@ -8,13 +8,14 @@
     "zh-CN": {
       "title": "PLL 六格观察法",
       "description": "通过观察正面与右面顶行的六格，推断当前 PLL 情景",
-      "contentFile": "article.zh-CN.md"
+      "contentFile": "article.zh-CN.md",
+      "cover": "cover.png"
     },
     "en": {
       "title": "Six-Sticker PLL Recognition",
       "description": "Identify PLL cases using the six stickers in the top rows of the front and right faces",
-      "contentFile": "article.en.md"
+      "contentFile": "article.en.md",
+      "cover": "cover.en.png"
     }
-  },
-  "cover": "cover.png"
+  }
 }
