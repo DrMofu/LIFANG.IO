@@ -158,7 +158,7 @@ export function PracticeHistoryPanel({
 
 type PracticeScorePanelProps = {
   solveTime: SnapshotStore<number>;
-  solveMoveCount: number;
+  solveMoveCount: number | null;
   currentSolveTimeline: SolveTimelineRecord | null;
   phase: Phase;
   stageGuidanceVisible: boolean;
@@ -175,9 +175,10 @@ function PracticeLiveScore({ solveTime, solveMoveCount, currentSolveTimeline, ph
   const { t } = useLanguage();
   const solveMs = useLiveTime(solveTime);
   const time = fmtShort(solveMs);
+  const moves = solveMoveCount ?? "—";
   const averageTps = formatCurrentSolveTps(solveMoveCount, solveMs);
   return (
-    <div className="solve-metric-main" aria-label={`${time}, ${solveMoveCount} ${t("步")}, ${averageTps} TPS`}>
+    <div className="solve-metric-main" aria-label={`${time}, ${moves} ${t("步")}, ${averageTps} TPS`}>
       <span
         className="solve-timeline-trigger"
         tabIndex={currentSolveTimeline ? 0 : undefined}
@@ -189,7 +190,7 @@ function PracticeLiveScore({ solveTime, solveMoveCount, currentSolveTimeline, ph
         )}
       </span>
       <div className="solve-metric-secondary">
-        <b className="score-moves">{solveMoveCount}<small>{t("步")}</small></b>
+        <b className="score-moves">{moves}<small>{t("步")}</small></b>
         <b className="score-tps">{averageTps}<small>TPS</small></b>
       </div>
     </div>

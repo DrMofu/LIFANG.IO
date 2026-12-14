@@ -281,7 +281,7 @@ export function CubePracticeApp() {
   const [solveTime] = useState(() => createSnapshotStore(0));
   const solveMs = solveTime.getSnapshot();
   const setSolveMs = solveTime.setSnapshot;
-  const [solveMoveCount, setSolveMoveCount] = useState(0);
+  const [solveMoveCount, setSolveMoveCount] = useState<number | null>(0);
   const [history, setHistory] = useState<SolveHistoryEntry[]>([]);
   const [dailyTestResult, setDailyTestResult] = useState<DailyLevelEntry | null>(null);
   const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>([]);
@@ -369,7 +369,7 @@ export function CubePracticeApp() {
         f2lSubMovesRef.current = result?.f2lMoves ?? EMPTY_F2L_SUBPHASES;
         solveFormulasRef.current = result?.formulas ?? {};
         setSolveMs(solveMsRef.current);
-        setSolveMoveCount(solveMoveCountRef.current);
+        setSolveMoveCount(result?.source === "timer" ? null : solveMoveCountRef.current);
         setCfopTimes(cfopTimesRef.current);
         setF2lSubTimes(f2lSubTimesRef.current);
         setF2lSubMoves(f2lSubMovesRef.current);
@@ -765,6 +765,7 @@ export function CubePracticeApp() {
         ? Math.max(0, performance.now() - solveStartRef.current)
         : solveMsRef.current || Math.max(0, performance.now() - solveStartRef.current);
       const recordingSource = solveSourceRef.current;
+      if (recordingSource === "timer") setSolveMoveCount(null);
       const activeDailyTest = dailyTestRef.current;
       const dailyIndex = activeDailyTest ? activeDailyTest.solves.length + 1 : null;
       const entryMode: PracticeMode = activeDailyTest ? "scramble" : practiceModeRef.current;

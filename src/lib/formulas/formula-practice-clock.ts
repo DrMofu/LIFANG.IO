@@ -4,59 +4,71 @@ type MoveTimestamp = {
   receivedAt?: number;
 };
 
+type TimedMove = MoveTimestamp & { receivedAt: number };
+
 const CLOCK_WRAP_MS = 2 ** 32;
 
-/** Score hardware time, never the time spent dispatching a delayed batch. */
+/** Prefer hardware time. Missing endpoints use local receipt times from the same round. */
 export class FormulaPracticeClock {
-  private previous: number | null = null;
-  private previousSerial: number | null = null;
-  private elapsed = 0;
-  private receivedAt = 0;
-  private moves = 0;
+  private first: TimedMove | null = null;
+  private last: TimedMove | null = null;
+  private previousHardwareTime: number | null = null;
+  private hardwareElapsed = 0;
+  private displayStart: number | null = null;
   private valid = true;
 
   reset() {
-    this.previous = null;
-    this.previousSerial = null;
-    this.elapsed = 0;
-    this.receivedAt = 0;
-    this.moves = 0;
+    this.first = null;
+    this.last = null;
+    this.previousHardwareTime = null;
+    this.hardwareElapsed = 0;
+    this.displayStart = null;
     this.valid = true;
   }
 
   record(signal: MoveTimestamp, handledAt: number) {
     if (!this.valid) return;
-    const timestamp = signal.cubeTimestamp;
-    if (typeof timestamp !== "number" || !Number.isFinite(timestamp) || timestamp < 0 || timestamp > Number.MAX_SAFE_INTEGER
-      || !Number.isInteger(signal.serial) || signal.serial < 0 || signal.serial > 0xffff) {
+    const receivedAt = typeof signal.receivedAt === "number" && Number.isFinite(signal.receivedAt)
+      ? Math.min(signal.receivedAt, handledAt) : handledAt;
+    this.displayStart ??= receivedAt;
+    const { serial, cubeTimestamp } = signal;
+    if (!Number.isInteger(serial) || serial < 0 || serial > 0xffff
+      || (this.last && ((serial - this.last.serial) & 0xff) !== 1)
+      || (cubeTimestamp != null && (!Number.isFinite(cubeTimestamp) || cubeTimestamp < 0 || cubeTimestamp > Number.MAX_SAFE_INTEGER))) {
       this.valid = false;
       return;
     }
-    if (this.previous !== null) {
-      let delta = timestamp - this.previous;
+
+    const move = { serial, cubeTimestamp, receivedAt };
+    this.first ??= move;
+    this.last = move;
+    // Recovered moves still advance the serial, but cannot anchor the hardware clock.
+    if (cubeTimestamp == null) return;
+    if (this.previousHardwareTime !== null) {
+      let delta = cubeTimestamp - this.previousHardwareTime;
       // A real 32-bit wrap is distinct from a clock reset or reordered event.
-      if (delta < 0 && this.previous >= CLOCK_WRAP_MS * 0.9375 && timestamp < CLOCK_WRAP_MS * 0.0625) {
+      if (delta < 0 && this.previousHardwareTime >= CLOCK_WRAP_MS * 0.9375 && cubeTimestamp < CLOCK_WRAP_MS * 0.0625) {
         delta += CLOCK_WRAP_MS;
       }
-      if (delta < 0 || ((signal.serial - this.previousSerial!) & 0xff) !== 1) {
+      if (delta < 0) {
         this.valid = false;
         return;
       }
-      this.elapsed += delta;
+      this.hardwareElapsed += delta;
+      if (delta > 0 && this.first.cubeTimestamp != null) this.displayStart = receivedAt - this.hardwareElapsed;
     }
-    this.previous = timestamp;
-    this.previousSerial = signal.serial;
-    this.moves++;
-    this.receivedAt = typeof signal.receivedAt === "number" && Number.isFinite(signal.receivedAt)
-      ? Math.min(signal.receivedAt, handledAt) : handledAt;
+    this.previousHardwareTime = cubeTimestamp;
   }
 
   displayElapsed(now: number) {
-    if (!this.valid) return Number.NaN;
-    return this.moves === 0 ? 0 : this.elapsed + Math.max(0, now - this.receivedAt);
+    return this.displayStart === null ? 0 : Math.max(0, now - this.displayStart);
   }
 
   finish(): number | null {
-    return this.valid && this.moves > 1 && Number.isFinite(this.elapsed) && this.elapsed > 0 ? this.elapsed : null;
+    if (!this.valid || !this.first || !this.last) return null;
+    const elapsed = this.first.cubeTimestamp == null || this.last.cubeTimestamp == null
+      ? this.last.receivedAt - this.first.receivedAt
+      : this.hardwareElapsed;
+    return Number.isFinite(elapsed) && elapsed > 0 ? elapsed : null;
   }
 }

@@ -110,6 +110,8 @@ const DEFAULT_BACK_FACE_PROJECTION_DISTANCE = 1.8;
 const BACK_FACE_PROJECTION_OPACITY = 0.45;
 const BACK_FACE_PROJECTION_BORDER_OFFSET = 0.006;
 const BACK_FACE_PROJECTION_BORDER_OPACITY = 0.82;
+// Start reserving space shortly before a projected face turns edge-on.
+const PROJECTION_FIT_MARGIN = 0.25;
 
 const DEFAULT_GYRO_ORIENTATION: CubeOrientation = { top: "white", front: "green" };
 const COLOR_VECTOR: Record<CubeColor, THREE.Vector3> = {
@@ -146,14 +148,12 @@ type StickerMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> & {
     stickerBaseFace: CubeFace;
     stickerLowerLayerDimmed: boolean;
     isProjectionSticker?: boolean;
-    projectionLocalNormal?: THREE.Vector3;
   };
 };
 
 type ProjectionBorderObject = THREE.LineSegments<THREE.EdgesGeometry, THREE.LineBasicMaterial> & {
   userData: {
     isProjectionBorder: true;
-    projectionLocalNormal: THREE.Vector3;
   };
 };
 
@@ -391,7 +391,6 @@ function makeCubie(
       mesh.position.copy(localNormal.clone().multiplyScalar(backFaceProjectionDistance));
       mesh.renderOrder = -1;
       mesh.userData.isProjectionSticker = true;
-      mesh.userData.projectionLocalNormal = localNormal.clone();
     } else {
       mesh.position.set(...sticker.pos);
       if (transparentFacelet) mesh.renderOrder = -1;
@@ -424,11 +423,8 @@ function makeCubie(
     border.rotation.set(...sticker.rot);
     border.renderOrder = 0;
     // Line segments cannot be culled by THREE.BackSide the way the projection
-    // sticker mesh is, so we tag the border with its outward face normal and
-    // toggle visibility per frame to match the BackSide rule used by the
-    // sticker — only show when the face is pointing away from the camera.
+    // sticker mesh is, so the face record controls visibility for both.
     border.userData.isProjectionBorder = true;
-    border.userData.projectionLocalNormal = localNormal.clone();
     freezeLocalTransform(border);
     return border;
   }
@@ -691,17 +687,17 @@ export function mountSmartCube(
   let cameraDistance = defaultDisplayState.cameraDistance;
   let cameraLatitude = defaultDisplayState.cameraLatitude;
   let cameraLongitude = defaultDisplayState.cameraLongitude;
-  let projectionBorderVisibilityDirty = true;
+  let projectionsDirty = true;
   let gestureRegionDirty = true;
   const cameraSpherical = new THREE.Spherical();
   const viewport = new THREE.Vector2();
-  let fitCenterY: number | null = null;
-  let restoringFit = false;
+  let viewportFitDirty = true;
+  const fitFrustum = options.fitToViewport ? new THREE.Frustum() : null;
 
   function applyCameraViewport(width: number, height: number) {
     gestureRegionDirty = true;
     viewport.set(width, height);
-    fitCenterY = null;
+    viewportFitDirty = true;
     camera.zoom = 1;
     const insets = options.cameraViewportInsets;
     if (!insets) {
@@ -733,9 +729,9 @@ export function mountSmartCube(
     camera.lookAt(0, 0, 0);
     if (options.fitToViewport) {
       camera.updateMatrixWorld();
-      fitCenterY = null;
+      viewportFitDirty = true;
     }
-    projectionBorderVisibilityDirty = true;
+    projectionsDirty = true;
     gestureRegionDirty = true;
   }
 
@@ -814,7 +810,6 @@ export function mountSmartCube(
   const targetCubeOrientation = cubeRoot.quaternion.clone();
 
   const cubies: Cubie[] = [];
-  const projectionSurfaces: Array<StickerMesh | ProjectionBorderObject> = [];
   const projectionCubies: Cubie[] = [];
   const queue: QueuedMove[] = [];
   let current: ActiveMove | null = null;
@@ -848,7 +843,6 @@ export function mountSmartCube(
   const cubeRootWorldQuaternionInverse = new THREE.Quaternion();
   const cubieToCubeQuaternion = new THREE.Quaternion();
   const projectionWorldNormal = new THREE.Vector3();
-  const projectionWorldPosition = new THREE.Vector3();
   const projectionCameraOffset = new THREE.Vector3();
 
   const gestureRegion = options.compactGestureRegion ? document.createElement("div") : null;
@@ -898,24 +892,12 @@ export function mountSmartCube(
     return displayFace ? colors[displayFace] : COLOR_HEX[hardwareColor];
   }
 
-  function registerProjectionObjects(cubie: Cubie) {
-    const projectedFaces = cubie.userData.faces.filter(
-      (face) => face.projectionSticker && face.projectionBorder,
-    );
-    if (projectedFaces.length === 0) return;
-    projectionCubies.push(cubie);
-    projectedFaces.forEach((face) => {
-      projectionSurfaces.push(face.projectionSticker!, face.projectionBorder!);
-    });
-  }
-
   function rebuildCubies(facelets?: string) {
     cubies.forEach((cubie) => {
       cubeRoot.remove(cubie);
       disposeCubie(cubie);
     });
     cubies.length = 0;
-    projectionSurfaces.length = 0;
     projectionCubies.length = 0;
     for (let x = -1; x <= 1; x++) {
       for (let y = -1; y <= 1; y++) {
@@ -936,12 +918,13 @@ export function mountSmartCube(
             lowerLayerDimmed,
           );
           cubies.push(cubie);
-          registerProjectionObjects(cubie);
+          if (cubie.userData.faces.some((face) => face.projectionSticker)) projectionCubies.push(cubie);
           cubeRoot.add(cubie);
         }
       }
     }
-    projectionBorderVisibilityDirty = true;
+    viewportFitDirty = true;
+    projectionsDirty = true;
   }
 
   function applyBackFaceProjectionDistance(distance: number) {
@@ -949,14 +932,8 @@ export function mountSmartCube(
     const changed = Math.abs(nextDistance - backFaceProjectionDistance) > 0.001;
     if (!changed) return false;
     backFaceProjectionDistance = nextDistance;
-    projectionSurfaces.forEach((surface) => {
-      const offset = surface.userData.isProjectionBorder
-        ? backFaceProjectionDistance + BACK_FACE_PROJECTION_BORDER_OFFSET
-        : backFaceProjectionDistance;
-      surface.position.copy(surface.userData.projectionLocalNormal!).multiplyScalar(offset);
-      surface.updateMatrix();
-    });
-    projectionBorderVisibilityDirty = true;
+    viewportFitDirty = true;
+    projectionsDirty = true;
     return changed;
   }
 
@@ -1004,7 +981,7 @@ export function mountSmartCube(
       });
     });
     refreshStickerDisplayColors();
-    projectionBorderVisibilityDirty = true;
+    projectionsDirty = true;
   }
 
   function repaintCubies(facelets: string) {
@@ -1095,25 +1072,54 @@ export function mountSmartCube(
 
     cubeRoot.remove(pivot);
     current = null;
-    projectionBorderVisibilityDirty = true;
+    projectionsDirty = true;
   }
 
   function hasActiveRenderWork() {
-    return !!current || queue.length > 0 || gyroActive || restoringFit ||
+    return !!current || queue.length > 0 || gyroActive ||
       (animateHintArrow && hintArrow.group.visible) || autoRotateDegPerSecond !== 0;
   }
 
-  function updateProjectionBorderVisibility() {
+  const faceExtent = 1 + STICKER_SIZE / 2;
+  const faceAxisX = new THREE.Vector3();
+  const faceAxisY = new THREE.Vector3();
+
+  // Fit the entire 3x3 plane, so coplanar stickers and borders stay aligned.
+  // Only shorten the projection along its normal if a corner would leave the canvas.
+  function fitProjectionDistance(sticker: StickerMesh, normal: THREE.Vector3, frustum: THREE.Frustum) {
+    faceAxisX.setFromMatrixColumn(sticker.matrixWorld, 0);
+    faceAxisY.setFromMatrixColumn(sticker.matrixWorld, 1);
+    let distance = backFaceProjectionDistance;
+    for (const plane of frustum.planes) {
+      const towardEdge = -plane.normal.dot(normal);
+      if (towardEdge <= 0) continue;
+      const extent = faceExtent * (Math.abs(plane.normal.dot(faceAxisX)) + Math.abs(plane.normal.dot(faceAxisY)));
+      const available = (plane.distanceToPoint(viewRoot.position) - extent) / towardEdge;
+      distance = Math.min(distance, available - 1 - BACK_FACE_PROJECTION_BORDER_OFFSET);
+    }
+    return Math.max(STICKER_OFFSET, distance);
+  }
+
+  function updateProjections() {
+    projectionCameraOffset.subVectors(viewRoot.position, camera.position);
     projectionCubies.forEach((cubie) => {
       cubie.userData.faces.forEach(({ localNormal, projectionSticker, projectionBorder }) => {
         if (!projectionSticker || !projectionBorder) return;
         projectionWorldNormal.copy(localNormal).transformDirection(cubie.matrixWorld);
-        projectionWorldPosition
-          .copy(localNormal)
-          .multiplyScalar(backFaceProjectionDistance)
-          .applyMatrix4(cubie.matrixWorld);
-        projectionCameraOffset.subVectors(projectionWorldPosition, camera.position);
-        const visible = projectionCameraOffset.dot(projectionWorldNormal) > 0;
+        // The outer layer centers are one unit from the cube center, even mid-turn.
+        const cameraOffset = projectionCameraOffset.dot(projectionWorldNormal) + 1;
+        const distance = fitFrustum && cameraOffset + backFaceProjectionDistance > 0
+          ? fitProjectionDistance(projectionSticker, projectionWorldNormal, fitFrustum)
+          : backFaceProjectionDistance;
+        if (Math.abs(projectionSticker.position.dot(localNormal) - distance) > 1e-6) {
+          projectionSticker.position.copy(localNormal).multiplyScalar(distance);
+          projectionBorder.position.copy(localNormal).multiplyScalar(distance + BACK_FACE_PROJECTION_BORDER_OFFSET);
+          projectionSticker.updateMatrix();
+          projectionBorder.updateMatrix();
+          projectionSticker.updateMatrixWorld();
+          projectionBorder.updateMatrixWorld();
+        }
+        const visible = cameraOffset + distance > 0;
         projectionSticker.visible = visible;
         projectionBorder.visible = visible;
       });
@@ -1122,7 +1128,7 @@ export function mountSmartCube(
 
   const viewMatrix = new THREE.Matrix4();
   const corner = new THREE.Vector3();
-  function fitCubeToViewport(deltaSec: number) {
+  function fitCubeToViewport(frustum: THREE.Frustum) {
     const { width, height } = viewport;
     const padding = Math.min(4, width / 4, height / 4);
     const focalLength = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
@@ -1130,15 +1136,15 @@ export function mountSmartCube(
     let top = 0;
     let bottom = 0;
 
-    // Measure in camera space before zoom, reusing the scene's current world matrices.
-    function includeCorners(object: THREE.Object3D, extent: number, flat: boolean) {
-      viewMatrix.multiplyMatrices(camera.matrixWorldInverse, object.matrixWorld);
-      for (let i = 0; i < (flat ? 4 : 8); i++) {
-        corner.set(
-          i & 1 ? extent : -extent,
-          i & 2 ? extent : -extent,
-          flat ? 0 : (i & 4 ? extent : -extent),
-        );
+    // Frame the neutral pose, never a transient layer angle or gyro orientation.
+    viewMatrix.multiplyMatrices(camera.matrixWorldInverse, viewRoot.matrixWorld);
+    function includeCorners(extent: number, normal?: THREE.Vector3, depth = extent) {
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? extent : -extent, i & 2 ? extent : -extent, i & 4 ? extent : -extent);
+        if (normal) {
+          if (corner.dot(normal) < 0) continue;
+          corner.addScaledVector(normal, depth - extent);
+        }
         corner.applyMatrix4(viewMatrix);
         const scale = focalLength / -corner.z;
         halfWidth = Math.max(halfWidth, Math.abs(corner.x) * scale);
@@ -1146,48 +1152,54 @@ export function mountSmartCube(
         bottom = Math.max(bottom, -corner.y * scale);
       }
     }
-    for (const cubie of cubies) includeCorners(cubie, STICKER_OFFSET, false);
-    for (const surface of projectionSurfaces) {
-      if (surface.visible) includeCorners(surface, STICKER_SIZE / 2, true);
+    includeCorners(1 + STICKER_OFFSET);
+    if (projectionCubies.length) {
+      projectionCameraOffset.subVectors(viewRoot.position, camera.position);
+      for (const normal of Object.values(FACE_VECTOR)) {
+        const signedDistance = projectionCameraOffset.dot(normal) + 1 + backFaceProjectionDistance;
+        const weight = THREE.MathUtils.smoothstep(signedDistance, -cameraSpherical.radius * PROJECTION_FIT_MARGIN, 0);
+        if (!weight) continue;
+        const depth = 1 + THREE.MathUtils.lerp(STICKER_OFFSET, backFaceProjectionDistance, weight);
+        includeCorners(faceExtent, normal, depth);
+        includeCorners(faceExtent, normal, depth + BACK_FACE_PROJECTION_BORDER_OFFSET);
+      }
     }
 
-    // Keep the lower edge at its original distance from the timer whenever it fits.
-    const limitY = height / 2 - padding;
-    let zoom = Math.min(1, (width / 2 - padding) / halfWidth, 2 * limitY / (top + bottom));
+    // Reserve the projected bounding sphere of the solid cube for every possible rotation.
     corner.copy(viewRoot.position).applyMatrix4(camera.matrixWorldInverse);
-    // Vertical coordinates are in pixels from the canvas center, positive down.
-    const centerY = focalLength * corner.y / corner.z;
-    const above = top + centerY;
-    const below = bottom - centerY;
-    let targetY = clamp(bottom - below * zoom, above * zoom - limitY, limitY - below * zoom);
-
-    // A turning layer can briefly extend past the resting silhouette. Hold the
-    // center fixed through consecutive turns and ease back only once they stop.
-    restoringFit = false;
-    if (fitCenterY !== null && (current || gyroActive)) {
-      targetY = fitCenterY;
-      zoom = Math.min(zoom, camera.zoom, (limitY + targetY) / above, (limitY - targetY) / below);
-    } else if (fitCenterY !== null && zoom - camera.zoom > 0.001) {
-      zoom = THREE.MathUtils.damp(camera.zoom, zoom, 18, deltaSec);
-      targetY = clamp(THREE.MathUtils.damp(fitCenterY, targetY, 18, deltaSec), above * zoom - limitY, limitY - below * zoom);
-      restoringFit = true;
+    const radius = Math.sqrt(3) * (1 + STICKER_OFFSET);
+    const depth = -corner.z;
+    const denominator = depth * depth - radius * radius;
+    function sphereExtent(offset: number) {
+      return focalLength * (offset * depth + radius * Math.sqrt(denominator + offset * offset)) / denominator;
     }
-    if (fitCenterY === null || Math.abs(fitCenterY - targetY) > 0.01) gestureRegionDirty = true;
-    fitCenterY = targetY;
-    const offsetY = centerY * zoom - targetY;
-    const currentOffsetY = camera.view?.enabled ? camera.view.offsetY : 0;
-    if (Math.abs(camera.zoom - zoom) < 1e-9 && Math.abs(currentOffsetY - offsetY) < 1e-9) return;
+    const limitY = height / 2 - padding;
+    halfWidth = Math.max(halfWidth, sphereExtent(Math.abs(corner.x)));
+    const centerY = -focalLength * corner.y / depth;
+    const above = Math.max(top, sphereExtent(corner.y)) + centerY;
+    const below = Math.max(bottom, sphereExtent(-corner.y)) - centerY;
+    const zoom = Math.min(1, (width / 2 - padding) / halfWidth, 2 * limitY / (above + below));
+    // Preserve the resting lower edge relative to the timer whenever possible.
+    const targetY = clamp(bottom - (bottom - centerY) * zoom, above * zoom - limitY, limitY - below * zoom);
     camera.zoom = zoom;
-    camera.setViewOffset(width, height, 0, offsetY, width, height);
+    camera.setViewOffset(width, height, 0, centerY * zoom - targetY, width, height);
+    gestureRegionDirty = true;
+
+    // Inset the frustum by the same padding used for framing.
+    viewMatrix.makeScale(width / (width - 2 * padding), height / (height - 2 * padding), 1);
+    viewMatrix.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(viewMatrix);
   }
 
-  function renderScene(deltaSec = 0) {
+  function renderScene() {
     scene.updateMatrixWorld();
-    if (showBackFaceProjection && projectionBorderVisibilityDirty) updateProjectionBorderVisibility();
-    if (options.fitToViewport && (projectionBorderVisibilityDirty || fitCenterY === null || restoringFit)) {
-      fitCubeToViewport(deltaSec);
+    if (fitFrustum && viewportFitDirty) {
+      fitCubeToViewport(fitFrustum);
+      viewportFitDirty = false;
+      projectionsDirty = true;
     }
-    projectionBorderVisibilityDirty = false;
+    if (showBackFaceProjection && projectionsDirty) updateProjections();
+    projectionsDirty = false;
     renderer.render(scene, camera);
     updateGestureRegion();
   }
@@ -1293,7 +1305,7 @@ export function mountSmartCube(
     gyroActive = false;
     targetCubeOrientation.copy(defaultCubeOrientation);
     cubeRoot.quaternion.copy(defaultCubeOrientation);
-    projectionBorderVisibilityDirty = true;
+    projectionsDirty = true;
   }
 
   function applyHintMove(move: string | null) {
@@ -1363,7 +1375,7 @@ export function mountSmartCube(
     if (immediate) {
       cubeRoot.quaternion.copy(targetCubeOrientation);
       gyroActive = false;
-      projectionBorderVisibilityDirty = true;
+      projectionsDirty = true;
     } else {
       gyroActive = true;
     }
@@ -1485,7 +1497,7 @@ export function mountSmartCube(
       current.progress = t;
       current.lastUpdateTime = now;
       current.pivot.rotation[current.axis] = current.targetAngle * easeInOutCubic(t);
-      projectionBorderVisibilityDirty = true;
+      projectionsDirty = true;
       if (t >= 1) {
         finishCurrent();
         startNext(now);
@@ -1498,7 +1510,7 @@ export function mountSmartCube(
       } else {
         cubeRoot.quaternion.slerp(targetCubeOrientation, GYRO_FOLLOW_SLERP);
       }
-      projectionBorderVisibilityDirty = true;
+      projectionsDirty = true;
     }
     if (animateHintArrow && hintArrow.group.visible) {
       // Slow rotation about each local move axis makes the arrows orbit the
@@ -1507,7 +1519,7 @@ export function mountSmartCube(
         if (ring.visible) ring.rotateZ(deltaSec * 0.9 * hintSpinSign);
       });
     }
-    renderScene(deltaSec);
+    renderScene();
     if (firstRenderPending) {
       firstRenderPending = false;
       options.onFirstRender?.(renderer.domElement);
@@ -1646,7 +1658,7 @@ export function mountSmartCube(
         gyroBasis = null;
         gyroActive = false;
         targetCubeOrientation.copy(cubeRoot.quaternion);
-        projectionBorderVisibilityDirty = true;
+        projectionsDirty = true;
       }
       requestRender();
     },
@@ -1702,7 +1714,6 @@ export function mountSmartCube(
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       cubies.forEach((cubie) => disposeCubie(cubie));
       cubies.length = 0;
-      projectionSurfaces.length = 0;
       projectionCubies.length = 0;
       cubieGeometries.body.dispose();
       cubieGeometries.sticker.dispose();

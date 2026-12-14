@@ -1,15 +1,19 @@
+function roundedCentiseconds(ms: number) {
+  return Math.round(ms / 10);
+}
+
 export function fmtTime(ms: number | null) {
   if (ms == null) return "--.--";
-  const elapsedMs = Math.max(0, ms);
-  const totalSeconds = Math.floor(elapsedMs / 1000);
-  const centiseconds = Math.floor((elapsedMs % 1000) / 10);
+  const totalCentiseconds = roundedCentiseconds(Math.max(0, ms));
+  const totalSeconds = Math.floor(totalCentiseconds / 100);
+  const centiseconds = totalCentiseconds % 100;
   const secondsWithFraction = `${String(totalSeconds % 60).padStart(2, "0")}.${String(centiseconds).padStart(2, "0")}`;
   if (totalSeconds < 60) return secondsWithFraction;
   return `${Math.floor(totalSeconds / 60)}:${secondsWithFraction}`;
 }
 
 export function fmtSeconds(ms: number) {
-  return (ms / 1000).toFixed(2);
+  return (roundedCentiseconds(ms) / 100).toFixed(2);
 }
 
 export function fmtShort(ms: number | null) {

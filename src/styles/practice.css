@@ -1035,25 +1035,8 @@
   container-type: inline-size;
 }
 
-.practice-stage:has(.stage-timer-stack > .scramble-stage-hint) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 8px;
-  padding-block: 8px 12px;
-}
-
-.practice-stage:has(.stage-timer-stack > .scramble-stage-hint) .cube-mount {
-  position: relative;
-  inset: auto;
-  min-height: 0;
-  width: 100%;
-}
-
+/* Keep the scramble on the floating timer layer, outside the canvas layout. */
 .stage-timer-stack:has(> .scramble-stage-hint) {
-  position: relative;
-  bottom: auto;
-  justify-self: end;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1093,6 +1076,10 @@
   left: 100%;
   width: var(--tps-space);
   margin: 0;
+}
+
+.practice-timer .turn-speed,
+.trainer-session-progress-value {
   font-family: var(--sans);
   font-size: clamp(13px, 3.55cqi, 20px);
 }
@@ -1261,7 +1248,12 @@
   column-gap: min(12%, 32px);
 }
 
-.solve-phase-grid {
+.practice-stats .stat-grid {
+  row-gap: 16px;
+}
+
+.solve-phase-grid,
+.practice-focus-app .practice-summary-history {
   border-top: 1px solid var(--tech-line);
 }
 
@@ -1272,23 +1264,10 @@
   gap: 4px;
 }
 
-.practice-stats .st {
-  padding-bottom: 8px;
-}
-
-.practice-stats .st:nth-child(n + 3) {
-  padding-block: 8px 0;
-}
-
 .solve-phase-card {
   position: relative;
   min-height: 44px;
   padding-block: 10px;
-}
-
-.practice-stats .st:nth-child(n + 3),
-.solve-phase-card:nth-child(n + 3) {
-  border-top: 1px solid var(--tech-line);
 }
 
 .solve-phase-card > span {
@@ -1464,8 +1443,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  margin-top: 12px;
-  border-top: 1px solid var(--tech-line);
+  margin-top: 16px;
   padding-top: 8px;
 }
 
@@ -1548,10 +1526,6 @@
   background: #eaf2ff;
   padding: 3px 6px;
   color: #1d62de;
-}
-
-.practice-stats .practice-summary-history {
-  padding-top: 0;
 }
 
 .practice-stats .hist-list {
@@ -2080,14 +2054,11 @@
     gap: 4px;
   }
 
-  .practice-mobile-panels .practice-stats .st { padding: 0; }
-
   .practice-mobile-panels .trainer-results-panel .st {
     border-radius: 10px;
     padding: 4px 6px;
   }
 
-  .practice-mobile-panels .practice-stats .st + .st,
   .practice-mobile-panels .practice-stats .hist-row + .hist-row {
     border-top: 1px solid var(--tech-line);
   }

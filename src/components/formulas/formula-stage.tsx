@@ -53,10 +53,7 @@ const FORMULA_PLAY_FINISH_DELAY_MS = 2000;
 
 function fmtLiveSeconds(ms: number) {
   if (!Number.isFinite(ms)) return "—";
-  // Match the hundredths shown in formula records before adding the minute prefix.
-  const seconds = (ms / 1000).toFixed(2);
-  if (Number(seconds) < 60) return seconds;
-  return fmtTime(Math.round(Number(seconds) * 1000));
+  return fmtTime(ms).replace(/^0/, "");
 }
 
 function freshPracticeStatus(length: number) {
@@ -633,7 +630,7 @@ export function FormulaStage({
         const elapsed = roundClockRef.current.finish();
         clearPracticeTimer();
         inRoundRef.current = false;
-        setPracticeMs(elapsed ?? Number.NaN);
+        setPracticeMs(elapsed ?? roundClockRef.current.displayElapsed(performance.now()));
         if (elapsed !== null) {
           const previousBest = readFormulaStats(displayStatsKey).bestMs;
           const newStats = saveFormulaCompletion(displayStatsKey, elapsed);

@@ -108,10 +108,31 @@
   color: #c74343;
 }
 
+.trainer-focus-app .practice-timer {
+  --timer-side-gap: clamp(12px, 4cqi, 32px);
+}
+
+.trainer-focus-app .t-display {
+  /* Balance the letter spacing after the final digit. */
+  padding-inline-start: 0.015em;
+}
+
+.trainer-session-progress,
+.trainer-focus-app .turn-speed {
+  width: max-content;
+}
+
+.trainer-focus-app .turn-speed {
+  left: calc(100% + var(--timer-side-gap));
+}
+
+.trainer-focus-app .turn-speed-value {
+  min-width: 0;
+}
+
 .trainer-session-progress {
   position: absolute;
-  right: 100%;
-  width: var(--tps-space);
+  right: calc(100% + var(--timer-side-gap));
   display: grid;
   gap: 2px;
   text-align: center;
@@ -125,7 +146,6 @@
 
 .trainer-session-progress-value {
   color: var(--tech-blue);
-  font-size: clamp(13px, 3.7cqi, 18px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;

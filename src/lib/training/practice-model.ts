@@ -89,7 +89,7 @@ export type SolveTimelineRecord = {
   f2l: Record<"one" | "two" | "three" | "four", number | null>;
 };
 
-export function formatCurrentSolveTps(moves: number, durationMs: number) {
+export function formatCurrentSolveTps(moves: number | null, durationMs: number) {
   // The live smart-cube counter can measure zero moves. No rate exists before time starts.
   if (moves === 0 && Number.isFinite(durationMs) && durationMs > 0) return formatTps(0);
   return formatTps(calculateTps(moves, durationMs));
