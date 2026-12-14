@@ -3,12 +3,19 @@ import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
 // Sizes are fractions of one cubie's pitch.
 export const CUBE_STYLE_SPECS = {
   classic: { bodySize: 1, bodyColor: "#000000", stickerSize: 0.90, radius: 0.08, offset: 0.502 },
-  satin: { bodySize: 0.912, bodyColor: "#15171B", stickerSize: 0.896, radius: 0.128, offset: 0.481 },
+  matte: { bodySize: 1, bodyColor: "#33302D", stickerSize: 0.974, radius: 0.094, offset: 0.50 },
+  ivory: { bodySize: 1, bodyColor: "#F5EEE3", stickerSize: 0.89, radius: 0.072, offset: 0.50 },
 } as const;
 export type CubeStyle = keyof typeof CUBE_STYLE_SPECS;
 export const CUBE_STYLES = Object.keys(CUBE_STYLE_SPECS) as CubeStyle[];
 export const DEFAULT_CUBE_STYLE: CubeStyle = "classic";
 export const CUBE_STYLE_KEY = "cube-style";
+
+// Use the sticker's arc center so the rim stays equally wide at the tip.
+export function cubeCornerRadius(style: CubeStyle) {
+  const { bodySize, stickerSize, radius } = CUBE_STYLE_SPECS[style];
+  return radius + (bodySize - stickerSize) / 2;
+}
 
 export function normalizeCubeStyle(value: unknown): CubeStyle {
   return CUBE_STYLES.find((style) => style === value) ?? DEFAULT_CUBE_STYLE;

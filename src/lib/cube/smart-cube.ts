@@ -292,13 +292,13 @@ function makeCubie(
   const transparentFormulaMode = transparentFormulaFacelets && Boolean(formulaFacelets);
   const group = new THREE.Group() as Cubie;
   group.userData.faces = [];
-  const inner = assets.material({
+  const inner = new THREE.MeshBasicMaterial({
     color: transparentFormulaMode ? TRANSPARENT_FORMULA_CUBIE : assets.spec.bodyColor,
     transparent: transparentFormulaMode,
     opacity: transparentFormulaMode ? TRANSPARENT_FORMULA_CUBIE_OPACITY : 1,
     depthWrite: !transparentFormulaMode,
-  }, true);
-  const cube = new THREE.Mesh(assets.body, inner);
+  });
+  const cube = assets.bodyMesh(x, y, z, inner);
   if (transparentFormulaMode) cube.renderOrder = -2;
   freezeLocalTransform(cube);
   group.add(cube);
@@ -375,9 +375,7 @@ function makeCubie(
       depthWrite: !transparent,
       forceSinglePass: transparentFacelet,
     } satisfies THREE.MeshBasicMaterialParameters;
-    const mesh = (projected
-      ? new THREE.Mesh(assets.projection, new THREE.MeshBasicMaterial(parameters))
-      : new THREE.Mesh(assets.sticker, assets.material(parameters))) as StickerMesh;
+    const mesh = new THREE.Mesh(assets.flatSticker, new THREE.MeshBasicMaterial(parameters)) as StickerMesh;
     if (projected) {
       mesh.position.copy(FACE_VECTOR[sticker.face]).multiplyScalar(backFaceProjectionDistance);
       mesh.renderOrder = -1;
@@ -387,6 +385,7 @@ function makeCubie(
       if (transparentFacelet) mesh.renderOrder = -1;
     }
     mesh.rotation.set(...sticker.rot);
+    if (!projected) assets.applyFaceStyle(mesh, x, y, z);
     mesh.userData.stickerLocalFace = sticker.face;
     mesh.userData.stickerBaseColor = stickerColor;
     mesh.userData.stickerBaseFace = stickerBaseFace;
@@ -455,6 +454,22 @@ function makeCubie(
   group.userData.logicalPos = new THREE.Vector3(x, y, z);
   group.userData.homePos = new THREE.Vector3(x, y, z);
   return group;
+}
+
+// Reflect the outer octant of one unturned corner to get the resting
+// silhouette for both flat stickers and molded edges.
+function getRestingCorner(cubie: Cubie) {
+  const profile: THREE.Vector3[] = [];
+  const point = new THREE.Vector3();
+  for (const part of cubie.children) {
+    if (!(part instanceof THREE.Mesh) || part.userData.isProjectionSticker) continue;
+    const positions = part.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i).applyMatrix4(part.matrix);
+      if (Math.min(point.x, point.y, point.z) >= 0) profile.push(point.clone().add(cubie.position));
+    }
+  }
+  return profile;
 }
 
 function disposeCubie(cubie: Cubie) {
@@ -794,6 +809,7 @@ export function mountSmartCube(
   const targetCubeOrientation = cubeRoot.quaternion.clone();
 
   const cubies: Cubie[] = [];
+  let restingCorner: THREE.Vector3[] = [];
   const projectionCubies: Cubie[] = [];
   const queue: QueuedMove[] = [];
   let current: ActiveMove | null = null;
@@ -901,6 +917,9 @@ export function mountSmartCube(
             lowerLayerDimmed,
           );
           cubies.push(cubie);
+          if (fitCamera && x === 1 && y === 1 && z === 1 && !restingCorner.length) {
+            restingCorner = getRestingCorner(cubie);
+          }
           if (cubie.userData.faces.some((face) => face.projectionSticker)) projectionCubies.push(cubie);
           cubeRoot.add(cubie);
         }
@@ -1141,10 +1160,17 @@ export function mountSmartCube(
     }
     includeCorners(1 + stickerOffset);
     // Keep the square bounds for clipping, but anchor the timer gap to the
-    // visible rounded border. The four outer stickers define its silhouette.
-    let restingBottom = bottom;
+    // actual resting silhouette, independent of any ongoing turn.
+    let restingBottom = 0;
+    for (let i = 0; i < 8; i++) {
+      const x = i & 1 ? 1 : -1, y = i & 2 ? 1 : -1, z = i & 4 ? 1 : -1;
+      for (const p of restingCorner) {
+        corner.set(x * p.x, y * p.y, z * p.z).applyMatrix4(viewMatrix);
+        restingBottom = Math.max(restingBottom, focalLength * corner.y / corner.z);
+      }
+    }
     if (projectionCubies.length) {
-      const outline = styleAssets.projection.attributes.position;
+      const outline = styleAssets.flatSticker.attributes.position;
       const depth = 1 + backFaceProjectionDistance;
       projectionCameraOffset.subVectors(viewRoot.position, reference.position);
       for (const normal of Object.values(FACE_VECTOR)) {

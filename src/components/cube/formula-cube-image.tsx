@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
-import { CUBE_STYLE_SPECS, type CubeStyle } from "@/lib/cube/cube-style";
+import { CUBE_STYLE_SPECS, cubeCornerRadius, type CubeStyle } from "@/lib/cube/cube-style";
 import type { FormulaArrow } from "@/lib/formulas/formulas-data";
 import type { CubeFace } from "@/lib/cube/smart-cube";
 import { useClientReady } from "@/lib/browser/client-ready";
@@ -35,6 +35,7 @@ const FACELET_TO_FACE: Record<Exclude<FaceletCode, "x">, CubeFace> = {
 
 const UNKNOWN_FACELET = "x";
 const UNKNOWN_FACELET_COLOR = "#A6ACB5";
+const IVORY_SEAM = "rgba(86, 63, 41, 0.45)";
 
 const TOP_ORIGIN: Point = [50, 7];
 const TOP_U: Point = [36, 20];
@@ -158,6 +159,22 @@ function pointsToString(points: Point[]) {
   return points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
 }
 
+// Round the silhouette as a whole, leaving the junction of the three faces solid.
+function cubeOutline(rows: number, radius: number) {
+  const right = add(TOP_ORIGIN, TOP_U);
+  const down = scale(FRONT_V, rows / 3);
+  const outline = [TOP_ORIGIN, right, add(right, down), add(RIGHT_ORIGIN, down), add(FRONT_ORIGIN, down), FRONT_ORIGIN];
+  return outline.map(([x, y], i) => {
+    const command = i === 0 ? "M" : "L";
+    if (!radius || (rows === 1 && i >= 2 && i <= 4)) return `${command}${x} ${y}`;
+    const toward = ([u, v]: Point) => {
+      const t = radius / (x === u ? rows : 3);
+      return `${x + (u - x) * t} ${y + (v - y) * t}`;
+    };
+    return `${command}${toward(outline[(i + 5) % 6])} Q${x} ${y} ${toward(outline[(i + 1) % 6])}`;
+  }).join(" ") + " Z";
+}
+
 function colorForFacelet(facelet: string, faceColors: Record<CubeFace, string>) {
   const code = facelet.toLowerCase() as FaceletCode;
   if (code === UNKNOWN_FACELET) return UNKNOWN_FACELET_COLOR;
@@ -266,7 +283,7 @@ function drawTopViewArrows(context: CanvasRenderingContext2D, arrows: FormulaArr
 
 function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, string>, style: CubeStyle, arrows?: FormulaArrow[], transparentBackground = false) {
   if (typeof document === "undefined") return "";
-  const { radius, bodyColor } = CUBE_STYLE_SPECS[style];
+  const { radius, bodyColor, stickerSize } = CUBE_STYLE_SPECS[style];
   const cacheKey = `${style}|${facelets}|${colorCacheKey(faceColors)}|${arrowCacheKey(arrows)}|${transparentBackground}`;
   const cached = topViewImageCache.get(cacheKey);
   if (cached) return cached;
@@ -292,17 +309,33 @@ function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, str
     context.beginPath();
     pathCanvasPoints(context, sticker.points);
     context.fillStyle = colorForFacelet(facelets[sticker.faceletIndex], faceColors);
+    if (style === "matte") context.stroke();
     context.fill();
-    context.stroke();
+    if (style !== "matte") context.stroke();
+    if (style === "ivory") {
+      context.save();
+      context.strokeStyle = IVORY_SEAM;
+      context.lineWidth = 1;
+      context.stroke();
+      context.restore();
+    }
   });
 
   context.fillStyle = bodyColor;
-  context.fillRect(TOP_VIEW_ORIGIN_X - TOP_VIEW_GAP / 2, TOP_VIEW_ORIGIN_Y - TOP_VIEW_GAP / 2, 3 * TOP_VIEW_PITCH, 3 * TOP_VIEW_PITCH);
+  context.beginPath();
+  context.roundRect(TOP_VIEW_ORIGIN_X - TOP_VIEW_GAP / 2, TOP_VIEW_ORIGIN_Y - TOP_VIEW_GAP / 2,
+    3 * TOP_VIEW_PITCH, 3 * TOP_VIEW_PITCH, cubeCornerRadius(style) * TOP_VIEW_PITCH);
+  context.fill();
+  const size = stickerSize * TOP_VIEW_PITCH;
+  const inset = (TOP_VIEW_CELL - size) / 2;
+  context.strokeStyle = IVORY_SEAM;
+  context.lineWidth = 1;
   TOP_VIEW_CENTER_STICKERS.forEach((sticker) => {
     context.fillStyle = colorForFacelet(facelets[sticker.faceletIndex], faceColors);
     context.beginPath();
-    context.roundRect(sticker.x, sticker.y, TOP_VIEW_CELL, TOP_VIEW_CELL, radius * TOP_VIEW_PITCH);
+    context.roundRect(sticker.x + inset, sticker.y + inset, size, size, radius * TOP_VIEW_PITCH);
     context.fill();
+    if (style === "ivory") context.stroke();
   });
 
   drawTopViewArrows(context, arrows);
@@ -325,6 +358,7 @@ export function FormulaCubeImage({
   const { cubeStyle } = useCubeAppearance();
   const { radius, bodyColor, stickerSize } = CUBE_STYLE_SPECS[cubeStyle];
   const inset = (1 - stickerSize) / 2;
+  const sideRows = displayMode === "last-layer" ? 1 : 3;
   const highlighted = new Set(highlightedFacelets);
   const faces = [
     { key: "top", origin: TOP_ORIGIN, u: TOP_U, v: TOP_V, offset: 0, visibleRows: 3 },
@@ -334,7 +368,7 @@ export function FormulaCubeImage({
       u: FRONT_U,
       v: FRONT_V,
       offset: 18,
-      visibleRows: displayMode === "last-layer" ? 1 : 3,
+      visibleRows: sideRows,
     },
     {
       key: "right",
@@ -342,7 +376,7 @@ export function FormulaCubeImage({
       u: RIGHT_U,
       v: RIGHT_V,
       offset: 9,
-      visibleRows: displayMode === "last-layer" ? 1 : 3,
+      visibleRows: sideRows,
     },
   ];
   const visibleFacelets = faces.flatMap((face) =>
@@ -368,15 +402,8 @@ export function FormulaCubeImage({
       aria-label={title}
     >
       {title && <title>{title}</title>}
-      {faces.map(({ key, origin, u, v, visibleRows }) => (
-        <polygon
-          key={key}
-          points={pointsToString(cellPoints(origin, scale(u, 3), scale(v, visibleRows), 0, 0))}
-          fill={bodyColor}
-          stroke={bodyColor}
-          strokeWidth="0.5"
-        />
-      ))}
+      <path d={cubeOutline(sideRows, cubeCornerRadius(cubeStyle))} fill={bodyColor}
+        stroke={cubeStyle === "ivory" ? IVORY_SEAM : bodyColor} strokeWidth="0.5" />
       {visibleFacelets.map((facelet) => (
         <rect
           key={facelet.key}
@@ -387,6 +414,8 @@ export function FormulaCubeImage({
           height={stickerSize}
           rx={radius}
           fill={colorForFacelet(facelets[facelet.faceletIndex], faceColors)}
+          stroke={cubeStyle === "ivory" ? IVORY_SEAM : undefined}
+          strokeWidth={0.025}
         />
       ))}
       <g aria-hidden="true" pointerEvents="none">

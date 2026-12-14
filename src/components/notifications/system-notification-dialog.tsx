@@ -28,6 +28,16 @@ const SystemNotificationContext = createContext<SystemNotificationContextValue |
 
 const CHANGELOG_ENTRIES = [
   {
+    version: "v0.2.1",
+    changes: [
+      "重写层先法教程",
+      "重新设计教程页面",
+      "补充 F2L、OLL 和 PLL 公式",
+      "统一蓝色数据条的含义，条形越长表示成绩越好",
+      "新增「磨砂」和「象牙」两种魔方样式",
+    ],
+  },
+  {
     version: "v0.2.0",
     changes: [
       "支持 iPhone、iPad",

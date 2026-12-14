@@ -266,6 +266,8 @@
 
 .settings-controls .ui-setting-segments > button {
   flex: 1;
+  padding-inline: 2px;
+  white-space: nowrap;
 }
 
 .settings-controls .settings-color-select-dot {
