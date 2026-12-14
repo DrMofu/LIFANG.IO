@@ -172,7 +172,7 @@ function CfopTrainerClient() {
 
   const { connectionState, connectRealCube, getFacelets, getVisualState, getLatestGyro, subscribeMove, subscribeGyro, subscribeFacelets } = useCubeConnection();
   const idleFaceletsSyncRef = useRef(new CubeIdleFaceletsSync());
-  const { orientation, faceColors, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
+  const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const connected = connectionState === "connected";
   const connecting = connectionState === "connecting";
   const isRecognitionSpecialty = selectedPhase === "turn-recognition";
@@ -290,6 +290,7 @@ function CfopTrainerClient() {
       discardVisualPendingMoves();
     }
     const api = mountSmartCube(mount, {
+      cubeStyle,
       orientation,
       faceColors,
       maxFps: renderMaxFps,
@@ -311,7 +312,7 @@ function CfopTrainerClient() {
       api.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [discardVisualPendingMoves, backFaceProjectionEnabled, faceColors, getFacelets, getVisualState, getLatestGyro, orientation, renderMaxFps, renderTrainerCubeFacelets]);
+  }, [cubeStyle, discardVisualPendingMoves, backFaceProjectionEnabled, faceColors, getFacelets, getVisualState, getLatestGyro, orientation, renderMaxFps, renderTrainerCubeFacelets]);
 
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
@@ -1204,7 +1205,7 @@ recognitionSequenceVisible ? (
                   {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF {sessionDnfCount}</span>}
                 </div>
                 <LiveTime store={timerKind === "observe" ? observeTime : solveTime} />
-                <TurnSpeed inline />
+                <TurnSpeed />
               </div>
 
               <div className="timer-controls trainer-timer-controls">

@@ -65,6 +65,7 @@ export function TutorialAlgorithmPlayer({
   const {
     orientation,
     faceColors,
+    cubeStyle,
     renderMaxFps,
     backFaceProjectionEnabled,
     backFaceProjectionDistance,
@@ -75,6 +76,7 @@ export function TutorialAlgorithmPlayer({
     if (!container || !shouldMount) return;
 
     const api = mountSmartCube(container, {
+      cubeStyle,
       faceColors,
       orientation,
       maxFps: renderMaxFps,
@@ -100,6 +102,7 @@ export function TutorialAlgorithmPlayer({
       setReady(false);
     };
   }, [
+    cubeStyle,
     backFaceProjectionEnabled,
     faceColors,
     moves,

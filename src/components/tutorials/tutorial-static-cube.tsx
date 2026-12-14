@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import type { CubeOrientation } from "@/lib/cube/cube-appearance";
 import { CUBE_CAMERA_PRESETS } from "@/lib/cube/cube-camera-presets";
 import { mountSmartCube, type CubeFace, type SmartCubeApi } from "@/lib/cube/smart-cube";
@@ -76,7 +77,8 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
     sizes = "240px",
   } = props;
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const key = snapshotKey(props);
+  const { cubeStyle } = useCubeAppearance();
+  const key = `${cubeStyle}|${snapshotKey(props)}`;
   const [renderedSnapshot, setRenderedSnapshot] = useState<{ key: string; src: string } | null>(null);
   const snapshot = renderedSnapshot?.key === key
     ? renderedSnapshot.src
@@ -115,6 +117,7 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
           finishJob = resolve;
           try {
             api = mountSmartCube(container, {
+              cubeStyle,
               faceColors,
               orientation,
               interactionLocked: true,
@@ -162,6 +165,7 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
       releaseRenderer();
     };
   }, [
+    cubeStyle,
     faceColors,
     cameraDistance,
     cameraLatitude,

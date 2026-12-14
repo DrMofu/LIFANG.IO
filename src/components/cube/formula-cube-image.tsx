@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
+import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
+import { CUBE_STYLE_SPECS, type CubeStyle } from "@/lib/cube/cube-style";
 import type { FormulaArrow } from "@/lib/formulas/formulas-data";
 import type { CubeFace } from "@/lib/cube/smart-cube";
 import { useClientReady } from "@/lib/browser/client-ready";
@@ -33,7 +35,6 @@ const FACELET_TO_FACE: Record<Exclude<FaceletCode, "x">, CubeFace> = {
 
 const UNKNOWN_FACELET = "x";
 const UNKNOWN_FACELET_COLOR = "#A6ACB5";
-const STROKE_COLOR = "rgba(20, 24, 30, 0.72)";
 
 const TOP_ORIGIN: Point = [50, 7];
 const TOP_U: Point = [36, 20];
@@ -49,7 +50,6 @@ const TOP_VIEW_GAP = 4;
 const TOP_VIEW_ORIGIN_X = 42;
 const TOP_VIEW_ORIGIN_Y = 39;
 const TOP_VIEW_PITCH = TOP_VIEW_CELL + TOP_VIEW_GAP;
-const TOP_VIEW_STROKE = "#000000";
 const TOP_VIEW_BACKGROUND = "#ffffff";
 const TOP_VIEW_ARROW_COLOR = "rgba(68, 72, 82, 0.96)";
 const TOP_VIEW_ARROW_HEAD_LENGTH = 12;
@@ -264,9 +264,10 @@ function drawTopViewArrows(context: CanvasRenderingContext2D, arrows: FormulaArr
   context.restore();
 }
 
-function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, string>, arrows?: FormulaArrow[], transparentBackground = false) {
+function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, string>, style: CubeStyle, arrows?: FormulaArrow[], transparentBackground = false) {
   if (typeof document === "undefined") return "";
-  const cacheKey = `${facelets}|${colorCacheKey(faceColors)}|${arrowCacheKey(arrows)}|${transparentBackground}`;
+  const { radius, bodyColor } = CUBE_STYLE_SPECS[style];
+  const cacheKey = `${style}|${facelets}|${colorCacheKey(faceColors)}|${arrowCacheKey(arrows)}|${transparentBackground}`;
   const cached = topViewImageCache.get(cacheKey);
   if (cached) return cached;
 
@@ -283,7 +284,7 @@ function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, str
     context.fillRect(0, 0, 200, 200);
   }
   context.lineWidth = 4;
-  context.strokeStyle = TOP_VIEW_STROKE;
+  context.strokeStyle = bodyColor;
   context.lineJoin = "miter";
   context.miterLimit = 2;
 
@@ -295,10 +296,13 @@ function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, str
     context.stroke();
   });
 
+  context.fillStyle = bodyColor;
+  context.fillRect(TOP_VIEW_ORIGIN_X - TOP_VIEW_GAP / 2, TOP_VIEW_ORIGIN_Y - TOP_VIEW_GAP / 2, 3 * TOP_VIEW_PITCH, 3 * TOP_VIEW_PITCH);
   TOP_VIEW_CENTER_STICKERS.forEach((sticker) => {
     context.fillStyle = colorForFacelet(facelets[sticker.faceletIndex], faceColors);
-    context.fillRect(sticker.x, sticker.y, TOP_VIEW_CELL, TOP_VIEW_CELL);
-    context.strokeRect(sticker.x, sticker.y, TOP_VIEW_CELL, TOP_VIEW_CELL);
+    context.beginPath();
+    context.roundRect(sticker.x, sticker.y, TOP_VIEW_CELL, TOP_VIEW_CELL, radius * TOP_VIEW_PITCH);
+    context.fill();
   });
 
   drawTopViewArrows(context, arrows);
@@ -318,6 +322,9 @@ export function FormulaCubeImage({
   highlightedFacelets = [],
 }: FormulaCubeImageProps) {
   const facelets = rawFacelets.padEnd(54, UNKNOWN_FACELET);
+  const { cubeStyle } = useCubeAppearance();
+  const { radius, bodyColor, stickerSize } = CUBE_STYLE_SPECS[cubeStyle];
+  const inset = (1 - stickerSize) / 2;
   const highlighted = new Set(highlightedFacelets);
   const faces = [
     { key: "top", origin: TOP_ORIGIN, u: TOP_U, v: TOP_V, offset: 0, visibleRows: 3 },
@@ -346,6 +353,9 @@ export function FormulaCubeImage({
         key: `${face.key}-${index}`,
         faceletIndex: face.offset + index,
         points: pointsToString(cellPoints(face.origin, face.u, face.v, col, row)),
+        transform: `matrix(${[
+          ...scale(face.u, 1 / 3), ...scale(face.v, 1 / 3), ...point(face.origin, face.u, face.v, col, row),
+        ].join(" ")})`,
       };
     }),
   );
@@ -358,14 +368,25 @@ export function FormulaCubeImage({
       aria-label={title}
     >
       {title && <title>{title}</title>}
-      {visibleFacelets.map((facelet) => (
+      {faces.map(({ key, origin, u, v, visibleRows }) => (
         <polygon
+          key={key}
+          points={pointsToString(cellPoints(origin, scale(u, 3), scale(v, visibleRows), 0, 0))}
+          fill={bodyColor}
+          stroke={bodyColor}
+          strokeWidth="0.5"
+        />
+      ))}
+      {visibleFacelets.map((facelet) => (
+        <rect
           key={facelet.key}
-          points={facelet.points}
+          transform={facelet.transform}
+          x={inset}
+          y={inset}
+          width={stickerSize}
+          height={stickerSize}
+          rx={radius}
           fill={colorForFacelet(facelets[facelet.faceletIndex], faceColors)}
-          stroke={STROKE_COLOR}
-          strokeWidth="1.15"
-          strokeLinejoin="round"
         />
       ))}
       <g aria-hidden="true" pointerEvents="none">
@@ -389,11 +410,12 @@ export function FormulaCubeImage({
 
 export function FormulaTopViewImage({ facelets: rawFacelets, faceColors, className, title, arrows, transparentBackground = false }: FormulaTopViewImageProps) {
   const mounted = useClientReady();
+  const { cubeStyle } = useCubeAppearance();
   const facelets = rawFacelets.padEnd(54, UNKNOWN_FACELET);
 
   const src = useMemo(
-    () => (mounted ? generateTopViewImage(facelets, faceColors, arrows, transparentBackground) : ""),
-    [mounted, facelets, faceColors, arrows, transparentBackground],
+    () => (mounted ? generateTopViewImage(facelets, faceColors, cubeStyle, arrows, transparentBackground) : ""),
+    [mounted, facelets, faceColors, cubeStyle, arrows, transparentBackground],
   );
 
   return (

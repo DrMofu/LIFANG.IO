@@ -179,7 +179,7 @@ export function FormulaStage({
     connectionState,
     subscribeMove,
   } = useCubeConnection();
-  const { orientation, faceColors, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
+  const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const formulaTopViewFaceColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
 
   const connected = connectionState === "connected";
@@ -518,6 +518,7 @@ export function FormulaStage({
     if (!cubeMountRef.current) return;
     setViewResetEnabled(false);
     const api = mountSmartCube(cubeMountRef.current, {
+      cubeStyle,
       faceColors,
       orientation,
       maxFps: renderMaxFps,
@@ -547,7 +548,7 @@ export function FormulaStage({
       api.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [algoMoves, backFaceProjectionEnabled, canUseFocusMode, compactLayout, displayFacelets, faceColors, orientation, renderMaxFps, setupMoves, shouldSolveToReset]);
+  }, [cubeStyle, algoMoves, backFaceProjectionEnabled, canUseFocusMode, compactLayout, displayFacelets, faceColors, orientation, renderMaxFps, setupMoves, shouldSolveToReset]);
 
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
@@ -1041,11 +1042,11 @@ export function FormulaStage({
         <div className="crosshair ch-bl"></div>
         <div className="crosshair ch-br"></div>
         <div className="cube-mount" ref={cubeMountRef}></div>
-        {researchMode ? <TurnSpeed /> : (
+        {!researchMode && (
           <div className="stage-timer-stack formula-stage-timer-stack">
             <div className={`timer practice-timer${practiceTiming ? " timer-solving" : ""}`} aria-label={t("实时计时")}>
               <LiveTime store={practiceTime} format={fmtLiveSeconds} />
-              <TurnSpeed inline />
+              <TurnSpeed />
             </div>
           </div>
         )}

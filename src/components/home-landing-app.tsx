@@ -32,7 +32,7 @@ export function HomeLandingApp() {
     subscribeMove,
     subscribeFacelets,
   } = useCubeConnection();
-  const { orientation, faceColors, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
+  const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const restoreVisualCubeState = useCallback((api: SmartCubeApi) => {
     const visualStateSnapshot = getVisualState();
     const baseFacelets = visualStateSnapshot.baseFacelets ?? getFacelets();
@@ -49,6 +49,7 @@ export function HomeLandingApp() {
   useEffect(() => {
     if (!cubeMountRef.current) return;
     const api = mountSmartCube(cubeMountRef.current, {
+      cubeStyle,
       faceColors,
       orientation,
       maxFps: renderMaxFps,
@@ -68,7 +69,7 @@ export function HomeLandingApp() {
       api.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [backFaceProjectionEnabled, faceColors, orientation, renderMaxFps, restoreVisualCubeState]);
+  }, [cubeStyle, backFaceProjectionEnabled, faceColors, orientation, renderMaxFps, restoreVisualCubeState]);
 
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);

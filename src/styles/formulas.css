@@ -654,10 +654,6 @@
   inset: 55px 0 165px;
 }
 
-.lf-tech-app .fm-stage > .turn-speed-overlay {
-  right: calc(var(--formula-info-width) + 28px);
-}
-
 .lf-tech-app .formula-stage-timer-stack {
   bottom: 92px;
   width: calc(100% - 2 * (var(--formula-catalog-width) + 22px));
@@ -1304,10 +1300,6 @@
     position: relative;
     grid-area: stage;
     min-height: 560px;
-  }
-
-  .lf-tech-app .fm-stage > .turn-speed-overlay {
-    right: 14px;
   }
 
   .lf-tech-app .fm-stage .cube-mount {

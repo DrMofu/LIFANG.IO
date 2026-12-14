@@ -3,13 +3,12 @@
 import { handleSettingMenuKeyDown, SettingNumber, SettingToggle } from "@/components/ui/setting-controls";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNotification } from "@/components/notifications/notification-provider";
 import { useAuth } from "@/components/auth/auth-provider";
 import { AppFooter, AppTopbar } from "@/components/shell/app-shell";
 import { PaletteSelectField } from "@/components/settings/palette-select-field";
 import { ColorSelectField } from "@/components/settings/color-select-field";
-import { TurnSpeed } from "@/components/cube/turn-speed";
 import { CubeColorLegend } from "@/components/cube/cube-color-legend";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useCubeConnection } from "@/components/connection/cube-connection-provider";
@@ -26,6 +25,7 @@ import {
   type CubeRenderMaxFps,
   type CubeColor,
 } from "@/lib/cube/cube-appearance";
+import { CUBE_STYLES } from "@/lib/cube/cube-style";
 import { mountSmartCube, type SmartCubeApi } from "@/lib/cube/smart-cube";
 import {
   STATISTICS_ARCHIVE_CHANGE_EVENT,
@@ -153,14 +153,14 @@ export function SettingsApp() {
   const { configured: authConfigured, loading: authLoading, user, supabase } = useAuth();
   const {
     orientation,
+    cubeStyle,
     colorPaletteId,
     faceColors,
     renderMaxFps,
-    tpsEnabled,
-    setTpsEnabled,
     backFaceProjectionEnabled,
     backFaceProjectionDistance,
     setOrientation,
+    setCubeStyle,
     setColorPaletteId,
     setRenderMaxFps,
     setBackFaceProjectionEnabled,
@@ -209,13 +209,18 @@ export function SettingsApp() {
     return subscribeStatisticsArchiveChange(refreshArchiveData);
   }, []);
 
+  const getInitialProjectionDistance = useEffectEvent(() => backFaceProjectionDistance);
+
   useEffect(() => {
     if (!cubeMountRef.current) return;
     cubeApiRef.current = mountSmartCube(cubeMountRef.current, {
+      cubeStyle,
       faceColors,
       orientation,
       maxFps: renderMaxFps,
       showBackFaceProjection: backFaceProjectionEnabled,
+      backFaceProjectionDistance: getInitialProjectionDistance(),
+      fitToViewport: true,
       interactionLocked: true,
       wheelZoomEnabled: false,
       pinchZoomEnabled: false,
@@ -226,7 +231,7 @@ export function SettingsApp() {
       api?.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [backFaceProjectionEnabled, faceColors, getFacelets, orientation, renderMaxFps]);
+  }, [cubeStyle, backFaceProjectionEnabled, faceColors, getFacelets, orientation, renderMaxFps]);
 
   useEffect(() => subscribeFacelets((facelets, signal) => {
     if (signal.source === "remote") cubeApiRef.current?.setFacelets(facelets);
@@ -294,9 +299,9 @@ export function SettingsApp() {
       dailyLevels,
       dailyPractice,
       orientation,
+      cubeStyle,
       colorPaletteId,
       renderMaxFps,
-      tpsEnabled,
       backFaceProjectionEnabled,
       backFaceProjectionDistance,
       averageSettings,
@@ -322,8 +327,8 @@ export function SettingsApp() {
     setDailyLevels(applied.dailyLevels);
     setDailyPractice(applied.dailyPractice);
     setHasFormulaData(applied.hasFormulaData);
-    setTpsEnabled(imported.preferences.appearance.tpsEnabled);
     setOrientation(imported.preferences.appearance.orientation);
+    setCubeStyle(imported.preferences.appearance.style);
     setColorPaletteId(imported.preferences.appearance.palette);
     setRenderMaxFps(imported.preferences.appearance.fps);
     setBackFaceProjectionEnabled(imported.preferences.appearance.backFaceProjection);
@@ -744,10 +749,29 @@ export function SettingsApp() {
               <div className="ui-section-title">{t("settings.display.title")}</div>
               <div className="ui-section-kicker">APPEARANCE</div>
             </div>
-            <CubeColorLegend faceColors={faceColors} className="settings-color-legend" aria-label={t("settings.colorLegend")} />
           </div>
           <div className="settings-card-body settings-card-body-appearance">
+            <div className="settings-preview">
+              <div className="cube-mount" ref={cubeMountRef} />
+              <CubeColorLegend faceColors={faceColors} className="settings-color-legend" aria-label={t("settings.colorLegend")} />
+            </div>
             <div className="settings-controls">
+              <div className="settings-row">
+                <div className="settings-row-label" id="settings-cube-style">{t("settings.cubeStyle")}</div>
+                <div className="ui-setting-segments" role="group" aria-labelledby="settings-cube-style">
+                  {CUBE_STYLES.map((style) => (
+                    <button
+                      key={style}
+                      type="button"
+                      aria-pressed={cubeStyle === style}
+                      className={`ui-setting-segment${cubeStyle === style ? " active" : ""}`}
+                      onClick={() => setCubeStyle(style)}
+                    >
+                      {t(`settings.cubeStyle.${style}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="settings-row">
                 <label className="settings-row-label" htmlFor="settings-color-palette">{t("settings.colorPalette")}</label>
                 <PaletteSelectField
@@ -756,50 +780,43 @@ export function SettingsApp() {
                   onSelect={setColorPaletteId}
                 />
               </div>
-              <div className="settings-color-select-grid">
-                <div className="settings-row">
-                  <label className="settings-row-label" htmlFor="settings-top-color">{t("settings.topFace")}</label>
-                  <ColorSelectField
-                    id="settings-top-color"
-                    selected={orientation.top}
-                    paletteColors={COLOR_PALETTES[colorPaletteId].colors}
-                    onSelect={handleTopChange}
-                  />
-                </div>
-                <div className="settings-row">
-                  <label className="settings-row-label" htmlFor="settings-front-color">{t("settings.frontFace")}</label>
-                  <ColorSelectField
-                    id="settings-front-color"
-                    selected={orientation.front}
-                    disabledColors={[orientation.top, COLOR_OPPOSITE[orientation.top]]}
-                    paletteColors={COLOR_PALETTES[colorPaletteId].colors}
-                    onSelect={handleFrontChange}
-                  />
-                </div>
+              <div className="settings-row">
+                <label className="settings-row-label" htmlFor="settings-top-color">{t("settings.topFace")}</label>
+                <ColorSelectField
+                  id="settings-top-color"
+                  selected={orientation.top}
+                  paletteColors={COLOR_PALETTES[colorPaletteId].colors}
+                  onSelect={handleTopChange}
+                />
               </div>
-              <SettingToggle label={t("settings.showTps")} checked={tpsEnabled} onChange={setTpsEnabled} />
+              <div className="settings-row">
+                <label className="settings-row-label" htmlFor="settings-front-color">{t("settings.frontFace")}</label>
+                <ColorSelectField
+                  id="settings-front-color"
+                  selected={orientation.front}
+                  disabledColors={[orientation.top, COLOR_OPPOSITE[orientation.top]]}
+                  paletteColors={COLOR_PALETTES[colorPaletteId].colors}
+                  onSelect={handleFrontChange}
+                />
+              </div>
               <div className="settings-projection-box">
                 <SettingToggle label={t("settings.backProjection")} checked={backFaceProjectionEnabled} onChange={setBackFaceProjectionEnabled} />
-                <label className="settings-projection-distance">
-                  <b>{t("settings.projectionDistance")}</b>
-                  <input
-                    type="range"
-                    min={MIN_BACK_FACE_PROJECTION_DISTANCE}
-                    max={MAX_BACK_FACE_PROJECTION_DISTANCE}
-                    step="0.05"
-                    value={backFaceProjectionDistance}
-                    disabled={!backFaceProjectionEnabled}
-                    aria-label={t("settings.backProjectionDistance")}
-                    onInput={(event) => setBackFaceProjectionDistance(Number(event.currentTarget.value))}
-                    onChange={(event) => setBackFaceProjectionDistance(Number(event.target.value))}
-                  />
-                  <output>{backFaceProjectionDistance.toFixed(2)}</output>
-                </label>
+                {backFaceProjectionEnabled && (
+                  <label className="settings-projection-distance">
+                    <span>{t("settings.projectionDistance")}</span>
+                    <input
+                      type="range"
+                      min={MIN_BACK_FACE_PROJECTION_DISTANCE}
+                      max={MAX_BACK_FACE_PROJECTION_DISTANCE}
+                      step="0.05"
+                      value={backFaceProjectionDistance}
+                      aria-label={t("settings.backProjectionDistance")}
+                      onChange={(event) => setBackFaceProjectionDistance(Number(event.target.value))}
+                    />
+                    <output>{backFaceProjectionDistance.toFixed(2)}</output>
+                  </label>
+                )}
               </div>
-            </div>
-            <div className="settings-preview">
-              <div className="cube-mount" ref={cubeMountRef}></div>
-              <TurnSpeed preview />
             </div>
           </div>
         </section>

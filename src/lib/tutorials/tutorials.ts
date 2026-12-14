@@ -105,7 +105,7 @@ function toSummary(metadata: TutorialMetadata, requestedLocale: string): Tutoria
     slug: metadata.slug,
     resolvedLocale,
     ...content,
-    coverUrl: `/articles/${metadata.id}/cover`,
+    coverUrl: `/articles/${metadata.id}/cover?v=2`,
     href: `/articles/${encodeURIComponent(content.title)}`,
   };
 }

@@ -19,7 +19,7 @@ export function TutorialOrientationSettings() {
   const id = useId();
   const { t, locale } = useLanguage();
   const {
-    orientation, colorPaletteId, faceColors, setOrientation, setColorPaletteId,
+    orientation, cubeStyle, colorPaletteId, faceColors, setOrientation, setColorPaletteId,
     resetOrientation, resetColorPalette, backFaceProjectionDistance,
   } = useCubeAppearance();
   const previewRef = useRef<HTMLDivElement>(null);
@@ -31,6 +31,7 @@ export function TutorialOrientationSettings() {
   useEffect(() => {
     if (!previewRef.current) return;
     const cube = mountSmartCube(previewRef.current, {
+      cubeStyle,
       faceColors,
       orientation,
       interactionLocked: true,
@@ -45,7 +46,7 @@ export function TutorialOrientationSettings() {
       cube.dispose();
       cubeRef.current = null;
     };
-  }, [faceColors, orientation]);
+  }, [cubeStyle, faceColors, orientation]);
 
   useEffect(() => {
     cubeRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);

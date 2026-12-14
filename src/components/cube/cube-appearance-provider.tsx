@@ -15,9 +15,6 @@ import {
   DEFAULT_COLOR_PALETTE_ID,
   DEFAULT_ORIENTATION,
   DEFAULT_RENDER_MAX_FPS,
-  DEFAULT_TPS_ENABLED,
-  loadTpsEnabled,
-  saveTpsEnabled,
   getFaceHexColors,
   isValidOrientation,
   loadBackFaceProjectionDistance,
@@ -35,20 +32,21 @@ import {
   type CubeRenderMaxFps,
   type CubeOrientation,
 } from "@/lib/cube/cube-appearance";
+import { DEFAULT_CUBE_STYLE, loadCubeStyle, saveCubeStyle, type CubeStyle } from "@/lib/cube/cube-style";
 import { subscribeStatisticsArchiveChange } from "@/lib/records/solve-history";
 import type { CubeFace } from "@/lib/cube/smart-cube";
 import { touchLocalUserDataPackageUpdatedAt } from "@/lib/account/user-data-package";
 
 type CubeAppearanceContextValue = {
   orientation: CubeOrientation;
+  cubeStyle: CubeStyle;
   colorPaletteId: CubeColorPaletteId;
   faceColors: Record<CubeFace, string>;
   renderMaxFps: CubeRenderMaxFps;
-  tpsEnabled: boolean;
-  setTpsEnabled(next: boolean): void;
   backFaceProjectionEnabled: boolean;
   backFaceProjectionDistance: number;
   setOrientation(next: CubeOrientation): void;
+  setCubeStyle(next: CubeStyle): void;
   setColorPaletteId(next: CubeColorPaletteId): void;
   setRenderMaxFps(next: CubeRenderMaxFps): void;
   setBackFaceProjectionEnabled(next: boolean): void;
@@ -60,8 +58,8 @@ type CubeAppearanceContextValue = {
 const CubeAppearanceContext = createContext<CubeAppearanceContextValue | null>(null);
 
 export function CubeAppearanceProvider({ children }: { children: ReactNode }) {
-  const [tpsEnabled, setTpsEnabledState] = useState(DEFAULT_TPS_ENABLED);
   const [orientation, setOrientationState] = useState<CubeOrientation>(DEFAULT_ORIENTATION);
+  const [cubeStyle, setCubeStyleState] = useState<CubeStyle>(DEFAULT_CUBE_STYLE);
   const [colorPaletteId, setColorPaletteIdState] = useState<CubeColorPaletteId>(DEFAULT_COLOR_PALETTE_ID);
   const [renderMaxFps, setRenderMaxFpsState] = useState<CubeRenderMaxFps>(DEFAULT_RENDER_MAX_FPS);
   const [backFaceProjectionEnabled, setBackFaceProjectionEnabledState] = useState<boolean>(
@@ -79,7 +77,7 @@ export function CubeAppearanceProvider({ children }: { children: ReactNode }) {
           ? current
           : nextOrientation
       ));
-      setTpsEnabledState(loadTpsEnabled());
+      setCubeStyleState(loadCubeStyle());
       setColorPaletteIdState(loadCubeColorPaletteId());
       setRenderMaxFpsState(loadCubeRenderMaxFps());
       setBackFaceProjectionEnabledState(loadBackFaceProjectionEnabled());
@@ -100,6 +98,12 @@ export function CubeAppearanceProvider({ children }: { children: ReactNode }) {
   const resetOrientation = useCallback(() => {
     setOrientationState(DEFAULT_ORIENTATION);
     saveCubeOrientation(DEFAULT_ORIENTATION);
+    touchLocalUserDataPackageUpdatedAt();
+  }, []);
+
+  const setCubeStyle = useCallback((next: CubeStyle) => {
+    setCubeStyleState(next);
+    saveCubeStyle(next);
     touchLocalUserDataPackageUpdatedAt();
   }, []);
 
@@ -134,25 +138,19 @@ export function CubeAppearanceProvider({ children }: { children: ReactNode }) {
     touchLocalUserDataPackageUpdatedAt();
   }, []);
 
-  const setTpsEnabled = useCallback((next: boolean) => {
-    setTpsEnabledState(next);
-    saveTpsEnabled(next);
-    touchLocalUserDataPackageUpdatedAt();
-  }, []);
-
   const faceColors = useMemo(() => getFaceHexColors(orientation, colorPaletteId), [orientation, colorPaletteId]);
 
   const value = useMemo<CubeAppearanceContextValue>(
     () => ({
       orientation,
+      cubeStyle,
       colorPaletteId,
       faceColors,
       renderMaxFps,
-      tpsEnabled,
-      setTpsEnabled,
       backFaceProjectionEnabled,
       backFaceProjectionDistance,
       setOrientation,
+      setCubeStyle,
       setColorPaletteId,
       setRenderMaxFps,
       setBackFaceProjectionEnabled,
@@ -162,14 +160,14 @@ export function CubeAppearanceProvider({ children }: { children: ReactNode }) {
     }),
     [
       orientation,
+      cubeStyle,
       colorPaletteId,
       faceColors,
       renderMaxFps,
-      tpsEnabled,
-      setTpsEnabled,
       backFaceProjectionEnabled,
       backFaceProjectionDistance,
       setOrientation,
+      setCubeStyle,
       setColorPaletteId,
       setRenderMaxFps,
       setBackFaceProjectionEnabled,

@@ -77,6 +77,7 @@ const ARCHIVE_SCOPED_STORAGE_KEYS = [
   DAILY_PRACTICE_SECONDS_KEY,
   "cube-appearance",
   "cube-tps-enabled",
+  "cube-style",
   "cube-color-palette",
   "cube-render-fps-limit",
   "cube-back-face-projection",

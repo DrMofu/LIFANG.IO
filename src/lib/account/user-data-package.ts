@@ -1,8 +1,8 @@
 "use client";
 
+import { CUBE_STYLE_KEY, normalizeCubeStyle, type CubeStyle } from "@/lib/cube/cube-style";
 import {
   CUBE_APPEARANCE_KEY,
-  CUBE_TPS_ENABLED_KEY,
   CUBE_BACK_FACE_PROJECTION_DISTANCE_KEY,
   CUBE_BACK_FACE_PROJECTION_KEY,
   CUBE_COLOR_PALETTE_KEY,
@@ -68,10 +68,10 @@ export type FormulaExportData = {
 
 export type PreferencesExportData = {
   appearance: {
+    style: CubeStyle;
     palette: CubeColorPaletteId;
     orientation: CubeOrientation;
     fps: CubeRenderMaxFps;
-    tpsEnabled: boolean;
     backFaceProjection: boolean;
     backFaceProjectionDistance: number;
   };
@@ -748,7 +748,6 @@ function parsePreferencesExportData(value: unknown): PreferencesExportData | nul
     !isCubeRenderMaxFpsValue(appearance.fps) ||
     !isAverageSettingsTuple(practice.average) ||
     !isInspectionSettingsTuple(practice.inspection) ||
-    (appearance.tpsEnabled !== undefined && typeof appearance.tpsEnabled !== "boolean") ||
     typeof appearance.backFaceProjection !== "boolean" ||
     (
       appearance.backFaceProjectionDistance !== undefined &&
@@ -761,10 +760,10 @@ function parsePreferencesExportData(value: unknown): PreferencesExportData | nul
   }
   return {
     appearance: {
+      style: normalizeCubeStyle(appearance.style),
       palette: appearance.palette,
       orientation: appearance.orientation,
       fps: appearance.fps,
-      tpsEnabled: appearance.tpsEnabled !== false,
       backFaceProjection: appearance.backFaceProjection,
       backFaceProjectionDistance: normalizeBackFaceProjectionDistance(appearance.backFaceProjectionDistance),
     },
@@ -778,8 +777,8 @@ function parsePreferencesExportData(value: unknown): PreferencesExportData | nul
 }
 
 export function writePreferencesExportData(preferences: PreferencesExportData) {
-  writeScopedJson(CUBE_TPS_ENABLED_KEY, preferences.appearance.tpsEnabled);
   writeScopedJson(CUBE_APPEARANCE_KEY, preferences.appearance.orientation);
+  writeScopedJson(CUBE_STYLE_KEY, preferences.appearance.style);
   writeScopedJson(CUBE_COLOR_PALETTE_KEY, preferences.appearance.palette);
   writeScopedJson(CUBE_RENDER_FPS_KEY, preferences.appearance.fps);
   writeScopedJson(CUBE_BACK_FACE_PROJECTION_KEY, preferences.appearance.backFaceProjection);
@@ -805,9 +804,9 @@ export function writePreferencesExportData(preferences: PreferencesExportData) {
 
 export function buildPreferencesExportData(args: {
   orientation: CubeOrientation;
+  cubeStyle: CubeStyle;
   colorPaletteId: CubeColorPaletteId;
   renderMaxFps: CubeRenderMaxFps;
-  tpsEnabled: boolean;
   backFaceProjectionEnabled: boolean;
   backFaceProjectionDistance: number;
   averageSettings: AverageTimeSettings;
@@ -816,10 +815,10 @@ export function buildPreferencesExportData(args: {
 }): PreferencesExportData {
   return {
     appearance: {
+      style: args.cubeStyle,
       palette: args.colorPaletteId,
       orientation: args.orientation,
       fps: args.renderMaxFps,
-      tpsEnabled: args.tpsEnabled,
       backFaceProjection: args.backFaceProjectionEnabled,
       backFaceProjectionDistance: normalizeBackFaceProjectionDistance(args.backFaceProjectionDistance),
     },
@@ -839,9 +838,9 @@ export function buildUserDataExportPayload(args: {
   dailyLevels: DailyLevelEntry[];
   dailyPractice?: DailyPracticeEntry[];
   orientation: CubeOrientation;
+  cubeStyle: CubeStyle;
   colorPaletteId: CubeColorPaletteId;
   renderMaxFps: CubeRenderMaxFps;
-  tpsEnabled: boolean;
   backFaceProjectionEnabled: boolean;
   backFaceProjectionDistance: number;
   averageSettings: AverageTimeSettings;

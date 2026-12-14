@@ -322,7 +322,7 @@ export function CubePracticeApp() {
     subscribeFacelets,
     getVisualState,
   } = useCubeConnection();
-  const { orientation, faceColors, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
+  const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const formulaTopViewFaceColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
   isConnectedRef.current = connectionState === "connected";
   const inspectionDurationMs = useMemo(
@@ -1626,6 +1626,7 @@ export function CubePracticeApp() {
     const initialVisualState = getInitialVisualCubeState();
     const initialGyroQuaternion = loadPracticeGyroDisabled() ? null : getLatestGyro();
     const api = mountSmartCube(cubeMountRef.current, {
+      cubeStyle,
       faceColors,
       orientation,
       maxFps: renderMaxFps,
@@ -1668,7 +1669,7 @@ export function CubePracticeApp() {
       api.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [faceColors, orientation, renderMaxFps, backFaceProjectionEnabled, displayStateSave, getInitialVisualCubeState, getLatestGyro, timingMode]);
+  }, [cubeStyle, faceColors, orientation, renderMaxFps, backFaceProjectionEnabled, displayStateSave, getInitialVisualCubeState, getLatestGyro, timingMode]);
 
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
@@ -2486,7 +2487,7 @@ export function CubePracticeApp() {
                       </div>
                     )}
                     {(phase === "solving" || phase === "done") && <LiveTime store={solveTime} />}
-                    <TurnSpeed inline />
+                    <TurnSpeed />
                   </div>
                 )}
 
