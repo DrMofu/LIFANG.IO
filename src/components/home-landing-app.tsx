@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import Link from "next/link";
+import { localizedPath } from "@/lib/i18n/i18n";
 import Image from "next/image";
 import banner from "../../public/banner.png";
 import { AppFooter, CompactConnectButton, LanguageToggleButton, NavIcon } from "@/components/shell/app-shell";
@@ -21,7 +22,7 @@ const HOME_NAV: Array<{ href: string; labelKey: MessageKey; icon: string }> = [
 ];
 
 export function HomeLandingApp() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const cubeMountRef = useRef<HTMLDivElement | null>(null);
   const cubeApiRef = useRef<SmartCubeApi | null>(null);
   const lastAppliedFaceletsRef = useRef<string | null>(null);
@@ -104,7 +105,7 @@ export function HomeLandingApp() {
             </h1>
             <nav className="home-nav topnav" aria-label={t("home.navigation")}>
               {HOME_NAV.map((item) => (
-                <Link key={item.href} className="navitem" href={item.href}>
+                <Link key={item.href} className="navitem" href={localizedPath(item.href, locale)}>
                   <NavIcon name={item.icon} />
                   <span>{t(item.labelKey)}</span>
                 </Link>

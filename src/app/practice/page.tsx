@@ -1,13 +1,4 @@
-import type { Metadata } from "next";
-import { CubePracticeApp } from "@/components/practice/cube-practice-app";
-import { getPageTitle } from "@/lib/i18n/i18n";
-import { getRequestLocale } from "@/lib/i18n/request-locale";
+import { pageMetadata } from "@/lib/seo";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getRequestLocale();
-  return { title: getPageTitle(locale, "practice") };
-}
-
-export default function PracticePage() {
-  return <CubePracticeApp />;
-}
+export const metadata = pageMetadata("/practice", "zh");
+export { CubePracticeApp as default } from "@/components/practice/cube-practice-app";

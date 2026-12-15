@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { localizedPath, withoutLocale } from "@/lib/i18n/i18n";
 import { useCubeConnection, useCubeTelemetry, useCubeFacelets } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { ConnectionEnvironment } from "@/components/connection/connection-environment";
@@ -55,7 +56,7 @@ export function LocalDataPage({ className, children }: { className: string; chil
 
 export function AppTopbar({ showCompactConnection = true }: { showCompactConnection?: boolean }) {
   const { t, locale } = useLanguage();
-  const pathname = usePathname();
+  const pathname = withoutLocale(usePathname());
   const clientReady = useClientReady();
   const [practiceMenuState, setPracticeMenuState] = useState({ pathname, open: false });
   const practiceMenuOpen = practiceMenuState.pathname === pathname && practiceMenuState.open;
@@ -154,7 +155,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
   return (
     <header ref={topbarRef} className="topbar" data-navigation-collapsed={navigationCollapsed}>
       <div className="brand">
-        <Link href="/" className="brand-link" aria-label={t("nav.home")}>
+        <Link href={localizedPath("/", locale)} className="brand-link" aria-label={t("nav.home")}>
           <BrandMark />
           <div className="brand-text">
             <div className="brand-name">
@@ -175,7 +176,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
           onBlur={closePracticeMenuOnBlur}
         >
           <Link
-            href={activePracticeItem.href}
+            href={localizedPath(activePracticeItem.href, locale)}
             className={`navitem navitem-button navgroup-trigger${practiceGroupActive ? " active" : ""}`}
             style={practiceTriggerStyle}
             aria-current={practiceGroupActive ? "page" : undefined}
@@ -192,7 +193,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={localizedPath(item.href, locale)}
                   className={`nav-dropdown-item${active ? " active" : ""}`}
                   aria-current={active ? "page" : undefined}
                   role="menuitem"
@@ -208,7 +209,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
         {SECONDARY_NAV.map((item) => {
           const active = navItemActive(pathname, item.href);
           return (
-            <Link key={item.href} href={item.href} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
+            <Link key={item.href} href={localizedPath(item.href, locale)} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
               <NavIcon name={item.icon} />
               <span>{t(item.labelKey)}</span>
             </Link>
@@ -239,7 +240,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={localizedPath(item.href, locale)}
                   className={`nav-dropdown-item${active ? " active" : ""}`}
                   aria-current={active ? "page" : undefined}
                   role="menuitem"
@@ -255,7 +256,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
         {SECONDARY_NAV.map((item) => {
           const active = navItemActive(pathname, item.href);
           return (
-            <Link key={item.href} href={item.href} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
+            <Link key={item.href} href={localizedPath(item.href, locale)} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
               <NavIcon name={item.icon} />
               <span>{t(item.labelKey)}</span>
             </Link>
@@ -273,7 +274,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
 
 function MobileNavigation({ compactNavigation = false }: { compactNavigation?: boolean }) {
   const { t, locale, setLocale } = useLanguage();
-  const pathname = usePathname();
+  const pathname = withoutLocale(usePathname());
   const [open, setOpen] = useState(false);
   const [practiceExpanded, setPracticeExpanded] = useState(true);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -327,7 +328,7 @@ function MobileNavigation({ compactNavigation = false }: { compactNavigation?: b
   const renderLink = (item: (typeof NAV)[number]) => (
     <Link
       key={item.href}
-      href={item.href}
+      href={localizedPath(item.href, locale)}
       className={`mobile-nav-link${navItemActive(pathname, item.href) ? " active" : ""}`}
       aria-current={navItemActive(pathname, item.href) ? "page" : undefined}
       onClick={close}
@@ -388,7 +389,7 @@ function MobileNavigation({ compactNavigation = false }: { compactNavigation?: b
           onPointerCancel={() => { swipeStart.current = null; }}
         >
           <header className="mobile-nav-head">
-            <Link href="/" className="brand-link" aria-label={t("nav.home")} onClick={close}>
+            <Link href={localizedPath("/", locale)} className="brand-link" aria-label={t("nav.home")} onClick={close}>
               <BrandMark />
               <span className="mobile-nav-brand-name" data-domain-visible={menuDomainVisible}>
                 <span ref={menuTitleRef}>{t("brand.name")}</span>
@@ -413,7 +414,7 @@ function MobileNavigation({ compactNavigation = false }: { compactNavigation?: b
               {PRACTICE_NAV.map((item) => (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={localizedPath(item.href, locale)}
                   className={`mobile-nav-child${navItemActive(pathname, item.href) ? " active" : ""}`}
                   aria-current={navItemActive(pathname, item.href) ? "page" : undefined}
                   onClick={close}
@@ -442,13 +443,12 @@ function MobileNavigation({ compactNavigation = false }: { compactNavigation?: b
 }
 
 export function LanguageToggleButton() {
-  const { t, locale, setLocale } = useLanguage();
+  const { t, alternateHref } = useLanguage();
 
   return (
-    <button
-      type="button"
+    <Link
+      href={alternateHref}
       className="ghost-link language-toggle"
-      onClick={() => setLocale(locale === "zh" ? "en" : "zh")}
       aria-label={t("nav.switchLanguage")}
       title={t("nav.switchLanguage")}
     >
@@ -457,7 +457,7 @@ export function LanguageToggleButton() {
         <path d="M4.545 6.714 4.11 8H3l1.862-5h1.284L8 8H6.833l-.435-1.286zm1.634-.736L5.5 3.956h-.049l-.679 2.022z" />
         <path d="M0 2a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v3h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-3H2a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zm7.138 9.995q.289.451.63.846c-.748.575-1.673 1.001-2.768 1.292.178.217.451.635.555.867 1.125-.359 2.08-.844 2.886-1.494.777.665 1.739 1.165 2.93 1.472.133-.254.414-.673.629-.89-1.125-.253-2.057-.694-2.82-1.284.681-.747 1.222-1.651 1.621-2.757H14V8h-3v1.047h.765c-.318.844-.74 1.546-1.272 2.13a6 6 0 0 1-.415-.492 2 2 0 0 1-.94.31" />
       </svg>
-    </button>
+    </Link>
   );
 }
 

@@ -8,12 +8,16 @@
     "zh-CN": {
       "title": "认识魔方公式",
       "description": "了解魔方，认识公式符号",
+      "searchTitle": "魔方公式符号怎么看？三阶魔方转动记号与 3D 演示",
+      "searchDescription": "用可转动的三阶魔方看懂 R、U、F 等字母，比较 R、R′ 和 R2 的方向与角度，再跟着动画练习宽层转动、中间层转动和整颗魔方旋转。",
       "contentFile": "article.zh-CN.md",
       "cover": "cover.png"
     },
     "en": {
       "title": "Understanding Cube Notation",
       "description": "Learn the cube and the notation used for its moves",
+      "searchTitle": "How to Read 3×3 Cube Notation with 3D Examples",
+      "searchDescription": "Compare R, R′ and R2 on an interactive 3D cube. Learn face turns, wide moves, slice moves and whole-cube rotations, then read your first algorithm.",
       "contentFile": "article.en.md",
       "cover": "cover.en.png"
     }

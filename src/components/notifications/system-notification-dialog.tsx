@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
+import { withoutLocale } from "@/lib/i18n/i18n";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { BluefyNoticeDialog, useBluefyNotice } from "@/components/connection/bluefy-notice-dialog";
 import { useClientReady } from "@/lib/browser/client-ready";
@@ -135,7 +136,7 @@ const CHANGELOG_ENTRIES = [
 
 export function SystemNotificationProvider({ children }: { children: ReactNode }) {
   const bluefyNotice = useBluefyNotice();
-  const pathname = usePathname();
+  const pathname = withoutLocale(usePathname());
   const clientReady = useClientReady();
   const [manualOpen, setManualOpen] = useState(false);
   const [dismissedLocally, setDismissedLocally] = useState(false);

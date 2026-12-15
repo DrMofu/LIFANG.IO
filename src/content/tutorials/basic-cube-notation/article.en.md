@@ -18,7 +18,7 @@ A cube has six faces, each represented by a letter:
 
 > These letters describe each face relative to the person holding the cube, not a fixed color.
 
-By convention, many tutorials place yellow on top (`U`) and white on the bottom (`D`). This site defaults to green in front (`F`) and orange on the right (`R`). Some tutorials use blue in front and red on the right instead. You can choose another color scheme in [Settings](/settings).
+By convention, many tutorials place yellow on top (`U`) and white on the bottom (`D`). This site defaults to green in front (`F`) and orange on the right (`R`). Some tutorials use blue in front and red on the right instead. You can choose another color scheme in [Settings](/en/settings).
 
 <!-- tutorial-widget:notation-gallery {"group":"faces"} -->
 

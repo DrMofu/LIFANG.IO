@@ -22,6 +22,7 @@ type SolveHistoryEntry
 import { calculatePhaseTps,calculateTps,formatTps } from "@/lib/records/tps";
 import { fmtShort } from "@/lib/utils/format";
 import Link from "next/link";
+import { localizedPath } from "@/lib/i18n/i18n";
 import { useEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 
@@ -552,7 +553,7 @@ export function StatsApp() {
 }
 
 function StatsContent() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [history, setHistory] = useState<SolveHistoryEntry[]>(loadSolveHistory);
   const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>(loadDailyLevels);
   const [dailyPractice, setDailyPractice] = useState<DailyPracticeEntry[]>(loadDailyPracticeSecondsWithPendingSession);
@@ -1299,7 +1300,7 @@ function StatsContent() {
                 </dl>
                 <div className="dl-head-actions">
                   {!todayDailyLevel && (
-                    <Link className="ui-setting-action ui-setting-action-primary dl-start-link" href="/practice">
+                    <Link className="ui-setting-action ui-setting-action-primary dl-start-link" href={localizedPath("/practice", locale)}>
                       {t("开始今日测试")}
                     </Link>
                   )}

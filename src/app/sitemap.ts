@@ -1,38 +1,15 @@
 import type { MetadataRoute } from "next";
+import { localizedPath, SUPPORTED_LOCALES } from "@/lib/i18n/i18n";
+import { publicPaths, siteUrl } from "@/lib/seo";
 import { getTutorials } from "@/lib/tutorials/tutorials";
 
-const SITE_URL = "https://www.lifang.io";
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const tutorials = await getTutorials("zh-CN");
-
-  const staticPages: MetadataRoute.Sitemap = [
-    {
-      url: SITE_URL,
-      changeFrequency: "weekly",
-    },
-    {
-      url: `${SITE_URL}/practice`,
-      changeFrequency: "weekly",
-    },
-    {
-      url: `${SITE_URL}/formulas`,
-      changeFrequency: "weekly",
-    },
-    {
-      url: `${SITE_URL}/trainer`,
-      changeFrequency: "weekly",
-    },
-    {
-      url: `${SITE_URL}/articles`,
-      changeFrequency: "weekly",
-    },
-  ];
-
-  const articlePages: MetadataRoute.Sitemap = tutorials.map((tutorial) => ({
-    url: new URL(tutorial.href, SITE_URL).toString(),
-    changeFrequency: "monthly",
+  const entries = await Promise.all(SUPPORTED_LOCALES.map(async (locale) => {
+    const tutorials = await getTutorials(locale);
+    return [
+      ...publicPaths.map((path) => ({ url: siteUrl(localizedPath(path, locale)) })),
+      ...tutorials.filter((item) => !item.noIndex).map((item) => ({ url: siteUrl(item.href) })),
+    ];
   }));
-
-  return [...staticPages, ...articlePages];
+  return entries.flat();
 }

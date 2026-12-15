@@ -1,13 +1,4 @@
-import type { Metadata } from "next";
-import { SettingsApp } from "@/components/settings/settings-app";
-import { getPageTitle } from "@/lib/i18n/i18n";
-import { getRequestLocale } from "@/lib/i18n/request-locale";
+import { pageMetadata } from "@/lib/seo";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getRequestLocale();
-  return { title: getPageTitle(locale, "settings") };
-}
-
-export default function SettingsPage() {
-  return <SettingsApp />;
-}
+export const metadata = pageMetadata("/settings", "zh");
+export { SettingsApp as default } from "@/components/settings/settings-app";

@@ -8,12 +8,16 @@
     "zh-CN": {
       "title": "PLL 六格观察法",
       "description": "通过观察正面与右面顶行的六格，推断当前 PLL 情景",
+      "searchTitle": "PLL 六格观察法，如何从两面识别 21 种 PLL 情形",
+      "searchDescription": "只看正面和右面顶行的六格，通过车灯、色块和棋盘等特征辨认 PLL。按颜色数量和角块置换筛选图例，对照 21 种 PLL 情形。",
       "contentFile": "article.zh-CN.md",
       "cover": "cover.png"
     },
     "en": {
       "title": "Six-Sticker PLL Recognition",
       "description": "Identify PLL cases using the six stickers in the top rows of the front and right faces",
+      "searchTitle": "Two-Sided PLL Recognition – All 21 Cases from Six Stickers",
+      "searchDescription": "Identify all 21 PLL cases from the front and right faces. Filter diagrams by corner permutation, color count, headlights, blocks and checkerboard patterns.",
       "contentFile": "article.en.md",
       "cover": "cover.en.png"
     }

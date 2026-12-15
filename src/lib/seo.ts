@@ -1,0 +1,132 @@
+import type { Metadata } from "next";
+import { LANGUAGE_TAGS, localizedPath, SUPPORTED_LOCALES, type Locale } from "@/lib/i18n/i18n";
+
+export const SITE_URL = "https://www.lifang.io";
+
+const pages = {
+  "/": {
+    zh: {
+      title: "魔方练习与公式学习",
+      shareTitle: "立方 LiFang.io｜在线魔方计时器与 CFOP 公式练习",
+      description: "用立方为三阶魔方复原计时，跟随 3D 动画学习 F2L、OLL 和 PLL 公式。连接 GAN 智能魔方，还能记录 CFOP 各阶段用时、步数和转速。",
+    },
+    en: {
+      title: "Rubik's Cube Practice and Algorithm Learning",
+      shareTitle: "Online Cube Timer & CFOP Algorithm Trainer | LiFang.io",
+      description: "Time your 3×3 solves and learn F2L, OLL and PLL algorithms with interactive 3D demos. Connect a GAN smart cube to track CFOP splits, moves and turns per second.",
+    },
+  },
+  "/practice": {
+    zh: {
+      title: "魔方在线练习与计时",
+      shareTitle: "在线魔方计时器，支持 GAN 智能魔方与 CFOP 分段统计｜立方",
+      description: "使用空格键或触屏为三阶魔方计时，查看打乱公式和平均成绩。连接 GAN 智能魔方可自动计时，复盘每次还原的分段用时与步数。",
+    },
+    en: {
+      title: "Online Rubik's Cube Practice and Timer",
+      shareTitle: "Online 3×3 Cube Timer with GAN Smart Cube Support | LiFang.io",
+      description: "Use the space bar or touch controls to time your solves, get scrambles and track averages. Connect a GAN smart cube for automatic timing and CFOP splits.",
+    },
+  },
+  "/formulas": {
+    zh: {
+      title: "魔方公式库",
+      shareTitle: "三阶魔方公式库，F2L、OLL、PLL 公式与 3D 动画演示｜立方",
+      description: "按图查找三阶魔方 CFOP 公式，浏览 41 种 F2L、57 种 OLL 和 21 种 PLL 情形。逐步播放转动动画，选择适合自己的手法并跟练。",
+    },
+    en: {
+      title: "Rubik's Cube Algorithm Library",
+      shareTitle: "3×3 Cube Algorithms with 3D Demos – F2L, OLL & PLL | LiFang.io",
+      description: "Browse 41 F2L, 57 OLL and 21 PLL cases by diagram. Play algorithms move by move, compare alternatives and practice your preferred solutions.",
+    },
+  },
+  "/trainer": {
+    zh: {
+      title: "魔方CFOP专项练习",
+      shareTitle: "CFOP 专项练习，F2L、OLL 和 PLL 训练｜立方",
+      description: "选择 F2L、OLL 或 PLL 情形，连接 GAN 智能魔方反复练习。跟随公式提示完成复原，比较每次练习用时，找出需要加强的步骤。",
+    },
+    en: {
+      title: "Rubik's Cube CFOP Training",
+      shareTitle: "CFOP Trainer for F2L, OLL and PLL Practice | LiFang.io",
+      description: "Choose specific F2L, OLL and PLL cases to drill with a GAN smart cube. Follow move hints and compare times across repeated attempts.",
+    },
+  },
+  "/articles": {
+    zh: {
+      title: "教程",
+      shareTitle: "三阶魔方教程，公式符号与 PLL 六格观察法｜立方",
+      description: "通过交互式魔方学习三阶魔方的转动符号和复原方法，用正面与右面的六格颜色识别 PLL 情形。",
+    },
+    en: {
+      title: "Tutorials",
+      shareTitle: "3×3 Cube Tutorials – Notation and PLL Recognition | LiFang.io",
+      description: "Learn how to read cube notation with interactive 3D examples and identify PLL cases using six stickers on two adjacent faces.",
+    },
+  },
+  "/stats": {
+    zh: { title: "魔方练习可视化统计", shareTitle: "魔方练习成绩统计｜立方", description: "查看个人最佳成绩、平均用时、阶段表现和练习趋势。" },
+    en: { title: "Rubik's Cube Practice Statistics and Visualization", shareTitle: "Your Cube Statistics | LiFang.io", description: "Review personal bests, averages, phase times and practice trends." },
+  },
+  "/settings": {
+    zh: { title: "设置", shareTitle: "魔方练习设置｜立方", description: "设置魔方外观、语言、计时偏好和个人数据同步。" },
+    en: { title: "Settings", shareTitle: "Cube Settings | LiFang.io", description: "Manage cube appearance, language, timer preferences and data sync." },
+  },
+} satisfies Record<string, Record<Locale, { title: string; shareTitle: string; description: string }>>;
+
+type PagePath = keyof typeof pages;
+
+export const publicPaths = (Object.keys(pages) as PagePath[]).filter(
+  (path) => path !== "/stats" && path !== "/settings",
+);
+
+export function siteUrl(path: string) {
+  return path === "/" ? SITE_URL : new URL(path, SITE_URL).href;
+}
+
+export function localizedMetadata({
+  path, locale, title, shareTitle, description, locales = SUPPORTED_LOCALES, noIndex = false, cover,
+}: {
+  path: string;
+  locale: Locale;
+  title: string;
+  shareTitle: string;
+  description: string;
+  locales?: readonly Locale[];
+  noIndex?: boolean;
+  cover?: string;
+}): Metadata {
+  const canonical = siteUrl(localizedPath(path, locale));
+  const languages = Object.fromEntries(locales.map((language) => [
+    LANGUAGE_TAGS[language], siteUrl(localizedPath(path, language)),
+  ]));
+  const image = siteUrl(cover ?? "/practice.jpg");
+  return {
+    title: `${locale === "zh" ? "立方" : "LIFANG.IO"} | ${title}`,
+    description,
+    alternates: {
+      canonical,
+      ...(!noIndex && locales.length > 1 && {
+        languages: { ...languages, "x-default": languages["zh-CN"] ?? canonical },
+      }),
+    },
+    ...(noIndex && { robots: { index: false, follow: true } }),
+    openGraph: {
+      type: cover ? "article" : "website",
+      siteName: "LiFang.io",
+      url: canonical,
+      locale: locale === "zh" ? "zh_CN" : "en_US",
+      title: shareTitle,
+      description,
+      images: [image],
+    },
+    twitter: { card: "summary_large_image", title: shareTitle, description, images: [image] },
+  };
+}
+
+export function pageMetadata(path: PagePath, locale: Locale) {
+  return localizedMetadata({
+    ...pages[path][locale], path, locale,
+    noIndex: !publicPaths.some((publicPath) => publicPath === path),
+  });
+}

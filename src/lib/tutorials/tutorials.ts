@@ -3,6 +3,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { cache } from "react";
+import { LANGUAGE_TAGS, localizedPath, SUPPORTED_LOCALES, type Locale } from "@/lib/i18n/i18n";
 
 const TUTORIALS_ROOT = path.join(process.cwd(), "src", "content", "tutorials");
 const ARTICLE_ID_PATTERN = /^[1-9]\d*$/;
@@ -10,6 +11,8 @@ const ARTICLE_ID_PATTERN = /^[1-9]\d*$/;
 type TutorialLocaleMetadata = {
   title: string;
   description: string;
+  searchTitle?: string;
+  searchDescription?: string;
   contentFile: string;
   cover: string;
 };
@@ -18,6 +21,7 @@ type TutorialMetadata = {
   id: number;
   slug: string;
   draft?: boolean;
+  noIndex?: boolean;
   order: number;
   defaultLocale: string;
   locales: Record<string, TutorialLocaleMetadata>;
@@ -26,7 +30,8 @@ type TutorialMetadata = {
 export type TutorialSummary = TutorialLocaleMetadata & {
   id: number;
   slug: string;
-  resolvedLocale: string;
+  availableLocales: Locale[];
+  noIndex: boolean;
   coverUrl: string;
   href: string;
 };
@@ -54,9 +59,10 @@ function parseMetadata(value: unknown, directoryName: string): TutorialMetadata 
     throw new Error(`Invalid tutorial metadata in ${directoryName}`);
   }
 
-  const { draft, order, defaultLocale, locales } = value;
+  const { draft, noIndex, order, defaultLocale, locales } = value;
   if (
     (draft !== undefined && typeof draft !== "boolean") ||
+    (noIndex !== undefined && typeof noIndex !== "boolean") ||
     typeof order !== "number" ||
     typeof defaultLocale !== "string" ||
     !isRecord(locales)
@@ -69,6 +75,8 @@ function parseMetadata(value: unknown, directoryName: string): TutorialMetadata 
       !isRecord(entry) ||
       typeof entry.title !== "string" ||
       typeof entry.description !== "string" ||
+      (entry.searchTitle !== undefined && typeof entry.searchTitle !== "string") ||
+      (entry.searchDescription !== undefined && typeof entry.searchDescription !== "string") ||
       typeof entry.contentFile !== "string" ||
       !isSafeFileName(entry.contentFile) ||
       typeof entry.cover !== "string" ||
@@ -87,30 +95,24 @@ async function readMetadata(directoryName: string) {
   return parseMetadata(JSON.parse(source) as unknown, directoryName);
 }
 
-function resolveLocale(metadata: TutorialMetadata, requestedLocale: string) {
-  const resolvedLocale = metadata.locales[requestedLocale]
-    ? requestedLocale
-    : metadata.locales[metadata.defaultLocale]
-      ? metadata.defaultLocale
-      : Object.keys(metadata.locales)[0];
-
-  if (!resolvedLocale) throw new Error(`Tutorial ${metadata.slug} has no locale content`);
-  return { resolvedLocale, content: metadata.locales[resolvedLocale] };
+function availableLocales(metadata: TutorialMetadata) {
+  return SUPPORTED_LOCALES.filter((locale) => Boolean(metadata.locales[LANGUAGE_TAGS[locale]]));
 }
 
-function toSummary(metadata: TutorialMetadata, requestedLocale: string): TutorialSummary {
-  const { resolvedLocale, content } = resolveLocale(metadata, requestedLocale);
+function toSummary(metadata: TutorialMetadata, locale: Locale): TutorialSummary {
+  const language = LANGUAGE_TAGS[locale];
   return {
     id: metadata.id,
     slug: metadata.slug,
-    resolvedLocale,
-    ...content,
-    coverUrl: `/articles/${metadata.id}/cover?locale=${encodeURIComponent(resolvedLocale)}&v=3`,
-    href: `/articles/${encodeURIComponent(content.title)}`,
+    availableLocales: availableLocales(metadata),
+    noIndex: metadata.noIndex === true,
+    ...metadata.locales[language],
+    coverUrl: `/articles/${metadata.id}/cover?locale=${language}&v=3`,
+    href: localizedPath(`/articles/${metadata.slug}`, locale),
   };
 }
 
-async function readAllMetadata() {
+const readAllMetadata = cache(async function readAllMetadata() {
   const entries = await fs.readdir(TUTORIALS_ROOT, { withFileTypes: true });
   const metadata = await Promise.all(
     entries.filter((entry) => entry.isDirectory()).map((entry) => readMetadata(entry.name)),
@@ -122,60 +124,39 @@ async function readAllMetadata() {
     ids.add(item.id);
   }
 
-  return metadata;
-}
+  return metadata.filter((item) => !item.draft).sort((a, b) => a.order - b.order);
+});
 
 async function findVisibleMetadataById(articleId: string) {
   if (!ARTICLE_ID_PATTERN.test(articleId)) return null;
   const id = Number(articleId);
   const metadata = (await readAllMetadata()).find((item) => item.id === id);
-  return metadata?.draft === true ? null : metadata ?? null;
+  return metadata ?? null;
 }
 
-function normalizeArticleIdentifier(identifier: string) {
-  try {
-    return decodeURIComponent(identifier).normalize("NFC");
-  } catch {
-    return identifier.normalize("NFC");
-  }
+export async function getUntranslatedTutorialPaths() {
+  return (await readAllMetadata())
+    .filter((item) => availableLocales(item).length === 1)
+    .map((item) => `/articles/${item.slug}`);
 }
 
-async function findVisibleMetadata(articleIdentifier: string) {
-  const identifier = normalizeArticleIdentifier(articleIdentifier);
-  if (ARTICLE_ID_PATTERN.test(identifier)) return findVisibleMetadataById(identifier);
-
-  return (await readAllMetadata()).find((item) =>
-    item.draft !== true && Object.values(item.locales).some(
-      ({ title }) => title.normalize("NFC") === identifier,
-    )) ?? null;
-}
-
-export const getTutorials = cache(async function getTutorials(requestedLocale = "zh-CN") {
-  const metadata = await readAllMetadata();
-
-  return metadata
-    .filter((item) => item.draft !== true && (requestedLocale !== "en" || Boolean(item.locales.en)))
-    .sort((a, b) => a.order - b.order)
-    .map((item) => toSummary(item, requestedLocale));
+export const getTutorials = cache(async function getTutorials(locale: Locale) {
+  return (await readAllMetadata())
+    .filter((item) => item.locales[LANGUAGE_TAGS[locale]])
+    .map((item) => toSummary(item, locale));
 });
 
 export const getTutorial = cache(async function getTutorial(
-  articleIdentifier: string,
-  requestedLocale = "zh-CN",
+  slug: string,
+  locale: Locale,
 ): Promise<TutorialArticle | null> {
-  try {
-    const metadata = await findVisibleMetadata(articleIdentifier);
-    if (!metadata || (requestedLocale === "en" && !metadata.locales.en)) return null;
-    const summary = toSummary(metadata, requestedLocale);
-    const markdown = await fs.readFile(
-      path.join(TUTORIALS_ROOT, metadata.slug, summary.contentFile),
-      "utf8",
-    );
-    return { ...summary, markdown };
-  } catch (error) {
-    if (isMissingFileError(error)) return null;
-    throw error;
-  }
+  const summary = (await getTutorials(locale)).find((item) => item.slug === slug);
+  if (!summary) return null;
+  const markdown = await fs.readFile(
+    path.join(TUTORIALS_ROOT, summary.slug, summary.contentFile),
+    "utf8",
+  );
+  return { ...summary, markdown };
 });
 
 export async function getTutorialCover(articleId: string, locale: string | null) {

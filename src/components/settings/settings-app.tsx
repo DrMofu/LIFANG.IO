@@ -359,7 +359,7 @@ function SettingsContent() {
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: `${window.location.origin}/auth/callback${locale === "en" ? "?next=/en/settings" : ""}`,
           shouldCreateUser: true,
         },
       });
