@@ -2,7 +2,7 @@ import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
 
 export type FormulaLearningStatus = "unpracticed" | "learning" | "mastered";
 
-const FORMULA_LEARNING_STATUS_KEY = "formula-learning-status";
+export const FORMULA_LEARNING_STATUS_KEY = "formula-learning-status";
 
 export const FORMULA_LEARNING_STATUSES: Array<{
   key: FormulaLearningStatus;

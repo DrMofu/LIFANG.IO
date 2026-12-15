@@ -34,7 +34,6 @@ type PracticeHistoryPanelProps = {
   showHistoryCfopTip: (target: HTMLElement, entry: SolveHistoryEntry, historyNumber: number, pointer?: { x: number; y: number; }) => void;
   historyDialogOpen: boolean;
   onOpenHistory(): void;
-  portalReady: boolean;
   historyCfopTip: HistoryCfopTip | null;
 };
 
@@ -55,7 +54,6 @@ export function PracticeHistoryPanel({
   showHistoryCfopTip,
   historyDialogOpen,
   onOpenHistory,
-  portalReady,
   historyCfopTip, }: PracticeHistoryPanelProps) {
   const { t } = useLanguage();
   return (
@@ -133,7 +131,7 @@ export function PracticeHistoryPanel({
         >
           {t("更多")}
         </button>
-        {portalReady && historyCfopTip && createPortal((
+        {historyCfopTip && createPortal((
           <div
             className={`stats-cfop-floating-tip practice-cfop-floating-tip tip-${historyCfopTip.placement}`}
             role="tooltip"

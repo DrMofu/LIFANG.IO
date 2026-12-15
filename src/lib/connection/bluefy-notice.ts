@@ -1,9 +1,9 @@
 const BLUEFY_NOTICE_DATE_KEY = "lifang-bluefy-notice-date";
 const BLUEFY_NOTICE_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function claimBluefyNotice(
+export function shouldShowBluefyNotice(
   device: Pick<Navigator, "userAgent" | "maxTouchPoints">,
-  storage: Pick<Storage, "getItem" | "setItem">,
+  storage: Pick<Storage, "getItem">,
   now = new Date(),
 ) {
   const { userAgent, maxTouchPoints } = device;
@@ -18,8 +18,14 @@ export function claimBluefyNotice(
     const lastShownAt = legacyDate
       ? new Date(Number(legacyDate[1]), Number(legacyDate[2]) - 1, Number(legacyDate[3])).getTime()
       : Date.parse(stored ?? "");
-    if (Number.isFinite(lastShownAt) && now.getTime() - lastShownAt < BLUEFY_NOTICE_INTERVAL_MS) return false;
-    // Record when shown, so refreshing without dismissing cannot repeat the notice.
+    return !Number.isFinite(lastShownAt) || now.getTime() - lastShownAt >= BLUEFY_NOTICE_INTERVAL_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function recordBluefyNoticeShown(storage: Pick<Storage, "setItem">, now = new Date()) {
+  try {
     storage.setItem(BLUEFY_NOTICE_DATE_KEY, now.toISOString());
     return true;
   } catch {

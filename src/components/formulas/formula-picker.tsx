@@ -1,5 +1,6 @@
 "use client";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { X } from "lucide-react";
 import { useEffect,useRef,type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -39,6 +40,9 @@ export function FormulaPicker({ mobile, open, onClose, children }: {
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
       onKeyDown={(event) => event.stopPropagation()}
     >
+      <button className="ghost-link fm-library-close" type="button" aria-label={t("关闭公式菜单")} onClick={onClose}>
+        <X size={19} aria-hidden />
+      </button>
       {children}
     </dialog>,
     document.body,

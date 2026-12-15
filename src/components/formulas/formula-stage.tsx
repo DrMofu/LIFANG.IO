@@ -4,6 +4,8 @@ import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { FormulaCubeImage,FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { TurnSpeed } from "@/components/cube/turn-speed";
 import { groupAlgorithmRows } from "@/components/formulas/formula-algorithm-display";
+import { Star } from "lucide-react";
+import { FormulaMethodSelect } from "@/components/formulas/formula-method-select";
 import { FormulaPracticeStats } from "@/components/formulas/formula-practice-stats";
 import { PracticeMobilePanels } from "@/components/practice/practice-mobile-panels";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -38,6 +40,8 @@ const subscribeSmallFormulaLayout = (onChange: () => void) => {
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 };
+
+const EMPTY_STATS: FormulaStats = { count: 0, times: [] };
 
 type PracticeStatus = "pending" | "partial" | "correct" | "wrong";
 
@@ -88,7 +92,11 @@ export function FormulaStage({
   compactLayout,
   methods,
   onMethodChange,
+  favorite,
+  onToggleFavorite,
+  learningStatuses,
   shouldSolveToReset,
+  stats,
   onStatsChange,
   learningStatus,
   onLearningStatusChange,
@@ -99,8 +107,12 @@ export function FormulaStage({
   active: FormulaVariantItem;
   compactLayout: boolean;
   methods: FormulaVariantItem[];
-  onMethodChange(key: string): void;
+  onMethodChange(method: FormulaVariantItem): void;
+  favorite: boolean;
+  onToggleFavorite(): void;
+  learningStatuses: Record<string, LearningStatus>;
   shouldSolveToReset: boolean;
+  stats: Record<string, FormulaStats>;
   onStatsChange(id: string, stats: FormulaStats): void;
   learningStatus: LearningStatus;
   onLearningStatusChange(status: LearningStatus): void;
@@ -119,7 +131,8 @@ export function FormulaStage({
   const practiceActiveRef = useRef(false);
   const researchModeRef = useRef(false);
   const transparentDisplayRef = useRef(false);
-  const lowerLayerHiddenRef = useRef(false);
+  const [lowerLayerHidden, setLowerLayerHidden] = useState(readFocusModeEnabled);
+  const lowerLayerHiddenRef = useRef(lowerLayerHidden);
   const inRoundRef = useRef(false);
   const practiceIndexRef = useRef(0);
   const practiceStatusRef = useRef<PracticeStatus[]>([]);
@@ -140,8 +153,8 @@ export function FormulaStage({
     [active.algo, canRotateF2lVariant, rotationOffset],
   );
   const displayFacelets = useMemo(
-    () => rotateFaceletsByYOffset(active.caseFacelets, canRotateF2lVariant ? rotationOffset : 0),
-    [active.caseFacelets, canRotateF2lVariant, rotationOffset],
+    () => rotateFaceletsByYOffset(active.facelets, canRotateF2lVariant ? rotationOffset : 0),
+    [active.facelets, canRotateF2lVariant, rotationOffset],
   );
   const displayStatsKey = useMemo(
     () => formulaPracticeStatsKey(active.key, active.sourceCat, canRotateF2lVariant ? rotationOffset : 0),
@@ -157,18 +170,15 @@ export function FormulaStage({
   const [practiceIndex, setPracticeIndex] = useState(0);
   const [practiceStatus, setPracticeStatus] = useState<PracticeStatus[]>(() => freshPracticeStatus(algoMoves.length));
   const [playbackStatus, setPlaybackStatus] = useState<PracticeStatus[]>(() => freshPracticeStatus(algoMoves.length));
-  const [practiceStats, setPracticeStats] = useState<FormulaStats>({ count: 0, times: [] });
+  const practiceStats = stats[displayStatsKey] ?? EMPTY_STATS;
   const [practiceTime] = useState(() => createSnapshotStore(0));
   const setPracticeMs = practiceTime.setSnapshot;
   const [practiceTiming, setPracticeTiming] = useState(false);
   const [researchMode, setResearchMode] = useState(false);
   const [transparentDisplay, setTransparentDisplay] = useState(false);
-  const [lowerLayerHidden, setLowerLayerHidden] = useState(false);
   const [researchMoves, setResearchMoves] = useState<string[]>([]);
   const [playbackActive, setPlaybackActive] = useState(false);
   const [learningMenuOpen, setLearningMenuOpen] = useState(false);
-  const [methodMenuOpen, setMethodMenuOpen] = useState(false);
-  const methodMenuRef = useRef<HTMLDivElement | null>(null);
   const [viewResetEnabled, setViewResetEnabled] = useState(false);
 
   useEffect(() => {
@@ -189,15 +199,6 @@ export function FormulaStage({
     });
   }, [smallScreen, researchMode, practiceActive, practiceIndex, playbackActive, playbackStatus]);
 
-  useEffect(() => {
-    if (!methodMenuOpen) return;
-    const dismiss = (event: PointerEvent) => {
-      if (event.target instanceof Node && !methodMenuRef.current?.contains(event.target)) setMethodMenuOpen(false);
-    };
-    window.addEventListener("pointerdown", dismiss);
-    return () => window.removeEventListener("pointerdown", dismiss);
-  }, [methodMenuOpen]);
-
   const {
     connectionState,
     connectRealCube,
@@ -210,15 +211,12 @@ export function FormulaStage({
   const learningStatusLabel = t(LEARNING_STATUSES.find((status) => status.key === learningStatus)?.shortLabel ?? "未学习");
   const canUseFocusMode = active.sourceCat === "oll" || active.sourceCat === "pll";
   const canUseTransparentDisplay = active.sourceCat === "cross";
-  const showVariantTag = active.name !== "主公式";
-  const formulaTitle = showVariantTag && !compactLayout ? `${t(active.caseName)} · ${t(active.name)}` : t(active.caseName);
   const formulaAverage = calculateAverageTime(practiceStats.times, averageSettings);
   const formulaAverageLabel = formulaAverage ? fmtShort(formulaAverage.valueMs) : "--";
   const formulaAverageDescription = t(describeAverageTimeSettings(averageSettings));
   const todayPracticeCount = getTodayPracticeCount(practiceStats);
   const todayPracticeTone = getTodayPracticeTone(todayPracticeCount);
   const bestPracticeValue = typeof practiceStats.bestMs === "number" ? fmtShort(practiceStats.bestMs) : "--";
-  const displayedMoveCount = researchMode ? researchMoves.length : algoMoves.length;
 
   function setPracticeStatuses(next: PracticeStatus[]) {
     practiceStatusRef.current = next;
@@ -500,7 +498,6 @@ export function FormulaStage({
     stopPlayback();
     resetPractice();
     dismiss("formula-success");
-    setPracticeStats(readFormulaStats(formulaPracticeStatsKey(active.key, active.sourceCat, nextOffset)));
     setLearningMenuOpen(false);
     setRotationOffset(nextOffset);
   }
@@ -515,16 +512,6 @@ export function FormulaStage({
 
   const stopPlaybackEffect = useEffectEvent(stopPlayback);
   const setPreviewStartStateEffect = useEffectEvent(setPreviewStartState);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const enabled = readFocusModeEnabled();
-      lowerLayerHiddenRef.current = enabled;
-      setLowerLayerHidden(enabled);
-      setPracticeStats(readFormulaStats(displayStatsKey));
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [displayStatsKey]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -688,7 +675,6 @@ export function FormulaStage({
         if (elapsed !== null) {
           const previousBest = readFormulaStats(displayStatsKey).bestMs;
           const newStats = saveFormulaCompletion(displayStatsKey, elapsed);
-          setPracticeStats(newStats);
           onStatsChange(displayStatsKey, newStats);
           if (typeof previousBest === "number" && elapsed < previousBest) {
             notifyFormulaSuccess(t(`${fmtShort(elapsed)} 打破最佳成绩！`));
@@ -805,9 +791,20 @@ export function FormulaStage({
     });
   }
 
+  const chooseFormulaButton = compactLayout && (
+    <button
+      type="button"
+      className="ghost-link fm-mobile-choose"
+      aria-haspopup="dialog"
+      aria-controls="fm-mobile-library"
+      aria-expanded={formulaPickerOpen}
+      onClick={onChooseFormula}
+    >{t("切换公式")}</button>
+  );
+
   const formulaPanel = (
           <div className="formula-primary-panel practice-card ui-info-panel">
-            <div className="tr-section formula-main-section">
+            <div className="formula-main-section">
               <div className="formula-hero">
                 <div className="formula-hero-image" aria-hidden="true">
                   {usesTopViewFormulaImage(active.sourceCat) && displayFacelets ? (
@@ -815,7 +812,6 @@ export function FormulaStage({
                       facelets={displayFacelets}
                       faceColors={formulaTopViewFaceColors}
                       arrows={active.caseArrows}
-                      className="formula-top-view-svg formula-cube-svg-hero"
                     />
                   ) : active.caseImage ? (
                     <Image src={active.caseImage} alt="" width={96} height={96} />
@@ -823,7 +819,6 @@ export function FormulaStage({
                     <FormulaCubeImage
                       facelets={displayFacelets}
                       faceColors={faceColors}
-                      className="formula-cube-svg formula-cube-svg-hero"
                     />
                   ) : (
                     <span>{t(active.caseName)}</span>
@@ -831,119 +826,58 @@ export function FormulaStage({
                 </div>
                 <div className="formula-hero-info">
                   <div className="formula-hero-title">
-                    <div className="ui-section-title-line formula-detail-title-line">
-                      <h2 className="ui-section-title"><span>{formulaTitle}</span></h2>
-
-                    </div>
-                    <b>{displayedMoveCount} MOVES</b>
-                    <button
-                      type="button"
-                      className="ghost-link fm-mobile-choose"
-                      aria-haspopup="dialog"
-                      aria-controls="fm-mobile-library"
-                      aria-expanded={formulaPickerOpen}
-                      onClick={onChooseFormula}
-                    >{t("切换公式")}</button>
+                    <h2 className="ui-section-title">{t(active.caseName)}</h2>
+                    {methods.length > 1 && (
+                      <FormulaMethodSelect active={active} methods={methods} learningStatuses={learningStatuses} onChange={onMethodChange} />
+                    )}
+                    <button type="button" className="formula-favorite" aria-label={t("收藏")} aria-pressed={favorite}
+                      onClick={onToggleFavorite}>
+                      <Star size={18} fill={favorite ? "currentColor" : "none"} aria-hidden />
+                    </button>
                   </div>
                   <div className="formula-hero-tags" aria-label={t("公式信息")}>
-                    <div className="formula-selection-tags">
-                      {compactLayout && methods.length > 1 && (
-                        <div
-                          ref={methodMenuRef}
-                          className="formula-status-menu-wrap"
-                          onBlur={(event) => {
-                            if (!event.currentTarget.contains(event.relatedTarget)) setMethodMenuOpen(false);
-                          }}
-                          onKeyDown={(event) => {
-                            event.stopPropagation();
-                            if (event.key === "Escape") {
-                              event.preventDefault();
-                              setMethodMenuOpen(false);
-                              event.currentTarget.querySelector<HTMLButtonElement>(".formula-method-select")?.focus();
-                            }
-                            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-                            event.preventDefault();
-                            setMethodMenuOpen(true);
-                            const wrapper = event.currentTarget;
-                            const key = event.key;
-                            requestAnimationFrame(() => {
-                              const options = Array.from(wrapper.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
-                              const current = options.indexOf(document.activeElement as HTMLButtonElement);
-                              const index = key === "Home" ? 0 : key === "End" ? options.length - 1 : current < 0 ? (key === "ArrowUp" ? options.length - 1 : 0) : (current + (key === "ArrowUp" ? -1 : 1) + options.length) % options.length;
-                              options[index]?.focus();
-                            });
-                          }}
-                          onKeyUp={(event) => event.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            className="formula-hero-tag formula-method-select"
-                            aria-label={t("切换公式方法")}
-                            aria-haspopup="menu"
-                            aria-expanded={methodMenuOpen}
-                            onClick={() => { setLearningMenuOpen(false); setMethodMenuOpen((open) => !open); }}
-                          >
-                            <span>{t(active.name)}</span><span className="formula-status-caret" aria-hidden="true" />
-                          </button>
-                          {methodMenuOpen && (
-                            <div className="formula-status-menu formula-method-menu" role="menu" aria-label={t("切换公式方法")}>
-                              {methods.map((method) => (
-                                <button
-                                  key={method.key}
-                                  type="button"
-                                  role="menuitemradio"
-                                  aria-checked={active.key === method.key}
-                                  className={`formula-status-menu-option${active.key === method.key ? " active" : ""}`}
-                                  onClick={() => { setMethodMenuOpen(false); onMethodChange(method.key); }}
-                                >{t(method.name)}</button>
-                              ))}
-                            </div>
-                          )}
+                    <div
+                      className="formula-status-menu-wrap"
+                      onBlur={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) {
+                          setLearningMenuOpen(false);
+                        }
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          setLearningMenuOpen(false);
+                        }
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className={`formula-hero-tag formula-status-select status-${learningStatus}`}
+                        aria-haspopup="menu"
+                        aria-expanded={learningMenuOpen}
+                        onClick={() => setLearningMenuOpen((open) => !open)}
+                      >
+                        <span>{learningStatusLabel}</span>
+                        <span className="formula-status-caret" aria-hidden="true"></span>
+                      </button>
+                      {learningMenuOpen && (
+                        <div className="formula-status-menu" role="menu" aria-label={t("切换学习状态")}>
+                          {LEARNING_STATUSES.map((status) => (
+                            <button
+                              key={status.key}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={learningStatus === status.key}
+                              className={`formula-status-menu-option status-${status.key}${learningStatus === status.key ? " active" : ""}`}
+                              onClick={() => {
+                                onLearningStatusChange(status.key);
+                                setLearningMenuOpen(false);
+                              }}
+                            >
+                              {t(status.label)}
+                            </button>
+                          ))}
                         </div>
                       )}
-                      <div
-                        className="formula-status-menu-wrap"
-                        onBlur={(event) => {
-                          if (!event.currentTarget.contains(event.relatedTarget)) {
-                            setLearningMenuOpen(false);
-                          }
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Escape") {
-                            setLearningMenuOpen(false);
-                          }
-                        }}
-                      >
-                        <button
-                          type="button"
-                          className={`formula-hero-tag formula-status-select status-${learningStatus}`}
-                          aria-haspopup="menu"
-                          aria-expanded={learningMenuOpen}
-                          onClick={() => setLearningMenuOpen((open) => !open)}
-                        >
-                          <span>{learningStatusLabel}</span>
-                          <span className="formula-status-caret" aria-hidden="true"></span>
-                        </button>
-                        {learningMenuOpen && (
-                          <div className="formula-status-menu" role="menu" aria-label={t("切换学习状态")}>
-                            {LEARNING_STATUSES.map((status) => (
-                              <button
-                                key={status.key}
-                                type="button"
-                                role="menuitemradio"
-                                aria-checked={learningStatus === status.key}
-                                className={`formula-status-menu-option status-${status.key}${learningStatus === status.key ? " active" : ""}`}
-                                onClick={() => {
-                                  onLearningStatusChange(status.key);
-                                  setLearningMenuOpen(false);
-                                }}
-                              >
-                                {t(status.label)}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
                     </div>
                     <div className="formula-performance-tags">
                       <span className="formula-stat-text formula-detail-stat">
@@ -955,12 +889,13 @@ export function FormulaStage({
                           {formulaAverageDescription}
                         </span>
                       </span>
+                      {!smallScreen && chooseFormulaButton}
                     </div>
                   </div>
                 </div>
               </div>
               {researchMode ? (
-                <div className="algo-display formula-research-log" aria-label={t("研究模式转动记录")}>
+                <div className="algo-display" aria-label={t("研究模式转动记录")}>
                   {researchMoves.length > 0 ? (
                     <div className="algo-row">
                       {researchMoves.map((move, index) => (
@@ -1004,10 +939,10 @@ export function FormulaStage({
   const secondaryPanel = (
         <div className={`fm-side-bottom practice-card ui-info-panel${researchMode ? "" : " fm-side-bottom-stats"}`}>
           {researchMode ? (
-            <div className="tr-section formula-keypad-section">
+            <div className="formula-keypad-section">
               <div className="formula-stats-head">
-                <div className="practice-title-line formula-title-line">
-                  <div className="practice-card-title formula-card-title">{t("公式键盘")}</div>
+                <div className="practice-title-line">
+                  <div className="practice-card-title">{t("公式键盘")}</div>
                   <span className="practice-kicker" aria-hidden="true">KEYPAD</span>
                 </div>
               </div>
@@ -1023,7 +958,7 @@ export function FormulaStage({
               />
             </div>
           ) : (
-            <div className="tr-section formula-stats-section">
+            <div className="formula-stats-section">
               <FormulaPracticeStats
                 key={displayStatsKey}
                 times={practiceStats.times}
@@ -1044,14 +979,7 @@ export function FormulaStage({
   return (
     <>
       <div className="fm-stage">
-        <button
-          type="button"
-          className="ghost-link fm-mobile-choose"
-          aria-haspopup="dialog"
-          aria-controls="fm-mobile-library"
-          aria-expanded={formulaPickerOpen}
-          onClick={onChooseFormula}
-        >{t("切换公式")}</button>
+        {smallScreen && chooseFormulaButton}
         <div className="formula-mode-switch" role="group" aria-label={t("公式模式")}>
           <button
             type="button"
@@ -1074,10 +1002,6 @@ export function FormulaStage({
             {t("研究")}
           </button>
         </div>
-        <div className="crosshair ch-tl"></div>
-        <div className="crosshair ch-tr"></div>
-        <div className="crosshair ch-bl"></div>
-        <div className="crosshair ch-br"></div>
         <div className="cube-mount" ref={cubeMountRef}></div>
         <div className="stage-timer-stack formula-stage-timer-stack">
           {!researchMode && (
@@ -1132,12 +1056,12 @@ export function FormulaStage({
           </div>
         </div>
       </div>
-      <div className={`fm-side${researchMode ? " is-research" : " is-practice"}`}>
+      <div className={`fm-side${researchMode ? " is-research" : ""}`}>
         {smallScreen && !researchMode ? (
           <PracticeMobilePanels panels={[formulaPanel, secondaryPanel]} />
         ) : (
           <>
-            <div className="formula-info-stack">{formulaPanel}</div>
+            {formulaPanel}
             {secondaryPanel}
           </>
         )}

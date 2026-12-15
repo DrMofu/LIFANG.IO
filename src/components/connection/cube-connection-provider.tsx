@@ -18,7 +18,6 @@ import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import {
   CONSOLE_LOGGING_SETTINGS_KEY,
   CONSOLE_LOGGING_SETTINGS_EVENT,
-  DEFAULT_CONSOLE_LOGGING_SETTINGS,
   loadConsoleLoggingSettings,
   type ConsoleLoggingSettings,
 } from "@/lib/settings/console-logging";
@@ -289,7 +288,8 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   const moveHandlersRef = useRef(new Set<MoveHandler>());
   const gyroHandlersRef = useRef(new Set<GyroHandler>());
   const faceletsHandlersRef = useRef(new Set<FaceletsHandler>());
-  const consoleLoggingRef = useRef<ConsoleLoggingSettings>(DEFAULT_CONSOLE_LOGGING_SETTINGS);
+  const [initialConsoleLogging] = useState(loadConsoleLoggingSettings);
+  const consoleLoggingRef = useRef(initialConsoleLogging);
   const practiceSessionRef = useRef<PendingPracticeSession | null>(null);
   const [practiceSessionSave] = useState(() => createDeferredTask());
   const practiceIdleTimerRef = useRef<number | null>(null);
@@ -337,8 +337,6 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   }, [orientation]);
 
   useEffect(() => {
-    consoleLoggingRef.current = loadConsoleLoggingSettings();
-
     const refreshConsoleLoggingSettings = () => {
       consoleLoggingRef.current = loadConsoleLoggingSettings();
     };

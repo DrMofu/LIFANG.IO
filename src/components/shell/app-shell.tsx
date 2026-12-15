@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type FocusEvent, type SetStateAction, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type FocusEvent, type ReactNode, type SetStateAction, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
@@ -27,22 +27,30 @@ const PRACTICE_NAV = NAV.slice(0, 2);
 const SECONDARY_NAV = NAV.slice(2);
 const PRACTICE_NAV_MEMORY_KEY = "cube-topnav-practice-entry";
 
-function isPracticeNavHref(value: unknown): value is (typeof PRACTICE_NAV)[number]["href"] {
-  return typeof value === "string" && PRACTICE_NAV.some((item) => item.href === value);
-}
-
-function readPracticeNavMemory(): (typeof PRACTICE_NAV)[number]["href"] {
-  if (typeof window === "undefined") return "/practice";
+function readPracticeNavMemory() {
   try {
     const saved = window.localStorage.getItem(PRACTICE_NAV_MEMORY_KEY);
-    return isPracticeNavHref(saved) ? saved : "/practice";
+    return PRACTICE_NAV.find((item) => item.href === saved) ?? PRACTICE_NAV[0];
   } catch {
-    return "/practice";
+    return PRACTICE_NAV[0];
   }
 }
 
 function navItemActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+// The server can render navigation, but only the browser knows the selected archive.
+// On client-side navigation the children mount immediately, with their lazy initial state.
+export function LocalDataPage({ className, children }: { className: string; children: ReactNode }) {
+  const ready = useClientReady();
+  return (
+    <div className={`app ${className}`}>
+      <AppTopbar />
+      {ready ? children : <main aria-busy="true" />}
+      <AppFooter />
+    </div>
+  );
 }
 
 export function AppTopbar({ showCompactConnection = true }: { showCompactConnection?: boolean }) {
@@ -60,7 +68,6 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
       };
     });
   }, [pathname]);
-  const rememberedPracticeHref = clientReady ? readPracticeNavMemory() : "/practice";
   const practiceGroupRef = useRef<HTMLDivElement | null>(null);
   const mobilePracticeGroupRef = useRef<HTMLDivElement | null>(null);
   const brandTitleRef = useRef<HTMLSpanElement | null>(null);
@@ -69,7 +76,8 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
   const inlineNavRef = useRef<HTMLElement | null>(null);
   const [navigationCollapsed, setNavigationCollapsed] = useState(false);
   const routePracticeItem = PRACTICE_NAV.find((item) => navItemActive(pathname, item.href)) ?? null;
-  const activePracticeItem = routePracticeItem ?? PRACTICE_NAV.find((item) => item.href === rememberedPracticeHref) ?? PRACTICE_NAV[0];
+  const activePracticeItem = routePracticeItem ?? (clientReady ? readPracticeNavMemory() : PRACTICE_NAV[0]);
+  const practiceTriggerStyle = !clientReady && !routePracticeItem ? { visibility: "hidden" as const } : undefined;
   const practiceGroupActive = Boolean(routePracticeItem);
 
   useLayoutEffect(() => {
@@ -169,6 +177,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
           <Link
             href={activePracticeItem.href}
             className={`navitem navitem-button navgroup-trigger${practiceGroupActive ? " active" : ""}`}
+            style={practiceTriggerStyle}
             aria-current={practiceGroupActive ? "page" : undefined}
             aria-haspopup="menu"
             aria-expanded={practiceMenuOpen}
@@ -187,14 +196,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
                   className={`nav-dropdown-item${active ? " active" : ""}`}
                   aria-current={active ? "page" : undefined}
                   role="menuitem"
-                  onClick={() => {
-                    try {
-                      window.localStorage.setItem(PRACTICE_NAV_MEMORY_KEY, item.href);
-                    } catch {
-                      // localStorage can be unavailable in restricted browsing modes.
-                    }
-                    setPracticeMenuOpen(false);
-                  }}
+                  onClick={() => setPracticeMenuOpen(false)}
                 >
                   <NavIcon name={item.icon} />
                   <span>{t(item.labelKey)}</span>
@@ -222,6 +224,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
           <button
             type="button"
             className={`navitem navitem-button navgroup-trigger${practiceGroupActive ? " active" : ""}`}
+            style={practiceTriggerStyle}
             aria-current={practiceGroupActive ? "page" : undefined}
             aria-haspopup="menu"
             aria-expanded={practiceMenuOpen}
@@ -240,14 +243,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
                   className={`nav-dropdown-item${active ? " active" : ""}`}
                   aria-current={active ? "page" : undefined}
                   role="menuitem"
-                  onClick={() => {
-                    try {
-                      window.localStorage.setItem(PRACTICE_NAV_MEMORY_KEY, item.href);
-                    } catch {
-                      // localStorage can be unavailable in restricted browsing modes.
-                    }
-                    setPracticeMenuOpen(false);
-                  }}
+                  onClick={() => setPracticeMenuOpen(false)}
                 >
                   <NavIcon name={item.icon} />
                   <span>{t(item.labelKey)}</span>
@@ -420,10 +416,7 @@ function MobileNavigation({ compactNavigation = false }: { compactNavigation?: b
                   href={item.href}
                   className={`mobile-nav-child${navItemActive(pathname, item.href) ? " active" : ""}`}
                   aria-current={navItemActive(pathname, item.href) ? "page" : undefined}
-                  onClick={() => {
-                    try { window.localStorage.setItem(PRACTICE_NAV_MEMORY_KEY, item.href); } catch { /* Navigation works without storage. */ }
-                    close();
-                  }}
+                  onClick={close}
                 >
                   <span>{t(item.href === "/practice" ? "nav.solvePractice" : "nav.targetedTraining")}</span><NavIcon name="chevron" />
                 </Link>

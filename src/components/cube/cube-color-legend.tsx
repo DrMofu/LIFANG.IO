@@ -1,3 +1,4 @@
+import { useClientReady } from "@/lib/browser/client-ready";
 import type { CubeFace } from "@/lib/cube/smart-cube";
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
@@ -18,12 +19,13 @@ type CubeColorLegendProps = {
 };
 
 export function CubeColorLegend({ faceColors, className, "aria-label": ariaLabel }: CubeColorLegendProps) {
+  const ready = useClientReady();
   const { t } = useLanguage();
   return (
     <div className={["legend-grid", className].filter(Boolean).join(" ")} aria-label={ariaLabel}>
       {CUBE_FACE_LEGEND.map(({ face, labelKey }) => (
         <div key={face} className="lg-row">
-          <span className="lg-sw" style={{ background: faceColors[face] }}></span>
+          <span className="lg-sw" style={{ background: ready ? faceColors[face] : undefined }}></span>
           {t(labelKey)}
         </div>
       ))}

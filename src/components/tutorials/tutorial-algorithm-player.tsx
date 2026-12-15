@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import {
@@ -70,6 +70,7 @@ export function TutorialAlgorithmPlayer({
     backFaceProjectionEnabled,
     backFaceProjectionDistance,
   } = useCubeAppearance();
+  const getInitialProjectionDistance = useEffectEvent(() => backFaceProjectionDistance);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -81,6 +82,7 @@ export function TutorialAlgorithmPlayer({
       orientation,
       maxFps: renderMaxFps,
       showBackFaceProjection: backFaceProjectionEnabled,
+      backFaceProjectionDistance: getInitialProjectionDistance(),
       wheelZoomEnabled: false,
       initialMoves: setupMoves,
       initialHintMove: moves[0] ?? null,

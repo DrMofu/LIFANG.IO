@@ -10,11 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import {
-  DEFAULT_BACK_FACE_PROJECTION_DISTANCE,
-  DEFAULT_BACK_FACE_PROJECTION_ENABLED,
   DEFAULT_COLOR_PALETTE_ID,
   DEFAULT_ORIENTATION,
-  DEFAULT_RENDER_MAX_FPS,
   getFaceHexColors,
   isValidOrientation,
   loadBackFaceProjectionDistance,
@@ -32,7 +29,7 @@ import {
   type CubeRenderMaxFps,
   type CubeOrientation,
 } from "@/lib/cube/cube-appearance";
-import { DEFAULT_CUBE_STYLE, loadCubeStyle, saveCubeStyle, type CubeStyle } from "@/lib/cube/cube-style";
+import { loadCubeStyle, saveCubeStyle, type CubeStyle } from "@/lib/cube/cube-style";
 import { subscribeStatisticsArchiveChange } from "@/lib/records/solve-history";
 import type { CubeFace } from "@/lib/cube/smart-cube";
 import { touchLocalUserDataPackageUpdatedAt } from "@/lib/account/user-data-package";
@@ -58,35 +55,26 @@ type CubeAppearanceContextValue = {
 const CubeAppearanceContext = createContext<CubeAppearanceContextValue | null>(null);
 
 export function CubeAppearanceProvider({ children }: { children: ReactNode }) {
-  const [orientation, setOrientationState] = useState<CubeOrientation>(DEFAULT_ORIENTATION);
-  const [cubeStyle, setCubeStyleState] = useState<CubeStyle>(DEFAULT_CUBE_STYLE);
-  const [colorPaletteId, setColorPaletteIdState] = useState<CubeColorPaletteId>(DEFAULT_COLOR_PALETTE_ID);
-  const [renderMaxFps, setRenderMaxFpsState] = useState<CubeRenderMaxFps>(DEFAULT_RENDER_MAX_FPS);
-  const [backFaceProjectionEnabled, setBackFaceProjectionEnabledState] = useState<boolean>(
-    DEFAULT_BACK_FACE_PROJECTION_ENABLED,
-  );
-  const [backFaceProjectionDistance, setBackFaceProjectionDistanceState] = useState<number>(
-    DEFAULT_BACK_FACE_PROJECTION_DISTANCE,
-  );
+  const [orientation, setOrientationState] = useState(loadCubeOrientation);
+  const [cubeStyle, setCubeStyleState] = useState(loadCubeStyle);
+  const [colorPaletteId, setColorPaletteIdState] = useState(loadCubeColorPaletteId);
+  const [renderMaxFps, setRenderMaxFpsState] = useState(loadCubeRenderMaxFps);
+  const [backFaceProjectionEnabled, setBackFaceProjectionEnabledState] = useState(loadBackFaceProjectionEnabled);
+  const [backFaceProjectionDistance, setBackFaceProjectionDistanceState] = useState(loadBackFaceProjectionDistance);
 
-  useEffect(() => {
-    function refreshAppearanceSettings() {
-      const nextOrientation = loadCubeOrientation();
-      setOrientationState((current) => (
-        current.top === nextOrientation.top && current.front === nextOrientation.front
-          ? current
-          : nextOrientation
-      ));
-      setCubeStyleState(loadCubeStyle());
-      setColorPaletteIdState(loadCubeColorPaletteId());
-      setRenderMaxFpsState(loadCubeRenderMaxFps());
-      setBackFaceProjectionEnabledState(loadBackFaceProjectionEnabled());
-      setBackFaceProjectionDistanceState(loadBackFaceProjectionDistance());
-    }
-
-    refreshAppearanceSettings();
-    return subscribeStatisticsArchiveChange(refreshAppearanceSettings);
-  }, []);
+  useEffect(() => subscribeStatisticsArchiveChange(() => {
+    const nextOrientation = loadCubeOrientation();
+    setOrientationState((current) => (
+      current.top === nextOrientation.top && current.front === nextOrientation.front
+        ? current
+        : nextOrientation
+    ));
+    setCubeStyleState(loadCubeStyle());
+    setColorPaletteIdState(loadCubeColorPaletteId());
+    setRenderMaxFpsState(loadCubeRenderMaxFps());
+    setBackFaceProjectionEnabledState(loadBackFaceProjectionEnabled());
+    setBackFaceProjectionDistanceState(loadBackFaceProjectionDistance());
+  }), []);
 
   const setOrientation = useCallback((next: CubeOrientation) => {
     if (!isValidOrientation(next.top, next.front)) return;

@@ -15,7 +15,7 @@ export type LiveCfopMetrics = Record<CfopPhaseKey, number | null>;
 export type LiveF2lSubphaseMetrics = Record<F2lSubphaseKey, number | null>;
 
 export type CurrentPracticeResult = {
-  archiveStorageKey: string;
+  archiveId: string;
   ms: number;
   source: SolveSource;
   moveCount: number;

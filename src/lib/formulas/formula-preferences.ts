@@ -1,6 +1,7 @@
 "use client";
-import { cleanupFormulaRecordSpeedData } from "@/lib/account/user-data-package";
-import { type FormulaKey,type FormulaStats,type FormulaViewKey,type LearningStatusFilter,type OllShapeFilter,formulaVariantKey,getLocalDayKey,hasFormulaVariantKey,isLearningStatusFilter,isOllShapeFilter,} from "@/lib/formulas/formula-case-model";
+import { type FormulaStats,type FormulaViewKey,type LearningStatusFilter,type OllShapeFilter,getLocalDayKey,isLearningStatusFilter,isOllShapeFilter,} from "@/lib/formulas/formula-case-model";
+import { FORMULA_LEARNING_STATUS_KEY } from "@/lib/formulas/formula-learning-status";
+import { AVERAGE_TIME_SETTINGS_KEY } from "@/lib/records/average-time";
 import { FORMULA_STATS_LIMIT } from "@/lib/formulas/formula-time-distribution";
 import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
@@ -9,11 +10,24 @@ const FAV_KEY = "formula-favs";
 
 const STATE_KEY = "formula-state";
 
-export const METHOD_PREFERENCES_KEY = "formula-method-preferences";
+// Browser-only preferences shared by all archives.
+const METHOD_PREFERENCES_KEY = "formula-method-preferences";
+const CATALOG_VIEW_KEY = "formula-catalog-view";
 
 const STATS_KEY = "formula-practice-stats";
 
 const FOCUS_MODE_KEY = "formula-focus-mode";
+
+// A solve or practice-duration update in another tab must not restart formula playback.
+export function subscribeFormulaStorage(archiveId: string, onChange: () => void) {
+  const keys = new Set([FAV_KEY, STATE_KEY, STATS_KEY, FOCUS_MODE_KEY, FORMULA_LEARNING_STATUS_KEY, AVERAGE_TIME_SETTINGS_KEY]
+    .map((key) => getArchiveScopedStorageKey(key, archiveId)));
+  function onStorage(event: StorageEvent) {
+    if (event.key === null || keys.has(event.key)) onChange();
+  }
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
 
 function isFormulaStats(value: unknown): value is FormulaStats {
   return (
@@ -39,6 +53,22 @@ function normalizeFormulaStats(stats: FormulaStats): FormulaStats {
   };
 }
 
+export type FormulaCatalogView = "grid" | "list";
+
+export function readFormulaCatalogView(): FormulaCatalogView {
+  try {
+    return window.localStorage.getItem(CATALOG_VIEW_KEY) === "list" ? "list" : "grid";
+  } catch {
+    return "grid";
+  }
+}
+
+export function saveFormulaCatalogView(view: FormulaCatalogView) {
+  try {
+    window.localStorage.setItem(CATALOG_VIEW_KEY, view);
+  } catch { /* Keep the current view in memory when storage is unavailable. */ }
+}
+
 export function readMethodPreferences(): Record<string, string> {
   try {
     const value: unknown = JSON.parse(window.localStorage.getItem(METHOD_PREFERENCES_KEY) || "{}");
@@ -49,9 +79,15 @@ export function readMethodPreferences(): Record<string, string> {
   }
 }
 
+export function saveMethodPreference(caseId: string, key: string) {
+  try {
+    const preferences = readMethodPreferences();
+    window.localStorage.setItem(METHOD_PREFERENCES_KEY, JSON.stringify({ ...preferences, [caseId]: key }));
+  } catch { /* Selection still works in memory if local storage is unavailable. */ }
+}
+
 export function readAllFormulaStats(): Record<string, FormulaStats> {
   if (typeof window === "undefined") return {};
-  cleanupFormulaRecordSpeedData();
   try {
     const all = JSON.parse(window.localStorage.getItem(getArchiveScopedStorageKey(STATS_KEY)) || "{}") as Record<string, unknown>;
     return Object.fromEntries(
@@ -129,67 +165,38 @@ export function saveFocusModeEnabled(enabled: boolean) {
 export function getDefaultFormulaState() {
   return {
     cat: "pll" as FormulaViewKey,
-    activeKey: formulaVariantKey(FORMULAS.pll.items[0].id, "main"),
+    activeCaseId: FORMULAS.pll.items[0].id,
     showFavOnly: false,
     statusFilter: "all" as LearningStatusFilter,
     ollShapeFilter: "all" as OllShapeFilter,
   };
 }
 
-export function readFormulaState(): {
-  cat: FormulaViewKey;
-  activeKey: string;
-  showFavOnly: boolean;
-  statusFilter: LearningStatusFilter;
-  ollShapeFilter: OllShapeFilter;
-} | null {
+export type FormulaPageState = ReturnType<typeof getDefaultFormulaState>;
+
+export function readFormulaState(): FormulaPageState | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(getArchiveScopedStorageKey(STATE_KEY));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (
-      parsed &&
-      typeof parsed.cat === "string" &&
-      typeof parsed.activeId === "string"
-    ) {
-      const showFavOnly = typeof parsed.showFavOnly === "boolean" ? parsed.showFavOnly : false;
-      const statusFilter = isLearningStatusFilter(parsed.statusFilter) ? parsed.statusFilter : "all";
-      const ollShapeFilter = isOllShapeFilter(parsed.ollShapeFilter) ? parsed.ollShapeFilter : "all";
-      if (parsed.cat === "favorites") {
-        return parsed.activeId.includes(":")
-          ? { cat: "favorites", activeKey: parsed.activeId, showFavOnly, statusFilter, ollShapeFilter }
-          : null;
-      }
-      if (!(parsed.cat in FORMULAS)) return null;
-      const cat = parsed.cat as FormulaKey;
-      if (hasFormulaVariantKey(cat, parsed.activeId)) {
-        return { cat, activeKey: parsed.activeId, showFavOnly, statusFilter, ollShapeFilter };
-      }
-    }
+    if (!parsed || (parsed.cat !== "favorites" && !Object.hasOwn(FORMULAS, parsed.cat))) return null;
+    // Older versions stored a full case:method key. Only restore its case.
+    const activeCaseId = parsed.activeCaseId ?? parsed.activeId?.split(":")[0];
+    return {
+      cat: parsed.cat,
+      activeCaseId: typeof activeCaseId === "string" ? activeCaseId : getDefaultFormulaState().activeCaseId,
+      showFavOnly: parsed.cat !== "favorites" && parsed.showFavOnly === true,
+      statusFilter: isLearningStatusFilter(parsed.statusFilter) ? parsed.statusFilter : "all",
+      ollShapeFilter: isOllShapeFilter(parsed.ollShapeFilter) ? parsed.ollShapeFilter : "all",
+    };
   } catch {
-    // fall through to null
+    return null;
   }
-  return null;
 }
 
-export function saveFormulaState(state: {
-  cat: FormulaViewKey;
-  activeKey: string;
-  showFavOnly: boolean;
-  statusFilter: LearningStatusFilter;
-  ollShapeFilter: OllShapeFilter;
-}) {
-  if (typeof window === "undefined") return;
+export function saveFormulaState(state: FormulaPageState) {
   try {
-    window.localStorage.setItem(getArchiveScopedStorageKey(STATE_KEY), JSON.stringify({
-      cat: state.cat,
-      activeId: state.activeKey,
-      showFavOnly: state.showFavOnly,
-      statusFilter: state.statusFilter,
-      ollShapeFilter: state.ollShapeFilter,
-    }));
-  } catch {
-    // local storage may be unavailable
-  }
+    window.localStorage.setItem(getArchiveScopedStorageKey(STATE_KEY), JSON.stringify(state));
+  } catch { /* Storage may be unavailable. */ }
 }

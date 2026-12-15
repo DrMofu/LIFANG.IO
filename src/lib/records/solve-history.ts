@@ -139,31 +139,15 @@ function readCachedArray<T>(
   storageKey: string,
   cache: ArrayStorageCache<T> | null,
   normalize: (value: unknown) => T | null,
-): { cache: ArrayStorageCache<T>; value: T[] } {
+): ArrayStorageCache<T> {
   const raw = window.localStorage.getItem(storageKey) || "[]";
-  if (cache?.storageKey === storageKey && cache.raw === raw) {
-    return { cache, value: cache.value };
-  }
+  if (cache?.storageKey === storageKey && cache.raw === raw) return cache;
 
   const parsed = JSON.parse(raw);
-  if (!Array.isArray(parsed)) {
-    const nextCache: ArrayStorageCache<T> = { storageKey, raw, value: [] };
-    return { cache: nextCache, value: nextCache.value };
-  }
-
-  const normalized = parsed
-    .map(normalize)
-    .filter((entry): entry is T => entry !== null);
-  const normalizedRaw = JSON.stringify(normalized);
-  if (raw !== normalizedRaw) {
-    try {
-      window.localStorage.setItem(storageKey, normalizedRaw);
-    } catch {
-      // Keep the normalized in-memory data even if localStorage cannot be updated.
-    }
-  }
-  const nextCache: ArrayStorageCache<T> = { storageKey, raw: raw === normalizedRaw ? raw : normalizedRaw, value: normalized };
-  return { cache: nextCache, value: normalized };
+  const value = Array.isArray(parsed)
+    ? parsed.map(normalize).filter((entry): entry is T => entry !== null)
+    : [];
+  return { storageKey, raw, value };
 }
 
 export function getLocalDateKey(date = new Date()) {
@@ -221,27 +205,23 @@ function saveStatisticsArchives(archives: StatisticsArchive[]) {
   }
 }
 
-function emitStatisticsArchiveChange() {
-  if (typeof window === "undefined") return;
-  window.setTimeout(() => {
+// Imports and archive creation update several keys in one turn. Notify once after all writes.
+let archiveChangePending = false;
+
+export function emitStatisticsArchiveChange() {
+  if (typeof window === "undefined" || archiveChangePending) return;
+  archiveChangePending = true;
+  queueMicrotask(() => {
+    archiveChangePending = false;
     window.dispatchEvent(new CustomEvent(STATISTICS_ARCHIVE_CHANGE_EVENT));
-  }, 0);
+  });
 }
 
 export function loadStatisticsArchives(): StatisticsArchive[] {
   if (typeof window === "undefined") return [DEFAULT_STATISTICS_ARCHIVE];
   try {
     const raw = window.localStorage.getItem(STATISTICS_ARCHIVES_KEY);
-    const archives = normalizeStatisticsArchives(JSON.parse(raw || "null"));
-    const normalized = JSON.stringify(archives);
-    if (raw !== normalized) {
-      try {
-        window.localStorage.setItem(STATISTICS_ARCHIVES_KEY, normalized);
-      } catch {
-        // Keep the normalized in-memory archive list even if localStorage cannot be updated.
-      }
-    }
-    return archives;
+    return normalizeStatisticsArchives(JSON.parse(raw || "null"));
   } catch {
     return [DEFAULT_STATISTICS_ARCHIVE];
   }
@@ -250,10 +230,9 @@ export function loadStatisticsArchives(): StatisticsArchive[] {
 export function getActiveStatisticsArchiveId() {
   if (typeof window === "undefined") return DEFAULT_STATISTICS_ARCHIVE_ID;
   const archives = loadStatisticsArchives();
-  const archiveIds = new Set(archives.map((archive) => archive.id));
   try {
     const activeId = window.localStorage.getItem(ACTIVE_STATISTICS_ARCHIVE_KEY) || DEFAULT_STATISTICS_ARCHIVE_ID;
-    if (archiveIds.has(activeId)) return activeId;
+    if (archives.some((archive) => archive.id === activeId)) return activeId;
   } catch {
     // Fall through to the default archive.
   }
@@ -357,15 +336,14 @@ export function loadSolveHistory(archiveId?: string): SolveHistoryEntry[] {
   if (typeof window === "undefined") return [];
   const storageKey = getArchiveScopedStorageKey(CUBE_HISTORY_KEY, archiveId);
   try {
-    const result = readCachedArray(storageKey, solveHistoryCache, (entry) => {
+    solveHistoryCache = readCachedArray(storageKey, solveHistoryCache, (entry) => {
       if (!entry || typeof entry !== "object") return null;
       const candidate = entry as SolveHistoryEntry;
       return typeof candidate.ms === "number" && typeof candidate.ts === "number"
         ? normalizeSolveHistoryEntry(candidate)
         : null;
     });
-    solveHistoryCache = result.cache;
-    return result.value;
+    return solveHistoryCache.value;
   } catch {
     return [];
   }
@@ -440,9 +418,8 @@ export function loadDailyLevels(archiveId?: string): DailyLevelEntry[] {
   if (typeof window === "undefined") return [];
   const storageKey = getArchiveScopedStorageKey(DAILY_LEVELS_KEY, archiveId);
   try {
-    const result = readCachedArray(storageKey, dailyLevelsCache, normalizeDailyLevelEntry);
-    dailyLevelsCache = result.cache;
-    return result.value;
+    dailyLevelsCache = readCachedArray(storageKey, dailyLevelsCache, normalizeDailyLevelEntry);
+    return dailyLevelsCache.value;
   } catch {
     return [];
   }
@@ -573,9 +550,8 @@ export function loadDailyPracticeSeconds(archiveId?: string): DailyPracticeEntry
   if (typeof window === "undefined") return [];
   const storageKey = getArchiveScopedStorageKey(DAILY_PRACTICE_SECONDS_KEY, archiveId);
   try {
-    const result = readCachedArray(storageKey, dailyPracticeCache, normalizeDailyPracticeEntry);
-    dailyPracticeCache = result.cache;
-    return result.value;
+    dailyPracticeCache = readCachedArray(storageKey, dailyPracticeCache, normalizeDailyPracticeEntry);
+    return dailyPracticeCache.value;
   } catch {
     return [];
   }

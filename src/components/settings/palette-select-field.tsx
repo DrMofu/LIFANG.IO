@@ -3,6 +3,7 @@
 import { handleSettingMenuKeyDown } from "@/components/ui/setting-controls";
 
 import { useState } from "react";
+import { useClientReady } from "@/lib/browser/client-ready";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { COLOR_LIST, COLOR_PALETTES, type CubeColor, type CubeColorPaletteId } from "@/lib/cube/cube-appearance";
 
@@ -20,6 +21,7 @@ export function PaletteSelectField({
   onSelect(paletteId: CubeColorPaletteId): void;
 }) {
   const { t } = useLanguage();
+  const ready = useClientReady();
   const [isOpen, setIsOpen] = useState(false);
   const selectedPalette = COLOR_PALETTES[selected];
 
@@ -40,6 +42,7 @@ export function PaletteSelectField({
         id={id}
         type="button"
         className="settings-palette-trigger"
+        aria-busy={!ready}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={isOpen ? `${id}-menu` : undefined}
@@ -48,8 +51,10 @@ export function PaletteSelectField({
           if (event.key === "Escape") setIsOpen(false);
         }}
       >
-        <PaletteSwatches colors={selectedPalette.colors} />
-        <span className="settings-color-select-label">{t(selectedPalette.label)}</span>
+        {ready && (<>
+          <PaletteSwatches colors={selectedPalette.colors} />
+          <span className="settings-color-select-label">{t(selectedPalette.label)}</span>
+        </>)}
       </button>
       {isOpen && (
         <div id={`${id}-menu`} className="settings-color-menu settings-palette-menu" role="listbox" aria-labelledby={id}>

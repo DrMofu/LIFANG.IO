@@ -7,7 +7,8 @@ import { TurnSpeed } from "@/components/cube/turn-speed";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useGyroPowerNotice } from "@/components/notifications/gyro-power-notice";
 import { PracticeMobileDialog,PracticeMobilePanels,PracticeSettingsButton } from "@/components/practice/practice-mobile-panels";
-import { AppFooter,AppTopbar } from "@/components/shell/app-shell";
+import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
+import { LocalDataPage } from "@/components/shell/app-shell";
 import { FormulaLibraryDialog } from "@/components/trainer/formula-library-dialog";
 import { TrainerCatalogPanel,TrainerHintPanel,TrainerRecognitionPanel,TrainerScorePanel,TrainerSettingsPanel } from "@/components/trainer/trainer-panels";
 import { TrainerRecognitionHistory } from "@/components/trainer/trainer-recognition-history";
@@ -15,7 +16,6 @@ import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { readTrainerHintMethods,saveTrainerHintMethods } from "@/lib/training/trainer-preferences";
 import type { CfopTrainerScenario } from "@/lib/training/cfop-trainer";
 import { type AlgorithmStepStatus } from "@/components/ui/algorithm-step-token";
-import { useClientReady } from "@/lib/browser/client-ready";
 import { isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { useKeyboardHints } from "@/lib/browser/use-keyboard-hints";
 import { advanceFormulaRotationSteps,compressMoveSequence,createMoveCoordinateState,expandMoveNotation,flushFormulaMoveAnimation,groupAlgorithmMoves,hintMoveForDoubleTurnProgress,moveCanStillMatchExpected,movePartiallyMatchesExpectedDoubleTurn,movesMatchExpected,normalizeMoveCoordinate,parseAlgorithm,parseMoveNotation,planFormulaMoveAnimation,updateMoveCoordinateStateAfterMatch,updateMoveCoordinateStateAfterMove,type FormulaMoveAnimationState,type MoveCoordinateState,} from "@/lib/cube/algorithms";
@@ -66,7 +66,7 @@ function averageTime(values: number[]) {
 function CfopTrainerClient() {
   const { t } = useLanguage();
   const keyboardHints = useKeyboardHints();
-  const [isSmallScreen, setIsSmallScreen] = useState(false);
+  const [isSmallScreen, setIsSmallScreen] = useState(() => window.matchMedia("(width <= 700px)").matches);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
   const showKeyboardHints = keyboardHints && !isSmallScreen;
   useEffect(() => {
@@ -82,11 +82,13 @@ function CfopTrainerClient() {
   const cubeMountRef = useRef<HTMLDivElement | null>(null);
   const cubeApiRef = useRef<SmartCubeApi | null>(null);
   const stateRef = useRef<TrainerState>("idle");
-  const selectedPhaseRef = useRef<TrainerSpecialty>(readStoredTrainerPhase());
+  const [selectedPhase, setSelectedPhase] = useState<TrainerSpecialty>(readStoredTrainerPhase);
+  const selectedPhaseRef = useRef(selectedPhase);
   const scenarioRotationRef = useRef(0);
   const currentFaceletsRef = useRef(SOLVED_FACELETS);
   const focusFaceletsRef = useRef<string | null>(null);
-  const f2lFocusModeRef = useRef(readF2lFocusModeEnabled());
+  const [f2lFocusMode, setF2lFocusMode] = useState(readF2lFocusModeEnabled);
+  const f2lFocusModeRef = useRef(f2lFocusMode);
   const observeStartRef = useRef(0);
   const solveStartRef = useRef(0);
   const solveMoveCountRef = useRef(0);
@@ -99,7 +101,8 @@ function CfopTrainerClient() {
   const formulaHintCoordinateRef = useRef<MoveCoordinateState>(createMoveCoordinateState());
   const formulaHintAnimationRef = useRef<FormulaMoveAnimationState>({ animatedCount: 0, animatedPartialMove: null });
   const formulaHintUndoAnimationRef = useRef<FormulaMoveAnimationState>({ animatedCount: 0, animatedPartialMove: null });
-  const gyroDisabledRef = useRef(loadPracticeGyroDisabled());
+  const [gyroDisabled, setGyroDisabled] = useState(loadPracticeGyroDisabled);
+  const gyroDisabledRef = useRef(gyroDisabled);
   const autoNextTimerRef = useRef<number | null>(null);
   const moveQueueRef = useRef(Promise.resolve());
   const mountedRef = useRef(false);
@@ -117,7 +120,6 @@ function CfopTrainerClient() {
   const recognitionIndexRef = useRef(0);
   const recognitionHistorySavedRef = useRef(false);
 
-  const [selectedPhase, setSelectedPhase] = useState<TrainerSpecialty>(readStoredTrainerPhase);
   const [state, setState] = useState<TrainerState>("idle");
   const [trainerError, setTrainerError] = useState<string | null>(null);
   const [observeTime] = useState(() => createSnapshotStore(0));
@@ -144,7 +146,7 @@ function CfopTrainerClient() {
   const formulaArrowEnabledRef = useRef(formulaArrowEnabled);
   const f2lEdgeOnlyRef = useRef(f2lEdgeOnly);
   const [hintScenario, setHintScenario] = useState<CfopTrainerScenario | null>(null);
-  const initialHintMethods = useMemo(() => readTrainerHintMethods(), []);
+  const [initialHintMethods] = useState(readTrainerHintMethods);
   const hintMethodsRef = useRef(initialHintMethods);
   const [formulaHintMoves, setFormulaHintMoves] = useState<string[]>([]);
   const [formulaHintRows, setFormulaHintRows] = useState<ReturnType<typeof groupAlgorithmMoves>>([]);
@@ -152,8 +154,6 @@ function CfopTrainerClient() {
   const [formulaHintStatus, setFormulaHintStatus] = useState<FormulaHintStepStatus[]>([]);
   const [formulaHintWrong, setFormulaHintWrong] = useState(false);
   const [formulaHintUndoDisplay, setFormulaHintUndoDisplay] = useState<string[]>([]);
-  const [f2lFocusMode, setF2lFocusMode] = useState(readF2lFocusModeEnabled);
-  const [gyroDisabled, setGyroDisabled] = useState(loadPracticeGyroDisabled);
   const { notifyGyroEnabled } = useGyroPowerNotice();
   const [sessionRoundLimit, setSessionRoundLimit] = useState(readStoredTrainerSessionRounds);
   const [sessionInProgress, setSessionInProgress] = useState(false);
@@ -261,10 +261,6 @@ function CfopTrainerClient() {
   }, [state]);
 
   useEffect(() => {
-    selectedPhaseRef.current = selectedPhase;
-  }, [selectedPhase]);
-
-  useEffect(() => {
     if (state !== "observe" && state !== "solving") return;
     const timer = window.setInterval(() => {
       const now = performance.now();
@@ -280,7 +276,7 @@ function CfopTrainerClient() {
     const mount = cubeMountRef.current;
     if (!mount) return;
     setViewResetEnabled(false);
-    const initialGyroQuaternion = loadPracticeGyroDisabled() ? null : getLatestGyro();
+    const initialGyroQuaternion = gyroDisabledRef.current ? null : getLatestGyro();
     const snapshot = { facelets: getFacelets(), visualState: getVisualState() };
     const initialState = selectedPhaseRef.current === "turn-recognition"
       ? getInitialCubeVisualState(snapshot.visualState, snapshot.facelets)
@@ -1176,8 +1172,7 @@ recognitionSequenceVisible ? (
     </button>
   ) : null;
   return (
-    <div className="app lf-practice-app lf-trainer-app practice-focus-app trainer-focus-app">
-      <AppTopbar />
+    <>
       <main className="practice-layout trainer-layout">
         <div className="practice-info">
         <section className="practice-left trainer-left">
@@ -1261,19 +1256,15 @@ recognitionSequenceVisible ? (
             setFormulaLibraryOpen(false);
           }} />
       )}
-      <AppFooter />
-    </div>
+    </>
   );
 }
 
 export function CfopTrainerApp() {
-  const clientReady = useClientReady();
-  if (!clientReady) {
-    return (
-      <div className="app lf-practice-app lf-trainer-app practice-focus-app trainer-focus-app">
-        <AppTopbar />
-      </div>
-    );
-  }
-  return <CfopTrainerClient />;
+  const archiveId = useActiveArchiveId();
+  return (
+    <LocalDataPage className="lf-practice-app lf-trainer-app practice-focus-app trainer-focus-app">
+      <CfopTrainerClient key={archiveId} />
+    </LocalDataPage>
+  );
 }

@@ -9,7 +9,7 @@ const PRACTICE_FORMULA_RECOGNITION_ENABLED_KEY = "cube-practice-formula-recognit
 
 const PRACTICE_DISPLAY_STATE_KEY = "cube-practice-display-state";
 
-export const PRACTICE_UI_PREFERENCES_KEY = "cube-practice-ui-preferences-v1";
+const PRACTICE_UI_PREFERENCES_KEY = "cube-practice-ui-preferences-v1";
 
 export const PRACTICE_CUBE_CAMERA_PRESET = CUBE_CAMERA_PRESETS.practice;
 

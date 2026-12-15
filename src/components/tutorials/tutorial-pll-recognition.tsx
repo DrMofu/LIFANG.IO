@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useClientReady } from "@/lib/browser/client-ready";
 import { useLanguage } from "@/components/i18n/language-provider";
 import recognitionData from "@/data/tutorials/pll-six-sticker-recognition.json";
 import { FormulaCubeImage } from "@/components/cube/formula-cube-image";
@@ -134,16 +135,21 @@ function PllCubeDiagram({
   highlightedFacelets = [],
   compact = false,
 }: PllCubeDiagramProps) {
+  const ready = useClientReady();
   return (
     <div className={`tutorial-pll-cube${compact ? " is-compact" : ""}`}>
-      <FormulaCubeImage
-        className="tutorial-pll-cube-image"
-        facelets={facelets}
-        faceColors={TUTORIAL_FACE_COLORS}
-        title={label}
-        displayMode="last-layer"
-        highlightedFacelets={highlightedFacelets}
-      />
+      {ready ? (
+        <FormulaCubeImage
+          className="tutorial-pll-cube-image"
+          facelets={facelets}
+          faceColors={TUTORIAL_FACE_COLORS}
+          title={label}
+          displayMode="last-layer"
+          highlightedFacelets={highlightedFacelets}
+        />
+      ) : (
+        <svg className="tutorial-pll-cube-image" viewBox="0 0 100 66" aria-hidden="true" />
+      )}
     </div>
   );
 }

@@ -2,10 +2,8 @@
 import { phaseMetricDelta } from "@/lib/records/phase-metrics";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { SolveRecordDetails,SOLVE_RECORD_TIP_HEIGHT as TREND_TIP_HEIGHT,SOLVE_RECORD_TIP_WIDTH as TREND_TIP_WIDTH } from "@/components/records/solve-record-details";
-import { AppFooter,AppTopbar } from "@/components/shell/app-shell";
-import { useClientReady } from "@/lib/browser/client-ready";
+import { LocalDataPage } from "@/components/shell/app-shell";
 import {
-DEFAULT_AVERAGE_TIME_SETTINGS,
 loadAverageTimeSettings,
 type AverageTimeSettings,
 } from "@/lib/records/average-time";
@@ -546,16 +544,24 @@ function summarizeDailyLevels(dailyLevels: DailyLevelEntry[], todayLocalDate: st
 }
 
 export function StatsApp() {
+  return (
+    <LocalDataPage className="lf-stats-app">
+      <StatsContent />
+    </LocalDataPage>
+  );
+}
+
+function StatsContent() {
   const { t } = useLanguage();
-  const [history, setHistory] = useState<SolveHistoryEntry[]>([]);
-  const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>([]);
-  const [dailyPractice, setDailyPractice] = useState<DailyPracticeEntry[]>([]);
+  const [history, setHistory] = useState<SolveHistoryEntry[]>(loadSolveHistory);
+  const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>(loadDailyLevels);
+  const [dailyPractice, setDailyPractice] = useState<DailyPracticeEntry[]>(loadDailyPracticeSecondsWithPendingSession);
   const [cfopAverageSize, setCfopAverageSize] = useState<CfopAverageSize>(5);
   const [trendMetric, setTrendMetric] = useState<TrendMetric>("time");
   const [trendPhaseFilter, setTrendPhaseFilter] = useState<TrendPhaseFilter>("all");
   const [trendRange, setTrendRange] = useState<TrendRangeFilter>("all");
   const [dailyLevelRange, setDailyLevelRange] = useState<DailyLevelRangeFilter>("all");
-  const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(DEFAULT_AVERAGE_TIME_SETTINGS);
+  const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(loadAverageTimeSettings);
   const [trendCfopTip, setTrendCfopTip] = useState<TrendCfopTip | null>(null);
   const [trendGuideIndex, setTrendGuideIndex] = useState<number | null>(null);
   const trendSvgRef = useRef<SVGSVGElement | null>(null);
@@ -569,7 +575,6 @@ export function StatsApp() {
   const [dailyLevelTip, setDailyLevelTip] = useState<DailyLevelTip | null>(null);
   const [isDailyHistoryOpen, setIsDailyHistoryOpen] = useState(false);
   const dailyHistoryCloseRef = useRef<HTMLButtonElement | null>(null);
-  const portalReady = useClientReady();
 
   useEffect(() => {
     function refreshArchiveData() {
@@ -579,7 +584,6 @@ export function StatsApp() {
       setAverageSettings(loadAverageTimeSettings());
     }
 
-    refreshArchiveData();
     return subscribeStatisticsArchiveChange(refreshArchiveData);
   }, []);
 
@@ -1235,9 +1239,6 @@ export function StatsApp() {
   }
 
   return (
-    <div className="app lf-stats-app">
-      <AppTopbar />
-
       <main className="st-main">
         <section className="st-activity-row">
           <dl className="st-records">
@@ -1377,7 +1378,7 @@ export function StatsApp() {
                 </div>
               </div>
             )}
-            {portalReady && dailyLevelTip && createPortal(
+            {dailyLevelTip && createPortal(
               <div
                 className={`stats-dl-floating-tip tip-${dailyLevelTip.placement}`}
                 role="tooltip"
@@ -1414,7 +1415,7 @@ export function StatsApp() {
               </div>,
               document.body,
             )}
-            {portalReady && isDailyHistoryOpen && createPortal(
+            {isDailyHistoryOpen && createPortal(
               <div className="dl-history-backdrop" onMouseDown={() => setIsDailyHistoryOpen(false)}>
                 <section
                   className="dl-history-dialog ui-info-panel"
@@ -1561,7 +1562,7 @@ export function StatsApp() {
               </div>
             </div>
           </div>
-          {portalReady && heatmapTip && createPortal((
+          {heatmapTip && createPortal((
             <div className="stats-heatmap-tip" role="tooltip" style={{ left: heatmapTip.left, top: heatmapTip.top }}>
               <span>{heatmapTip.dateLabel}</span>
               <b>{heatmapTip.count}</b>
@@ -1621,7 +1622,7 @@ export function StatsApp() {
             <div className="trend-chart-shell">
               <div className="st-chart">{renderTrendChart()}</div>
             </div>
-            {portalReady && trendCfopTip && createPortal((
+            {trendCfopTip && createPortal((
               <div
                 className={`stats-cfop-floating-tip tip-${trendCfopTip.placement}`}
                 role="tooltip"
@@ -1753,8 +1754,5 @@ export function StatsApp() {
           </div>
         </section>
       </main>
-
-      <AppFooter />
-    </div>
   );
 }

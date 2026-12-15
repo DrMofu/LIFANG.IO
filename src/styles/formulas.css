@@ -1,15 +1,3 @@
-.fm-library-close-row {
-  display: none;
-}
-
-.fm-mobile-choose {
-  display: none;
-}
-
-.lf-tech-app .formula-hero-title > .fm-mobile-choose {
-  display: none;
-}
-
 .lf-tech-app .fm-grid {
   --formula-catalog-width: 390px;
   --formula-info-width: 376px;
@@ -20,405 +8,194 @@
   overflow: hidden;
 }
 
-.lf-tech-app .fm-left {
+.fm-grid > .fm-left {
   position: absolute;
-  z-index: 5;
+  z-index: 10;
   inset: 14px auto 14px 14px;
-  display: grid;
   width: var(--formula-catalog-width);
+}
+
+.lf-tech-app .fm-left {
+  display: grid;
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 12px;
   overflow: visible;
 }
 
-.lf-tech-app .fm-category-tabs {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-rows: 46px;
-  gap: 6px;
-  min-height: 0;
-  padding: 0 0 8px;
+/* Catalog */
+.fm-category-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.lf-tech-app .fm-category-tab {
-  min-width: 0;
+.fm-category-tab,
+.fm-group-title,
+.fm-case-row,
+.fft-row,
+.formula-favorite {
   border: 0;
-  border-radius: 13px;
   background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fm-category-tab {
+  flex: 1 0 auto;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
   color: var(--tech-muted);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
-  cursor: pointer;
-  transition: background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, transform 0.16s ease;
-}
-
-.lf-tech-app .fm-category-tab:hover {
-  background: rgba(239, 245, 255, 0.82);
-  color: var(--tech-blue);
-}
-
-.lf-tech-app .fm-category-tab.active {
-  background: #2f6ff2;
-  box-shadow: none;
-  color: #fff;
-}
-
-.lf-tech-app .fm-category-tab:active {
-  transform: translateY(1px);
-}
-
-.lf-tech-app .fm-library-panel {
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border-top: 1px solid rgba(222, 232, 248, 0.84);
-}
-
-.lf-tech-app .fm-search {
-  position: relative;
-  z-index: 12;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid var(--tech-line);
-  padding: 4px 0 12px;
-}
-
-.lf-tech-app .fm-search input,
-.lf-tech-app .fm-status-select-trigger,
-.lf-tech-app .fm-shape-select-trigger {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--tech-line);
-  background: #fff;
-  color: var(--tech-ink);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
-  outline: none;
-}
-
-.lf-tech-app .fm-search input {
-  height: 42px;
-  flex: 1 1 0;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.72);
-  padding: 0 14px;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: var(--ui-weight-support);
 }
 
-.lf-tech-app .fm-search input::placeholder {
-  color: #9aa9c0;
+.fm-category-tab.active { border-color: currentColor; }
+.fm-category-tab:is(:hover, .active),
+.formula-favorite:is(:hover, [aria-pressed="true"]) { color: var(--tech-blue); }
+.fm-left button:focus-visible,
+.formula-method-menu button:focus-visible {
+  outline: 2px solid var(--tech-blue);
+  outline-offset: -2px;
 }
 
-.lf-tech-app .fm-search input:focus,
-.lf-tech-app .fm-status-select-trigger:focus-visible,
-.lf-tech-app .fm-shape-select-trigger:focus-visible {
-  border-color: rgba(47, 111, 242, 0.48);
-  box-shadow: 0 0 0 3px rgba(47, 111, 242, 0.1);
+.fm-search {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  gap: 8px;
 }
 
-.lf-tech-app .fm-fav-toggle,
-.lf-tech-app .fmr-fav,
-.lf-tech-app .fmr-expand {
-  border: 0;
-  background: transparent;
-  color: #a7b3c5;
-  cursor: pointer;
-}
-
-.lf-tech-app .fm-fav-toggle {
-  display: inline-flex;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
+.fm-search > label,
+.fm-tool,
+.fm-filter-menu select {
+  display: flex;
   align-items: center;
   justify-content: center;
+  height: 44px;
   border: 1px solid var(--tech-line);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.72);
-  color: rgb(127, 141, 170);
+  border-radius: 10px;
+  background: var(--tech-panel);
+  color: #526989;
 }
 
-.lf-tech-app .fm-fav-toggle > span:first-child {
-  font-size: 15px;
-}
-
-.lf-tech-app .fm-fav-toggle:hover,
-.lf-tech-app .fm-fav-toggle.active,
-.lf-tech-app .fmr-fav:hover,
-.lf-tech-app .fmr-fav.on {
-  color: rgb(255, 195, 77);
-}
-
-.lf-tech-app .fm-status-select-wrap,
-.lf-tech-app .fm-shape-select-wrap {
-  position: relative;
+.fm-search > label { gap: 8px; padding: 0 10px; }
+.fm-search > label svg { flex: none; }
+.fm-search > label:focus-within { border-color: var(--tech-blue); }
+.fm-search input[type="search"] {
+  width: 100%;
   min-width: 0;
-}
-
-.lf-tech-app .fm-status-select-wrap {
-  z-index: 1;
-  flex: 0 0 92px;
-}
-
-.lf-tech-app .fm-status-select-trigger {
-  display: flex;
-  height: 42px;
-  align-items: center;
-  gap: 7px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.78);
-  padding: 0 9px;
-  color: var(--tech-ink-2);
-  cursor: pointer;
-}
-
-.lf-tech-app .fm-status-select-label {
-  flex: 1 1 0;
-  overflow: hidden;
-  padding-left: 3px;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lf-tech-app .fm-shape-select-trigger {
-  display: flex;
-  height: 42px;
-  border-radius: 11px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 10px;
-  cursor: pointer;
-}
-
-.lf-tech-app .fm-status-select-chevron,
-.lf-tech-app .fm-shape-select-trigger::after {
-  content: "";
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(45deg) translateY(-2px);
-}
-
-.lf-tech-app .fm-status-select-menu,
-.lf-tech-app .fm-shape-select-menu {
-  position: absolute;
-  z-index: 50;
-  top: calc(100% + 6px);
-  right: 0;
-  display: grid;
-  width: max(100%, 144px);
-  overflow: hidden;
-  border: 1px solid rgba(222, 232, 248, 0.96);
-  border-radius: 12px;
-  background: var(--tech-floating-panel);
-  box-shadow: 0 16px 36px rgba(36, 52, 84, 0.16);
-  padding: 5px;
-}
-
-.lf-tech-app .fm-status-select-option,
-.lf-tech-app .fm-shape-select-option {
-  min-height: 34px;
   border: 0;
-  border-radius: 8px;
-  background: transparent;
-  padding: 7px 9px;
-  color: var(--tech-ink-2);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: var(--ui-type-sm);
-  font-weight: var(--ui-weight-support);
-  text-align: left;
-  cursor: pointer;
+  padding: 0;
+  outline: none;
+  background: none;
+  color: var(--tech-ink);
+  font: 500 13px var(--sans);
 }
-
-.lf-tech-app .fm-status-select-option:hover,
-.lf-tech-app .fm-status-select-option.selected,
-.lf-tech-app .fm-shape-select-option:hover,
-.lf-tech-app .fm-shape-select-option.selected {
+.fm-search input[type="search"]::placeholder { color: var(--tech-muted); }
+.fm-tool { width: 100%; padding: 0; cursor: pointer; }
+.fm-tool:is(:hover, .has-filters, [aria-expanded="true"]) {
   background: var(--tech-blue-soft);
   color: var(--tech-blue);
 }
-
-.lf-tech-app .fm-shape-select-wrap {
-  position: static;
-  flex: 0 0 112px;
-}
-
-.lf-tech-app .fm-shape-select-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lf-tech-app .fm-shape-select-menu {
-  left: auto;
-  right: 12px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-  width: min(300px, calc(100% - 24px));
-  max-height: min(320px, calc(100vh - 404px));
-  overflow-y: auto;
-  border-radius: 15px;
-  background: var(--tech-floating-panel);
-  box-shadow: 0 22px 50px rgba(35, 65, 112, 0.2), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
-  padding: 9px;
-}
-
-.lf-tech-app .fm-shape-select-option {
+.fm-filter-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 8;
   display: grid;
-  width: 100%;
-  min-height: 64px;
-  grid-template-columns: 52px minmax(0, 1fr);
-  align-items: center;
   gap: 10px;
-  border: 1px solid rgba(222, 232, 248, 0.88);
-  border-radius: 12px;
-  background: rgba(248, 251, 255, 0.76);
-  padding: 5px 9px 5px 5px;
+  width: min(100%, 308px);
+  max-height: min(60dvh, 320px);
+  overflow: auto;
+  padding: 14px;
 }
-
-.lf-tech-app .fm-shape-select-trigger-preview,
-.lf-tech-app .fm-shape-select-option-preview {
-  display: block;
-  flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
-}
-
-.lf-tech-app .fm-shape-select-option-preview {
-  width: 52px;
-  height: 52px;
-  border-radius: 9px;
-  background: #fff;
-}
-
-.lf-tech-app .fm-shape-all-preview i {
-  display: none;
-}
-
-.lf-tech-app .fm-list {
-  flex: 1;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  padding: 0 0 8px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(124, 145, 180, 0.35) transparent;
-}
-
-.lf-tech-app .fm-empty {
-  padding: 24px 14px;
-  color: var(--tech-muted);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.6;
-  text-align: center;
-}
-
-.lf-tech-app .fm-case {
-  position: relative;
-  border-bottom: 1px solid var(--tech-line-2);
-}
-
-.lf-tech-app .fm-row {
-  position: relative;
-  display: grid;
-  min-height: 76px;
-  grid-template-columns: 52px minmax(0, 1fr) 24px;
-  align-items: center;
-  gap: 9px;
-  border-radius: 0;
-  padding: 8px 7px 8px 9px;
-  cursor: pointer;
-  outline: none;
-  transition: background 0.14s ease, box-shadow 0.14s ease;
-}
-
-.lf-tech-app .fm-row:hover,
-.lf-tech-app .fm-row:focus-visible,
-.lf-tech-app .fm-row.active {
-  background: rgba(239, 245, 255, 0.84);
-}
-
-.lf-tech-app .fm-row.active {
-  box-shadow: inset 3px 0 0 var(--tech-blue);
-}
-
-.lf-tech-app .fmr-img {
-  display: block;
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-}
-
-.lf-tech-app .fmr-img-empty {
-  border: 1px solid var(--tech-line);
-  border-radius: 9px;
-  background: linear-gradient(45deg, transparent 48%, var(--tech-line) 49%, var(--tech-line) 51%, transparent 52%), #fff;
-}
-
-.lf-tech-app .fmr-l,
-.lf-tech-app .fvr-main {
-  min-width: 0;
-}
-
-.lf-tech-app .fmr-name,
-.lf-tech-app .fvr-name {
+.fm-filter-menu label {
   display: flex;
-  min-width: 0;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  color: var(--tech-ink);
-  font-weight: 850;
+  min-height: 44px;
+  font: 600 12px var(--sans);
+}
+.fm-filter-menu select { max-width: 60%; min-width: 45%; padding-inline: 6px; }
+.fm-filter-menu .ui-setting-switch:not(:checked) {
+  background: #c3d2e7;
+  border-color: #879dbd;
 }
 
-.lf-tech-app .fmr-name {
-  font-size: 14px;
+.fm-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
 }
-
-.lf-tech-app .fvr-name {
-  font-size: var(--ui-type-md);
-}
-
-.lf-tech-app .fmr-name > span:first-child,
-.lf-tech-app .fvr-name > span:first-child,
-.lf-tech-app .formula-description,
-.lf-tech-app .fvr-algo {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lf-tech-app .formula-description {
+.fm-list:hover { scrollbar-color: var(--tech-line) transparent; }
+.fm-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 0;
   color: var(--tech-muted);
-  font-size: var(--ui-type-sm);
-  font-weight: var(--ui-weight-support);
+  font-size: 13px;
 }
-
-.lf-tech-app .fmr-meta {
+.fm-group + .fm-group {
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--tech-line);
+}
+.fm-group-title {
   display: flex;
-  min-width: 0;
   align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  color: var(--tech-muted);
-  font-family: var(--mono);
-  font-size: var(--ui-type-sm);
+  gap: 7px;
+  width: 100%;
+  min-height: 44px;
+  color: var(--tech-ink);
+  font-size: 15px;
   font-weight: var(--ui-weight-support);
-  white-space: nowrap;
 }
+.fm-group-title span { color: var(--tech-muted); font-size: 13px; }
+.fm-group-title svg { margin-left: auto; color: var(--tech-muted); }
+.fm-group-title[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.fm-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(76px, 100%), 1fr));
+  gap: 6px;
+}
+.fm-case-row {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 8px 3px;
+  color: var(--tech-ink);
+  font-size: 14px;
+  font-weight: var(--ui-weight-support);
+  overflow-wrap: anywhere;
+}
+.fm-case-row:is(:hover, [aria-expanded="true"]), .fft-row:hover { background: #f0f5ff; }
+.fm-case-row.active {
+  color: var(--tech-blue);
+  background: var(--tech-blue-soft);
+  border-color: var(--tech-blue);
+}
+.fmr-img { width: 66px; height: 66px; max-width: 100%; object-fit: contain; }
+.fm-trigger { font: 600 12px/1.5 var(--mono); color: var(--tech-muted); }
+.fm-list.is-list .fm-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.fm-list.is-list .fm-case-row { flex-direction: row; justify-content: start; padding: 6px 12px; gap: 14px; }
+.fm-list.is-list .fmr-img { width: 44px; height: 44px; }
+.fm-list.is-list .fm-trigger { order: 1; }
 
 .lf-tech-app .formula-stat-text {
   display: inline-flex;
@@ -437,8 +214,7 @@
   padding: 3px 8px;
 }
 
-:is(.lf-tech-app, .practice-focus-app) .formula-status-badge,
-.lf-tech-app .formula-variant-count,
+.practice-focus-app .formula-status-badge,
 .lf-tech-app .formula-hero-tag {
   display: inline-flex;
   align-items: center;
@@ -450,8 +226,7 @@
   white-space: nowrap;
 }
 
-:is(.lf-tech-app, .practice-focus-app) .formula-status-badge,
-.lf-tech-app .formula-variant-count {
+.practice-focus-app .formula-status-badge {
   border: 1px solid var(--tech-line);
   border-radius: 6px;
   background: rgb(245, 248, 253);
@@ -468,100 +243,22 @@
   color: var(--tech-muted);
 }
 
-.lf-tech-app .formula-hero-tag.formula-method-select {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 26px;
-  border: 1px solid rgba(47, 111, 242, 0.2);
-  border-radius: 8px;
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.94), rgba(230, 240, 255, 0.78));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 6px rgba(47, 86, 150, 0.06);
-  gap: 8px;
-  padding: 4px 10px;
-  color: var(--tech-ink-2);
-  line-height: 1.2;
-  cursor: pointer;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
-}
-
-.lf-tech-app .formula-method-select:hover {
-  border-color: rgba(47, 111, 242, 0.42);
-}
-
-.lf-tech-app .formula-method-select:focus-visible {
-  outline: 2px solid rgba(47, 111, 242, 0.48);
-  outline-offset: 2px;
-}
-
-:is(.lf-tech-app, .practice-focus-app) .formula-status-badge.status-learning,
-.lf-tech-app .formula-hero-tag.status-learning {
+.practice-focus-app .formula-status-badge.status-learning {
   border-color: var(--tech-orange);
   background: var(--tech-orange);
   color: #fff;
 }
-
-:is(.lf-tech-app, .practice-focus-app) .formula-status-badge.status-mastered,
-.lf-tech-app .formula-hero-tag.status-mastered {
+.practice-focus-app .formula-status-badge.status-mastered {
   border-color: var(--tech-green);
   background: var(--tech-green);
   color: #fff;
 }
+.lf-tech-app .formula-hero-tag.status-learning { background: #fff3e3; color: #af5800; }
+.lf-tech-app .formula-hero-tag.status-mastered { background: #e7f8ef; color: #13804a; }
 
-.lf-tech-app .fmr-fav,
-.lf-tech-app .fmr-expand {
-  width: 24px;
-  height: 30px;
-  padding: 0;
-  font-size: 16px;
-  transition: color 0.14s ease, transform 0.14s ease;
-}
-
-.lf-tech-app .fmr-expand.open {
-  transform: rotate(90deg);
-}
-
-.lf-tech-app .fm-variant-list {
-  margin: -2px 0 8px 18px;
-  border-top: 1px solid var(--tech-line-2);
-  padding: 0;
-}
-
-.lf-tech-app .fm-variant-list::before {
-  content: none;
-}
-
-.lf-tech-app .fm-variant-row {
-  display: grid;
-  min-height: 66px;
-  grid-template-columns: minmax(0, 1fr) 24px;
-  align-items: center;
-  gap: 6px;
-  border-radius: 0;
-  padding: 8px 5px 8px 9px;
-  cursor: pointer;
-  outline: none;
-}
-
-.lf-tech-app .fm-variant-row::before {
-  content: none;
-}
-
-.lf-tech-app .fm-variant-row:hover,
-.lf-tech-app .fm-variant-row:focus-visible,
-.lf-tech-app .fm-variant-row.active {
-  background: rgba(239, 245, 255, 0.9);
-}
-
-.lf-tech-app .fvr-algo {
-  margin-top: 5px;
-  color: var(--tech-blue);
-  font-family: var(--mono);
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
-}
-
+.lf-tech-app .fm-filter-menu,
 .lf-tech-app .formula-floating-tip,
+.lf-tech-app .formula-method-menu,
 .lf-tech-app .formula-average-popover,
 .lf-tech-app .formula-icon-button::after,
 .lf-tech-app .formula-status-menu {
@@ -573,75 +270,78 @@
 
 .lf-tech-app .formula-floating-tip {
   position: fixed;
-  z-index: 100;
-  width: min(360px, calc(100vw - 32px));
-  max-height: min(360px, calc(100vh - 32px));
-  overflow-y: auto;
-  padding: 11px;
-  pointer-events: none;
-}
-
-.lf-tech-app .fft-head {
+  z-index: 10;
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  width: 340px;
+  padding: 12px 8px 8px;
+  border-radius: 16px;
+}
+/* Leave a continuous pointer path across the gap to the floating choices. */
+.formula-floating-tip::before {
+  content: "";
+  position: absolute;
+  inset: 0 100% 0 auto;
+  width: 30px;
+}
+.formula-floating-tip::after {
+  content: "";
+  position: absolute;
+  top: var(--pointer-y);
+  left: -7px;
+  width: 12px;
+  height: 12px;
+  transform: translateY(-50%) rotate(45deg);
+  border: solid var(--tech-line);
+  border-width: 0 0 1px 1px;
+  background: var(--tech-floating-panel);
+}
+.fft-name, .fft-stats {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 9px;
-  border-bottom: 1px solid var(--tech-line);
-  padding-bottom: 8px;
-  color: var(--tech-ink);
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-emphasis);
-}
-
-.lf-tech-app .fft-head b {
-  color: var(--tech-muted);
-  font-family: var(--mono);
-  font-size: var(--ui-type-sm);
-  font-weight: var(--ui-weight-support);
-  letter-spacing: 0.1em;
-}
-
-.lf-tech-app .fft-list {
-  display: grid;
   gap: 8px;
-}
-
-.lf-tech-app .fft-row + .fft-row {
-  border-top: 1px solid var(--tech-line-2);
-  padding-top: 8px;
-}
-
-.lf-tech-app .fft-name {
-  margin-bottom: 5px;
+  font-size: var(--ui-type-md);
   color: var(--tech-muted);
-  font-size: var(--ui-type-sm);
-  font-weight: var(--ui-weight-support);
 }
-
-.lf-tech-app .fft-algo {
+.fft-head {
+  margin: 0 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--tech-line);
+  font-size: 16px;
+  color: var(--tech-ink);
+}
+.fft-list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.fft-row {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 9px;
+  text-align: left;
+}
+.fft-row + .fft-row { border-top: 1px solid var(--tech-line-2); }
+.fft-name strong { color: var(--tech-ink); font-size: 14px; }
+.fft-stats { font-variant-numeric: tabular-nums; }
+.fft-algo {
   display: flex;
   flex-wrap: wrap;
   color: var(--tech-ink);
-  font-size: var(--ui-type-md);
+  font-size: 14px;
   font-weight: var(--ui-weight-support);
   line-height: 1.45;
 }
-
-.lf-tech-app .fm-right,
-.lf-tech-app .fm-detail-body {
-  position: absolute;
-  inset: 0;
-  min-width: 0;
-  min-height: 0;
-  pointer-events: none;
+.formula-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tech-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-
-.lf-tech-app .fm-stage,
-.lf-tech-app .fm-side,
-.lf-tech-app .fm-detail-empty {
-  pointer-events: auto;
-}
+.formula-progress.status-learning { color: #be6000; }
+.formula-progress.status-mastered { color: #128350; }
 
 .lf-tech-app .fm-stage {
   position: absolute;
@@ -661,10 +361,6 @@
 
 @media (width > 1240px) {
   .lf-tech-app .formula-stage-timer-stack { bottom: 40px; }
-}
-
-.lf-tech-app .fm-stage .crosshair {
-  display: none;
 }
 
 .formula-timer-controls {
@@ -771,15 +467,6 @@
   /* Keep card shadows inside the scrollport without moving the cards. */
   margin: calc(-1 * var(--formula-shadow-space));
   padding: var(--formula-shadow-space);
-}
-
-.lf-tech-app .formula-info-stack {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 14px;
 }
 
 .lf-tech-app .formula-primary-panel {
@@ -897,9 +584,7 @@
 }
 
 .lf-tech-app .formula-hero-image img,
-.lf-tech-app .formula-hero-image svg,
-.lf-tech-app .formula-cube-svg,
-.lf-tech-app .formula-top-view-svg {
+.lf-tech-app .formula-hero-image svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -921,34 +606,21 @@
 
 .lf-tech-app .formula-hero-title {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 8px;
 }
 
-.lf-tech-app .formula-detail-title-line { flex: 1; }
-.lf-tech-app .formula-hero-info h2 { min-width: 0; overflow-wrap: anywhere; }
-.lf-tech-app .formula-hero-title { flex-wrap: wrap; }
-
-.lf-tech-app .formula-hero-title > b {
-  flex: 0 0 auto;
-  color: var(--tech-muted);
-  font-family: var(--mono);
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
-  letter-spacing: 0.06em;
-}
+.formula-hero-title h2 { white-space: nowrap; }
 
 .lf-tech-app .formula-hero-tags {
   --formula-detail-tag-height: 24px;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 6px;
   margin-top: 8px;
 }
 
-.lf-tech-app .formula-selection-tags,
 .lf-tech-app .formula-performance-tags {
   display: contents;
 }
@@ -1001,12 +673,58 @@
   cursor: pointer;
 }
 
-.lf-tech-app .formula-method-menu {
-  right: auto;
-  left: 0;
-  max-height: min(280px, 50dvh);
-  overflow-y: auto;
+.formula-favorite {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--tech-muted);
+  width: 30px;
+  height: 44px;
+  margin: -8px 0 -8px auto;
 }
+.formula-method-wrap { min-width: 0; }
+.formula-method-select, .formula-method-menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  color: var(--tech-ink-2);
+  border: 0;
+  border-radius: 10px;
+  font: 600 14px/1.4 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.formula-method-select {
+  min-height: 28px;
+  padding: 4px 7px 4px 9px;
+  gap: 4px;
+  border: 1px solid #cddcf6;
+  border-radius: 8px;
+  background: #f5f9ff;
+  color: var(--tech-blue);
+  font-size: 12px;
+}
+.formula-method-select span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.formula-method-select svg { flex: none; }
+.formula-method-menu .formula-progress { margin-left: auto; }
+.formula-method-select:is(:hover, :focus-visible), .formula-method-wrap:has(:popover-open) .formula-method-select {
+  border-color: var(--tech-blue);
+  background: var(--tech-blue-soft);
+}
+.formula-method-wrap:has(:popover-open) .formula-method-select svg { transform: rotate(180deg); }
+.lf-tech-app .formula-method-menu {
+  position: fixed;
+  margin: 0;
+  padding: 6px;
+  max-width: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.formula-method-menu button { min-height: 44px; gap: 8px; padding: 7px 10px; background: transparent; }
+.formula-method-menu button:hover { background: #f5f9ff; }
+.formula-method-menu button[aria-checked="true"] { background: var(--tech-blue-soft); color: var(--tech-blue); }
+.formula-method-menu button svg { flex: none; }
+.formula-method-menu button[aria-checked="false"] svg { visibility: hidden; }
 
 .lf-tech-app .formula-status-menu-option.status-learning {
   color: var(--tech-orange);
@@ -1100,21 +818,13 @@
   padding: 0;
 }
 
-.lf-tech-app .formula-stats-head,
-.lf-tech-app .formula-title-line {
-  display: flex;
-}
-
 .lf-tech-app .formula-stats-head {
+  display: flex;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
   align-items: flex-start;
   flex-wrap: wrap;
-}
-
-.lf-tech-app .formula-title-line {
-  align-items: baseline;
 }
 
 .lf-tech-app .formula-today-stat {
@@ -1294,37 +1004,6 @@
   min-height: 32px;
 }
 
-.lf-tech-app .fm-detail-empty {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  width: min(420px, calc(100% - 48px));
-  flex-direction: column;
-  transform: translate(-50%, -50%);
-}
-
-.lf-tech-app .fm-detail-empty .fmd-cat {
-  color: var(--tech-blue);
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-}
-
-.lf-tech-app .fm-detail-empty .fmd-name {
-  margin-top: 7px;
-  color: var(--tech-ink);
-  font-size: 22px;
-  font-weight: 900;
-}
-
-.lf-tech-app .fm-detail-empty .fm-empty {
-  margin-top: 7px;
-  padding: 0;
-  text-align: left;
-}
-
 @media (width <= 1240px) {
   .lf-tech-app {
     overflow: auto;
@@ -1332,65 +1011,35 @@
 
   .lf-tech-app .fm-grid {
     display: grid;
-    width: min(100%, 820px);
-    min-height: auto;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "stage" "side";
-    gap: 14px;
+    width: 100%;
     margin-inline: auto;
-    padding: 14px;
-    overflow: visible;
   }
 
   .lf-tech-app .fm-grid > .fm-left {
     display: none;
   }
 
-  .lf-tech-app .fm-left,
-  .lf-tech-app .fm-right,
-  .lf-tech-app .fm-detail-body,
-  .lf-tech-app .fm-stage,
-  .lf-tech-app .fm-side {
-    position: static;
-    inset: auto;
-  }
-
-  .lf-tech-app .fm-right,
-  .lf-tech-app .fm-detail-body {
-    display: contents;
-    pointer-events: auto;
-  }
-
   .lf-tech-app .fm-stage {
     position: relative;
+    inset: auto;
     grid-area: stage;
-    min-height: 560px;
-  }
-
-  .lf-tech-app .fm-stage .cube-mount {
-    inset: 24px 0 200px;
+    min-height: 0;
   }
 
   .lf-tech-app .fm-side {
-    --formula-shadow-space: 0px;
+    position: static;
     grid-area: side;
     width: auto;
-    min-height: 0;
     gap: 10px;
-    overflow: visible;
   }
 
   .lf-tech-app .fm-side.is-research .fm-side-bottom {
     min-height: 220px;
   }
 
-  .lf-tech-app .formula-hero-title {
-    align-items: center;
-  }
-
-  .lf-tech-app .formula-hero-title > b {
-    display: none;
-  }
+  .lf-tech-app .formula-hero-title { gap: 4px; }
+  .formula-method-select { gap: 2px; padding-inline: 5px 3px; }
+  .formula-favorite { width: 26px; }
 
   .lf-tech-app .fm-mobile-choose {
     display: inline-flex;
@@ -1398,22 +1047,6 @@
     border-radius: 8px;
     background: #fff;
     box-shadow: none;
-  }
-
-  .lf-tech-app .fm-stage > .fm-mobile-choose {
-    position: absolute;
-    z-index: 8;
-    top: 14px;
-    left: 0;
-    min-height: 36px;
-    padding: 8px 10px;
-    font-size: 12px;
-  }
-
-  html[lang="en"] .lf-tech-app .formula-mode-switch {
-    left: 0;
-    gap: 12px;
-    transform: none;
   }
 
   .lf-tech-app.fm-library-dialog {
@@ -1443,134 +1076,26 @@
   }
 
   .fm-library-dialog .fm-left {
-    width: 100%;
     height: 100%;
-    max-height: none;
-    min-height: 0;
-    grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .fm-library-close-row > button {
+  .fm-library-dialog .fm-library-close {
     position: absolute;
     z-index: 20;
     top: 16px;
     right: 16px;
     display: grid;
     place-items: center;
-    flex: none;
-    width: 42px;
-    height: 42px;
-    line-height: 1;
+    width: 44px;
+    height: 44px;
     padding: 0;
-    font-size: 24px;
   }
 
-  .fm-library-dialog .fm-list {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-content: start;
-    grid-auto-rows: minmax(130px, auto);
-    gap: 8px;
-    overscroll-behavior: contain;
-  }
-
-  .fm-library-dialog .fm-empty {
-    grid-column: 1 / -1;
-  }
-
-  .fm-library-dialog .fm-case {
-    display: flex;
-    min-width: 0;
-    border: 0;
-  }
-
-  .fm-library-dialog .fm-row {
-    width: 100%;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    justify-items: center;
-    gap: 4px;
-    border: 1px solid var(--tech-line);
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.68);
-    box-shadow: var(--tech-shadow-soft);
-    padding: 10px 6px 8px;
-  }
-
-  .fm-library-dialog .fm-row.active,
-  .fm-library-dialog .fm-row:focus-visible {
-    border-color: var(--tech-blue);
-    background: var(--tech-blue-soft);
-    box-shadow: inset 0 0 0 1px var(--tech-blue);
-  }
-
-  .fm-library-dialog .fmr-img {
-    width: 56px;
-    height: 56px;
-  }
-
-  .fm-library-dialog .fmr-l {
-    width: 100%;
-    text-align: center;
-  }
-
-  .fm-library-dialog .fmr-name {
-    justify-content: center;
-    font-size: 13px;
-    line-height: 1.3;
-  }
-
-  .fm-library-dialog .fmr-name > span {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-
-  .fm-library-dialog .fmr-meta {
-    justify-content: center;
-    margin-top: 4px;
-  }
-
-  .fm-library-dialog .formula-status-badge {
-    font-size: 11px;
-    padding: 3px 6px;
-  }
-
-  .fm-library-dialog .fmr-fav {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 32px;
-    height: 32px;
-  }
-
-  .lf-tech-app .fm-category-tabs {
-    display: flex;
-    overflow-x: auto;
-    gap: 5px;
-  }
-
-  .lf-tech-app .fm-category-tab {
-    flex: 1 0 auto;
-    min-height: 42px;
-    padding: 0 10px;
-  }
-
-  .fm-library-close-row {
-    display: contents;
-  }
-
-  .fm-library-dialog .fm-left .fm-category-tabs {
-    padding-right: 50px;
-  }
-
+  .fm-library-dialog .fm-category-tabs { margin-right: 48px; gap: 2px; }
+  .fm-library-dialog .fm-category-tab { font-size: 12px; }
 }
 
 @media (width > 700px) and (width <= 1240px) {
-  .fm-library-dialog .fm-list {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
   .app.lf-tech-app {
     height: 100dvh;
     min-height: 0;
@@ -1578,23 +1103,11 @@
   }
 
   .lf-tech-app .fm-grid {
-    flex: 1 1 0;
-    width: 100%;
-    min-height: 0;
     grid-template-rows: minmax(0, 1fr);
     grid-template-columns: clamp(280px, 32vw, 360px) minmax(0, 1fr);
     grid-template-areas: "side stage";
-    overflow: hidden;
-  }
-
-  .lf-tech-app .fm-stage {
-    min-height: 0;
-  }
-
-  .lf-tech-app .fm-side {
-    --formula-shadow-space: 24px;
-    overflow-x: hidden;
-    overflow-y: auto;
+    gap: 14px;
+    padding: 14px;
   }
 
   .lf-tech-app .fm-stage .cube-mount {
@@ -1608,24 +1121,23 @@
     font-size: var(--ui-type-sm);
   }
 
-  .lf-tech-app .fm-stage > .fm-mobile-choose {
-    display: none;
-  }
-
-  .lf-tech-app .formula-hero-title > .fm-mobile-choose {
-    display: inline-flex;
-    min-height: 34px;
-    padding: 6px 8px;
+  .lf-tech-app .fm-mobile-choose {
+    height: 34px;
+    margin-left: auto;
+    padding: 6px;
     font-size: 11px;
   }
 
   .lf-tech-app .formula-hero {
-    gap: 6px 10px;
+    grid-template-columns: 50px minmax(0, 1fr);
+    gap: 6px 8px;
   }
 
   .lf-tech-app .formula-hero-image {
     grid-column: 1;
     grid-row: 1 / span 2;
+    width: 50px;
+    height: 50px;
   }
 
   .lf-tech-app .formula-hero-info,
@@ -1638,43 +1150,42 @@
     grid-row: 1;
   }
 
-  .lf-tech-app .formula-selection-tags {
+  .lf-tech-app .formula-status-menu-wrap {
     grid-column: 2;
     grid-row: 2;
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 6px;
+    place-self: center start;
   }
 
   .lf-tech-app .formula-performance-tags {
     grid-column: 1 / -1;
     grid-row: 3;
     display: flex;
-    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
     margin-top: 2px;
   }
 
-  .lf-tech-app .formula-selection-tags .formula-status-menu-wrap {
-    min-width: 0;
-  }
-
-  .lf-tech-app .formula-selection-tags .formula-method-select > span:first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  .lf-tech-app .formula-performance-tags .formula-detail-stat { padding-inline: 5px; }
 
   html[lang="en"] .lf-tech-app .formula-mode-switch {
-    left: 50%;
-    transform: translateX(-50%);
+    gap: 12px;
   }
 }
 
 @media (width <= 700px) {
   .lf-tech-app .fm-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stage" "side";
+    min-height: auto;
     gap: 10px;
     padding: 14px 12px;
+    overflow: visible;
+  }
+
+  .lf-tech-app .fm-side {
+    --formula-shadow-space: 0px;
+    overflow: visible;
   }
 
   .lf-tech-app .formula-mode-switch {
@@ -1708,7 +1219,6 @@
   .lf-tech-app:has(.practice-mobile-panels) .footbar { display: none; }
 
   .lf-tech-app:has(.practice-mobile-panels) .fm-grid {
-    width: 100%;
     min-height: 0;
     grid-template-rows: minmax(0, 1fr) clamp(280px, 38dvh, 320px);
     gap: 8px;
@@ -1729,14 +1239,20 @@
       0
       clamp(94px, calc(100cqh - 150px), 126px);
   }
-  .lf-tech-app:has(.practice-mobile-panels) .fm-stage > .fm-mobile-choose { top: 0; min-height: 44px; }
+  .lf-tech-app .fm-mobile-choose {
+    position: absolute;
+    z-index: 8;
+    top: 0;
+    left: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
   .lf-tech-app .formula-stage-timer-stack { bottom: 0; width: 100%; }
   .lf-tech-app .practice-timer { --time-size: min(19vw, clamp(44px, 100cqh - 200px, 80px)); }
 
   .lf-tech-app .fm-side:has(.practice-mobile-panels) {
     height: 100%;
-    margin: 0;
-    padding: 0;
   }
 
   .lf-tech-app .practice-mobile-panels,

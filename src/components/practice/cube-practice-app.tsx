@@ -22,7 +22,7 @@ import { touchLocalUserDataPackageUpdatedAt } from "@/lib/account/user-data-pack
 import { LiveTime } from "@/components/ui/live-time";
 import { createDeferredTask } from "@/lib/browser/deferred-task";
 import { createSnapshotStore } from "@/lib/browser/snapshot-store";
-import { useClientReady } from "@/lib/browser/client-ready";
+import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
 import { isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { useKeyboardHints } from "@/lib/browser/use-keyboard-hints";
 import { isCubeSerialAfter,normalizeCubeSerial } from "@/lib/connection/cube-serial";
@@ -36,13 +36,13 @@ import { PendingMoveQueue } from "@/lib/cube/pending-move-queue";
 import { mountSmartCube,type CubeFace,type CubeQuaternion,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { readFormulaLearningStatuses,type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
-import { DEFAULT_AVERAGE_TIME_SETTINGS,calculateAverageTime,describeAverageTimeSettings,loadAverageTimeSettings,type AverageTimeSettings,} from "@/lib/records/average-time";
-import { addDailyPracticeDuration,calculateDailyLevelAverage,getActiveStatisticsArchiveId,getArchiveScopedStorageKey,getDailyTestDateKey,loadDailyLevels,loadSolveHistory,prependSolveHistoryEntry,saveDailyLevels,saveSolveHistory,subscribeStatisticsArchiveChange,type DailyLevelEntry,type SolveHistoryEntry,type SolveSource,} from "@/lib/records/solve-history";
+import { calculateAverageTime,describeAverageTimeSettings,loadAverageTimeSettings,type AverageTimeSettings,} from "@/lib/records/average-time";
+import { addDailyPracticeDuration,calculateDailyLevelAverage,getActiveStatisticsArchiveId,getDailyTestDateKey,loadDailyLevels,loadSolveHistory,prependSolveHistoryEntry,saveDailyLevels,saveSolveHistory,subscribeStatisticsArchiveChange,type DailyLevelEntry,type SolveHistoryEntry,type SolveSource,} from "@/lib/records/solve-history";
 import { TurnCounter } from "@/lib/records/tps";
-import { DEFAULT_PRACTICE_INSPECTION_SETTINGS,getPracticeInspectionDurationMs,loadPracticeInspectionSettings,type PracticeInspectionSettings,} from "@/lib/training/practice-inspection";
+import { getPracticeInspectionDurationMs,loadPracticeInspectionSettings,type PracticeInspectionSettings,} from "@/lib/training/practice-inspection";
 import type { SolveTimelineRecord } from "@/lib/training/practice-model";
 import { DAILY_TEST_TARGET,F2L_SUBPHASES,toHistoryCfopMetrics,toHistoryF2lSubphaseMetrics,type CfopPhaseKey,type CurrentPracticeResult,type DailyTestRun,type FreePracticeState,type LiveCfopMetrics,type LiveF2lSubphaseMetrics,type ManualTimerArmState,type Phase,type ScrambleStepStatus,type SmartSolveStatus,type SmartSolveStepStatus } from "@/lib/training/practice-model";
-import { PRACTICE_CUBE_CAMERA_PRESET,PRACTICE_UI_PREFERENCES_KEY,isDefaultDisplayState,loadPracticeDisplayState,loadPracticeFormulaRecognitionEnabled,loadPracticeUiPreferences,savePracticeDisplayState,savePracticeFormulaRecognitionEnabled,savePracticeUiPreferences,type PracticeMode,type TimingMode,} from "@/lib/training/practice-preferences";
+import { PRACTICE_CUBE_CAMERA_PRESET,isDefaultDisplayState,loadPracticeDisplayState,loadPracticeFormulaRecognitionEnabled,loadPracticeUiPreferences,savePracticeDisplayState,savePracticeFormulaRecognitionEnabled,savePracticeUiPreferences,type PracticeMode,type TimingMode,} from "@/lib/training/practice-preferences";
 import { fmtShort,fmtTime } from "@/lib/utils/format";
 import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent } from "react";
 
@@ -171,9 +171,16 @@ function freshSmartSolveStatus(length: number) {
 }
 
 export function CubePracticeApp() {
+  // The app shell itself changes with timing mode.
+  const archiveId = useActiveArchiveId();
+  if (!archiveId) return <div className="app lf-practice-app practice-focus-app"><AppTopbar /></div>;
+  return <PracticeClient key={archiveId} archiveId={archiveId} />;
+}
+
+function PracticeClient({ archiveId }: { archiveId: string }) {
   const { t } = useLanguage();
   const keyboardHints = useKeyboardHints();
-  const [isSmallScreen, setIsSmallScreen] = useState(false);
+  const [isSmallScreen, setIsSmallScreen] = useState(() => window.matchMedia("(width <= 700px)").matches);
   const [mobileDialog, setMobileDialog] = useState<"settings" | null>(null);
   const showKeyboardHints = keyboardHints && !isSmallScreen;
   useEffect(() => {
@@ -196,28 +203,35 @@ export function CubePracticeApp() {
   const freeCountdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const freeFaceletsFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualTimerArmRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const phaseRef = useRef<Phase>("idle");
+  const [result] = useState(() => lastCompletedPracticeResult?.archiveId === archiveId ? lastCompletedPracticeResult : null);
+  const [phase, setPhase] = useState<Phase>(result ? "done" : "idle");
+  const phaseRef = useRef<Phase>(phase);
   const { warmInspectionAudio, cancelInspectionAudio, playInspectionBeep, scheduleInspectionAudio } = useInspectionAudio(phaseRef);
-  const practiceModeRef = useRef<PracticeMode>("scramble");
-  const timingModeRef = useRef<TimingMode>("smart-cube");
-  const solveSourceRef = useRef<SolveSource>("timer");
+  const [initialPreferences] = useState(loadPracticeUiPreferences);
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>(initialPreferences?.practiceMode ?? "scramble");
+  const [timingMode, setTimingMode] = useState<TimingMode>(initialPreferences?.timingMode ?? "smart-cube");
+  const [gyroDisabled, setGyroDisabled] = useState(loadPracticeGyroDisabled);
+  const [formulaRecognitionEnabled, setFormulaRecognitionEnabled] = useState(loadPracticeFormulaRecognitionEnabled);
+  const [history, setHistory] = useState<SolveHistoryEntry[]>(loadSolveHistory);
+  const practiceModeRef = useRef(practiceMode);
+  const timingModeRef = useRef(timingMode);
+  const solveSourceRef = useRef<SolveSource>(result?.source ?? "timer");
   const manualTimerArmStateRef = useRef<ManualTimerArmState>("idle");
-  const manualTimerOverrideRef = useRef(false);
+  const manualTimerOverrideRef = useRef(timingMode === "timer");
   const pendingSmartModeRef = useRef(false);
   const wasConnectedRef = useRef(false);
   const freeStateRef = useRef<FreePracticeState>("waitingSolved");
   const solveStartRef = useRef(0);
   const solveStartedAtEpochRef = useRef(0);
-  const solveMsRef = useRef(0);
-  const solveMoveCountRef = useRef(0);
+  const solveMsRef = useRef(result?.ms ?? 0);
+  const solveMoveCountRef = useRef(result?.moveCount ?? 0);
   const solveTimelineMovesRef = useRef<SolveTimelineRecord["moves"]>([]);
-  const timelineArchiveStorageKeyRef = useRef<string | null>(null);
-  const [completedSolveTimeline, setCompletedSolveTimeline] = useState<SolveTimelineRecord | null>(null);
+  const [completedSolveTimeline, setCompletedSolveTimeline] = useState<SolveTimelineRecord | null>(result?.timeline ?? null);
   const turnCounterRef = useRef(new TurnCounter());
   const freeScrambleMoveCountRef = useRef(0);
   const freeAwaitingIdleFaceletsRef = useRef(false);
   const lastFreeMoveAtRef = useRef(0);
-  const gyroDisabledRef = useRef(false);
+  const gyroDisabledRef = useRef(gyroDisabled);
   const scrambleIndexRef = useRef(0);
   const scrambleRef = useRef<string[]>(INITIAL_SCRAMBLE);
   const pendingScrambleMovesRef = useRef<string[]>([]);
@@ -236,14 +250,17 @@ export function CubePracticeApp() {
   const smartSolveUndoStackRef = useRef<string[]>([]);
   const smartSolveFaceletsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const smartSolveFaceletsResolverRef = useRef<((facelets: string | null) => void) | null>(null);
-  const solveFormulasRef = useRef<Partial<Record<"oll" | "pll", FormulaRecognitionResult>>>({});
-  const [solveFormulas, setSolveFormulas] = useState<Partial<Record<"oll" | "pll", FormulaRecognitionResult>>>({});
-  const cfopTimesRef = useRef<LiveCfopMetrics>(EMPTY_CFOP);
-  const cfopMovesRef = useRef<LiveCfopMetrics>(EMPTY_CFOP);
-  const f2lSubTimesRef = useRef<LiveF2lSubphaseMetrics>(EMPTY_F2L_SUBPHASES);
-  const f2lSubMovesRef = useRef<LiveF2lSubphaseMetrics>(EMPTY_F2L_SUBPHASES);
+  const [solveFormulas, setSolveFormulas] = useState<CurrentPracticeResult["formulas"]>(result?.formulas ?? {});
+  const solveFormulasRef = useRef(solveFormulas);
+  const [cfopTimes, setCfopTimes] = useState<LiveCfopMetrics>(result?.cfop ?? EMPTY_CFOP);
+  const cfopTimesRef = useRef(cfopTimes);
+  const cfopMovesRef = useRef<LiveCfopMetrics>(result?.cfopMoves ?? EMPTY_CFOP);
+  const [f2lSubTimes, setF2lSubTimes] = useState<LiveF2lSubphaseMetrics>(result?.f2l ?? EMPTY_F2L_SUBPHASES);
+  const f2lSubTimesRef = useRef(f2lSubTimes);
+  const [f2lSubMoves, setF2lSubMoves] = useState<LiveF2lSubphaseMetrics>(result?.f2lMoves ?? EMPTY_F2L_SUBPHASES);
+  const f2lSubMovesRef = useRef(f2lSubMoves);
   const highestF2lSolvedSlotCountRef = useRef(0);
-  const historyRef = useRef<SolveHistoryEntry[]>([]);
+  const historyRef = useRef(history);
   const dailyTestRef = useRef<DailyTestRun | null>(null);
   const lastFaceletsRequestRef = useRef(0);
   const faceletsRef = useRef<string | null>(null);
@@ -253,40 +270,34 @@ export function CubePracticeApp() {
   const hasRealtimeMovesRef = useRef(false);
   const suppressSolvedTrailingMoveUntilRef = useRef(0);
   const postSolveMoveGateRef = useRef<{ faceletsSerial: number } | null>(null);
-  const formulaRecognitionEnabledRef = useRef(false);
+  const formulaRecognitionEnabledRef = useRef(formulaRecognitionEnabled);
   const formulaRecognitionModuleRef = useRef<FormulaRecognitionModule | null>(null);
   const formulaRecognitionLoadRef = useRef<Promise<FormulaRecognitionModule> | null>(null);
 
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [practiceMode, setPracticeMode] = useState<PracticeMode>("scramble");
-  const [timingMode, setTimingMode] = useState<TimingMode>("smart-cube");
   const [manualTimerArmState, setManualTimerArmState] = useState<ManualTimerArmState>("idle");
   const [manualFallbackNotice, setManualFallbackNotice] = useState(false);
   const [freeState, setFreeState] = useState<FreePracticeState>("waitingSolved");
   const [freeIdleMsLeft, setFreeIdleMsLeft] = useState(FREE_SCRAMBLE_IDLE_MS);
   const [, setFreeScrambleMoveCount] = useState(0);
   const [freeNotice, setFreeNotice] = useState<string | null>(null);
-  const [gyroDisabled, setGyroDisabled] = useState(false);
   const { notifyGyroEnabled } = useGyroPowerNotice();
   const { notify, dismiss } = useNotification();
   const smartSolveRunRef = useRef(0);
-  const [formulaRecognitionEnabled, setFormulaRecognitionEnabled] = useState(false);
   const [recognizedFormula, setRecognizedFormula] = useState<FormulaRecognitionResult | null>(null);
-  const [formulaLearningStatuses, setFormulaLearningStatuses] = useState<Record<string, FormulaLearningStatus>>({});
-  const [viewResetEnabled, setViewResetEnabled] = useState(false);
-  const [inspectionSettings, setInspectionSettings] = useState<PracticeInspectionSettings>(
-    DEFAULT_PRACTICE_INSPECTION_SETTINGS,
-  );
-  const [inspectMs, setInspectMs] = useState(DEFAULT_PRACTICE_INSPECTION_SETTINGS.seconds * 1000);
-  const [solveTime] = useState(() => createSnapshotStore(0));
+  const [formulaLearningStatuses, setFormulaLearningStatuses] = useState<Record<string, FormulaLearningStatus>>(readFormulaLearningStatuses);
+  const [initialDisplayState] = useState(loadPracticeDisplayState);
+  const displayStateRef = useRef(initialDisplayState);
+  const [viewResetEnabled, setViewResetEnabled] = useState(() => Boolean(initialDisplayState && !isDefaultDisplayState(initialDisplayState)));
+  const [inspectionSettings, setInspectionSettings] = useState<PracticeInspectionSettings>(loadPracticeInspectionSettings);
+  const [inspectMs, setInspectMs] = useState(inspectionSettings.seconds * 1000);
+  const [solveTime] = useState(() => createSnapshotStore(result?.ms ?? 0));
   const solveMs = solveTime.getSnapshot();
   const setSolveMs = solveTime.setSnapshot;
-  const [solveMoveCount, setSolveMoveCount] = useState<number | null>(0);
-  const [history, setHistory] = useState<SolveHistoryEntry[]>([]);
+  const [solveMoveCount, setSolveMoveCount] = useState<number | null>(result?.source === "timer" ? null : result?.moveCount ?? 0);
   const [dailyTestResult, setDailyTestResult] = useState<DailyLevelEntry | null>(null);
-  const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>([]);
+  const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>(loadDailyLevels);
   const [dailyTest, setDailyTest] = useState<DailyTestRun | null>(null);
-  const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(DEFAULT_AVERAGE_TIME_SETTINGS);
+  const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(loadAverageTimeSettings);
   const [scramble, setScramble] = useState(INITIAL_SCRAMBLE);
   const [scrambleIndex, setScrambleIndex] = useState(0);
   const [scrambleStatus, setScrambleStatus] = useState<ScrambleStepStatus[]>(() => freshScrambleStatus());
@@ -300,11 +311,7 @@ export function CubePracticeApp() {
   const [smartSolveNotice, setSmartSolveNotice] = useState("");
   const [smartSolveWrong, setSmartSolveWrong] = useState(false);
   const [smartSolveUndoDisplay, setSmartSolveUndoDisplay] = useState<string[]>([]);
-  const [cfopTimes, setCfopTimes] = useState<LiveCfopMetrics>(EMPTY_CFOP);
-  const [f2lSubTimes, setF2lSubTimes] = useState<LiveF2lSubphaseMetrics>(EMPTY_F2L_SUBPHASES);
-  const [f2lSubMoves, setF2lSubMoves] = useState<LiveF2lSubphaseMetrics>(EMPTY_F2L_SUBPHASES);
   const [historyCfopTip, setHistoryCfopTip] = useState<HistoryCfopTip | null>(null);
-  const portalReady = useClientReady();
   const canResetDisplayOrientation = viewResetEnabled || !gyroDisabled;
   const { historyListRef, historyRows, historyRowSize } = useHistoryPreview(history.length, isSmallScreen, timingMode === "smart-cube");
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
@@ -352,60 +359,34 @@ export function CubePracticeApp() {
     freeStateRef.current = freeState;
   }, [freeState]);
 
-  useEffect(() => {
-    function refreshArchiveData() {
-      const archiveStorageKey = getArchiveScopedStorageKey(PRACTICE_UI_PREFERENCES_KEY);
-      // Saving a solve also refreshes statistics; discard transient moves only on an archive switch.
-      if (timelineArchiveStorageKeyRef.current !== archiveStorageKey) {
-        solveTimelineMovesRef.current = [];
-        if (lastCompletedPracticeResult?.archiveStorageKey !== archiveStorageKey) lastCompletedPracticeResult = null;
-        const result = lastCompletedPracticeResult;
-        solveMsRef.current = result?.ms ?? 0;
-        solveMoveCountRef.current = result?.moveCount ?? 0;
-        solveSourceRef.current = result?.source ?? "timer";
-        cfopTimesRef.current = result?.cfop ?? EMPTY_CFOP;
-        cfopMovesRef.current = result?.cfopMoves ?? EMPTY_CFOP;
-        f2lSubTimesRef.current = result?.f2l ?? EMPTY_F2L_SUBPHASES;
-        f2lSubMovesRef.current = result?.f2lMoves ?? EMPTY_F2L_SUBPHASES;
-        solveFormulasRef.current = result?.formulas ?? {};
-        setSolveMs(solveMsRef.current);
-        setSolveMoveCount(result?.source === "timer" ? null : solveMoveCountRef.current);
-        setCfopTimes(cfopTimesRef.current);
-        setF2lSubTimes(f2lSubTimesRef.current);
-        setF2lSubMoves(f2lSubMovesRef.current);
-        setSolveFormulas(solveFormulasRef.current);
-        setCompletedSolveTimeline(result?.timeline ?? null);
-        phaseRef.current = result ? "done" : "idle";
-        setPhase(phaseRef.current);
-        timelineArchiveStorageKeyRef.current = archiveStorageKey;
-      }
-      const disabled = loadPracticeGyroDisabled();
-      const recognitionEnabled = loadPracticeFormulaRecognitionEnabled();
-      const uiPreferences = loadPracticeUiPreferences();
-      const nextHistory = loadSolveHistory();
-      gyroDisabledRef.current = disabled;
-      formulaRecognitionEnabledRef.current = recognitionEnabled;
-      historyRef.current = nextHistory;
-      if (uiPreferences) {
-        practiceModeRef.current = uiPreferences.practiceMode;
-        timingModeRef.current = uiPreferences.timingMode;
-        manualTimerOverrideRef.current = uiPreferences.timingMode === "timer";
-        setPracticeMode(uiPreferences.practiceMode);
-        setTimingMode(uiPreferences.timingMode);
-      }
-      setGyroDisabled(disabled);
-      setFormulaRecognitionEnabled(recognitionEnabled);
-      setFormulaLearningStatuses(readFormulaLearningStatuses());
-      if (!recognitionEnabled) setRecognizedFormula(null);
-      setHistory(nextHistory);
-      setDailyLevels(loadDailyLevels());
-      setAverageSettings(loadAverageTimeSettings());
-      setInspectionSettings(loadPracticeInspectionSettings());
+  useEffect(() => subscribeStatisticsArchiveChange(() => {
+    if (getActiveStatisticsArchiveId() !== archiveId) {
+      lastCompletedPracticeResult = null;
+      return;
     }
-
-    refreshArchiveData();
-    return subscribeStatisticsArchiveChange(refreshArchiveData);
-  }, [setSolveMs]);
+    const disabled = loadPracticeGyroDisabled();
+    const recognitionEnabled = loadPracticeFormulaRecognitionEnabled();
+    const uiPreferences = loadPracticeUiPreferences();
+    const nextHistory = loadSolveHistory();
+    gyroDisabledRef.current = disabled;
+    formulaRecognitionEnabledRef.current = recognitionEnabled;
+    historyRef.current = nextHistory;
+    if (uiPreferences) {
+      practiceModeRef.current = uiPreferences.practiceMode;
+      timingModeRef.current = uiPreferences.timingMode;
+      manualTimerOverrideRef.current = uiPreferences.timingMode === "timer";
+      setPracticeMode(uiPreferences.practiceMode);
+      setTimingMode(uiPreferences.timingMode);
+    }
+    setGyroDisabled(disabled);
+    setFormulaRecognitionEnabled(recognitionEnabled);
+    setFormulaLearningStatuses(readFormulaLearningStatuses());
+    if (!recognitionEnabled) setRecognizedFormula(null);
+    setHistory(nextHistory);
+    setDailyLevels(loadDailyLevels());
+    setAverageSettings(loadAverageTimeSettings());
+    setInspectionSettings(loadPracticeInspectionSettings());
+  }), [archiveId]);
 
   useEffect(() => {
     scrambleRef.current = scramble;
@@ -794,7 +775,7 @@ export function CubePracticeApp() {
       } : null;
       setCompletedSolveTimeline(timeline);
       lastCompletedPracticeResult = {
-        archiveStorageKey: getArchiveScopedStorageKey(PRACTICE_UI_PREFERENCES_KEY),
+        archiveId,
         ms: elapsed,
         source: recordingSource,
         moveCount: solveMoveCountRef.current,
@@ -935,7 +916,7 @@ export function CubePracticeApp() {
         }
       }
     },
-    [appendAndCommitSolveHistory, clearAutoNextScrambleTimer, clearFreeTimers, clearPendingAutoNextScrambleMoves, clearSolveTick, requestBattery, requestFacelets, setFreePracticeState, updateSolveMs, t],
+    [appendAndCommitSolveHistory, archiveId, clearAutoNextScrambleTimer, clearFreeTimers, clearPendingAutoNextScrambleMoves, clearSolveTick, requestBattery, requestFacelets, setFreePracticeState, updateSolveMs, t],
   );
 
   const startSolving = useCallback(
@@ -1621,10 +1602,8 @@ export function CubePracticeApp() {
   useEffect(() => {
     if (timingMode !== "smart-cube") return;
     if (!cubeMountRef.current) return;
-    const initialDisplayState = loadPracticeDisplayState();
-    setViewResetEnabled(initialDisplayState ? !isDefaultDisplayState(initialDisplayState) : false);
     const initialVisualState = getInitialVisualCubeState();
-    const initialGyroQuaternion = loadPracticeGyroDisabled() ? null : getLatestGyro();
+    const initialGyroQuaternion = gyroDisabledRef.current ? null : getLatestGyro();
     const api = mountSmartCube(cubeMountRef.current, {
       cubeStyle,
       faceColors,
@@ -1642,10 +1621,10 @@ export function CubePracticeApp() {
       initialFacelets: initialVisualState.facelets,
       initialMoves: initialVisualState.moves,
       initialGyroQuaternion,
-      initialDisplayState,
+      initialDisplayState: displayStateRef.current,
       onDisplayOrientationChange: () => {
         const displayState = cubeApiRef.current?.getDisplayState();
-        const archiveId = getActiveStatisticsArchiveId();
+        displayStateRef.current = displayState ?? null;
         displayStateSave.schedule(() => savePracticeDisplayState(displayState ?? null, archiveId));
         setViewResetEnabled(displayState ? !isDefaultDisplayState(displayState) : false);
       },
@@ -1665,11 +1644,12 @@ export function CubePracticeApp() {
       container.removeEventListener("pointerup", flushDisplayState);
       container.removeEventListener("pointercancel", flushDisplayState);
       displayStateSave.flush();
-      savePracticeDisplayState(api.getDisplayState());
+      displayStateRef.current = api.getDisplayState();
+      savePracticeDisplayState(displayStateRef.current, archiveId);
       api.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [cubeStyle, faceColors, orientation, renderMaxFps, backFaceProjectionEnabled, displayStateSave, getInitialVisualCubeState, getLatestGyro, timingMode]);
+  }, [archiveId, cubeStyle, faceColors, orientation, renderMaxFps, backFaceProjectionEnabled, displayStateSave, getInitialVisualCubeState, getLatestGyro, timingMode]);
 
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
@@ -1906,7 +1886,9 @@ export function CubePracticeApp() {
 
   function resetDisplayOrientation() {
     cubeApiRef.current?.resetDisplayOrientation();
-    savePracticeDisplayState(null);
+    displayStateSave.flush();
+    displayStateRef.current = null;
+    savePracticeDisplayState(null, archiveId);
     setViewResetEnabled(false);
   }
 
@@ -2361,7 +2343,6 @@ export function CubePracticeApp() {
     showHistoryCfopTip={showHistoryCfopTip}
     historyDialogOpen={historyDialogOpen}
     onOpenHistory={() => setHistoryDialogOpen(true)}
-    portalReady={portalReady}
     historyCfopTip={historyCfopTip}
   />
   );

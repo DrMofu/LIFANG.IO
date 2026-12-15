@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { FormulaKeypad } from "@/components/ui/formula-keypad";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -61,6 +61,7 @@ export function TutorialCubePlayground() {
     backFaceProjectionEnabled,
     backFaceProjectionDistance,
   } = useCubeAppearance();
+  const getInitialProjectionDistance = useEffectEvent(() => backFaceProjectionDistance);
 
   useEffect(() => {
     const container = cubeMountRef.current;
@@ -72,6 +73,7 @@ export function TutorialCubePlayground() {
       orientation,
       maxFps: renderMaxFps,
       showBackFaceProjection: backFaceProjectionEnabled,
+      backFaceProjectionDistance: getInitialProjectionDistance(),
       defaultDisplayState: CUBE_CAMERA_PRESETS.formulas.displayState,
       wheelZoomEnabled: false,
     });

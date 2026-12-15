@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { claimBluefyNotice } from "@/lib/connection/bluefy-notice";
+import { recordBluefyNoticeShown, shouldShowBluefyNotice } from "@/lib/connection/bluefy-notice";
 
 export function BluefyNoticeDescription() {
   const { t } = useLanguage();
@@ -26,30 +26,30 @@ export function BluefyNoticeDescription() {
 }
 
 export function useBluefyNotice() {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        if (claimBluefyNotice(navigator, window.localStorage)) setOpen(true);
-      } catch {
-        // Access to localStorage itself can be blocked by the browser.
-      }
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  return { open, close: () => setOpen(false) };
+  const [open, setOpen] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return shouldShowBluefyNotice(navigator, window.localStorage);
+    } catch {
+      return false;
+    }
+  });
+  const close = useCallback(() => setOpen(false), []);
+  return { open, close };
 }
 
 export function BluefyNoticeDialog({ open, onClose }: { open: boolean; onClose(): void }) {
   const { t } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
+    if (!recordBluefyNoticeShown(window.localStorage)) {
+      onClose();
+      return;
+    }
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     dialog.showModal();
@@ -57,7 +57,7 @@ export function BluefyNoticeDialog({ open, onClose }: { open: boolean; onClose()
       dialog.close();
       document.body.style.overflow = previousOverflow;
     };
-  }, [open]);
+  }, [open, onClose]);
 
   return (
     <dialog

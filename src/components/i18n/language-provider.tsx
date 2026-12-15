@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import {
   LANGUAGE_COOKIE_KEY,
   LANGUAGE_STORAGE_KEY,
@@ -30,8 +30,19 @@ function readStoredLocale(fallback: Locale) {
   }
 }
 
+function saveLocaleCookie(locale: Locale) {
+  try {
+    const cookie = `${LANGUAGE_COOKIE_KEY}=${locale}`;
+    document.cookie = `${cookie}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    return document.cookie.split("; ").includes(cookie);
+  } catch {
+    return false;
+  }
+}
+
 export function LanguageProvider({ children, initialLocale }: { children: ReactNode; initialLocale: Locale }) {
   const router = useRouter();
+  const [restoringLanguage, startRestore] = useTransition();
   const subscribeLocale = useCallback((onStoreChange: () => void) => {
     const handleStorage = (event: StorageEvent) => {
       if (event.key === LANGUAGE_STORAGE_KEY) onStoreChange();
@@ -47,9 +58,16 @@ export function LanguageProvider({ children, initialLocale }: { children: ReactN
   const getServerLocaleSnapshot = useCallback(() => initialLocale, [initialLocale]);
   const locale = useSyncExternalStore(subscribeLocale, getLocaleSnapshot, getServerLocaleSnapshot);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const guard = document.getElementById("pending-language");
+    if (guard && locale !== readStoredLocale(initialLocale)) return;
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
-  }, [locale]);
+    guard?.remove();
+    if (guard && locale !== initialLocale && saveLocaleCookie(locale)) {
+      // Restore server-rendered articles and metadata without reloading the page.
+      startRestore(() => router.refresh());
+    }
+  }, [initialLocale, locale, router]);
 
   const value = useMemo<LanguageContextValue>(() => ({
     locale,
@@ -59,9 +77,9 @@ export function LanguageProvider({ children, initialLocale }: { children: ReactN
       } catch {
         // localStorage can be unavailable in restricted browsing modes.
       }
+      const saved = saveLocaleCookie(nextLocale);
       window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
-      document.cookie = `${LANGUAGE_COOKIE_KEY}=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax`;
-      router.refresh();
+      if (saved) router.refresh();
     },
     t(key) {
       if (key in messages[locale]) return messages[locale][key as MessageKey];
@@ -70,7 +88,12 @@ export function LanguageProvider({ children, initialLocale }: { children: ReactN
     },
   }), [locale, router]);
 
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+  return (
+    <LanguageContext.Provider value={value}>
+      {restoringLanguage && locale !== initialLocale && <style>{".tutorial-scroll{visibility:hidden}"}</style>}
+      {children}
+    </LanguageContext.Provider>
+  );
 }
 
 export function useLanguage() {

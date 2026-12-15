@@ -290,6 +290,9 @@ function sanitizeFormulaState(state: Record<string, unknown>, validFormulaKeys =
   if (typeof next.activeId === "string" && !validFormulaKeys.has(next.activeId)) {
     delete next.activeId;
   }
+  if (typeof next.activeCaseId === "string" && !Array.from(validFormulaKeys).some((key) => key.startsWith(`${next.activeCaseId}:`))) {
+    delete next.activeCaseId;
+  }
   return next;
 }
 
@@ -518,8 +521,17 @@ export function cleanupFormulaRecordSpeedData() {
   }
 }
 
+// Preferences for individual methods never travel with an archive, even in legacy activeId values.
+function transferableFormulaState(state: Record<string, unknown>) {
+  const { cat, activeCaseId, activeId, showFavOnly, statusFilter, ollShapeFilter } = state;
+  const id = typeof activeCaseId === "string" ? activeCaseId : activeId;
+  return Object.fromEntries(Object.entries({
+    cat, showFavOnly, statusFilter, ollShapeFilter,
+    activeCaseId: typeof id === "string" ? id.split(":")[0] : undefined,
+  }).filter(([, value]) => value !== undefined));
+}
+
 export function readFormulaExportData(): FormulaExportData {
-  cleanupFormulaRecordSpeedData();
   const rawFavorites = readScopedJson(FORMULA_FAVS_KEY, []);
   const rawLearning = readScopedJson(FORMULA_LEARNING_STATUS_KEY, {});
   const rawStats = readScopedJson(FORMULA_STATS_KEY, {});
@@ -552,8 +564,8 @@ export function readFormulaExportData(): FormulaExportData {
     favorites,
     learning,
     stats,
-    state: isRecord(rawState) ? rawState : {},
-    focusMode: typeof window !== "undefined" && window.localStorage.getItem(getArchiveScopedStorageKey(FORMULA_FOCUS_MODE_KEY)) === "1",
+    state: isRecord(rawState) ? transferableFormulaState(rawState) : {},
+    focusMode: readScopedJson(FORMULA_FOCUS_MODE_KEY, 0) === 1,
   };
 }
 
@@ -663,7 +675,7 @@ export function cleanupDeprecatedFormulaLocalStorage(): DeprecatedFormulaDataCle
       if (storageKey === FORMULA_STATE_KEY || storageKey.startsWith(`${FORMULA_STATE_KEY}:`)) {
         if (!isRecord(parsed)) return;
         const after = sanitizeFormulaState(parsed, validFormulaKeys);
-        if (typeof parsed.activeId === "string" && parsed.activeId !== after.activeId) {
+        if (parsed.activeId !== after.activeId || parsed.activeCaseId !== after.activeCaseId) {
           result.state += 1;
         }
         writeIfChanged(storageKey, parsed, after);
@@ -692,7 +704,7 @@ export function writeFormulaExportData(formulas: FormulaExportData) {
   writeScopedJson(FORMULA_FAVS_KEY, formulas.favorites);
   writeScopedJson(FORMULA_LEARNING_STATUS_KEY, Object.fromEntries(formulas.learning));
   writeScopedJson(FORMULA_STATS_KEY, stats);
-  writeScopedJson(FORMULA_STATE_KEY, formulas.state);
+  writeScopedJson(FORMULA_STATE_KEY, transferableFormulaState(formulas.state));
   writeScopedRaw(FORMULA_FOCUS_MODE_KEY, formulas.focusMode ? "1" : "0");
 }
 

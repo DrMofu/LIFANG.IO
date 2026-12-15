@@ -6,7 +6,7 @@ import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNotification } from "@/components/notifications/notification-provider";
 import { useAuth } from "@/components/auth/auth-provider";
-import { AppFooter, AppTopbar } from "@/components/shell/app-shell";
+import { LocalDataPage } from "@/components/shell/app-shell";
 import { PaletteSelectField } from "@/components/settings/palette-select-field";
 import { ColorSelectField } from "@/components/settings/color-select-field";
 import { CubeColorLegend } from "@/components/cube/cube-color-legend";
@@ -28,7 +28,7 @@ import {
 import { CUBE_STYLES } from "@/lib/cube/cube-style";
 import { mountSmartCube, type SmartCubeApi } from "@/lib/cube/smart-cube";
 import {
-  STATISTICS_ARCHIVE_CHANGE_EVENT,
+  emitStatisticsArchiveChange,
   createStatisticsArchive,
   DEFAULT_STATISTICS_ARCHIVE_ID,
   deleteStatisticsArchive,
@@ -57,7 +57,6 @@ import {
   type AverageTimeSettings,
 } from "@/lib/records/average-time";
 import {
-  DEFAULT_CONSOLE_LOGGING_SETTINGS,
   loadConsoleLoggingSettings,
   saveConsoleLoggingSettings,
   type ConsoleLoggingSettingKey,
@@ -65,7 +64,6 @@ import {
 } from "@/lib/settings/console-logging";
 import {
   DEFAULT_PRACTICE_INSPECTION_SECONDS,
-  DEFAULT_PRACTICE_INSPECTION_SETTINGS,
   MAX_PRACTICE_INSPECTION_SECONDS,
   MIN_PRACTICE_INSPECTION_SECONDS,
   loadPracticeInspectionSettings,
@@ -84,6 +82,7 @@ import {
   applyUserDataImport,
   buildUserDataExportPayload,
   cleanupDeprecatedFormulaLocalStorage,
+  cleanupFormulaRecordSpeedData,
   getLocalUserDataPackageUpdatedAt,
   getPayloadTimestamp,
   hasFormulaExportData,
@@ -123,13 +122,6 @@ const CLOUD_SNAPSHOT_AUTO_REFRESH_TTL_MS = 5 * 60 * 1000;
 
 let recentCloudSnapshotMetadata: { userId: string; metadata: CloudSnapshotMetadata | null; fetchedAt: number } | null = null;
 
-function emitArchiveDataChange() {
-  if (typeof window === "undefined") return;
-  window.setTimeout(() => {
-    window.dispatchEvent(new CustomEvent(STATISTICS_ARCHIVE_CHANGE_EVENT));
-  }, 0);
-}
-
 function getRecentCloudSnapshotMetadata(userId: string) {
   if (!recentCloudSnapshotMetadata || recentCloudSnapshotMetadata.userId !== userId) return null;
   if (Date.now() - recentCloudSnapshotMetadata.fetchedAt >= CLOUD_SNAPSHOT_AUTO_REFRESH_TTL_MS) return null;
@@ -141,6 +133,14 @@ function rememberCloudSnapshotMetadata(userId: string, metadata: CloudSnapshotMe
 }
 
 export function SettingsApp() {
+  return (
+    <LocalDataPage className="lf-stats-app lf-settings-app">
+      <SettingsContent />
+    </LocalDataPage>
+  );
+}
+
+function SettingsContent() {
   const { locale, setLocale, t } = useLanguage();
   const { notify, startTask, finishTask } = useNotification();
   const flashStatus = useCallback((kind: StatusKind, text: string, scope = "archive") => {
@@ -166,31 +166,30 @@ export function SettingsApp() {
     setBackFaceProjectionEnabled,
     setBackFaceProjectionDistance,
   } = useCubeAppearance();
-  const [history, setHistory] = useState<SolveHistoryEntry[]>([]);
-  const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>([]);
-  const [dailyPractice, setDailyPractice] = useState<DailyPracticeEntry[]>([]);
-  const [hasFormulaData, setHasFormulaData] = useState(false);
-  const [statisticsArchives, setStatisticsArchives] = useState<StatisticsArchive[]>([]);
-  const [activeStatisticsArchive, setActiveStatisticsArchiveState] = useState<StatisticsArchive | null>(null);
-  const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(DEFAULT_AVERAGE_TIME_SETTINGS);
-  const [inspectionSettings, setInspectionSettings] = useState<PracticeInspectionSettings>(
-    DEFAULT_PRACTICE_INSPECTION_SETTINGS,
-  );
-  const [consoleLoggingSettings, setConsoleLoggingSettings] = useState<ConsoleLoggingSettings>(
-    DEFAULT_CONSOLE_LOGGING_SETTINGS,
-  );
+  const [history, setHistory] = useState<SolveHistoryEntry[]>(loadSolveHistory);
+  const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>(loadDailyLevels);
+  const [dailyPractice, setDailyPractice] = useState<DailyPracticeEntry[]>(loadDailyPracticeSeconds);
+  const [hasFormulaData, setHasFormulaData] = useState(() => hasFormulaExportData(readFormulaExportData()));
+  const [statisticsArchives, setStatisticsArchives] = useState<StatisticsArchive[]>(loadStatisticsArchives);
+  const [activeStatisticsArchive, setActiveStatisticsArchiveState] = useState<StatisticsArchive>(getActiveStatisticsArchive);
+  const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(loadAverageTimeSettings);
+  const [inspectionSettings, setInspectionSettings] = useState<PracticeInspectionSettings>(loadPracticeInspectionSettings);
+  const [consoleLoggingSettings, setConsoleLoggingSettings] = useState<ConsoleLoggingSettings>(loadConsoleLoggingSettings);
   const [showDebugSettings, setShowDebugSettings] = useState(false);
   const [authEmail, setAuthEmail] = useState("");
   const [authCode, setAuthCode] = useState("");
   const [authCodeSent, setAuthCodeSent] = useState(false);
   const [authActionPending, setAuthActionPending] = useState(false);
   const [authStatusMessage, setAuthStatusMessage] = useState<StatusMessage | null>(null);
-  const [cloudSnapshotMetadata, setCloudSnapshotMetadata] = useState<CloudSnapshotMetadata | null>(null);
-  const [cloudLoading, setCloudLoading] = useState(false);
+  const [initialCloudSnapshot] = useState(() => user && getRecentCloudSnapshotMetadata(user.id));
+  const [cloudSnapshotMetadata, setCloudSnapshotMetadata] = useState(initialCloudSnapshot?.metadata ?? null);
+  const [cloudLoading, setCloudLoading] = useState(Boolean(user && supabase && !initialCloudSnapshot));
   const [cloudActionPending, setCloudActionPending] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cubeMountRef = useRef<HTMLDivElement | null>(null);
   const cubeApiRef = useRef<SmartCubeApi | null>(null);
+
+  useEffect(cleanupFormulaRecordSpeedData, []);
 
   useEffect(() => {
     function refreshArchiveData() {
@@ -205,7 +204,6 @@ export function SettingsApp() {
       setConsoleLoggingSettings(loadConsoleLoggingSettings());
     }
 
-    refreshArchiveData();
     return subscribeStatisticsArchiveChange(refreshArchiveData);
   }, []);
 
@@ -336,7 +334,7 @@ export function SettingsApp() {
     setAverageSettings(applied.averageSettings);
     setInspectionSettings(applied.inspectionSettings);
     setConsoleLoggingSettings(applied.consoleLoggingSettings);
-    emitArchiveDataChange();
+    emitStatisticsArchiveChange();
   }
 
   function handleTopChange(top: CubeColor) {
@@ -538,12 +536,6 @@ export function SettingsApp() {
 
   function handleArchiveChange(archiveId: string) {
     const nextArchive = setActiveStatisticsArchive(archiveId);
-    setActiveStatisticsArchiveState(nextArchive);
-    setStatisticsArchives(loadStatisticsArchives());
-    setHistory(loadSolveHistory());
-    setDailyLevels(loadDailyLevels());
-    setDailyPractice(loadDailyPracticeSeconds());
-    setHasFormulaData(hasFormulaExportData(readFormulaExportData()));
     flashStatus("info", t(`已切换到${nextArchive.name}。`));
   }
 
@@ -551,12 +543,6 @@ export function SettingsApp() {
     const name = await requestDialog({ title: t("创建新存档"), inputLabel: t("存档名称"), confirmLabel: t("创建新存档") });
     if (!name) return;
     const archive = renameStatisticsArchive(createStatisticsArchive().id, name);
-    setActiveStatisticsArchiveState(archive);
-    setStatisticsArchives(loadStatisticsArchives());
-    setHistory(loadSolveHistory());
-    setDailyLevels(loadDailyLevels());
-    setDailyPractice(loadDailyPracticeSeconds());
-    setHasFormulaData(hasFormulaExportData(readFormulaExportData()));
     flashStatus("success", t(`已创建并切换到${archive.name}。`));
   }
 
@@ -564,8 +550,6 @@ export function SettingsApp() {
     const nextName = await requestDialog({ title: t("重命名存档"), inputLabel: t("存档名称"), initialValue: activeArchiveName, confirmLabel: t("保存") });
     if (!nextName || nextName === activeArchiveName) return;
     const archive = renameStatisticsArchive(activeArchiveId, nextName);
-    setActiveStatisticsArchiveState(archive);
-    setStatisticsArchives(loadStatisticsArchives());
     flashStatus("success", t(`已重命名为${archive.name}。`));
   }
 
@@ -615,12 +599,6 @@ export function SettingsApp() {
     const confirmed = (await requestDialog({ title: t("删除当前存档"), message: t(`确定要删除${activeArchiveName}？此操作会删除该存档内的统计数据，无法撤销。`), confirmLabel: t("删除当前存档"), danger: true })) !== null;
     if (!confirmed) return;
     const nextArchive = deleteStatisticsArchive(activeArchiveId);
-    setActiveStatisticsArchiveState(nextArchive);
-    setStatisticsArchives(loadStatisticsArchives());
-    setHistory(loadSolveHistory());
-    setDailyLevels(loadDailyLevels());
-    setDailyPractice(loadDailyPracticeSeconds());
-    setHasFormulaData(hasFormulaExportData(readFormulaExportData()));
     flashStatus("success", t(`已删除${activeArchiveName}，并切换到${nextArchive.name}。`));
   }
 
@@ -688,18 +666,17 @@ export function SettingsApp() {
     if (confirmed === null) return;
     const result = cleanupDeprecatedFormulaLocalStorage();
     const removed = result.favorites + result.learning + result.stats + result.state;
-    setHasFormulaData(hasFormulaExportData(readFormulaExportData()));
     if (removed > 0) {
       touchLocalUserDataPackageUpdatedAt();
-      emitArchiveDataChange();
+      emitStatisticsArchiveChange();
       flashStatus("success", t(`已清理 ${removed} 条弃用公式数据。`), "debug");
       return;
     }
     flashStatus("info", t("没有发现需要清理的弃用公式数据。"), "debug");
   }
 
-  const activeArchiveName = t(activeStatisticsArchive?.name ?? "默认存档");
-  const activeArchiveId = activeStatisticsArchive?.id ?? "default";
+  const activeArchiveName = t(activeStatisticsArchive.name);
+  const activeArchiveId = activeStatisticsArchive.id;
   const userEmail = user?.email ?? "";
   const cloudUpdatedLabel = cloudLoading
     ? t("读取中")
@@ -739,9 +716,7 @@ export function SettingsApp() {
     : t("尚未记录");
   const cloudBusy = cloudLoading || cloudActionPending || authLoading;
   return (
-    <div className="app lf-stats-app lf-settings-app">
-      <AppTopbar />
-
+    <>
       <main className="settings-main">
         <section className="settings-card ui-info-panel settings-card-appearance">
           <div className="ui-section-head settings-card-head">
@@ -1173,8 +1148,7 @@ export function SettingsApp() {
       </main>
 
       {settingsDialog}
-      <AppFooter />
-    </div>
+    </>
   );
 }
 

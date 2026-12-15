@@ -1,5 +1,4 @@
 "use client";
-import { useLanguage } from "@/components/i18n/language-provider";
 import { MoveToken } from "@/components/ui/move-token";
 import { groupAlgorithmMoves,invertMoveNotation,parseAlgorithm,parseMoveNotation } from "@/lib/cube/algorithms";
 import { FORMULAS } from "@/lib/formulas/formulas-data";
@@ -42,12 +41,6 @@ export function renderAlgorithmWithGroups(algo: string) {
       </span>
     );
   });
-}
-
-export function FormulaDescription({ description }: { description?: string }) {
-  const { t } = useLanguage();
-  if (!description) return null;
-  return <span className="formula-description">{t(description)}</span>;
 }
 
 function sequenceIsInverseOf(sequence: string[], source: string[]) {

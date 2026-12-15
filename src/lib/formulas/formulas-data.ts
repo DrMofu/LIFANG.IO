@@ -26,7 +26,6 @@ type RawFormulaVariant = {
 
 type RawFormulaCategory = {
   name?: unknown;
-  full?: unknown;
   items?: unknown;
 };
 
@@ -96,9 +95,8 @@ export type FormulaVariant = {
   facelets?: string;
 };
 
-export type FormulaCategory = {
+type FormulaCategory = {
   name: string;
-  full: string;
   items: FormulaItem[];
 };
 
@@ -111,25 +109,6 @@ const FORMULA_SOURCES = [
 ] as const satisfies readonly { key: string; data: RawFormulaCategory }[];
 
 export type FormulaKey = (typeof FORMULA_SOURCES)[number]["key"];
-
-export function getFormulaVariantKeys(category?: FormulaKey) {
-  const sources = category
-    ? FORMULA_SOURCES.filter(({ key }) => key === category)
-    : FORMULA_SOURCES;
-  return new Set(
-    sources.flatMap(({ data }) => {
-      const items = Array.isArray(data.items) ? data.items : [];
-      return items.flatMap((rawItem, itemIndex) => {
-        const item = normalizeItem(rawItem, itemIndex);
-        if (!item) return [];
-        if (item.algos?.length) {
-          return item.algos.map((variant, variantIndex) => `${item.id}:${variant.id || `v${variantIndex + 1}`}`);
-        }
-        return item.algo ? [`${item.id}:main`] : [];
-      });
-    }),
-  );
-}
 
 function normalizeVariant(raw: unknown, index: number): FormulaVariant | null {
   if (!raw || typeof raw !== "object") return null;
@@ -204,7 +183,6 @@ function normalizeCategory(key: FormulaKey, raw: RawFormulaCategory): FormulaCat
     : [];
   return {
     name: typeof raw.name === "string" ? raw.name : key.toUpperCase(),
-    full: typeof raw.full === "string" ? raw.full : key,
     items,
   };
 }
@@ -212,3 +190,15 @@ function normalizeCategory(key: FormulaKey, raw: RawFormulaCategory): FormulaCat
 export const FORMULAS = Object.fromEntries(
   FORMULA_SOURCES.map(({ key, data }) => [key, normalizeCategory(key, data)]),
 ) as Record<FormulaKey, FormulaCategory>;
+
+export function getFormulaVariants(item: FormulaItem): FormulaVariant[] {
+  if (item.algos?.length) return item.algos;
+  return item.algo ? [{ id: "main", name: "主公式", algo: item.algo }] : [];
+}
+
+export function getFormulaVariantKeys(category?: FormulaKey) {
+  const categories = category ? [FORMULAS[category]] : Object.values(FORMULAS);
+  return new Set(categories.flatMap(({ items }) =>
+    items.flatMap((item) => getFormulaVariants(item).map((variant) => `${item.id}:${variant.id}`)),
+  ));
+}
