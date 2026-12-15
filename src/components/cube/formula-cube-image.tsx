@@ -69,69 +69,12 @@ const TOP_VIEW_CENTER_STICKERS = Array.from({ length: 9 }, (_, index) => ({
   y: TOP_VIEW_ORIGIN_Y + Math.floor(index / 3) * TOP_VIEW_PITCH,
 }));
 
-const TOP_VIEW_SIDE_STICKERS = [
-  ...[47, 46, 45].map((faceletIndex, index) => {
-    const x = TOP_VIEW_ORIGIN_X + index * TOP_VIEW_PITCH;
-    const isFirst = index === 0;
-    const isLast = index === 2;
-    return {
-      key: `b-${index}`,
-      faceletIndex,
-      points: [
-        [x + (isFirst ? 4 : 0), 18],
-        [x + TOP_VIEW_CELL - (isLast ? 4 : 0), 18],
-        [x + TOP_VIEW_CELL, TOP_VIEW_ORIGIN_Y - 1],
-        [x, TOP_VIEW_ORIGIN_Y - 1],
-      ] as Point[],
-    };
-  }),
-  ...[18, 19, 20].map((faceletIndex, index) => {
-    const x = TOP_VIEW_ORIGIN_X + index * TOP_VIEW_PITCH;
-    const y = TOP_VIEW_ORIGIN_Y + 3 * TOP_VIEW_CELL + 2 * TOP_VIEW_GAP + 2;
-    const isFirst = index === 0;
-    const isLast = index === 2;
-    return {
-      key: `f-${index}`,
-      faceletIndex,
-      points: [
-        [x, y],
-        [x + TOP_VIEW_CELL, y],
-        [x + TOP_VIEW_CELL - (isLast ? 4 : 0), y + 19],
-        [x + (isFirst ? 4 : 0), y + 19],
-      ] as Point[],
-    };
-  }),
-  ...[36, 37, 38].map((faceletIndex, index) => {
-    const y = TOP_VIEW_ORIGIN_Y + index * TOP_VIEW_PITCH;
-    const isFirst = index === 0;
-    const isLast = index === 2;
-    return {
-      key: `l-${index}`,
-      faceletIndex,
-      points: [
-        [20, y + (isFirst ? 5 : 0)],
-        [TOP_VIEW_ORIGIN_X - 1, y],
-        [TOP_VIEW_ORIGIN_X - 1, y + TOP_VIEW_CELL],
-        [20, y + TOP_VIEW_CELL - (isLast ? 5 : 0)],
-      ] as Point[],
-    };
-  }),
-  ...[11, 10, 9].map((faceletIndex, index) => {
-    const y = TOP_VIEW_ORIGIN_Y + index * TOP_VIEW_PITCH;
-    const x = TOP_VIEW_ORIGIN_X + 3 * TOP_VIEW_CELL + 2 * TOP_VIEW_GAP + 2;
-    const isFirst = index === 0;
-    const isLast = index === 2;
-    return {
-      key: `r-${index}`,
-      faceletIndex,
-      points: [
-        [x, y],
-        [180, y + (isFirst ? 5 : 0)],
-        [180, y + TOP_VIEW_CELL - (isLast ? 5 : 0)],
-        [x, y + TOP_VIEW_CELL],
-      ] as Point[],
-    };
-  }),
+const TOP_VIEW_SPAN = 3 * TOP_VIEW_PITCH - TOP_VIEW_GAP;
+const TOP_VIEW_SIDES = [
+  { indices: [47, 46, 45], vertical: false, inner: TOP_VIEW_ORIGIN_Y - 1, outer: 18 },
+  { indices: [18, 19, 20], vertical: false, inner: TOP_VIEW_ORIGIN_Y + TOP_VIEW_SPAN + 2, outer: 176 },
+  { indices: [36, 37, 38], vertical: true, inner: TOP_VIEW_ORIGIN_X - 1, outer: 20 },
+  { indices: [11, 10, 9], vertical: true, inner: TOP_VIEW_ORIGIN_X + TOP_VIEW_SPAN + 2, outer: 180 },
 ];
 
 function add(a: Point, b: Point): Point {
@@ -187,17 +130,6 @@ function colorCacheKey(faceColors: Record<CubeFace, string>) {
 
 function arrowCacheKey(arrows: FormulaArrow[] | undefined) {
   return arrows?.map(({ from, to, bidirectional }) => `${from}-${to}-${bidirectional ? "both" : "one"}`).join("|") ?? "";
-}
-
-function pathCanvasPoints(context: CanvasRenderingContext2D, points: Point[]) {
-  points.forEach(([x, y], index) => {
-    if (index === 0) {
-      context.moveTo(x, y);
-    } else {
-      context.lineTo(x, y);
-    }
-  });
-  context.closePath();
 }
 
 function trimTopViewCache() {
@@ -300,34 +232,56 @@ function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, str
     context.fillStyle = TOP_VIEW_BACKGROUND;
     context.fillRect(0, 0, 200, 200);
   }
-  context.lineWidth = 4;
+  const size = stickerSize * TOP_VIEW_PITCH;
+  const inset = (TOP_VIEW_CELL - size) / 2;
+  context.lineWidth = TOP_VIEW_GAP;
   context.strokeStyle = bodyColor;
   context.lineJoin = "miter";
   context.miterLimit = 2;
 
-  TOP_VIEW_SIDE_STICKERS.forEach((sticker) => {
+  // Outline each side once so the gaps between stickers match the top face.
+  for (const { indices, vertical, inner, outer } of TOP_VIEW_SIDES) {
+    const origin = vertical ? TOP_VIEW_ORIGIN_Y : TOP_VIEW_ORIGIN_X;
+    const end = origin + TOP_VIEW_SPAN;
+    const taper = vertical ? 5 : 4;
+    context.save();
+    if (vertical) context.transform(0, 1, 1, 0, 0, 0);
     context.beginPath();
-    pathCanvasPoints(context, sticker.points);
-    context.fillStyle = colorForFacelet(facelets[sticker.faceletIndex], faceColors);
-    if (style === "matte") context.stroke();
+    context.moveTo(origin, inner);
+    context.lineTo(origin + taper, outer);
+    context.lineTo(end - taper, outer);
+    context.lineTo(end, inner);
+    context.closePath();
+    context.fillStyle = bodyColor;
     context.fill();
+    if (style === "matte") context.stroke();
+
+    context.save();
+    context.clip();
+    context.strokeStyle = IVORY_SEAM;
+    context.lineWidth = 1;
+    indices.forEach((faceletIndex, index) => {
+      const start = origin + index * TOP_VIEW_PITCH + inset;
+      context.fillStyle = colorForFacelet(facelets[faceletIndex], faceColors);
+      context.fillRect(start, inner, size, outer - inner);
+      if (style === "ivory") context.strokeRect(start, inner, size, outer - inner);
+    });
+    context.restore();
+
     if (style !== "matte") context.stroke();
     if (style === "ivory") {
-      context.save();
       context.strokeStyle = IVORY_SEAM;
       context.lineWidth = 1;
       context.stroke();
-      context.restore();
     }
-  });
+    context.restore();
+  }
 
   context.fillStyle = bodyColor;
   context.beginPath();
   context.roundRect(TOP_VIEW_ORIGIN_X - TOP_VIEW_GAP / 2, TOP_VIEW_ORIGIN_Y - TOP_VIEW_GAP / 2,
     3 * TOP_VIEW_PITCH, 3 * TOP_VIEW_PITCH, cubeCornerRadius(style) * TOP_VIEW_PITCH);
   context.fill();
-  const size = stickerSize * TOP_VIEW_PITCH;
-  const inset = (TOP_VIEW_CELL - size) / 2;
   context.strokeStyle = IVORY_SEAM;
   context.lineWidth = 1;
   TOP_VIEW_CENTER_STICKERS.forEach((sticker) => {
