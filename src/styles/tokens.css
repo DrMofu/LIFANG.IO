@@ -26,7 +26,7 @@
   --accent: #C9352A;
   --green: #1F6B3A;
   --font-ui: Inter, system-ui, sans-serif;
-  --font-data: "LiFang Timer", var(--font-ui);
+  --font-timer: "LiFang Timer", var(--font-ui);
   --font-formula: "JetBrains Mono", ui-monospace, monospace;
   --tech-bg: #f4f8ff;
   --tech-panel: rgba(255, 255, 255, 0.82);
@@ -57,4 +57,15 @@
   --ui-type-hero: 40px;
   --ui-weight-support: 600;
   --ui-weight-emphasis: 700;
+}
+
+:root,
+[data-score-font="inter"] {
+  --font-data: var(--font-ui);
+  --data-weight: 900;
+}
+
+[data-score-font="din"] {
+  --font-data: var(--font-timer);
+  --data-weight: 700;
 }

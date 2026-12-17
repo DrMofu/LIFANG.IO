@@ -28,6 +28,7 @@ export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
   const completed = progress?.completed ?? [];
   const corrections = progress?.corrections ?? [];
   const remaining = props.mode === "manual" ? props.moves : props.progress.remaining;
+  const partialMove = progress?.status === "partial" && !corrections.length ? progress.originalDoubleMove : undefined;
   const total = completed.length + remaining.length;
   const finished = props.mode === "solve" && (props.done || progress?.status === "confirming");
 
@@ -81,8 +82,9 @@ export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
             className="scramble-correction" active={index === 0} />
         ))}
         {remaining.map((move, index) => (
-          <AlgorithmStepToken key={index} move={move} index={completed.length + index}
-            status={index === 0 && progress?.status === "partial" ? "partial" : "pending"}
+          <AlgorithmStepToken key={index} index={completed.length + index}
+            move={index === 0 && partialMove ? partialMove : move}
+            status={index === 0 && partialMove ? "partial" : "pending"}
             className={index === 0 && progress?.status === "correction" ? "scramble-correction" : undefined}
             active={!!progress && !corrections.length && index === 0} />
         ))}

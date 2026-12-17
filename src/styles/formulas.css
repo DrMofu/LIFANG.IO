@@ -333,12 +333,16 @@
 .fft-algo {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   color: var(--tech-ink);
   font-family: var(--font-formula);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.45;
 }
+.fft-group { display: flex; align-items: center; }
+.fft-algo .algo-group-mark { color: var(--tech-blue); }
+.fft-algo .move-token { font-weight: inherit; }
 .formula-progress {
   display: inline-flex;
   align-items: center;
@@ -734,17 +738,6 @@
   font-weight: var(--ui-weight-support);
 }
 
-.lf-tech-app .algo-group-mark,
-.lf-tech-app .algo-group-text {
-  display: flex;
-  align-items: center;
-}
-
-.lf-tech-app .algo-group-mark {
-  color: var(--tech-blue);
-  font-size: 14px;
-}
-
 .lf-tech-app .formula-research-empty {
   display: grid;
   height: 46px;
@@ -866,7 +859,8 @@
   fill: var(--tech-muted);
   font-family: var(--font-data);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--data-weight);
+  font-variant-numeric: tabular-nums;
 }
 
 .lf-tech-app .fm-chart-grid {

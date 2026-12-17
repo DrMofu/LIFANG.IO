@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLanguage } from "@/components/i18n/language-provider";
 
@@ -46,10 +46,28 @@ export function useSettingsDialog() {
 }
 
 function SettingsDialog({ options, onFinish }: { options: DialogOptions; onFinish: (value: string | null) => void }) {
+  const [name, setName] = useState(options.initialValue ?? "");
+  return (
+    <SettingsFormDialog {...options} disabled={!!options.inputLabel && !name.trim()}
+      onCancel={() => onFinish(null)} onSubmit={() => onFinish(name.trim())}>
+      {options.inputLabel && <label className="settings-auth-field"><span>{options.inputLabel}</span>
+        <input value={name} maxLength={80} required onChange={(event) => setName(event.target.value)} />
+      </label>}
+    </SettingsFormDialog>
+  );
+}
+
+type SettingsFormDialogProps = Omit<DialogOptions, "inputLabel" | "initialValue"> & {
+  children: ReactNode;
+  disabled?: boolean;
+  onCancel(): void;
+  onSubmit(form: HTMLFormElement): void;
+};
+
+export function SettingsFormDialog({ children, disabled, onCancel, onSubmit, ...options }: SettingsFormDialogProps) {
   const { t } = useLanguage();
   const id = useId();
   const ref = useRef<HTMLDialogElement>(null);
-  const [name, setName] = useState(options.initialValue ?? "");
   useEffect(() => {
     const dialog = ref.current;
     const previousFocus = document.activeElement;
@@ -65,20 +83,18 @@ function SettingsDialog({ options, onFinish }: { options: DialogOptions; onFinis
   return createPortal(
     <dialog ref={ref} className="ui-settings-dialog" aria-labelledby={`${id}-title`}
       aria-describedby={[options.detail && `${id}-detail`, options.message && `${id}-message`].filter(Boolean).join(" ") || undefined}
-      onCancel={(event) => { event.preventDefault(); onFinish(null); }}>
-      <form onSubmit={(event) => { event.preventDefault(); if (!options.inputLabel || name.trim()) onFinish(name.trim()); }}>
+      onCancel={(event) => { event.preventDefault(); onCancel(); }}>
+      <form onSubmit={(event) => { event.preventDefault(); if (!disabled) onSubmit(event.currentTarget); }}>
         <div className="ui-settings-dialog-heading">
           <h2 id={`${id}-title`} className="ui-section-title">{options.title}</h2>
           {options.detail && <p className="ui-settings-dialog-detail" id={`${id}-detail`}>{options.detail}</p>}
         </div>
         {options.message && <p id={`${id}-message`}>{options.message}</p>}
-        {options.inputLabel && <label className="settings-auth-field"><span>{options.inputLabel}</span>
-          <input value={name} maxLength={80} required onChange={(event) => setName(event.target.value)} />
-        </label>}
+        {children}
         <div className="ui-setting-actions">
-          <button type="button" className="ui-setting-action" onClick={() => onFinish(null)}>{t("取消")}</button>
+          <button type="button" className="ui-setting-action" onClick={onCancel}>{t("取消")}</button>
           <button type="submit" className={`ui-setting-action ${options.danger ? "ui-setting-action-danger" : "ui-setting-action-primary"}${options.danger === "primary" ? " ui-setting-action-danger-primary" : ""}`}
-            disabled={!!options.inputLabel && !name.trim()}>{options.confirmLabel}</button>
+            disabled={disabled}>{options.confirmLabel}</button>
         </div>
       </form>
     </dialog>, document.body,

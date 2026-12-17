@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { LANGUAGE_TAGS, localizedPath, pathLocale, withoutLocale, type Locale } from "@/lib/i18n/i18n";
 import { messages, type MessageKey } from "@/lib/i18n/i18n-messages";
 import { translateEnglishSource } from "@/lib/i18n/i18n-source-messages";
+import { useScoreFont } from "@/lib/settings/score-font";
 
 type LanguageContextValue = {
   locale: Locale;
@@ -21,6 +22,7 @@ export function LanguageDocument({ children, untranslatedPaths }: {
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const scoreFont = useScoreFont();
   const locale = pathLocale(pathname);
   const path = withoutLocale(pathname);
   const alternateHref = localizedPath(untranslatedPaths.includes(path) ? "/articles" : path, locale === "zh" ? "en" : "zh");
@@ -39,7 +41,7 @@ export function LanguageDocument({ children, untranslatedPaths }: {
   }), [locale, alternateHref, router]);
 
   return (
-    <html lang={LANGUAGE_TAGS[locale]}>
+    <html lang={LANGUAGE_TAGS[locale]} data-score-font={scoreFont}>
       <body suppressHydrationWarning>
         <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
       </body>

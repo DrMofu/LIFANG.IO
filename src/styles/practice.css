@@ -43,7 +43,8 @@
   color: var(--tech-blue);
   font-family: var(--font-data);
   font-size: clamp(36px, 10vw, 56px);
-  font-weight: 700;
+  font-weight: var(--data-weight);
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   letter-spacing: -0.04em;
   overflow-wrap: anywhere;
@@ -63,7 +64,7 @@
   list-style: none;
   font-family: var(--font-data);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: var(--data-weight);
   font-variant-numeric: tabular-nums;
 }
 .daily-result-solves li {
@@ -223,7 +224,7 @@
 
 .lf-practice-app .scramble-stage-hint .scramble-correction {
   color: #954300;
-  border: 1px dashed var(--tech-orange);
+  border-color: var(--tech-orange);
   background: #fff5e6;
 }
 
@@ -234,15 +235,6 @@
 
 .lf-practice-app .scramble-correction .algo-tok-index {
   color: inherit;
-}
-
-.lf-practice-app .scramble-stage-hint .partial::before {
-  top: auto;
-  height: 3px;
-}
-
-.lf-practice-app .scramble-stage-hint .partial .algo-tok-index {
-  color: var(--tech-blue-2);
 }
 
 .lf-practice-app .sh-notice {
@@ -473,7 +465,7 @@
 }
 .practice-stats .st-v {
   color: var(--tech-ink);
-  font: 700 22px/1.1 var(--font-data);
+  font: var(--data-weight) 22px/1.1 var(--font-data);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -589,7 +581,8 @@
   color: var(--tech-ink);
   font-family: var(--font-data);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--data-weight);
+  font-variant-numeric: tabular-nums;
   overflow: visible;
   white-space: nowrap;
 }
@@ -746,11 +739,13 @@
   margin: 4px 4px 8px;
   color: #18396f;
   font-family: var(--font-data);
-  font-weight: 700;
+  font-weight: var(--data-weight);
+  font-variant-numeric: tabular-nums;
 }
 
 .practice-focus-app .dt-progress-copy strong {
   font-size: 32px;
+  font-weight: inherit;
   line-height: 1;
 }
 
@@ -786,7 +781,8 @@
 
 .practice-focus-app .dt-step.done .dt-step-time {
   font-family: var(--font-data);
-  font-weight: 700;
+  font-weight: var(--data-weight);
+  font-variant-numeric: tabular-nums;
 }
 
 .practice-focus-app .dt-step-time {
@@ -1042,7 +1038,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-data);
+  font-family: var(--font-timer);
   /* Reserve equal space on both sides as the minute count grows. */
   font-size: min(var(--time-size), calc((100cqi - 2 * var(--tps-space, 0px)) / (0.6 * var(--time-length, 5))));
   font-weight: 700;
@@ -1195,7 +1191,7 @@
 
 .solve-timeline-trigger > em {
   color: var(--tech-blue);
-  font: 700 min(var(--score-size), calc(100cqi / (0.6 * var(--score-length)))) / 1 var(--font-data);
+  font: var(--data-weight) min(var(--score-size), calc(100cqi / (0.6 * var(--score-length)))) / 1 var(--font-data);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1218,6 +1214,7 @@
   color: var(--tech-ink-2);
   font-family: var(--font-data);
   font-size: 18px;
+  font-weight: var(--data-weight);
   line-height: 1;
 }
 
@@ -1264,6 +1261,17 @@
   padding-block: 10px;
 }
 
+.solve-phase-grid:has(.solve-phase-moves) {
+  container-type: inline-size;
+  --phase-value-size: min(19px, 6.2cqi);
+}
+
+/* Keep the time and the longer English move count on one line. */
+.solve-phase-grid:lang(en):has(.solve-phase-moves) {
+  column-gap: 12px;
+  --phase-value-size: min(19px, 5.3cqi);
+}
+
 .solve-phase-card > span {
   color: var(--tech-ink-2);
   font-size: 12px;
@@ -1298,7 +1306,8 @@
 .solve-phase-card > b {
   color: var(--tech-ink);
   font-family: var(--font-data);
-  font-size: 19px;
+  font-size: var(--phase-value-size, 19px);
+  font-weight: var(--data-weight);
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -1306,7 +1315,7 @@
 .solve-phase-moves {
   color: var(--tech-muted);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 0.74em;
   font-weight: 500;
 }
 
@@ -1421,7 +1430,7 @@
 
 .practice-focus-app .f2l-subphase-popover em {
   font-family: var(--font-data);
-  font-weight: 700;
+  font-weight: var(--data-weight);
   margin-top: 3px;
   color: #1c5fd8;
 }

@@ -800,7 +800,7 @@ html[lang="en"] .ui-section-kicker {
 .turn-speed,
 .hr-tps {
   font-family: var(--font-data);
-  font-weight: 700;
+  font-weight: var(--data-weight);
   font-variant-numeric: tabular-nums;
 }
 

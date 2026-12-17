@@ -2,6 +2,8 @@
 
 import { handleSettingMenuKeyDown, SettingNumber, SettingToggle } from "@/components/ui/setting-controls";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
+import { StableScoreSetting } from "@/components/settings/stable-score-setting";
+import { saveScoreFont, useScoreFont, type ScoreFont } from "@/lib/settings/score-font";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNotification } from "@/components/notifications/notification-provider";
@@ -49,11 +51,8 @@ import {
   type StatisticsArchive,
 } from "@/lib/records/solve-history";
 import {
-  AVERAGE_TIME_METHOD_LABELS,
-  DEFAULT_AVERAGE_TIME_SETTINGS,
   loadAverageTimeSettings,
   saveAverageTimeSettings,
-  type AverageTimeMethod,
   type AverageTimeSettings,
 } from "@/lib/records/average-time";
 import {
@@ -172,6 +171,7 @@ function SettingsContent() {
   const [hasFormulaData, setHasFormulaData] = useState(() => hasFormulaExportData(readFormulaExportData()));
   const [statisticsArchives, setStatisticsArchives] = useState<StatisticsArchive[]>(loadStatisticsArchives);
   const [activeStatisticsArchive, setActiveStatisticsArchiveState] = useState<StatisticsArchive>(getActiveStatisticsArchive);
+  const scoreFont = useScoreFont();
   const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(loadAverageTimeSettings);
   const [inspectionSettings, setInspectionSettings] = useState<PracticeInspectionSettings>(loadPracticeInspectionSettings);
   const [consoleLoggingSettings, setConsoleLoggingSettings] = useState<ConsoleLoggingSettings>(loadConsoleLoggingSettings);
@@ -616,20 +616,10 @@ function SettingsContent() {
     touchLocalUserDataPackageUpdatedAt();
   }
 
-  function handleAverageMethodChange(method: AverageTimeMethod) {
-    updateAverageSettings({ ...averageSettings, method });
-  }
-
-  function handleAverageNumberChange(field: keyof Pick<AverageTimeSettings, "sampleSize" | "trimBest" | "trimWorst">, value: string) {
-    const parsed = Number(value);
-    const fallback = DEFAULT_AVERAGE_TIME_SETTINGS[field];
-    const nextValue = Number.isFinite(parsed) ? Math.max(0, Math.trunc(parsed)) : fallback;
-    const max = field === "sampleSize" ? 100 : 20;
-    const nextSettings = {
-      ...averageSettings,
-      [field]: field === "sampleSize" ? Math.min(max, Math.max(1, nextValue)) : Math.min(max, nextValue),
-    };
-    updateAverageSettings(nextSettings);
+  function updateScoreFont(font: ScoreFont) {
+    if (font === scoreFont) return;
+    if (saveScoreFont(font)) touchLocalUserDataPackageUpdatedAt();
+    else flashStatus("error", t("settings.scoreFontSaveError"));
   }
 
   function updateInspectionSettings(nextSettings: PracticeInspectionSettings) {
@@ -828,6 +818,22 @@ function SettingsContent() {
 
             <div className="settings-setting-group">
               <div className="settings-inline-select-row">
+                <div className="settings-setting-title">{t("settings.scoreFont")}</div>
+                <div role="group" className="ui-setting-segments settings-score-font" aria-label={t("settings.scoreFont")}>
+                  {(["inter", "din"] as const).map((font) => (
+                    <button key={font} type="button" aria-pressed={scoreFont === font}
+                      className={`ui-setting-segment${scoreFont === font ? " active" : ""}`}
+                      onClick={() => updateScoreFont(font)}>
+                      {t(`settings.scoreFont.${font}`)}
+                      <span className="metric-value" data-score-font={font} aria-hidden="true">12.38</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="settings-setting-group">
+              <div className="settings-inline-select-row">
                 <div className="settings-setting-title">{t("settings.renderFps")}</div>
                 <div role="group" className="ui-setting-segments settings-render-fps-segmented" aria-label={t("settings.renderFpsAria")}>
                   {RENDER_FPS_OPTIONS.map((option) => (
@@ -869,39 +875,7 @@ function SettingsContent() {
             </div>
 
             <div className="settings-setting-group">
-              <div className="settings-inline-select-row">
-                <div className="settings-setting-title">{t("settings.stableDefinition")}</div>
-                <div role="group" className="ui-setting-segments settings-average-method-segmented" aria-label={t("settings.stableDefinitionAria")}>
-                  {(Object.keys(AVERAGE_TIME_METHOD_LABELS) as AverageTimeMethod[]).map((method) => (
-                    <button
-                      key={method}
-                      type="button"
-                      aria-pressed={averageSettings.method === method} className={`ui-setting-segment${averageSettings.method === method ? " active" : ""}`}
-                      onClick={() => handleAverageMethodChange(method)}
-                    >
-                      {t(AVERAGE_TIME_METHOD_LABELS[method])}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="settings-number-grid">
-                <label className="settings-number-field">
-                  <span>{t("settings.recentCount")}</span>
-                  <SettingNumber min={1} max={100} value={averageSettings.sampleSize} aria-label={t("settings.recentCount")} onCommit={(value) => handleAverageNumberChange("sampleSize", String(value))} />
-                </label>
-                {averageSettings.method === "trimmed" && (
-                  <>
-                    <label className="settings-number-field">
-                      <span>{t("settings.trimBest")}</span>
-                      <SettingNumber min={0} max={20} value={averageSettings.trimBest} aria-label={t("settings.trimBest")} onCommit={(value) => handleAverageNumberChange("trimBest", String(value))} />
-                    </label>
-                    <label className="settings-number-field">
-                      <span>{t("settings.trimWorst")}</span>
-                      <SettingNumber min={0} max={20} value={averageSettings.trimWorst} aria-label={t("settings.trimWorst")} onCommit={(value) => handleAverageNumberChange("trimWorst", String(value))} />
-                    </label>
-                  </>
-                )}
-              </div>
+              <StableScoreSetting key={activeArchiveId} settings={averageSettings} onSave={updateAverageSettings} />
             </div>
           </div>
         </section>

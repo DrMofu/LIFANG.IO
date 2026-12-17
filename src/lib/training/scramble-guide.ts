@@ -8,6 +8,8 @@ export type ScrambleProgress = {
   completed: string[];
   corrections: string[];
   remaining: string[];
+  // The token keeps the full move while remaining[0] guides the last 90°.
+  originalDoubleMove?: string;
   status: "pending" | "partial" | "correction" | "confirming";
 };
 
@@ -31,6 +33,7 @@ function buildRoute(start: KPattern, moves: string[], completed: string[] = []) 
   for (const [index, move] of moves.entries()) {
     const progress = { ...initialProgress(moves.slice(index)), completed: [...completed, ...moves.slice(0, index)] };
     steps.set(key(state), progress);
+    const originalDoubleMove = move.endsWith("2") ? move : undefined;
     for (const suffix of TURNS) {
       const turn = move[0] + suffix;
       if (turn === move) continue;
@@ -38,7 +41,8 @@ function buildRoute(start: KPattern, moves: string[], completed: string[] = []) 
       intermediate.set(key(state.applyMove(turn)), {
         ...progress,
         remaining: [left, ...moves.slice(index + 1)],
-        status: move.endsWith("2") ? "partial" : "correction",
+        originalDoubleMove,
+        status: originalDoubleMove ? "partial" : "correction",
       });
     }
     state = state.applyMove(move);

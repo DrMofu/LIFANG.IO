@@ -23,6 +23,7 @@ import {
   type ConsoleLoggingSettings,
 } from "@/lib/settings/console-logging";
 import { saveAverageTimeSettings, type AverageTimeMethod, type AverageTimeSettings } from "@/lib/records/average-time";
+import { loadScoreFont, normalizeScoreFont, SCORE_FONT_KEY, type ScoreFont } from "@/lib/settings/score-font";
 import { getFormulaVariantKeys } from "@/lib/formulas/formulas-data";
 import {
   getArchiveScopedStorageKey,
@@ -68,6 +69,7 @@ export type FormulaExportData = {
 
 export type PreferencesExportData = {
   appearance: {
+    scoreFont: ScoreFont;
     style: CubeStyle;
     palette: CubeColorPaletteId;
     orientation: CubeOrientation;
@@ -772,6 +774,7 @@ function parsePreferencesExportData(value: unknown): PreferencesExportData | nul
   }
   return {
     appearance: {
+      scoreFont: normalizeScoreFont(appearance.scoreFont),
       style: normalizeCubeStyle(appearance.style),
       palette: appearance.palette,
       orientation: appearance.orientation,
@@ -789,6 +792,7 @@ function parsePreferencesExportData(value: unknown): PreferencesExportData | nul
 }
 
 export function writePreferencesExportData(preferences: PreferencesExportData) {
+  writeScopedJson(SCORE_FONT_KEY, preferences.appearance.scoreFont);
   writeScopedJson(CUBE_APPEARANCE_KEY, preferences.appearance.orientation);
   writeScopedJson(CUBE_STYLE_KEY, preferences.appearance.style);
   writeScopedJson(CUBE_COLOR_PALETTE_KEY, preferences.appearance.palette);
@@ -827,6 +831,7 @@ export function buildPreferencesExportData(args: {
 }): PreferencesExportData {
   return {
     appearance: {
+      scoreFont: loadScoreFont(),
       style: args.cubeStyle,
       palette: args.colorPaletteId,
       orientation: args.orientation,

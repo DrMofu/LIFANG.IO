@@ -25,7 +25,7 @@ export async function TutorialList({ locale }: { locale: Locale }) {
                       fill
                       alt={tutorial.title}
                       loading={index === 0 ? "eager" : "lazy"}
-                      unoptimized
+                      sizes="(width <= 700px) calc(100vw - 28px), (width <= 1240px) calc(50vw - 41px), min(657px, 47vw - 13px)"
                     />
                   </div>
                   <div className="tutorial-card-copy">

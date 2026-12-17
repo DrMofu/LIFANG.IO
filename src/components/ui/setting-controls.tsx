@@ -26,7 +26,7 @@ export function SettingNumber({ value, onCommit, min, max, ...props }: Omit<Inpu
   value: number;
   min: number;
   max: number;
-  onCommit: (value: number) => void;
+  onCommit?: (value: number) => void;
 }) {
   const { t } = useLanguage();
   const errorId = useId();
@@ -41,8 +41,8 @@ export function SettingNumber({ value, onCommit, min, max, ...props }: Omit<Inpu
       <input {...props} type="number" inputMode="numeric" min={min} max={max} step={1} value={text}
         aria-invalid={error || undefined} aria-describedby={error ? errorId : props["aria-describedby"]}
         onChange={(event) => { setEdit({ source: value, text: event.target.value }); setValidated(false); }}
-        onBlur={() => { setValidated(true); if (valid && number !== value) onCommit(number); }}
-        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} />
+        onBlur={() => { setValidated(true); if (valid && number !== value) onCommit?.(number); }}
+        onKeyDown={(event) => { if (onCommit && event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} />
       {error && <small id={errorId} role="alert">{t("请输入范围内的整数")} ({min}–{max})</small>}
     </span>
   );

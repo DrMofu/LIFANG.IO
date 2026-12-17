@@ -74,7 +74,7 @@
   font-family: var(--font-data);
   font-size: var(--ui-type-2xl);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--data-weight);
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -547,7 +547,8 @@
 .dl-tip-row b,
 .dl-tip-avg b {
   font-family: var(--font-data);
-  font-weight: 700;
+  font-weight: var(--data-weight);
+  font-variant-numeric: tabular-nums;
 }
 
 .dl-tip-row.excluded {
@@ -706,7 +707,8 @@
 
 .stats-cfop-floating-tip .hcf-row:not(.hcf-columns) :is(em, strong) {
   font-family: var(--font-data);
-  font-weight: 700;
+  font-weight: var(--data-weight);
+  font-variant-numeric: tabular-nums;
 }
 
 .stats-cfop-floating-tip .hcf-columns :is(span, em, b, strong) {
@@ -874,7 +876,7 @@
 .cfop-phase-row b {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--data-weight);
   white-space: nowrap;
 }
 
@@ -980,7 +982,7 @@
   font-family: var(--font-data);
   font-size: var(--ui-type-sm);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--data-weight);
   white-space: nowrap;
 }
 
@@ -1115,7 +1117,7 @@
   font-family: var(--font-data);
   font-size: var(--ui-type-2xl);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--data-weight);
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1313,7 +1315,7 @@
 .dl-history-score,
 .dl-history-solves > span {
   font-family: var(--font-data);
-  font-weight: 700;
+  font-weight: var(--data-weight);
 }
 
 .solve-history-table .solve-history-moves {
@@ -1641,7 +1643,7 @@
   color: var(--tech-ink);
   font-family: var(--font-data);
   font-size: var(--ui-type-lg);
-  font-weight: 700;
+  font-weight: var(--data-weight);
   white-space: nowrap;
 }
 
@@ -1693,7 +1695,6 @@
   color: var(--tech-blue);
   font-size: var(--ui-type-xl);
   font-variant-numeric: tabular-nums;
-  font-weight: var(--ui-weight-emphasis);
 }
 
 .hm-panel {
@@ -1853,7 +1854,7 @@
   font-family: var(--font-data);
   font-size: var(--ui-type-2xl);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--data-weight);
   letter-spacing: 0;
   line-height: 1;
 }

@@ -16,30 +16,14 @@ const TRIGGER_NAME_BY_ALGORITHM = new Map(
 );
 
 export function renderAlgorithmWithGroups(algo: string) {
-  const parts = algo
-    .split(/(\s+|[()])/)
-    .filter((part) => part.length > 0 && !/^\s+$/.test(part));
-
-  return parts.map((part, index) => {
-    if (part === "(" || part === ")") {
-      return (
-        <span key={`${part}-${index}`} className={`algo-group-mark algo-group-${part === "(" ? "open" : "close"}`}>
-          {part}
-        </span>
-      );
-    }
-    const move = parseMoveNotation(part);
-    const tokenClassName = [
-      parts[index - 1] === "(" ? "move-token-after-open" : "",
-      parts[index + 1] === ")" ? "move-token-before-close" : "",
-    ].filter(Boolean).join(" ");
-    return move ? (
-      <MoveToken key={`${part}-${index}`} move={part} className={tokenClassName} />
-    ) : (
-      <span key={`${part}-${index}`} className="algo-group-text">
-        {part}
-      </span>
-    );
+  // Wrap between groups so a parenthesis never occupies a line on its own.
+  return algo.split(/(\([^()]+\))/).map((part, index) => {
+    const tokens = part.match(/[()]|[^\s()]+/g)?.map((token, i) => {
+      if (parseMoveNotation(token)) return <MoveToken key={i} move={token} />;
+      const isMark = token === "(" || token === ")";
+      return <span key={i} className={isMark ? "algo-group-mark" : undefined}>{token}</span>;
+    });
+    return part.startsWith("(") ? <span key={index} className="fft-group">{tokens}</span> : tokens;
   });
 }
 

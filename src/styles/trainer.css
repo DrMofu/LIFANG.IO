@@ -157,7 +157,7 @@
 .trainer-session-progress-value {
   color: var(--tech-blue);
   font-family: var(--font-data);
-  font-weight: 700;
+  font-weight: var(--data-weight);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }

@@ -9,6 +9,12 @@ const legacyArticles = [
 
 const nextConfig: NextConfig = {
   turbopack: {},
+  images: {
+    localPatterns: [
+      { pathname: "**", search: "" },
+      { pathname: "/articles/*/cover" },
+    ],
+  },
   async redirects() {
     return legacyArticles.flatMap(({ id, slug, zh, en }) => {
       const destination = `/articles/${slug}`;

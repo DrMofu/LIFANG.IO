@@ -124,8 +124,17 @@
   width: 100%;
 }
 
-.settings-average-method-segmented {
-  width: 100%;
+.settings-score-font .ui-setting-segment {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.settings-score-font .metric-value {
+  font-size: 17px;
+  line-height: 1;
 }
 
 .settings-inspection-inline-controls {
@@ -403,23 +412,12 @@
   inset: auto 3% 20px;
 }
 
-.settings-number-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+.settings-average-field .ui-number-field {
+  flex: 0 0 min(120px, 42%);
 }
 
-.settings-number-field {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.settings-number-field span {
-  color: var(--tech-muted);
-  font-size: 12px;
-  font-weight: var(--ui-weight-support);
+.settings-average-error {
+  color: #b83228;
 }
 
 .settings-projection-box {
@@ -755,4 +753,3 @@
   letter-spacing: normal;
   color: var(--tech-ink-2);
 }
-.settings-number-field > span { font-size: 12px; font-weight: 500; }

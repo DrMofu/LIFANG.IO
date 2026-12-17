@@ -76,6 +76,7 @@ const ARCHIVE_SCOPED_STORAGE_KEYS = [
   DAILY_LEVELS_KEY,
   DAILY_PRACTICE_SECONDS_KEY,
   "cube-appearance",
+  "cube-score-font",
   "cube-tps-enabled",
   "cube-style",
   "cube-color-palette",
