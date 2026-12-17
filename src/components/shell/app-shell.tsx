@@ -157,12 +157,10 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
       <div className="brand">
         <Link href={localizedPath("/", locale)} className="brand-link" aria-label={t("nav.home")}>
           <BrandMark />
-          <div className="brand-text">
-            <div className="brand-name">
-              <span ref={brandTitleRef}>{t("brand.name")}</span>
-              {locale === "zh" && <span className="brand-domain">LIFANG.IO</span>}
-            </div>
-            <div className="brand-sub">{t("brand.subtitle")} · {settings.version}</div>
+          <div className="brand-name">
+            <span ref={brandTitleRef}>{t("brand.name")}</span>
+            {locale === "zh" && <span className="brand-domain">LIFANG.IO</span>}
+            <small className="brand-version">{settings.version}</small>
           </div>
         </Link>
       </div>
@@ -764,7 +762,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
           </div>
           <div className="top-connect-section">
             <div className="top-connect-title">{t("connection.telemetry")}</div>
-            <TopInfoRow label={t("connection.field.lastMove")} value={telemetry.lastMove} />
+            <TopInfoRow label={t("connection.field.lastMove")} value={telemetry.lastMove} valueClassName="formula-notation" />
             <TopInfoRow label={t("connection.field.updated")} value={telemetry.updatedAt} />
             <TopInfoRow label={t("connection.field.clockSkew")} value={telemetry.clockSkew} />
             <TopVectorGrid label={t("connection.field.quaternion")} parts={quaternionParts} fallback={telemetry.quaternion} />
@@ -896,11 +894,11 @@ function TopVectorGrid({
   );
 }
 
-function TopInfoRow({ label, value }: { label: string; value: string }) {
+function TopInfoRow({ label, value, valueClassName }: { label: string; value: string; valueClassName?: string }) {
   return (
     <div className="top-info-row" data-label={label}>
       <span>{label}</span>
-      <b title={value}>{value}</b>
+      <b title={value} className={valueClassName}>{value}</b>
     </div>
   );
 }

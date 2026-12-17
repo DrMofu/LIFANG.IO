@@ -15,14 +15,14 @@ import {
 
 type NotificationApi = {
   send: (action: NotificationAction) => void;
-  createNotice: (owner: string, key: string, kind: NoticeKind, message: string) => Notice;
+  createNotice: (owner: string, key: string, kind: NoticeKind, message: Notice["message"]) => Notice;
 };
 const NotificationContext = createContext<NotificationApi | null>(null);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const [state, send] = useReducer(notificationReducer, INITIAL_NOTIFICATION_STATE);
   const sequence = useRef(0);
-  const createNotice = useCallback((owner: string, key: string, kind: NoticeKind, message: string): Notice => ({
+  const createNotice = useCallback((owner: string, key: string, kind: NoticeKind, message: Notice["message"]): Notice => ({
     id: `${owner}-${++sequence.current}`, owner, key, kind, message,
   }), []);
   const api = useMemo(() => ({ send, createNotice }), [createNotice]);
@@ -58,7 +58,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         <div key={visible.id} className={`app-notice app-notice-${visible.kind}${pending ? " app-notice-pending" : ""}`}
           role={visible.kind === "error" ? "alert" : "status"} aria-atomic="true">
           <NoticeIcon kind={visible.kind} pending={pending} />
-          <span>{formatNoticeMessage(visible.message)}</span>
+          <span>{typeof visible.message === "string" ? formatNoticeMessage(visible.message) : visible.message}</span>
         </div>, document.body,
       )}
     </NotificationContext.Provider>
@@ -95,7 +95,7 @@ export function useNotification() {
   }, [owner, send]);
 
   return useMemo(() => ({
-    notify(kind: NoticeKind, message: string, key = "default") {
+    notify(kind: NoticeKind, message: Notice["message"], key = "default") {
       if (mounted.current) send({ type: "show", notice: createNotice(owner, key, kind, message) });
     },
     startTask(message: string, key = "default") {

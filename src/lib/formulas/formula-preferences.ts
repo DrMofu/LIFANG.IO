@@ -13,6 +13,7 @@ const STATE_KEY = "formula-state";
 // Browser-only preferences shared by all archives.
 const METHOD_PREFERENCES_KEY = "formula-method-preferences";
 const CATALOG_VIEW_KEY = "formula-catalog-view";
+const CATALOG_STATUS_KEY = "formula-catalog-show-learning-status";
 
 const STATS_KEY = "formula-practice-stats";
 
@@ -67,6 +68,20 @@ export function saveFormulaCatalogView(view: FormulaCatalogView) {
   try {
     window.localStorage.setItem(CATALOG_VIEW_KEY, view);
   } catch { /* Keep the current view in memory when storage is unavailable. */ }
+}
+
+export function readCatalogStatusVisible() {
+  try {
+    return window.localStorage.getItem(CATALOG_STATUS_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveCatalogStatusVisible(visible: boolean) {
+  try {
+    window.localStorage.setItem(CATALOG_STATUS_KEY, visible ? "1" : "0");
+  } catch { /* Keep the selection in memory when storage is unavailable. */ }
 }
 
 export function readMethodPreferences(): Record<string, string> {

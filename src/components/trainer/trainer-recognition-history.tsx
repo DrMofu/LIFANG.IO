@@ -28,7 +28,7 @@ export function TrainerRecognitionHistory({ history, isSmallScreen, onDelete }: 
           <span className="hr-i">#{history.length - index}</span>
           <span className="hr-track" aria-hidden="true">{barWidth > 0 && <span className="hr-bar" style={{ width: `${barWidth}%` }} />}</span>
           <span className="hr-t" aria-label={t("平均反应")}>{fmtShort(responseMs)}</span>
-          <span className="hr-m" aria-label={counts}>{entry.correct}/{entry.wrong}</span>
+          <span className="hr-m metric-value" aria-label={counts}>{entry.correct}/{entry.wrong}</span>
           {deletable && <button type="button" className="solve-history-delete" aria-label={t(`删除历史记录 #${history.length - index}`)} onClick={() => {
             setDeleteError(false);
             requestDelete(() => {

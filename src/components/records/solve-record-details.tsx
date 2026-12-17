@@ -1,4 +1,5 @@
 "use client";
+import { MetricText } from "@/components/ui/metric-text";
 import { f2lSubphaseMetricDelta,phaseMetricDelta } from "@/lib/records/phase-metrics";
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { CfopPhaseMetrics,SolveHistoryEntry } from "@/lib/records/solve-history";
@@ -21,7 +22,7 @@ function RecordRow({ label, ms, moves, className = "", phase }: {
 }) {
   const { t } = useLanguage();
   const speed = formatTps(phase ? calculatePhaseTps(moves, ms ?? 0, phase) : calculateTps(moves, ms ?? 0));
-  const moveValue = <b>{moves == null ? "—" : `${moves}${t("步")}`}</b>;
+  const moveValue = <b><MetricText>{moves == null ? "—" : t(`${moves}步`)}</MetricText></b>;
   const tpsValue = <strong className="hcf-tps" aria-label={`${speed} TPS`}>{speed}</strong>;
   return (
     <div className={`hcf-row ${className}`}>

@@ -5,7 +5,6 @@
   margin: auto;
   overflow-y: auto;
   color: var(--tech-ink);
-  font-family: var(--sans);
 }
 .daily-result-dialog::backdrop {
   background: rgba(20, 34, 62, 0.28);
@@ -24,7 +23,8 @@
   display: block;
   margin: 0;
   color: var(--tech-muted);
-  font: 12px var(--mono);
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
 }
 .daily-result-score {
@@ -38,11 +38,10 @@
 .daily-result-ao5 {
   margin-left: 6px;
   color: var(--tech-muted);
-  font-family: var(--mono);
 }
 .daily-result-score > strong {
   color: var(--tech-blue);
-  font-family: var(--mono);
+  font-family: var(--font-data);
   font-size: clamp(36px, 10vw, 56px);
   font-weight: 700;
   line-height: 1.1;
@@ -52,7 +51,6 @@
 .daily-result-score small {
   margin-left: 6px;
   font-size: 20px;
-  font-weight: 500;
   letter-spacing: 0;
 }
 .daily-result-solves {
@@ -63,7 +61,7 @@
   padding: 4px 0;
   overflow-x: auto;
   list-style: none;
-  font-family: var(--mono);
+  font-family: var(--font-data);
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -74,7 +72,6 @@
 }
 .daily-result-solves .is-excluded {
   color: var(--tech-muted);
-  font-weight: 400;
 }
 .daily-result-dialog > .practice-btn {
   margin-top: 24px;
@@ -104,7 +101,7 @@
   border-radius: var(--tech-radius-sm);
   background: #ffffff;
   color: var(--tech-blue);
-  font: 600 12px/1.4 var(--sans);
+  font: 600 12px/1.4 var(--font-ui);
   letter-spacing: 0;
   cursor: pointer;
 }
@@ -125,7 +122,6 @@
   justify-content: center;
   box-sizing: border-box;
   border: 1px solid var(--tech-line);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   letter-spacing: 0;
 }
 .lf-practice-app .tag-btn:hover {
@@ -133,7 +129,7 @@
   background: var(--tech-blue-soft);
   color: var(--tech-blue);
 }
-.practice-focus-app :is(.free-stage-hint, .solve-stage-hint) {
+.practice-focus-app .free-stage-hint {
   border: 1px solid rgba(255, 255, 255, 0.86);
   border-radius: 18px;
   background: var(--tech-floating-panel);
@@ -150,7 +146,7 @@
 .lf-practice-app .sh-kicker {
   color: var(--tech-ink);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0;
 }
 .lf-practice-app .sh-head-scramble {
@@ -163,15 +159,13 @@
 .lf-practice-app .sh-head-scramble .sh-cancel {
   line-height: 1.4;
 }
-.lf-practice-app .sh-head-scramble .sh-cancel {
-  font-family: var(--sans);
-}
 .lf-practice-app .sh-counter {
   margin-left: auto;
   color: var(--tech-muted);
-  font-family: var(--mono);
   font-size: 12px;
-  font-weight: 800;
+}
+.lf-practice-app .sh-counter:not(.metric-value) {
+  font-weight: 600;
 }
 .lf-practice-app .sh-counter-num {
   color: var(--tech-blue);
@@ -190,7 +184,7 @@
   padding: 0 10px;
   color: var(--tech-muted);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 .lf-practice-app .sh-grid {
@@ -199,6 +193,11 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--algorithm-step-gap);
+}
+
+:is(.stage-timer-stack, .practice-mobile-scramble) > .scramble-stage-hint {
+  display: flex;
+  flex-direction: column;
 }
 
 .lf-practice-app .scramble-stage-hint .sh-grid {
@@ -210,9 +209,40 @@
   line-height: 0;
 }
 
+:is(.stage-timer-stack, .practice-mobile-scramble) > .scramble-stage-hint .sh-grid {
+  width: 100%;
+  max-width: 672px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .lf-practice-app .scramble-stage-hint .algo-tok {
   margin: calc(var(--algorithm-step-gap) / 2);
   vertical-align: top;
+}
+
+.lf-practice-app .scramble-stage-hint .scramble-correction {
+  color: #954300;
+  border: 1px dashed var(--tech-orange);
+  background: #fff5e6;
+}
+
+.lf-practice-app .scramble-correction.next {
+  background: #ffe1b3;
+  box-shadow: 0 0 0 2px rgb(244 163 55 / 24%);
+}
+
+.lf-practice-app .scramble-correction .algo-tok-index {
+  color: inherit;
+}
+
+.lf-practice-app .scramble-stage-hint .partial::before {
+  top: auto;
+  height: 3px;
+}
+
+.lf-practice-app .scramble-stage-hint .partial .algo-tok-index {
+  color: var(--tech-blue-2);
 }
 
 .lf-practice-app .sh-notice {
@@ -225,23 +255,13 @@
   font-size: 12px;
   line-height: 18px;
 }
+.lf-practice-app .scramble-stage-hint .sh-notice {
+  flex: none;
+  justify-content: center;
+  text-align: center;
+}
 .lf-practice-app .sh-notice.error {
   color: #c77814;
-}
-.lf-practice-app .sh-head-scramble .sh-notice.error {
-  color: #d92d20;
-  font-weight: 900;
-}
-.lf-practice-app .sh-notice-inline {
-  flex: 1 1 auto;
-  justify-content: center;
-  flex-wrap: wrap;
-  min-width: 0;
-  margin-top: 0;
-}
-.lf-practice-app .sh-notice-inline .sh-undo-list {
-  flex: 0 1 auto;
-  flex-wrap: wrap;
 }
 .lf-practice-app .sh-notice-label,
 .lf-practice-app .sh-undo-list {
@@ -253,7 +273,7 @@
   align-items: center;
   gap: 4px;
 }
-.lf-practice-app .sh-notice:not(.error) {
+.lf-practice-app .free-stage-hint .sh-notice {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -262,10 +282,6 @@
   width: 18px;
   min-width: 18px;
   height: 18px;
-}
-.lf-practice-app .sh-undo-list .move-token-face,
-.lf-practice-app .sh-undo-list .move-token-suffix {
-  font-weight: 900;
 }
 .lf-practice-app .free-state-grid {
   display: grid;
@@ -281,7 +297,7 @@
   padding: 10px 8px;
   color: var(--tech-muted);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   text-align: center;
 }
 .lf-practice-app .free-state-cell.active {
@@ -304,9 +320,6 @@
   z-index: 1;
 }
 .lf-practice-app .free-stage-hint {
-  border-color: rgba(47, 111, 242, 0.34);
-}
-.lf-practice-app .solve-stage-hint {
   border-color: rgba(47, 111, 242, 0.34);
 }
 .lf-practice-app .tag-btn:disabled {
@@ -355,7 +368,7 @@
   overflow: hidden;
   color: var(--tech-ink);
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -372,7 +385,6 @@
   background: var(--tech-blue-soft);
   padding: 4px 7px;
   color: var(--tech-blue);
-  font-family: var(--mono);
   letter-spacing: 0.08em;
 }
 .lf-practice-app .formula-recognition-count {
@@ -405,7 +417,7 @@
 .lf-practice-app .formula-recognition-algorithm {
   margin-top: 3px;
   color: var(--tech-ink-2);
-  font-family: var(--mono);
+  font-family: var(--font-formula);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -461,14 +473,15 @@
 }
 .practice-stats .st-v {
   color: var(--tech-ink);
-  font: 900 22px/1.1 var(--timer-number);
+  font: 700 22px/1.1 var(--font-data);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .practice-stats small {
   margin-left: 1px;
   color: var(--tech-muted);
-  font: 600 12px/1 var(--sans);
+  font-size: 12px;
+  line-height: 1;
 }
 .practice-stats .hist-row small {
   font-size: 10px;
@@ -544,7 +557,6 @@
 :is(.lf-practice-app, .lf-tech-app) .hr-i,
 :is(.lf-practice-app, .lf-tech-app) .hr-m {
   color: var(--tech-muted);
-  font-family: var(--mono);
   font-size: 10px;
 }
 :is(.lf-practice-app, .lf-tech-app) .hr-m {
@@ -575,9 +587,9 @@
 :is(.lf-practice-app, .lf-tech-app) .hr-t {
   justify-self: end;
   color: var(--tech-ink);
-  font-family: var(--mono);
+  font-family: var(--font-data);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   overflow: visible;
   white-space: nowrap;
 }
@@ -722,9 +734,8 @@
 
 .practice-focus-app .dt-date {
   color: var(--tech-muted);
-  font-family: var(--mono);
   font-size: var(--ui-type-xs);
-  font-weight: var(--ui-weight-support);
+  font-weight: 500;
   outline: none;
 }
 
@@ -734,18 +745,17 @@
   gap: 8px;
   margin: 4px 4px 8px;
   color: #18396f;
+  font-family: var(--font-data);
+  font-weight: 700;
 }
 
 .practice-focus-app .dt-progress-copy strong {
-  font-family: var(--timer-number);
   font-size: 32px;
-  font-weight: 900;
   line-height: 1;
 }
 
 .practice-focus-app .dt-progress-copy span {
   font-size: 18px;
-  font-weight: 900;
 }
 
 .practice-focus-app .dt-progress {
@@ -772,6 +782,11 @@
 .practice-focus-app .dt-step.done {
   background: var(--tech-blue);
   color: var(--tech-blue);
+}
+
+.practice-focus-app .dt-step.done .dt-step-time {
+  font-family: var(--font-data);
+  font-weight: 700;
 }
 
 .practice-focus-app .dt-step-time {
@@ -802,7 +817,7 @@
 .trainer-focus-app .timer-controls > .trainer-abandon-btn {
   min-height: 36px;
   border-radius: 999px;
-  font: 800 11px/1.4 Inter, ui-sans-serif, system-ui, sans-serif;
+  font: 600 11px/1.4 var(--font-ui);
 }
 
 .practice-focus-app .practice-control-panel {
@@ -859,18 +874,18 @@
 .practice-focus-app .formula-recognition-count,
 .practice-focus-app .formula-recognition-formula-name {
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .practice-focus-app .formula-recognition-algorithm {
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .practice-focus-app .formula-recognition-empty {
   min-height: 78px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .practice-focus-app .formula-recognition-empty.disconnected {
@@ -966,7 +981,7 @@
   margin-top: 24px;
   color: #6e83a3;
   font-size: 13px;
-  font-weight: 850;
+  font-weight: 600;
 }
 
 .practice-focus-app .manual-timer-surface.arm-holding .manual-timer-value {
@@ -1012,7 +1027,6 @@
 .stage-timer-stack > .scramble-stage-hint {
   width: 100cqi;
   max-height: 42dvh;
-  overflow-y: auto;
 }
 
 .practice-timer {
@@ -1028,10 +1042,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--timer-number);
+  font-family: var(--font-data);
   /* Reserve equal space on both sides as the minute count grows. */
   font-size: min(var(--time-size), calc((100cqi - 2 * var(--tps-space, 0px)) / (0.6 * var(--time-length, 5))));
-  font-weight: 900;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.015em;
   line-height: 0.9;
@@ -1049,7 +1063,6 @@
 
 .practice-timer .turn-speed,
 .trainer-session-progress-value {
-  font-family: var(--sans);
   font-size: clamp(13px, 3.55cqi, 20px);
 }
 
@@ -1132,7 +1145,7 @@
   padding: 6px 9px;
   color: #234578;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.2;
   text-align: left;
   backdrop-filter: none;
@@ -1182,7 +1195,7 @@
 
 .solve-timeline-trigger > em {
   color: var(--tech-blue);
-  font: 900 min(var(--score-size), calc(100cqi / (0.6 * var(--score-length)))) / 1 var(--timer-number);
+  font: 700 min(var(--score-size), calc(100cqi / (0.6 * var(--score-length)))) / 1 var(--font-data);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1203,19 +1216,22 @@
 .trainer-score-progress b {
   text-align: right;
   color: var(--tech-ink-2);
-  font-family: var(--timer-number);
+  font-family: var(--font-data);
   font-size: 18px;
   line-height: 1;
 }
 
 .solve-metric-secondary small {
   text-align: left;
+  color: var(--tech-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
 }
 
-.solve-metric-secondary small,
 .trainer-score-progress small {
   color: var(--tech-muted);
-  font: 600 12px/1 var(--sans);
+  font: 600 12px/1 var(--font-ui);
 }
 
 .practice-stats .stat-grid,
@@ -1251,7 +1267,7 @@
 .solve-phase-card > span {
   color: var(--tech-ink-2);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -1281,7 +1297,7 @@
 
 .solve-phase-card > b {
   color: var(--tech-ink);
-  font-family: var(--timer-number);
+  font-family: var(--font-data);
   font-size: 19px;
   line-height: 1.1;
   white-space: nowrap;
@@ -1289,7 +1305,9 @@
 
 .solve-phase-moves {
   color: var(--tech-muted);
+  font-family: var(--font-ui);
   font-size: 14px;
+  font-weight: 500;
 }
 
 .practice-focus-app .f2l-subphase-popover,
@@ -1350,7 +1368,8 @@
 
 .solve-timeline-popover text {
   fill: #647897;
-  font: 600 11px var(--mono);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .practice-focus-app .f2l-subphase-popover::before,
@@ -1379,7 +1398,6 @@
   border-radius: 8px;
   background: rgba(234, 242, 255, 0.5);
   padding: 5px 2px;
-  font-family: var(--timer-number);
   line-height: 1.25;
   text-align: center;
 }
@@ -1390,24 +1408,20 @@
   display: block;
   overflow: hidden;
   margin: 0;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .practice-focus-app .f2l-subphase-popover strong {
   color: #173567;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.practice-focus-app .f2l-subphase-popover em,
-.practice-focus-app .f2l-subphase-popover b {
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 800;
 }
 
 .practice-focus-app .f2l-subphase-popover em {
+  font-family: var(--font-data);
+  font-weight: 700;
   margin-top: 3px;
   color: #1c5fd8;
 }
@@ -1467,18 +1481,18 @@
   padding-left: 7px;
 }
 
-:is(.practice-focus-app, .lf-tech-app) .hr-i {
-  font-weight: 800;
+:is(.practice-focus-app, .lf-tech-app) .hr-i,
+.practice-focus-app .hr-m:not(.metric-value) {
+  font-weight: 500;
 }
 
 :is(.practice-focus-app, .lf-tech-app) :is(.hr-t, .hr-m, .hr-tps) {
   font-size: 12px;
-  font-weight: 800;
 }
 
 .practice-focus-app .stable-score-popover,
 .practice-focus-app .hist-empty {
-  font-weight: 800;
+  font-weight: 500;
 }
 
 .practice-focus-app .hist-empty {
@@ -1498,6 +1512,7 @@
 }
 
 .practice-focus-app .hr-m.source-timer {
+  font-weight: 600;
   grid-column: 3 / 5;
   justify-self: center;
   border-radius: 999px;
@@ -1537,13 +1552,13 @@
 .manual-history-tip strong {
   color: #173567;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .manual-history-tip span {
   color: #7285a2;
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 500;
   line-height: 1.55;
 }
 
@@ -1762,7 +1777,7 @@
     transform: none;
   }
 
-  :is(.stage-timer-stack, .practice-mobile-actions) > .timer-controls {
+  .stage-timer-stack > .timer-controls {
     width: min(var(--timer-button-width), calc(100% - 2 * (var(--mobile-action-size) + 8px)));
     min-height: var(--mobile-action-size);
   }
@@ -1773,13 +1788,6 @@
 
   .practice-focus-app .t-unit { display: none; }
 
-  .practice-focus-app .practice-mobile-actions > .timer-controls {
-    grid-column: 1;
-    grid-row: 3;
-    align-self: center;
-    justify-self: center;
-  }
-
   .practice-focus-app .practice-mobile-gear {
     grid-column: 1;
     grid-row: 2;
@@ -1787,10 +1795,6 @@
     z-index: 8;
     width: var(--mobile-action-size);
     min-height: var(--mobile-action-size);
-  }
-
-  .practice-mobile-actions:has(.timer-controls) > .practice-mobile-gear {
-    grid-row: 3;
   }
 
   .practice-focus-app .stage-bottom-stack {
@@ -1912,7 +1916,6 @@
 
   .practice-mobile-scramble .stage-hint {
     height: 100%;
-    overflow-y: auto;
   }
 
   .practice-mobile-scramble .scramble-stage-hint .ui-section-head {
@@ -1920,13 +1923,7 @@
     margin-bottom: 0;
   }
 
-  .practice-mobile-scramble .scramble-stage-hint {
-    display: flex;
-    flex-direction: column;
-  }
-
   .practice-mobile-scramble .scramble-stage-hint .sh-grid {
-    flex: none;
     margin-block: auto;
     padding-block: 8px;
   }
@@ -1968,7 +1965,7 @@
     width: auto;
     height: auto;
     clip-path: none;
-    font: 800 10px var(--mono);
+    font-size: 10px;
     white-space: nowrap;
   }
 
@@ -2059,7 +2056,8 @@
   }
 
   .practice-mobile-panels .practice-stats :is(.hr-t, .hr-m) {
-    font: 700 clamp(12px, 5cqi, 13px)/1.1 var(--timer-number);
+    font-size: clamp(12px, 5cqi, 13px);
+    line-height: 1.1;
     font-variant-numeric: tabular-nums;
   }
 

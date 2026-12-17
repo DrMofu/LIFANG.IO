@@ -1,4 +1,5 @@
 "use client";
+import { MetricText } from "@/components/ui/metric-text";
 import { phaseMetricDelta } from "@/lib/records/phase-metrics";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { SolveRecordDetails,SOLVE_RECORD_TIP_HEIGHT as TREND_TIP_HEIGHT,SOLVE_RECORD_TIP_WIDTH as TREND_TIP_WIDTH } from "@/components/records/solve-record-details";
@@ -972,7 +973,7 @@ function StatsContent() {
               {tickY < plotBottom - 0.5 && (
                 <line className="trend-grid-line" x1={padLeft} x2={plotRight} y1={tickY} y2={tickY} />
               )}
-              <text className="trend-axis-label" x={padLeft - 9} y={tickY} textAnchor="end" dominantBaseline="middle">
+              <text className="trend-axis-label metric-value" x={padLeft - 9} y={tickY} textAnchor="end" dominantBaseline="middle">
                 {yLabels[index]}
               </text>
             </g>
@@ -1041,7 +1042,7 @@ function StatsContent() {
               y={padTop + 12}
               textAnchor={guideAtRight ? "end" : "start"}
             >
-              {t(`成绩走势 ${fmtTrendValue(stableScore[guideIndex] ?? null, trendMetric)}`)}
+              <MetricText as="tspan">{t(`成绩走势 ${fmtTrendValue(stableScore[guideIndex] ?? null, trendMetric)}`)}</MetricText>
             </text>
           </>
         )}
@@ -1052,7 +1053,7 @@ function StatsContent() {
             y={y(best) + (y(best) < padTop + 16 ? 14 : -7)}
             textAnchor={pbAtRight ? "end" : "start"}
           >
-            PB {fmtTrendValue(best, trendMetric)}
+            PB <MetricText as="tspan">{t(fmtTrendValue(best, trendMetric))}</MetricText>
           </text>
         )}
       </svg>
@@ -1112,7 +1113,7 @@ function StatsContent() {
         {axis.ticks.map((tick, index) => (
           <g key={tick}>
             <line className="trend-grid-line" x1={padLeft} x2={plotRight} y1={y(tick)} y2={y(tick)} />
-            <text className="trend-axis-label" x={padLeft - 9} y={y(tick)} textAnchor="end" dominantBaseline="middle">
+            <text className="trend-axis-label metric-value" x={padLeft - 9} y={y(tick)} textAnchor="end" dominantBaseline="middle">
               {yLabels[index]}
             </text>
           </g>
@@ -1402,7 +1403,7 @@ function StatsContent() {
                         <div key={i} className={`dl-tip-row${isExcluded ? " excluded" : ""}`}>
                           <span>{i + 1}</span>
                           <b>{fmtShort(solve.ms)}</b>
-                          <em>{fmtMoveCount(solve.moves)}</em>
+                          <em><MetricText>{t(fmtMoveCount(solve.moves))}</MetricText></em>
                         </div>
                       );
                     });
@@ -1411,7 +1412,7 @@ function StatsContent() {
                 <div className="dl-tip-avg">
                   <span>AO5</span>
                   <b>{fmtShort(dailyLevelTip.entry.averageMs)}</b>
-                  <em>{fmtMoveCount(averageDailyLevelMoves(dailyLevelTip.entry))}</em>
+                  <em><MetricText>{t(fmtMoveCount(averageDailyLevelMoves(dailyLevelTip.entry)))}</MetricText></em>
                 </div>
               </div>,
               document.body,
@@ -1431,7 +1432,7 @@ function StatsContent() {
                         <h2 className="ui-section-title" id="daily-history-title">{t("全部每日成绩")}</h2>
                         <div className="ui-section-kicker">DAILY LEVEL</div>
                       </div>
-                      <p>{dailyLevelRows.length} {t("天测试")}</p>
+                      <p><span className="metric-value">{dailyLevelRows.length}</span> {t("天测试")}</p>
                     </div>
                     <button
                       ref={dailyHistoryCloseRef}
@@ -1473,7 +1474,7 @@ function StatsContent() {
                                     ))}
                                   </div>
                                 </td>
-                                <td className="dl-history-moves">{fmtMoveCount(averageDailyLevelMoves(entry))}</td>
+                                <td className="dl-history-moves"><MetricText>{t(fmtMoveCount(averageDailyLevelMoves(entry)))}</MetricText></td>
                               </tr>
                             );
                           })}
@@ -1496,9 +1497,9 @@ function StatsContent() {
                 <div className="ui-section-kicker">ACTIVITY</div>
               </div>
               <div className="st-heat-summary" aria-label={t("全部历史练习摘要")}>
-                <span>{t("活跃天数")}{" "}<b>{heatmap.activeDays}</b></span>
-                <span>{t("练习次数")}{" "}<b>{heatmap.total}</b></span>
-                <span>{t("训练总时长")}{" "}<b>{t(fmtPracticeDuration(heatmap.totalPracticeSeconds))}</b></span>
+                <span>{t("活跃天数")}{" "}<b className="metric-value">{heatmap.activeDays}</b></span>
+                <span>{t("练习次数")}{" "}<b className="metric-value">{heatmap.total}</b></span>
+                <span>{t("训练总时长")}{" "}<b><MetricText>{t(fmtPracticeDuration(heatmap.totalPracticeSeconds))}</MetricText></b></span>
               </div>
             </div>
             <div className="hm-panel">
@@ -1510,7 +1511,7 @@ function StatsContent() {
                   </span>
                   <span className="hm-focus-k">{t("今日练习时长")}</span>
                   <span className="hm-focus-v">
-                    {t(fmtPracticeMinutesCompact(heatmap.todayPracticeSeconds))}
+                    <MetricText>{t(fmtPracticeMinutesCompact(heatmap.todayPracticeSeconds))}</MetricText>
                   </span>
                 </div>
                 <div className="st-legend hm-legend" aria-label={t("热力图颜色图例")}>
@@ -1569,7 +1570,7 @@ function StatsContent() {
               <b>{heatmapTip.count}</b>
               <em>{heatmapTip.count > 0 ? t("次练习") : t("暂无练习")}</em>
               {heatmapTip.practiceSeconds != null ? (
-                <small className="hm-tip-duration">{t("练习时长")}{" "}{t(fmtPracticeMinutes(heatmapTip.practiceSeconds))}</small>
+                <small className="hm-tip-duration">{t("练习时长")}{" "}<MetricText>{t(fmtPracticeMinutes(heatmapTip.practiceSeconds))}</MetricText></small>
               ) : null}
             </div>
           ), document.body)}
@@ -1748,7 +1749,7 @@ function StatsContent() {
                 <div className="chart-empty">
                   {cfopBreakdown.count === 0
                     ? t("无数据")
-                    : t(`已有 ${cfopBreakdown.count}/${cfopAverageSize} 次包含 CFOP 阶段数据的成绩。`)}
+                    : <span><MetricText>{t(`已有 ${cfopBreakdown.count}/${cfopAverageSize} 次包含 CFOP 阶段数据的成绩。`)}</MetricText></span>}
                 </div>
               )}
             </div>

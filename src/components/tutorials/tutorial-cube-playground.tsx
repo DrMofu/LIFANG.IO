@@ -27,7 +27,7 @@ export function TutorialCubePlayground() {
     resetView: "Reset view",
     title: "Cube notation demo",
     idleStatus: "Select a move below to begin",
-    playingStatus: (move: string) => `Looping ${move}`,
+    playingStatus: "Looping",
     keypadLabel: "Cube notation keypad",
     moveLabel: "Turn",
     groups: {
@@ -43,7 +43,7 @@ export function TutorialCubePlayground() {
     resetView: "视角归位",
     title: "魔方公式演示",
     idleStatus: "选择下方符号开始演示",
-    playingStatus: (move: string) => `正在循环演示 ${move}`,
+    playingStatus: "正在循环演示",
     keypadLabel: "魔方公式键盘",
     moveLabel: "转动",
     groups: {
@@ -177,7 +177,7 @@ export function TutorialCubePlayground() {
           {copy.title}
         </div>
         <div className="tutorial-cube-controls-status" aria-live="polite">
-          {selectedMove ? copy.playingStatus(selectedMove) : copy.idleStatus}
+          {selectedMove ? <>{copy.playingStatus} <span className="formula-notation">{selectedMove}</span></> : copy.idleStatus}
         </div>
         <FormulaKeypad
           ariaLabel={copy.keypadLabel}

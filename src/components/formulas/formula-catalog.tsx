@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState }
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { FormulaCubeImage, FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { FormulaFilters, hasFormulaFilters, resetFilters } from "@/components/formulas/formula-filters";
+import { FormulaLearningTag } from "@/components/formulas/formula-learning-tag";
 import { FormulaPreview, useFormulaPreview, type FormulaPreviewData } from "@/components/formulas/formula-preview";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { isFormulaTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
@@ -15,7 +16,7 @@ import {
   type FormulaCaseItem, type FormulaVariantItem, type FormulaViewKey,
 } from "@/lib/formulas/formula-case-model";
 import { getFormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
-import type { FormulaCatalogView, FormulaPageState } from "@/lib/formulas/formula-preferences";
+import { readCatalogStatusVisible, saveCatalogStatusVisible, type FormulaCatalogView, type FormulaPageState } from "@/lib/formulas/formula-preferences";
 import { FORMULAS, OLL_SHAPES, OLL_SHAPE_LABELS, type FormulaKey, type OllShape } from "@/lib/formulas/formulas-data";
 
 const categories = [...Object.keys(FORMULAS) as FormulaKey[], "favorites"] as const;
@@ -56,6 +57,7 @@ export function FormulaCatalog({
   const { orientation, faceColors } = useCubeAppearance();
   const topColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
   const [search, setSearch] = useState("");
+  const [showStatus, setShowStatus] = useState(readCatalogStatusVisible);
   const listView = view === "list";
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
@@ -64,16 +66,19 @@ export function FormulaCatalog({
   const groups = useMemo(() => {
     const query = search.trim().toLowerCase();
     const favoriteOnly = cat === "favorites" || showFavOnly;
-    const items = cases.filter((item) => {
-      if (cat !== "favorites" && item.sourceCat !== cat) return false;
-      if (cat === "oll" && ollShapeFilter !== "all" && item.shape !== ollShapeFilter) return false;
+    const items = cases.flatMap((item) => {
+      if (cat !== "favorites" && item.sourceCat !== cat) return [];
+      if (cat === "oll" && ollShapeFilter !== "all" && item.shape !== ollShapeFilter) return [];
       const matches = item.name.toLowerCase().includes(query) || t(item.name).toLowerCase().includes(query);
-      return item.variants.some((variant) =>
+      const variants = item.variants.filter((variant) =>
         (!favoriteOnly || favorites.includes(variant.key)) &&
         (statusFilter === "all" || getFormulaLearningStatus(learning, variant.key) === statusFilter) &&
         (matches || [variant.name, variant.description, variant.algo].some((part) =>
           part && (part.toLowerCase().includes(query) || t(part).toLowerCase().includes(query)))),
       );
+      // When filtering by status, the badge and the method opened must agree.
+      if (!variants.length) return [];
+      return [statusFilter === "all" ? item : { ...item, variants }];
     });
     return items.length ? groupCases(items, cat) : [];
   }, [cases, cat, favorites, learning, ollShapeFilter, search, showFavOnly, statusFilter, t]);
@@ -145,7 +150,11 @@ export function FormulaCatalog({
             onChange={(event) => { resetList(); setSearch(event.target.value); }}
             onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing && groups.length) choose(groups[0].items[0]); }} />
         </label>
-        <FormulaFilters page={page} onChange={changePage} />
+        <FormulaFilters page={page} onChange={changePage} showStatus={showStatus}
+          onShowStatusChange={(visible) => {
+            setShowStatus(visible);
+            saveCatalogStatusVisible(visible);
+          }} />
         <button type="button" className="fm-tool" aria-label={viewLabel} title={viewLabel}
           onClick={() => { hover.close(); onToggleView(); }}>
           {listView ? <LayoutGrid size={19} aria-hidden /> : <List size={20} aria-hidden />}
@@ -175,6 +184,7 @@ export function FormulaCatalog({
               {!hidden && <div className="fm-tiles">
                 {items.map((item) => {
                   const facelets = getFormulaCasePreviewFacelets(item);
+                  const status = getFormulaLearningStatus(learning, preferredCaseVariant(item, preferences).key);
                   const selected = active.caseId === item.id;
                   const preview = hover.preview === item.id;
                   return (
@@ -201,7 +211,10 @@ export function FormulaCatalog({
                         ) : (
                           <span className="fm-trigger">{item.variants[0].algo}</span>
                         )}
-                        <span>{t(item.name)}</span>
+                        <span className="fm-case-label">
+                          <span>{t(item.name)}</span>
+                          {showStatus && <FormulaLearningTag status={status} iconOnly={!listView} />}
+                        </span>
                       </button>
                       {preview && <FormulaPreview item={item} stats={stats} learning={learning} averageSettings={averageSettings} onSelect={select} />}
                     </div>

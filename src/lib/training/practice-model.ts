@@ -67,11 +67,7 @@ export type ManualTimerArmState = "idle" | "holding" | "ready";
 
 export type FreePracticeState = "waitingSolved" | "ready" | "scrambling" | "armed";
 
-export type ScrambleStepStatus = "pending" | "partial" | "correct";
-
 export type SmartSolveStatus = "idle" | "loading" | "active" | "done";
-
-export type SmartSolveStepStatus = "pending" | "partial" | "correct";
 
 export type DailyTestRun = {
   id: string;

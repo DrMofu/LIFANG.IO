@@ -1,4 +1,5 @@
 "use client";
+import { MetricText } from "@/components/ui/metric-text";
 import { FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { SolveMetrics } from "@/components/practice/solve-metrics";
@@ -109,7 +110,7 @@ export function PracticeHistoryPanel({
                     <span className="hr-bar" style={{ width: barWidth }}></span>
                   </span>
                   <span className={`hr-m${entry.source === "timer" ? " source-timer" : ""}`}>
-                    {entry.source === "timer" ? t("计时") : entry.moves == null ? "—" : t(`${entry.moves}步`)}
+                    {entry.source === "timer" ? t("计时") : <MetricText>{entry.moves == null ? "—" : t(`${entry.moves}步`)}</MetricText>}
                   </span>
                   {entry.source !== "timer" && <span className="hr-tps">{formatTps(calculateTps(entry.moves, entry.ms))} <small>TPS</small></span>}
                   <span className="hr-t">{statTime(entry.ms)}</span>
@@ -237,7 +238,7 @@ export function PracticeScorePanel({
               <span>{key === "cross" ? "Cross" : key.toUpperCase()}</span>
               <b>
                 {formatPhaseTimeDelta(times, key)}
-                <small className="solve-phase-moves"> / {t(formatPhaseMoveDelta(moves, key))}</small>
+                <small className="solve-phase-moves"> / <MetricText>{t(formatPhaseMoveDelta(moves, key))}</MetricText></small>
               </b>
               {key === "f2l" && (
                 <div id={tooltipId} className="f2l-subphase-popover" role="tooltip" aria-label={t("F2L 子阶段用时和步数")}>
@@ -245,7 +246,7 @@ export function PracticeScorePanel({
                     <span key={subphase}>
                       <strong>{index + 1}/4</strong>
                       <em>{formatF2lSubphaseTimeDelta(times, f2lTimes, subphase)}</em>
-                      <b>{t(formatF2lSubphaseMoveDelta(moves, f2lMoves, subphase))}</b>
+                      <b><MetricText>{t(formatF2lSubphaseMoveDelta(moves, f2lMoves, subphase))}</MetricText></b>
                     </span>
                   ))}
                 </div>

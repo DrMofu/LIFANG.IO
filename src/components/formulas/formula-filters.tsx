@@ -15,9 +15,11 @@ export function hasFormulaFilters(page: FormulaPageState) {
   return page.showFavOnly || page.statusFilter !== "all" || (page.cat === "oll" && page.ollShapeFilter !== "all");
 }
 
-export function FormulaFilters({ page, onChange }: {
+export function FormulaFilters({ page, onChange, showStatus, onShowStatusChange }: {
   page: FormulaPageState;
   onChange(patch: Partial<FormulaPageState>): void;
+  showStatus: boolean;
+  onShowStatusChange(visible: boolean): void;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
@@ -71,6 +73,7 @@ export function FormulaFilters({ page, onChange }: {
             </label>
           )}
           {page.cat !== "favorites" && <SettingToggle label={t("只看收藏")} checked={page.showFavOnly} onChange={(showFavOnly) => onChange({ showFavOnly })} />}
+          <SettingToggle label={t("formulaCatalog.showStatus")} checked={showStatus} onChange={onShowStatusChange} />
           <button type="button" className="ui-setting-action" disabled={!active} onClick={() => onChange(resetFilters)}>
             {t("formulaCatalog.clear")}
           </button>

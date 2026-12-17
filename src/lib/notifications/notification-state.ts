@@ -1,3 +1,5 @@
+import type { ReactElement } from "react";
+
 export const NOTICE_DURATION_MS = 3500;
 
 export function formatNoticeMessage(message: string) {
@@ -13,7 +15,7 @@ export type Notice = {
   owner: string;
   key: string;
   kind: NoticeKind;
-  message: string;
+  message: string | ReactElement;
 };
 export type NotificationState = {
   notice: Notice | null;

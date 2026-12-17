@@ -1,5 +1,6 @@
 "use client";
 
+import { MetricText } from "@/components/ui/metric-text";
 import { memo, useEffect, useId, useRef, useState } from "react";
 import { buildFormulaTimeDistribution, buildSmoothDistributionCurve } from "@/lib/formulas/formula-time-distribution";
 import { useFormulaDistributionAnimation } from "@/components/formulas/use-formula-distribution-animation";
@@ -92,7 +93,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
         <h3 className="practice-card-title">{t("最近记录")}</h3>
         <span className="practice-kicker" aria-hidden="true">RECENT</span>
       </div>
-      <span className={`formula-hero-tag formula-today-stat tone-${todayPracticeTone}`}>{t("今日")} {todayPracticeCount} {t("次")}</span>
+      <span className={`formula-hero-tag formula-today-stat tone-${todayPracticeTone}`}>{t("今日")} <span className="metric-value">{todayPracticeCount}</span> {t("次")}</span>
     </div>
   );
   if (!distribution || !frame) {
@@ -173,7 +174,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
             </g>
           ))}
           <text className="fm-chart-label" x={width - 1} y={bottom + 20} textAnchor="end">s</text>
-          <text className="fm-chart-result" x={labelX} y={16}>{latestLabel}</text>
+          <text className="fm-chart-result" x={labelX} y={16}><MetricText as="tspan">{latestLabel}</MetricText></text>
           <g className="fm-chart-latest">
             <line x1={latestX} x2={latestX} y1={4} y2={bottom} />
             <circle cx={latestX} cy={bottom} r={4.5} />

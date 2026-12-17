@@ -1200,7 +1200,7 @@ recognitionSequenceVisible ? (
                 <div className="trainer-session-progress" aria-live="polite">
                   <span className="trainer-session-progress-label">{t("本组进度")}</span>
                   <span className="trainer-session-progress-value">{sessionProgress}</span>
-                  {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF {sessionDnfCount}</span>}
+                  {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF <span className="metric-value">{sessionDnfCount}</span></span>}
                 </div>
                 <LiveTime store={timerKind === "observe" ? observeTime : solveTime} />
                 <TurnSpeed />

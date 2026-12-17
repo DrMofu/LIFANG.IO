@@ -59,7 +59,8 @@
 .fm-category-tab:is(:hover, .active),
 .formula-favorite:is(:hover, [aria-pressed="true"]) { color: var(--tech-blue); }
 .fm-left button:focus-visible,
-.formula-method-menu button:focus-visible {
+:is(.formula-method-menu, .formula-status-menu) button:focus-visible,
+.formula-status-select:focus-visible {
   outline: 2px solid var(--tech-blue);
   outline-offset: -2px;
 }
@@ -95,7 +96,7 @@
   outline: none;
   background: none;
   color: var(--tech-ink);
-  font: 500 13px var(--sans);
+  font: 500 13px var(--font-ui);
 }
 .fm-search input[type="search"]::placeholder { color: var(--tech-muted); }
 .fm-tool { width: 100%; padding: 0; cursor: pointer; }
@@ -121,7 +122,7 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  font: 600 12px var(--sans);
+  font: 600 12px var(--font-ui);
 }
 .fm-filter-menu select { max-width: 60%; min-width: 45%; padding-inline: 6px; }
 .fm-filter-menu .ui-setting-switch:not(:checked) {
@@ -191,17 +192,24 @@
   border-color: var(--tech-blue);
 }
 .fmr-img { width: 66px; height: 66px; max-width: 100%; object-fit: contain; }
-.fm-trigger { font: 600 12px/1.5 var(--mono); color: var(--tech-muted); }
+.fm-trigger { font: 600 12px/1.5 var(--font-formula); color: var(--tech-muted); }
 .fm-list.is-list .fm-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .fm-list.is-list .fm-case-row { flex-direction: row; justify-content: start; padding: 6px 12px; gap: 14px; }
 .fm-list.is-list .fmr-img { width: 44px; height: 44px; }
-.fm-list.is-list .fm-trigger { order: 1; }
+.fm-case-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.fm-list.is-list .fm-case-label { display: contents; }
+.fm-list.is-list .fm-trigger { order: 1; min-width: 0; }
+.fm-list.is-list .formula-progress { order: 2; margin-left: auto; }
 
 .lf-tech-app .formula-stat-text {
   display: inline-flex;
   align-items: center;
   color: var(--tech-muted);
-  font-family: var(--mono);
   font-size: var(--ui-type-sm);
   font-weight: var(--ui-weight-support);
   white-space: nowrap;
@@ -220,7 +228,6 @@
   align-items: center;
   justify-content: center;
   min-height: 22px;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: var(--ui-type-sm);
   font-weight: var(--ui-weight-support);
   white-space: nowrap;
@@ -327,8 +334,9 @@
   display: flex;
   flex-wrap: wrap;
   color: var(--tech-ink);
+  font-family: var(--font-formula);
   font-size: 14px;
-  font-weight: var(--ui-weight-support);
+  font-weight: 600;
   line-height: 1.45;
 }
 .formula-progress {
@@ -340,8 +348,23 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.formula-progress.status-learning { color: #be6000; }
-.formula-progress.status-mastered { color: #128350; }
+.formula-progress.status-learning { color: #af5800; }
+.formula-progress.status-mastered { color: #13804a; }
+.formula-progress svg { flex: none; }
+.formula-progress.status-learning svg { color: var(--tech-orange); transform: scaleX(-1); }
+.formula-progress.status-learning path {
+  fill: currentColor;
+  transform-origin: center;
+  transform: scale(1.5);
+}
+.formula-progress.status-mastered svg { color: var(--tech-green); fill: currentColor; }
+.formula-progress.status-mastered path {
+  fill: none;
+  stroke: white;
+  stroke-width: 2.5;
+  transform-origin: center;
+  transform: scale(1.35);
+}
 
 .lf-tech-app .fm-stage {
   position: absolute;
@@ -625,51 +648,11 @@
   display: contents;
 }
 
-.lf-tech-app .formula-status-menu-wrap {
-  position: relative;
-  display: inline-flex;
-  min-height: var(--formula-detail-tag-height);
-}
-
+.lf-tech-app .formula-status-menu-wrap { display: inline-flex; }
 .lf-tech-app .formula-status-select {
   min-height: var(--formula-detail-tag-height);
-  gap: 7px;
-  appearance: none;
-  cursor: pointer;
-}
-
-.lf-tech-app .formula-status-caret {
-  width: 0;
-  height: 0;
-  border-top: 4px solid currentColor;
-  border-right: 3px solid transparent;
-  border-left: 3px solid transparent;
-}
-
-.lf-tech-app .formula-status-menu {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 6px);
-  right: 0;
-  display: grid;
-  width: max-content;
-  min-width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
-  padding: 5px;
-}
-
-.lf-tech-app .formula-status-menu-option {
-  min-height: 33px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  padding: 7px 9px;
-  color: var(--tech-muted);
-  font-size: var(--ui-type-sm);
-  font-weight: var(--ui-weight-emphasis);
-  text-align: left;
-  white-space: nowrap;
+  gap: 5px;
+  padding: 3px 8px;
   cursor: pointer;
 }
 
@@ -683,14 +666,14 @@
   margin: -8px 0 -8px auto;
 }
 .formula-method-wrap { min-width: 0; }
-.formula-method-select, .formula-method-menu button {
+.formula-method-select, :is(.formula-method-menu, .formula-status-menu) button {
   display: flex;
   align-items: center;
   width: 100%;
   color: var(--tech-ink-2);
   border: 0;
   border-radius: 10px;
-  font: 600 14px/1.4 var(--sans);
+  font: 600 14px/1.4 var(--font-ui);
   text-align: left;
   cursor: pointer;
 }
@@ -711,34 +694,22 @@
   border-color: var(--tech-blue);
   background: var(--tech-blue-soft);
 }
-.formula-method-wrap:has(:popover-open) .formula-method-select svg { transform: rotate(180deg); }
-.lf-tech-app .formula-method-menu {
+:is(.formula-method-select, .formula-status-select)[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.lf-tech-app :is(.formula-method-menu, .formula-status-menu) {
   position: fixed;
+  border-radius: 16px;
   margin: 0;
   padding: 6px;
   max-width: none;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.formula-method-menu button { min-height: 44px; gap: 8px; padding: 7px 10px; background: transparent; }
-.formula-method-menu button:hover { background: #f5f9ff; }
-.formula-method-menu button[aria-checked="true"] { background: var(--tech-blue-soft); color: var(--tech-blue); }
-.formula-method-menu button svg { flex: none; }
-.formula-method-menu button[aria-checked="false"] svg { visibility: hidden; }
-
-.lf-tech-app .formula-status-menu-option.status-learning {
-  color: var(--tech-orange);
-}
-
-.lf-tech-app .formula-status-menu-option.status-mastered {
-  color: var(--tech-green);
-}
-
-.lf-tech-app .formula-status-menu-option:hover,
-.lf-tech-app .formula-status-menu-option:focus-visible,
-.lf-tech-app .formula-status-menu-option.active {
-  background: var(--tech-blue-soft);
-}
+:is(.formula-method-menu, .formula-status-menu) button { min-height: 44px; gap: 8px; padding: 7px 10px; background: transparent; }
+:is(.formula-method-menu, .formula-status-menu) button:hover { background: #f5f9ff; }
+:is(.formula-method-menu, .formula-status-menu) button[aria-checked="true"] { background: var(--tech-blue-soft); color: var(--tech-blue); }
+:is(.formula-method-menu, .formula-status-menu) button > svg { flex: none; }
+:is(.formula-method-menu, .formula-status-menu) button[aria-checked="false"] > svg { visibility: hidden; }
+.formula-status-menu button > svg { order: 1; margin-left: auto; }
 
 :is(.lf-tech-app, .trainer-focus-app) .algo-display {
   display: flex;
@@ -771,9 +742,7 @@
 
 .lf-tech-app .algo-group-mark {
   color: var(--tech-blue);
-  font-family: var(--mono);
   font-size: 14px;
-  font-weight: var(--ui-weight-support);
 }
 
 .lf-tech-app .formula-research-empty {
@@ -792,7 +761,6 @@
 
 .lf-tech-app .algo-tok-index {
   font-size: var(--ui-type-xs);
-  font-weight: var(--ui-weight-support);
 }
 
 .lf-tech-app .fm-side-bottom {
@@ -829,6 +797,7 @@
 
 .lf-tech-app .formula-today-stat {
   color: var(--tech-muted);
+  gap: 0.3em;
 }
 
 .lf-tech-app .formula-today-stat.tone-bronze {
@@ -890,13 +859,14 @@
 .lf-tech-app .fm-distribution-chart {
   display: block;
   width: 100%;
-  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
 .lf-tech-app .fm-chart-label {
   fill: var(--tech-muted);
+  font-family: var(--font-data);
   font-size: 10px;
+  font-weight: 700;
 }
 
 .lf-tech-app .fm-chart-grid {
@@ -1064,7 +1034,6 @@
     border-radius: 24px 24px 0 0;
     background: #f8fbff;
     color: var(--tech-ink);
-    font-family: var(--sans);
   }
 
   .fm-library-dialog:not([open]) {

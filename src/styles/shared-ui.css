@@ -27,7 +27,7 @@
     padding: 10px 12px;
     color: #234578;
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1.4;
     text-align: center;
     touch-action: manipulation;
@@ -96,7 +96,6 @@
 .ui-section-kicker {
   margin: 0;
   color: #91a2bd;
-  font-family: var(--mono);
   font-size: var(--ui-type-xs);
   font-weight: var(--ui-weight-support);
   line-height: 1.2;
@@ -108,7 +107,6 @@
 .ui-section-title {
   margin: 0;
   color: #19386f;
-  font-family: var(--sans);
   font-size: 16px;
   font-weight: var(--ui-weight-emphasis);
   line-height: 1.2;
@@ -169,7 +167,7 @@ html[lang="en"] .ui-section-kicker {
   padding: 4px 0;
   color: var(--tech-ink-2);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
 }
@@ -181,6 +179,52 @@ html[lang="en"] .ui-section-kicker {
   border-radius: 3px;
 }
 
+.legend .legend-grid {
+  position: relative;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 8px;
+  margin-inline: -10px;
+}
+
+.legend .legend-grid::before {
+  content: "";
+  position: absolute;
+  grid-column: 2 / 3;
+  inset: 0;
+  border-inline: 1px solid var(--tech-line);
+  pointer-events: none;
+}
+
+.legend .lg-row {
+  gap: 6px;
+  padding: 1px 0;
+  color: var(--tech-muted);
+  font-size: var(--ui-type-md);
+  font-weight: 600;
+}
+
+.legend .lg-label::first-letter {
+  color: #19386f;
+}
+
+.legend .lg-sw {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 4px;
+}
+
+.legend .lg-sw[data-white] {
+  border: 1px solid #afbed5;
+}
+
+.lg-label::first-letter,
+.formula-notation {
+  font-family: var(--font-formula);
+  font-weight: 600;
+  font-variant-ligatures: none;
+}
+
 .move-token {
   position: relative;
   display: inline-grid;
@@ -188,7 +232,8 @@ html[lang="en"] .ui-section-kicker {
   min-width: 1.65em;
   height: 1.65em;
   place-items: center;
-  font: inherit;
+  font-family: var(--font-ui);
+  font-weight: 900;
   line-height: 1;
   vertical-align: middle;
 }
@@ -205,16 +250,13 @@ html[lang="en"] .ui-section-kicker {
   align-items: flex-start;
   min-width: 0.55em;
   font-size: 1.08em;
-  font-weight: 700;
   line-height: 1;
   text-align: left;
 }
 
 .move-token-prime-mark {
   display: inline-block;
-  font-family: inherit;
   font-size: 1.28em;
-  font-weight: 900;
   line-height: 0.78;
   transform: translateY(-0.05em) scaleX(1.06);
   transform-origin: left center;
@@ -269,10 +311,8 @@ html[lang="en"] .ui-section-kicker {
   box-shadow: inset 0 1px 0 #ffffff;
   padding: 9px 4px 4px;
   color: var(--tech-ink);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
-  font-weight: 900;
   line-height: 1;
 }
 
@@ -291,18 +331,13 @@ html[lang="en"] .ui-section-kicker {
   z-index: 1;
 }
 
-.algo-tok .move-token-face,
-.algo-tok .move-token-suffix {
-  font-weight: 900;
-}
-
 .algo-tok-index {
   position: absolute;
   top: 5px;
   left: 6px;
   color: #8e9fbb;
   font-size: 9px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1;
   pointer-events: none;
 }
@@ -378,7 +413,6 @@ html[lang="en"] .ui-section-kicker {
   flex-direction: column;
   overflow: hidden;
   color: var(--tech-ink);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   animation: systemNoticeDialogIn 180ms ease-out;
 }
 
@@ -441,7 +475,6 @@ html[lang="en"] .ui-section-kicker {
   background: rgba(255, 255, 255, 0.74);
   color: var(--tech-ink-2);
   cursor: pointer;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 24px;
   line-height: 1;
   transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
@@ -482,9 +515,8 @@ html[lang="en"] .ui-section-kicker {
 
 .system-notice-section-head span {
   color: var(--tech-muted);
-  font-family: var(--mono);
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.14em;
 }
 
@@ -492,7 +524,7 @@ html[lang="en"] .ui-section-kicker {
   margin: 5px 0 0;
   color: var(--tech-ink);
   font-size: 20px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.15;
 }
 
@@ -501,9 +533,8 @@ html[lang="en"] .ui-section-kicker {
   border-radius: 999px;
   background: var(--tech-blue-soft);
   color: var(--tech-blue);
-  font-family: var(--mono);
   font-size: 10px;
-  font-weight: 850;
+  font-weight: 600;
   letter-spacing: 0.04em;
   padding: 8px 11px;
 }
@@ -532,15 +563,14 @@ html[lang="en"] .ui-section-kicker {
 .system-notice-release-meta strong {
   color: var(--tech-ink);
   font-size: 14px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .system-notice-release-meta time {
   margin-top: 7px;
   color: var(--tech-muted);
-  font-family: var(--mono);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 500;
 }
 
 .system-notice-release ul {
@@ -555,7 +585,7 @@ html[lang="en"] .ui-section-kicker {
   position: relative;
   color: var(--tech-ink-2);
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 500;
   line-height: 1.55;
   padding-left: 16px;
 }
@@ -607,14 +637,14 @@ html[lang="en"] .ui-section-kicker {
 .system-notice-development-note span {
   color: var(--tech-blue);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .system-notice-development-note p {
   margin: 7px 0 0;
   color: var(--tech-ink-2);
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 500;
   line-height: 1.65;
 }
 
@@ -624,7 +654,7 @@ html[lang="en"] .ui-section-kicker {
 
 .system-notice-development-note a {
   color: var(--tech-blue);
-  font-weight: 900;
+  font-weight: 700;
   text-decoration-color: rgba(47, 111, 242, 0.34);
   text-underline-offset: 3px;
 }
@@ -731,7 +761,7 @@ html[lang="en"] .ui-section-kicker {
   box-shadow: var(--tech-shadow-soft);
   padding: 12px 16px;
   color: var(--notice-ink);
-  font: 600 12px/1.5 var(--sans);
+  font: 600 12px/1.5 var(--font-ui);
   text-align: left;
   overflow-wrap: anywhere;
   pointer-events: none;
@@ -766,6 +796,14 @@ html[lang="en"] .ui-section-kicker {
   .app-notice, .app-notice-spinner { animation: none; }
 }
 
+.metric-value,
+.turn-speed,
+.hr-tps {
+  font-family: var(--font-data);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .turn-speed {
   display: flex;
   flex-wrap: wrap;
@@ -774,19 +812,18 @@ html[lang="en"] .ui-section-kicker {
   gap: 5px 8px;
   margin-top: 10px;
   color: #607594;
-  font-family: var(--mono);
   font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 .turn-speed-value {
   color: var(--tech-blue, #2464df);
 }
 
-.turn-speed small {
+.turn-speed small,
+.hr-tps small {
+  font-family: var(--font-ui);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .hr-tps {
@@ -795,14 +832,7 @@ html[lang="en"] .ui-section-kicker {
   justify-content: flex-end;
   gap: 2px;
   color: #3265b0;
-  font-family: var(--mono);
   font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
-}
-
-.hr-tps small {
-  font: inherit;
 }

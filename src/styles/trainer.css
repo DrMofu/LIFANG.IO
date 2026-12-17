@@ -50,7 +50,7 @@
 }
 
 .trainer-focus-app .trainer-phase-copy strong {
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .trainer-focus-app .trainer-round-setting { gap: 12px; }
@@ -156,6 +156,7 @@
 
 .trainer-session-progress-value {
   color: var(--tech-blue);
+  font-family: var(--font-data);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -188,7 +189,7 @@
   flex-wrap: wrap;
   margin-top: 0;
   color: #d92d20;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .trainer-focus-app .trainer-formula-panel .sh-undo-list {
@@ -254,7 +255,7 @@
   align-self: start;
   color: #8e9fbb;
   font-size: 14px;
-  font-weight: var(--ui-weight-support);
+  font-weight: 500;
   line-height: 1;
 }
 
@@ -423,6 +424,6 @@
 .trainer-method-image { width: 40px; height: 40px; object-fit: contain; background: transparent; }
 .trainer-method-copy { display: grid; min-width: 0; gap: 4px; }
 .trainer-method-name { font-size: 12px; font-weight: 700; }
-.trainer-method-algo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #7382a0; font: 700 11px var(--mono); }
+.trainer-method-algo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #7382a0; font: 600 11px var(--font-formula); }
 .trainer-method-check { color: #2f6ff2; font-weight: 700; }
 .trainer-method-header .ui-section-title-line { align-self: center; }

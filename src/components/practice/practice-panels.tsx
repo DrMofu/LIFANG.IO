@@ -1,4 +1,5 @@
 "use client";
+import { MetricText } from "@/components/ui/metric-text";
 import type { ConnectionState } from "@/components/connection/cube-connection-provider";
 import { FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -192,7 +193,9 @@ export function PracticeDailyTestPanel({
               onClick={() => todayDailyLevel ? onShowDailyResult(todayDailyLevel) : startDailyLevelTest(todayLocalDate)}
               disabled={!todayDailyLevel && !canStartTodayDailyTest}
             >
-              {todayDailyLevel && dailyTestAverageLabel ? t(`今日平均用时 ${dailyTestAverageLabel}`) : t("开始今日测试")}
+              {todayDailyLevel && dailyTestAverageLabel
+                ? <span><MetricText>{t(`今日平均用时 ${dailyTestAverageLabel}`)}</MetricText></span>
+                : t("开始今日测试")}
             </button>
           )
         )}
@@ -209,7 +212,7 @@ export function PracticeDailyTestPanel({
                 <span className="hr-bar" style={{ width: `${fastestSolve > 0 ? Math.max(12, fastestSolve / solve.ms * 100) : 0}%` }} />
               </span>
               <span className={`hr-m${solve.source === "timer" ? " source-timer" : ""}`}>
-                {solve.source === "timer" ? t("计时") : solve.moves == null ? "—" : t(`${solve.moves}步`)}
+                {solve.source === "timer" ? t("计时") : <MetricText>{solve.moves == null ? "—" : t(`${solve.moves}步`)}</MetricText>}
               </span>
               {solve.source !== "timer" && <span className="hr-tps">{formatTps(calculateTps(solve.moves, solve.ms))} <small>TPS</small></span>}
               <span className="hr-t">{fmtShort(solve.ms)}</span>

@@ -10,6 +10,7 @@ export const messages = {
     "formulaCatalog.practiced": "练习 {count} 次",
     "formulaCatalog.search": "搜索编号或公式",
     "formulaCatalog.filter": "筛选公式",
+    "formulaCatalog.showStatus": "显示学习状态",
     "formulaCatalog.clear": "清除筛选",
     "formulaCatalog.grid": "矩阵视图",
     "formulaCatalog.list": "列表视图",
@@ -28,7 +29,6 @@ export const messages = {
     "dailyResult.continue": "继续练习",
 
     "brand.name": "立方",
-    "brand.subtitle": "魔方练习小站",
     "nav.home": "返回首页",
     "nav.switchLanguage": "Switch to English",
     "nav.main": "主导航",
@@ -187,6 +187,7 @@ export const messages = {
     "formulaCatalog.practiced": "{count} solves",
     "formulaCatalog.search": "Search cases or moves",
     "formulaCatalog.filter": "Filter algorithms",
+    "formulaCatalog.showStatus": "Show learning status",
     "formulaCatalog.clear": "Clear filters",
     "formulaCatalog.grid": "Grid view",
     "formulaCatalog.list": "List view",
@@ -205,7 +206,6 @@ export const messages = {
     "dailyResult.continue": "Continue practicing",
 
     "brand.name": "LIFANG.IO",
-    "brand.subtitle": "Rubik's Cube Practice",
     "nav.home": "Back to home",
     "nav.switchLanguage": "切换到中文",
     "nav.main": "Main navigation",

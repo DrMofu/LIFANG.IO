@@ -1,7 +1,10 @@
 import { useClientReady } from "@/lib/browser/client-ready";
+import { COLOR_PALETTES } from "@/lib/cube/cube-appearance";
 import type { CubeFace } from "@/lib/cube/smart-cube";
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
+
+const WHITE_SWATCHES = new Set(Object.values(COLOR_PALETTES).map(({ colors }) => colors.white));
 
 const CUBE_FACE_LEGEND: Array<{ face: CubeFace; labelKey: MessageKey }> = [
   { face: "U", labelKey: "cube.face.u" },
@@ -25,8 +28,12 @@ export function CubeColorLegend({ faceColors, className, "aria-label": ariaLabel
     <div className={["legend-grid", className].filter(Boolean).join(" ")} aria-label={ariaLabel}>
       {CUBE_FACE_LEGEND.map(({ face, labelKey }) => (
         <div key={face} className="lg-row">
-          <span className="lg-sw" style={{ background: ready ? faceColors[face] : undefined }}></span>
-          {t(labelKey)}
+          <span
+            className="lg-sw"
+            data-white={ready && WHITE_SWATCHES.has(faceColors[face]) ? "" : undefined}
+            style={{ backgroundColor: ready ? faceColors[face] : undefined }}
+          />
+          <span className="lg-label">{t(labelKey)}</span>
         </div>
       ))}
     </div>

@@ -5,7 +5,7 @@ import { FormulaCubeImage,FormulaTopViewImage } from "@/components/cube/formula-
 import { TurnSpeed } from "@/components/cube/turn-speed";
 import { groupAlgorithmRows } from "@/components/formulas/formula-algorithm-display";
 import { Star } from "lucide-react";
-import { FormulaMethodSelect } from "@/components/formulas/formula-method-select";
+import { FormulaMethodSelect, FormulaStatusSelect } from "@/components/formulas/formula-method-select";
 import { FormulaPracticeStats } from "@/components/formulas/formula-practice-stats";
 import { PracticeMobilePanels } from "@/components/practice/practice-mobile-panels";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -20,14 +20,14 @@ import { getFaceHexColors } from "@/lib/cube/cube-appearance";
 import { CUBE_CAMERA_PRESETS,type CubeCameraPreset } from "@/lib/cube/cube-camera-presets";
 import { mountSmartCube,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { formulaPracticeStatsKey,getTodayPracticeCount,getTodayPracticeTone,usesTopViewFormulaImage,type FormulaStats,type FormulaVariantItem,} from "@/lib/formulas/formula-case-model";
-import { FORMULA_LEARNING_STATUSES as LEARNING_STATUSES,type FormulaLearningStatus as LearningStatus,} from "@/lib/formulas/formula-learning-status";
+import type { FormulaLearningStatus as LearningStatus } from "@/lib/formulas/formula-learning-status";
 import { readFocusModeEnabled,readFormulaStats,saveFocusModeEnabled,saveFormulaCompletion } from "@/lib/formulas/formula-preferences";
 import { normalizeFormulaRotationOffset,rotateAlgorithmByYOffset,rotateFaceletsByYOffset,type FormulaRotationOffset,} from "@/lib/formulas/formula-rotation";
 import { calculateAverageTime,describeAverageTimeSettings,type AverageTimeSettings } from "@/lib/records/average-time";
 import { fmtShort, fmtTime } from "@/lib/utils/format";
 import { FormulaPracticeClock } from "@/lib/formulas/formula-practice-clock";
 import Image from "next/image";
-import { useEffect,useEffectEvent,useMemo,useRef,useState,useSyncExternalStore,type ReactNode } from "react";
+import { useEffect,useEffectEvent,useMemo,useRef,useState,useSyncExternalStore,type ReactElement,type ReactNode } from "react";
 
 const SMALL_FORMULA_QUERY = "(width <= 700px)";
 
@@ -178,7 +178,6 @@ export function FormulaStage({
   const [transparentDisplay, setTransparentDisplay] = useState(false);
   const [researchMoves, setResearchMoves] = useState<string[]>([]);
   const [playbackActive, setPlaybackActive] = useState(false);
-  const [learningMenuOpen, setLearningMenuOpen] = useState(false);
   const [viewResetEnabled, setViewResetEnabled] = useState(false);
 
   useEffect(() => {
@@ -208,7 +207,6 @@ export function FormulaStage({
   const formulaTopViewFaceColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
 
   const connected = connectionState === "connected";
-  const learningStatusLabel = t(LEARNING_STATUSES.find((status) => status.key === learningStatus)?.shortLabel ?? "未学习");
   const canUseFocusMode = active.sourceCat === "oll" || active.sourceCat === "pll";
   const canUseTransparentDisplay = active.sourceCat === "cross";
   const formulaAverage = calculateAverageTime(practiceStats.times, averageSettings);
@@ -272,11 +270,11 @@ export function FormulaStage({
     setPracticeTiming(false);
   }
 
-  function notifyFormulaError(message: string) {
+  function notifyFormulaError(message: string | ReactElement) {
     notify("error", message, "formula-error");
   }
 
-  function notifyFormulaSuccess(message: string) {
+  function notifyFormulaSuccess(message: string | ReactElement) {
     notify("success", message, "formula-success");
   }
 
@@ -498,7 +496,6 @@ export function FormulaStage({
     stopPlayback();
     resetPractice();
     dismiss("formula-success");
-    setLearningMenuOpen(false);
     setRotationOffset(nextOffset);
   }
 
@@ -677,7 +674,7 @@ export function FormulaStage({
           const newStats = saveFormulaCompletion(displayStatsKey, elapsed);
           onStatsChange(displayStatsKey, newStats);
           if (typeof previousBest === "number" && elapsed < previousBest) {
-            notifyFormulaSuccess(t(`${fmtShort(elapsed)} 打破最佳成绩！`));
+            notifyFormulaSuccess(<><span className="metric-value">{fmtShort(elapsed)}</span>{t(" 打破最佳成绩！")}</>);
           }
         } else {
           notify("warning", t("本次计时数据异常，成绩未保存，请重新练习"), "formula-timing");
@@ -715,7 +712,10 @@ export function FormulaStage({
       setPracticeMs(0);
       setPreviewStartState();
       cubeApiRef.current?.setHintMove(algoMoves[nextInteractiveMoveIndex(0)] ?? null);
-      notifyFormulaError(t(`转动错误，检测到${detected}，应该为${expected}，请重新开始`));
+      notifyFormulaError(<>
+        {t("转动错误，检测到")}<span className="formula-notation">{detected}</span>
+        {t("，应该为")}<span className="formula-notation">{expected}</span>{t("，请重新开始")}
+      </>);
     }
   }
 
@@ -836,55 +836,13 @@ export function FormulaStage({
                     </button>
                   </div>
                   <div className="formula-hero-tags" aria-label={t("公式信息")}>
-                    <div
-                      className="formula-status-menu-wrap"
-                      onBlur={(event) => {
-                        if (!event.currentTarget.contains(event.relatedTarget)) {
-                          setLearningMenuOpen(false);
-                        }
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape") {
-                          setLearningMenuOpen(false);
-                        }
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className={`formula-hero-tag formula-status-select status-${learningStatus}`}
-                        aria-haspopup="menu"
-                        aria-expanded={learningMenuOpen}
-                        onClick={() => setLearningMenuOpen((open) => !open)}
-                      >
-                        <span>{learningStatusLabel}</span>
-                        <span className="formula-status-caret" aria-hidden="true"></span>
-                      </button>
-                      {learningMenuOpen && (
-                        <div className="formula-status-menu" role="menu" aria-label={t("切换学习状态")}>
-                          {LEARNING_STATUSES.map((status) => (
-                            <button
-                              key={status.key}
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={learningStatus === status.key}
-                              className={`formula-status-menu-option status-${status.key}${learningStatus === status.key ? " active" : ""}`}
-                              onClick={() => {
-                                onLearningStatusChange(status.key);
-                                setLearningMenuOpen(false);
-                              }}
-                            >
-                              {t(status.label)}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    <FormulaStatusSelect key={rotationOffset} status={learningStatus} onChange={onLearningStatusChange} />
                     <div className="formula-performance-tags">
                       <span className="formula-stat-text formula-detail-stat">
-                        <span>{t("最佳")}</span>{"\u00a0"}{bestPracticeValue}
+                        <span>{t("最佳")}</span>{"\u00a0"}<span className="metric-value">{bestPracticeValue}</span>
                       </span>
                       <span className="formula-stat-text formula-detail-stat formula-average-tag" tabIndex={0}>
-                        <span>{t("稳定")}</span>{"\u00a0"}{formulaAverageLabel}
+                        <span>{t("稳定")}</span>{"\u00a0"}<span className="metric-value">{formulaAverageLabel}</span>
                         <span className="formula-average-popover" role="tooltip">
                           {formulaAverageDescription}
                         </span>
@@ -924,7 +882,7 @@ export function FormulaStage({
                         />
                       ))}
                       {active.sourceCat !== "triggers" && (row.triggerName || row.structureNotation) && (
-                        <span className="algo-trigger-name">{row.triggerName ? t(row.triggerName) : row.structureNotation}</span>
+                        <span className="algo-trigger-name">{row.triggerName ? t(row.triggerName) : <span className="formula-notation">{row.structureNotation}</span>}</span>
                       )}
                     </div>
                   ))}

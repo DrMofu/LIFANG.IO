@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { MoveToken } from "@/components/ui/move-token";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import {
   expandMoveNotation,
@@ -201,7 +202,7 @@ export function TutorialAlgorithmPlayer({
 
   const status = step >= moves.length
     ? t("演示完成，可以重置后再练一遍")
-    : `${t("步骤")} ${step + 1} / ${moves.length} · ${t("下一步")} ${moves[step]}`;
+    : <>{t("步骤")} {step + 1} / {moves.length} · {t("下一步")} <span className="formula-notation">{moves[step]}</span></>;
 
   return (
     <section className="tutorial-algorithm-player" aria-label={`${title} · ${t("公式演示")}`}>
@@ -233,7 +234,7 @@ export function TutorialAlgorithmPlayer({
               disabled={!ready || playing}
               aria-label={`${t("查看步骤")} ${index + 1}: ${move}`}
             >
-              {move}
+              <MoveToken move={move} />
             </button>
           ))}
         </div>

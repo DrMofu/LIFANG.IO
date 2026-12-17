@@ -16,8 +16,6 @@ import { useInspectionAudio } from "@/components/practice/use-inspection-audio";
 import { SolveHistoryDialog } from "@/components/records/solve-history-dialog";
 import { SolveRecordDetails,SOLVE_RECORD_TIP_HEIGHT as HISTORY_CFOP_TIP_HEIGHT,SOLVE_RECORD_TIP_WIDTH as HISTORY_CFOP_TIP_WIDTH,} from "@/components/records/solve-record-details";
 import { AppFooter,AppTopbar } from "@/components/shell/app-shell";
-import { AlgorithmStepToken,type AlgorithmStepStatus } from "@/components/ui/algorithm-step-token";
-import { MoveToken } from "@/components/ui/move-token";
 import { touchLocalUserDataPackageUpdatedAt } from "@/lib/account/user-data-package";
 import { LiveTime } from "@/components/ui/live-time";
 import { createDeferredTask } from "@/lib/browser/deferred-task";
@@ -26,12 +24,11 @@ import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
 import { isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { useKeyboardHints } from "@/lib/browser/use-keyboard-hints";
 import { isCubeSerialAfter,normalizeCubeSerial } from "@/lib/connection/cube-serial";
-import { expandMoveNotation,hintMoveForDoubleTurnProgress,moveCanStillMatchExpected,movePartiallyMatchesExpectedDoubleTurn,movesMatchExpected,parseMoveNotation,} from "@/lib/cube/algorithms";
-import { getFaceHexColors,loadPracticeGyroDisabled,mapMoveToOrientation,savePracticeGyroDisabled } from "@/lib/cube/cube-appearance";
+import { expandMoveNotation, parseMoveNotation } from "@/lib/cube/algorithms";
+import { getFaceHexColors,hardwareFaceletsToDisplayFacelets,loadPracticeGyroDisabled,savePracticeGyroDisabled } from "@/lib/cube/cube-appearance";
 import { detectCfopMilestones,detectF2lSolvedSlotCount,isSolvedFacelets } from "@/lib/cube/cube-state";
 import { getInitialCubeVisualState } from "@/lib/cube/cube-visual-state";
 import { solveFacelets } from "@/lib/cube/cubing-solver";
-import { appendUndoStackMoves,buildUndoStack,getRemainingUndoStack,normalizeMove,splitInvalidPendingMoves,} from "@/lib/cube/move-sequence";
 import { PendingMoveQueue } from "@/lib/cube/pending-move-queue";
 import { mountSmartCube,type CubeFace,type CubeQuaternion,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { readFormulaLearningStatuses,type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
@@ -41,8 +38,10 @@ import { addDailyPracticeDuration,calculateDailyLevelAverage,getActiveStatistics
 import { TurnCounter } from "@/lib/records/tps";
 import { getPracticeInspectionDurationMs,loadPracticeInspectionSettings,type PracticeInspectionSettings,} from "@/lib/training/practice-inspection";
 import type { SolveTimelineRecord } from "@/lib/training/practice-model";
-import { DAILY_TEST_TARGET,F2L_SUBPHASES,toHistoryCfopMetrics,toHistoryF2lSubphaseMetrics,type CfopPhaseKey,type CurrentPracticeResult,type DailyTestRun,type FreePracticeState,type LiveCfopMetrics,type LiveF2lSubphaseMetrics,type ManualTimerArmState,type Phase,type ScrambleStepStatus,type SmartSolveStatus,type SmartSolveStepStatus } from "@/lib/training/practice-model";
+import { DAILY_TEST_TARGET,F2L_SUBPHASES,toHistoryCfopMetrics,toHistoryF2lSubphaseMetrics,type CfopPhaseKey,type CurrentPracticeResult,type DailyTestRun,type FreePracticeState,type LiveCfopMetrics,type LiveF2lSubphaseMetrics,type ManualTimerArmState,type Phase,type SmartSolveStatus } from "@/lib/training/practice-model";
 import { PRACTICE_CUBE_CAMERA_PRESET,isDefaultDisplayState,loadPracticeDisplayState,loadPracticeFormulaRecognitionEnabled,loadPracticeUiPreferences,savePracticeDisplayState,savePracticeFormulaRecognitionEnabled,savePracticeUiPreferences,type PracticeMode,type TimingMode,} from "@/lib/training/practice-preferences";
+import { initialProgress, nextScrambleMove } from "@/lib/training/scramble-guide";
+import { startScrambleSession } from "@/lib/training/scramble-session";
 import { fmtShort,fmtTime } from "@/lib/utils/format";
 import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent } from "react";
 
@@ -71,7 +70,6 @@ const SOLVED_TRAILING_MOVE_SUPPRESS_MS = 900;
 
 const CUBE_MOVE_ANIMATION_MS = 150;
 
-const MAX_UNDO_HINT_QUEUE_LENGTH = 20;
 
 const HISTORY_CFOP_TIP_GAP = 12;
 
@@ -162,14 +160,6 @@ function mergeSolveHistories(...histories: SolveHistoryEntry[][]) {
   return Array.from(byKey.values()).sort((left, right) => right.ts - left.ts);
 }
 
-function freshScrambleStatus() {
-  return Array.from({ length: SCRAMBLE_LENGTH }, () => "pending" as ScrambleStepStatus);
-}
-
-function freshSmartSolveStatus(length: number) {
-  return Array.from({ length }, () => "pending" as SmartSolveStepStatus);
-}
-
 export function CubePracticeApp() {
   // The app shell itself changes with timing mode.
   const archiveId = useActiveArchiveId();
@@ -232,22 +222,11 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const freeAwaitingIdleFaceletsRef = useRef(false);
   const lastFreeMoveAtRef = useRef(0);
   const gyroDisabledRef = useRef(gyroDisabled);
-  const scrambleIndexRef = useRef(0);
   const scrambleRef = useRef<string[]>(INITIAL_SCRAMBLE);
-  const pendingScrambleMovesRef = useRef<string[]>([]);
-  const pendingScrambleAnimatedCountRef = useRef(0);
-  const pendingUndoMovesRef = useRef<string[]>([]);
-  const pendingUndoAnimatedCountRef = useRef(0);
-  const pendingAutoNextScrambleMovesRef = useRef<string[]>([]);
-  const undoStackRef = useRef<string[]>([]);
+  const guideSessionRef = useRef<ReturnType<typeof startScrambleSession> | null>(null);
+  const pendingAutoNextScrambleMovesRef = useRef<{ move: string; serial?: number }[]>([]);
+  const autoNextStartRef = useRef<string | null>(null);
   const smartSolveStatusRef = useRef<SmartSolveStatus>("idle");
-  const smartSolveStepsRef = useRef<string[]>([]);
-  const smartSolveIndexRef = useRef(0);
-  const smartSolvePendingMovesRef = useRef<string[]>([]);
-  const smartSolvePendingAnimatedCountRef = useRef(0);
-  const smartSolvePendingUndoMovesRef = useRef<string[]>([]);
-  const smartSolvePendingUndoAnimatedCountRef = useRef(0);
-  const smartSolveUndoStackRef = useRef<string[]>([]);
   const smartSolveFaceletsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const smartSolveFaceletsResolverRef = useRef<((facelets: string | null) => void) | null>(null);
   const [solveFormulas, setSolveFormulas] = useState<CurrentPracticeResult["formulas"]>(result?.formulas ?? {});
@@ -299,18 +278,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const [dailyTest, setDailyTest] = useState<DailyTestRun | null>(null);
   const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(loadAverageTimeSettings);
   const [scramble, setScramble] = useState(INITIAL_SCRAMBLE);
-  const [scrambleIndex, setScrambleIndex] = useState(0);
-  const [scrambleStatus, setScrambleStatus] = useState<ScrambleStepStatus[]>(() => freshScrambleStatus());
+  const [progress, setProgress] = useState(() => initialProgress(INITIAL_SCRAMBLE));
   const [, setScrambleNotice] = useState(t("点击开始打乱后，按公式转动真实魔方。"));
-  const [scrambleWrong, setScrambleWrong] = useState(false);
-  const [undoDisplay, setUndoDisplay] = useState<string[]>([]);
   const [smartSolveStatus, setSmartSolveStatus] = useState<SmartSolveStatus>("idle");
-  const [smartSolveSteps, setSmartSolveSteps] = useState<string[]>([]);
-  const [smartSolveIndex, setSmartSolveIndex] = useState(0);
-  const [smartSolveStepStatus, setSmartSolveStepStatus] = useState<SmartSolveStepStatus[]>([]);
-  const [smartSolveNotice, setSmartSolveNotice] = useState("");
-  const [smartSolveWrong, setSmartSolveWrong] = useState(false);
-  const [smartSolveUndoDisplay, setSmartSolveUndoDisplay] = useState<string[]>([]);
+
   const [historyCfopTip, setHistoryCfopTip] = useState<HistoryCfopTip | null>(null);
   const canResetDisplayOrientation = viewResetEnabled || !gyroDisabled;
   const { historyListRef, historyRows, historyRowSize } = useHistoryPreview(history.length, isSmallScreen, timingMode === "smart-cube");
@@ -336,9 +307,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     () => getPracticeInspectionDurationMs(inspectionSettings),
     [inspectionSettings],
   );
-  const inspectionNoticeLabel = inspectionDurationMs === null ? t("无限观察") : t(`${inspectionSettings.seconds} 秒观察`);
-
-
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
@@ -391,18 +359,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   useEffect(() => {
     scrambleRef.current = scramble;
   }, [scramble]);
-
-  useEffect(() => {
-    smartSolveStatusRef.current = smartSolveStatus;
-  }, [smartSolveStatus]);
-
-  useEffect(() => {
-    smartSolveStepsRef.current = smartSolveSteps;
-  }, [smartSolveSteps]);
-
-  useEffect(() => {
-    smartSolveIndexRef.current = smartSolveIndex;
-  }, [smartSolveIndex]);
 
   const clearSolveTick = useCallback(() => {
     if (tickRef.current) {
@@ -843,6 +799,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       }
 
       if (source === "auto" && recordingSource === "smart-cube") {
+        autoNextStartRef.current = faceletsRef.current;
         forceNextVisualFaceletsSyncRef.current = true;
         hasRealtimeMovesRef.current = false;
         void requestFacelets();
@@ -942,19 +899,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     visualMoveQueue.push(move, (pending) => animateCubeMoves([pending]));
   }, [animateCubeMoves, visualMoveQueue]);
 
-  const animateUnplayedPendingMoves = useCallback(
-    (moves: string[], animatedCountRef: { current: number }, fallbackMove?: string) => {
-      const unplayed = moves.slice(animatedCountRef.current);
-      if (unplayed.length > 0) {
-        animateCubeMoves(unplayed);
-      } else if (fallbackMove) {
-        animateCubeMoves([fallbackMove]);
-      }
-      animatedCountRef.current = 0;
-    },
-    [animateCubeMoves],
-  );
-
   const clearSmartSolveFaceletsWait = useCallback((value: string | null = null) => {
     if (smartSolveFaceletsTimerRef.current) {
       clearTimeout(smartSolveFaceletsTimerRef.current);
@@ -975,31 +919,20 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     });
   }, [clearSmartSolveFaceletsWait]);
 
-  const resetSmartSolveState = useCallback(() => {
+  const resetMoveGuide = useCallback(() => {
     clearSmartSolveFaceletsWait();
     smartSolveRunRef.current += 1;
     smartSolveStatusRef.current = "idle";
-    smartSolveStepsRef.current = [];
-    smartSolveIndexRef.current = 0;
-    smartSolvePendingMovesRef.current = [];
-    smartSolvePendingAnimatedCountRef.current = 0;
-    smartSolvePendingUndoMovesRef.current = [];
-    smartSolvePendingUndoAnimatedCountRef.current = 0;
-    smartSolveUndoStackRef.current = [];
+    guideSessionRef.current?.stop();
+    guideSessionRef.current = null;
     setSmartSolveStatus("idle");
-    setSmartSolveSteps([]);
-    setSmartSolveIndex(0);
-    setSmartSolveStepStatus([]);
-    setSmartSolveNotice("");
-    setSmartSolveWrong(false);
-    setSmartSolveUndoDisplay([]);
   }, [clearSmartSolveFaceletsWait]);
 
   const resetAttempt = useCallback((
     nextScramble = scramble,
     options: { preservePostSolveMoveGate?: boolean; preserveAutoNextScrambleMoves?: boolean } = {},
   ) => {
-    resetSmartSolveState();
+    resetMoveGuide();
     clearManualTimerArm();
     cancelInspectionAudio();
     clearSolveTick();
@@ -1009,25 +942,16 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     if (!options.preservePostSolveMoveGate) clearPostSolveMoveGate();
     if (!options.preserveAutoNextScrambleMoves) clearPendingAutoNextScrambleMoves();
     phaseRef.current = "idle";
-    scrambleIndexRef.current = 0;
     scrambleRef.current = nextScramble;
-    pendingScrambleMovesRef.current = [];
-    pendingScrambleAnimatedCountRef.current = 0;
-    pendingUndoMovesRef.current = [];
-    pendingUndoAnimatedCountRef.current = 0;
     forceNextVisualFaceletsSyncRef.current = false;
     suppressSolvedTrailingMoveUntilRef.current = 0;
-    undoStackRef.current = [];
-    setUndoDisplay([]);
     solveStartRef.current = 0;
     solveTimelineMovesRef.current = [];
     solveStartedAtEpochRef.current = 0;
     setManualFallbackNotice(false);
     setPhase("idle");
     setScramble(nextScramble);
-    setScrambleIndex(0);
-    setScrambleStatus(freshScrambleStatus());
-    setScrambleWrong(false);
+    setProgress(initialProgress(nextScramble));
     setScrambleNotice(t("点击开始打乱后，按公式转动真实魔方。"));
     setInspectMs(inspectionDurationMs ?? 0);
     if (practiceModeRef.current === "free") {
@@ -1044,7 +968,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     flushVisualPendingMove,
     inspectionDurationMs,
     resetFreeReadiness,
-    resetSmartSolveState,
+    resetMoveGuide,
     scramble,
     t,
   ]);
@@ -1065,149 +989,11 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     );
   }, [resetAttempt, t]);
 
-  const autoCancelIfUndoHintQueueTooLong = useCallback((undoQueue: string[]) => {
-    if (undoQueue.length <= MAX_UNDO_HINT_QUEUE_LENGTH) return false;
-    cancelCurrentAttempt();
-    setScrambleNotice(t("撤销提示过长，已自动取消当前练习，请重新尝试。"));
-    return true;
-  }, [cancelCurrentAttempt, t]);
-
   const failSmartSolve = useCallback((message: string) => {
-    clearSmartSolveFaceletsWait();
-    smartSolveStatusRef.current = "idle";
-    smartSolveStepsRef.current = [];
-    smartSolveIndexRef.current = 0;
-    smartSolvePendingMovesRef.current = [];
-    smartSolvePendingAnimatedCountRef.current = 0;
-    smartSolvePendingUndoMovesRef.current = [];
-    smartSolvePendingUndoAnimatedCountRef.current = 0;
-    smartSolveUndoStackRef.current = [];
-    setSmartSolveStatus("idle");
-    setSmartSolveSteps([]);
-    setSmartSolveIndex(0);
-    setSmartSolveStepStatus([]);
-    setSmartSolveWrong(false);
-    setSmartSolveUndoDisplay([]);
+    resetMoveGuide();
     cubeApiRef.current?.setHintMove(null);
     notify("error", message, "smart-solve");
-    smartSolveRunRef.current += 1;
-  }, [clearSmartSolveFaceletsWait, notify]);
-
-  const handleSmartSolveMove = useCallback(
-    (move: string) => {
-      const actual = normalizeMove(move);
-      const steps = smartSolveStepsRef.current;
-      const undoStack = smartSolveUndoStackRef.current;
-
-      if (smartSolveStatusRef.current !== "active" || steps.length === 0) return;
-
-      if (undoStack.length > 0) {
-        const expectedUndo = undoStack[undoStack.length - 1];
-        smartSolvePendingUndoMovesRef.current = [...smartSolvePendingUndoMovesRef.current, actual];
-        if (movesMatchExpected(smartSolvePendingUndoMovesRef.current, expectedUndo)) {
-          animateUnplayedPendingMoves(
-            smartSolvePendingUndoMovesRef.current,
-            smartSolvePendingUndoAnimatedCountRef,
-            expectedUndo,
-          );
-          smartSolvePendingUndoMovesRef.current = [];
-          smartSolveUndoStackRef.current = undoStack.slice(0, -1);
-          setSmartSolveUndoDisplay(smartSolveUndoStackRef.current);
-          setSmartSolveNotice(
-            smartSolveUndoStackRef.current.length === 0
-              ? t(`已撤销，继续第 ${smartSolveIndexRef.current + 1} 步。`)
-              : t(`继续撤销 ${smartSolveUndoStackRef.current[smartSolveUndoStackRef.current.length - 1]}。`),
-          );
-          if (smartSolveUndoStackRef.current.length === 0) setSmartSolveWrong(false);
-        } else if (moveCanStillMatchExpected(smartSolvePendingUndoMovesRef.current, expectedUndo)) {
-          animateCubeMoves([actual]);
-          smartSolvePendingUndoAnimatedCountRef.current = smartSolvePendingUndoMovesRef.current.length;
-          const remainingUndoStack = getRemainingUndoStack(undoStack, smartSolvePendingUndoMovesRef.current);
-          if (autoCancelIfUndoHintQueueTooLong(remainingUndoStack)) return;
-          setSmartSolveUndoDisplay(remainingUndoStack);
-          setSmartSolveNotice(t(`继续撤销 ${remainingUndoStack[remainingUndoStack.length - 1] ?? expectedUndo}。`));
-        } else {
-          const pendingUndo = smartSolvePendingUndoMovesRef.current;
-          animateUnplayedPendingMoves(pendingUndo, smartSolvePendingUndoAnimatedCountRef);
-          smartSolvePendingUndoMovesRef.current = [];
-          const nextUndoStack = appendUndoStackMoves(undoStack, pendingUndo);
-          if (autoCancelIfUndoHintQueueTooLong(nextUndoStack)) return;
-          smartSolveUndoStackRef.current = nextUndoStack;
-          setSmartSolveUndoDisplay(smartSolveUndoStackRef.current);
-          setSmartSolveNotice(
-            smartSolveUndoStackRef.current.length === 0
-              ? t(`已抵消，继续第 ${smartSolveIndexRef.current + 1} 步。`)
-              : t(`仍需撤销：请转 ${smartSolveUndoStackRef.current[smartSolveUndoStackRef.current.length - 1]}。`),
-          );
-          if (smartSolveUndoStackRef.current.length === 0) setSmartSolveWrong(false);
-        }
-        return;
-      }
-
-      const currentIndex = smartSolveIndexRef.current;
-      const expected = steps[currentIndex];
-      if (!expected) return;
-
-      smartSolvePendingMovesRef.current = [...smartSolvePendingMovesRef.current, actual];
-      if (movesMatchExpected(smartSolvePendingMovesRef.current, expected)) {
-        const nextIndex = currentIndex + 1;
-        animateUnplayedPendingMoves(smartSolvePendingMovesRef.current, smartSolvePendingAnimatedCountRef, expected);
-        smartSolvePendingMovesRef.current = [];
-        setSmartSolveStepStatus((prev) => prev.map((status, index) => (index === currentIndex ? "correct" : status)));
-        setSmartSolveWrong(false);
-        smartSolveIndexRef.current = nextIndex;
-        setSmartSolveIndex(nextIndex);
-
-        if (nextIndex >= steps.length) {
-          smartSolveStatusRef.current = "done";
-          setSmartSolveStatus("done");
-          setSmartSolveNotice(t("智能求解完成，正在确认真实魔方复原状态。"));
-          void requestFacelets();
-        } else {
-          setSmartSolveNotice(t(`正确，下一步 ${nextIndex + 1}: ${steps[nextIndex]}`));
-        }
-      } else if (moveCanStillMatchExpected(smartSolvePendingMovesRef.current, expected)) {
-        animateCubeMoves([actual]);
-        smartSolvePendingAnimatedCountRef.current = smartSolvePendingMovesRef.current.length;
-        setSmartSolveWrong(false);
-        setSmartSolveStepStatus((prev) => prev.map((status, index) => (
-          index === currentIndex
-            ? movePartiallyMatchesExpectedDoubleTurn(smartSolvePendingMovesRef.current, expected)
-              ? "partial"
-              : "pending"
-            : status
-        )));
-        setSmartSolveNotice(t(`继续完成第 ${currentIndex + 1} 步：${expected}`));
-      } else {
-        const pendingWrong = smartSolvePendingMovesRef.current;
-        const { retainedMoves, wrongMoves } = splitInvalidPendingMoves(pendingWrong, expected);
-        if (wrongMoves.length > 0) animateCubeMoves(wrongMoves);
-        smartSolvePendingMovesRef.current = retainedMoves;
-        smartSolvePendingAnimatedCountRef.current = retainedMoves.length;
-        smartSolvePendingUndoMovesRef.current = [];
-        smartSolvePendingUndoAnimatedCountRef.current = 0;
-        setSmartSolveWrong(true);
-        setSmartSolveStepStatus((prev) => prev.map((status, index) => (
-          index === currentIndex
-            ? movePartiallyMatchesExpectedDoubleTurn(retainedMoves, expected)
-              ? "partial"
-              : "pending"
-            : status
-        )));
-        const nextUndoStack = buildUndoStack(wrongMoves);
-        if (autoCancelIfUndoHintQueueTooLong(nextUndoStack)) return;
-        smartSolveUndoStackRef.current = nextUndoStack;
-        setSmartSolveUndoDisplay(smartSolveUndoStackRef.current);
-        setSmartSolveNotice(
-          smartSolveUndoStackRef.current.length === 0
-            ? t(`已抵消，继续第 ${currentIndex + 1} 步。`)
-            : t(`转错了：请撤销 ${smartSolveUndoStackRef.current[smartSolveUndoStackRef.current.length - 1]}，再继续第 ${currentIndex + 1} 步。`),
-        );
-        if (smartSolveUndoStackRef.current.length === 0) setSmartSolveWrong(false);
-      }
-    },
-    [animateCubeMoves, animateUnplayedPendingMoves, autoCancelIfUndoHintQueueTooLong, requestFacelets, t],
-  );
+  }, [resetMoveGuide, notify]);
 
   const syncVisualFacelets = useCallback(
     (nextFacelets: string) => {
@@ -1217,132 +1003,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       }
     },
     [discardVisualPendingMoves],
-  );
-
-  const handleScrambleMove = useCallback(
-    (move: string, options: { animate?: boolean } = {}) => {
-      const actual = normalizeMove(move);
-      const undoStack = undoStackRef.current;
-      const shouldAnimate = options.animate ?? true;
-
-      if (undoStack.length > 0) {
-        const expectedUndo = undoStack[undoStack.length - 1];
-        pendingUndoMovesRef.current = [...pendingUndoMovesRef.current, actual];
-        if (movesMatchExpected(pendingUndoMovesRef.current, expectedUndo)) {
-          if (shouldAnimate) {
-            animateUnplayedPendingMoves(pendingUndoMovesRef.current, pendingUndoAnimatedCountRef, expectedUndo);
-          } else {
-            pendingUndoAnimatedCountRef.current = 0;
-          }
-          pendingUndoMovesRef.current = [];
-          undoStackRef.current = undoStack.slice(0, -1);
-          setUndoDisplay(undoStackRef.current);
-          setScrambleNotice(
-            undoStackRef.current.length === 0
-              ? t(`已撤销，继续第 ${scrambleIndexRef.current + 1} 步。`)
-              : t(`继续撤销 ${undoStackRef.current[undoStackRef.current.length - 1]}。`),
-          );
-          if (undoStackRef.current.length === 0) setScrambleWrong(false);
-        } else if (moveCanStillMatchExpected(pendingUndoMovesRef.current, expectedUndo)) {
-          if (shouldAnimate) animateCubeMoves([actual]);
-          pendingUndoAnimatedCountRef.current = pendingUndoMovesRef.current.length;
-          const remainingUndoStack = getRemainingUndoStack(undoStack, pendingUndoMovesRef.current);
-          if (autoCancelIfUndoHintQueueTooLong(remainingUndoStack)) return;
-          setUndoDisplay(remainingUndoStack);
-          setScrambleNotice(t(`继续撤销 ${remainingUndoStack[remainingUndoStack.length - 1] ?? expectedUndo}。`));
-        } else {
-          const pendingUndo = pendingUndoMovesRef.current;
-          if (shouldAnimate) {
-            animateUnplayedPendingMoves(pendingUndo, pendingUndoAnimatedCountRef);
-          } else {
-            pendingUndoAnimatedCountRef.current = 0;
-          }
-          pendingUndoMovesRef.current = [];
-          const nextUndoStack = appendUndoStackMoves(undoStack, pendingUndo);
-          if (autoCancelIfUndoHintQueueTooLong(nextUndoStack)) return;
-          undoStackRef.current = nextUndoStack;
-          setUndoDisplay(undoStackRef.current);
-          setScrambleNotice(
-            undoStackRef.current.length === 0
-              ? t(`已抵消，继续第 ${scrambleIndexRef.current + 1} 步。`)
-              : t(`仍需撤销：请转 ${undoStackRef.current[undoStackRef.current.length - 1]}。`),
-          );
-          if (undoStackRef.current.length === 0) setScrambleWrong(false);
-        }
-        return;
-      }
-
-      const currentIndex = scrambleIndexRef.current;
-      const activeScramble = scrambleRef.current;
-      const expected = activeScramble[currentIndex];
-      pendingScrambleMovesRef.current = [...pendingScrambleMovesRef.current, actual];
-      if (movesMatchExpected(pendingScrambleMovesRef.current, expected)) {
-        const nextIndex = currentIndex + 1;
-        if (shouldAnimate) {
-          animateUnplayedPendingMoves(pendingScrambleMovesRef.current, pendingScrambleAnimatedCountRef, expected);
-        } else {
-          pendingScrambleAnimatedCountRef.current = 0;
-        }
-        pendingScrambleMovesRef.current = [];
-        setScrambleStatus((prev) => prev.map((status, index) => (index === currentIndex ? "correct" : status)));
-        setScrambleWrong(false);
-        scrambleIndexRef.current = nextIndex;
-        setScrambleIndex(nextIndex);
-
-        if (nextIndex >= activeScramble.length) {
-          setScrambleNotice(
-            inspectionDurationMs === null
-              ? t("打乱完成，进入无限观察；转第一下开始复原计时。")
-              : t(`打乱完成，进入 ${inspectionNoticeLabel}。`),
-          );
-          setInspectMs(inspectionDurationMs ?? 0);
-          phaseRef.current = "inspect";
-          setPhase("inspect");
-          void requestFacelets();
-        } else {
-          setScrambleNotice(t(`正确，下一步 ${nextIndex + 1}: ${activeScramble[nextIndex]}`));
-        }
-      } else if (moveCanStillMatchExpected(pendingScrambleMovesRef.current, expected)) {
-        if (shouldAnimate) animateCubeMoves([actual]);
-        pendingScrambleAnimatedCountRef.current = pendingScrambleMovesRef.current.length;
-        setScrambleWrong(false);
-        setScrambleStatus((prev) => prev.map((status, index) => (
-          index === currentIndex
-            ? movePartiallyMatchesExpectedDoubleTurn(pendingScrambleMovesRef.current, expected)
-              ? "partial"
-              : "pending"
-            : status
-        )));
-        setScrambleNotice(t(`继续完成第 ${currentIndex + 1} 步：${expected}`));
-      } else {
-        const pendingWrong = pendingScrambleMovesRef.current;
-        const { retainedMoves, wrongMoves } = splitInvalidPendingMoves(pendingWrong, expected);
-        if (shouldAnimate && wrongMoves.length > 0) animateCubeMoves(wrongMoves);
-        pendingScrambleMovesRef.current = retainedMoves;
-        pendingScrambleAnimatedCountRef.current = retainedMoves.length;
-        pendingUndoMovesRef.current = [];
-        pendingUndoAnimatedCountRef.current = 0;
-        setScrambleWrong(true);
-        setScrambleStatus((prev) => prev.map((status, index) => (
-          index === currentIndex
-            ? movePartiallyMatchesExpectedDoubleTurn(retainedMoves, expected)
-              ? "partial"
-              : "pending"
-            : status
-        )));
-        const nextUndoStack = buildUndoStack(wrongMoves);
-        if (autoCancelIfUndoHintQueueTooLong(nextUndoStack)) return;
-        undoStackRef.current = nextUndoStack;
-        setUndoDisplay(undoStackRef.current);
-        setScrambleNotice(
-          undoStackRef.current.length === 0
-            ? t(`已抵消，继续第 ${currentIndex + 1} 步。`)
-            : t(`转错了：请撤销 ${undoStackRef.current[undoStackRef.current.length - 1]}，再继续第 ${currentIndex + 1} 步。`),
-        );
-        if (undoStackRef.current.length === 0) setScrambleWrong(false);
-      }
-    },
-    [animateCubeMoves, animateUnplayedPendingMoves, autoCancelIfUndoHintQueueTooLong, inspectionDurationMs, inspectionNoticeLabel, requestFacelets, t],
   );
 
   const handleFreePracticeMove = useCallback(
@@ -1420,13 +1080,16 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
       hasRealtimeMovesRef.current = true;
 
-      if (smartSolveStatusRef.current === "active") {
+      if (smartSolveStatusRef.current === "active" || phaseRef.current === "scrambling") {
         flushVisualPendingMove();
-        handleSmartSolveMove(parsed.notation);
+        const session = guideSessionRef.current;
+        if (!session?.turn(parsed.notation, signal?.serial)) return false;
+        if (session.needsSnapshot) requestFaceletsThrottled();
+        animateCubeMoves([parsed.notation]);
         return;
       }
 
-      if (smartSolveStatusRef.current === "loading") {
+      if (smartSolveStatusRef.current === "loading" || smartSolveStatusRef.current === "done") {
         queueVisualMove(parsed.notation);
         requestFaceletsThrottled();
         return;
@@ -1437,7 +1100,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         practiceModeRef.current === "scramble" &&
         autoNextScrambleTimerRef.current !== null
       ) {
-        pendingAutoNextScrambleMovesRef.current = [...pendingAutoNextScrambleMovesRef.current, parsed.notation];
+        pendingAutoNextScrambleMovesRef.current.push({ move: parsed.notation, serial: signal?.serial });
         queueVisualMove(parsed.notation);
         requestFaceletsThrottled();
         return;
@@ -1448,10 +1111,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         return;
       }
 
-      if (phaseRef.current === "scrambling") {
-        flushVisualPendingMove();
-        handleScrambleMove(notation);
-      } else if (phaseRef.current === "inspect") {
+      if (phaseRef.current === "inspect") {
         flushVisualPendingMove();
         queueVisualMove(parsed.notation);
         startSolving(parsed.notation);
@@ -1466,8 +1126,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     [
       flushVisualPendingMove,
       handleFreePracticeMove,
-      handleScrambleMove,
-      handleSmartSolveMove,
+      animateCubeMoves,
       queueVisualMove,
       requestFaceletsThrottled,
       recordSolveMove,
@@ -1493,21 +1152,18 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         clearSmartSolveFaceletsWait(nextFacelets);
       }
 
+      if ((phaseRef.current === "scrambling" || smartSolveStatusRef.current === "active") && signal?.source === "remote") {
+        const displayed = hardwareFaceletsToDisplayFacelets(nextFacelets, orientation);
+        if (guideSessionRef.current?.synchronize(displayed, signal.serial)) syncVisualFacelets(nextFacelets);
+        return;
+      }
+
       if (forceNextVisualFaceletsSyncRef.current) {
         forceNextVisualFaceletsSyncRef.current = false;
         syncVisualFacelets(nextFacelets);
       }
 
-      if (smartSolveStatusRef.current !== "idle") {
-        if (smartSolveStatusRef.current === "done") {
-          setSmartSolveNotice(
-            isSolvedFacelets(nextFacelets)
-              ? t("智能求解完成，真实魔方已复原。")
-              : t("公式已走完，但真实魔方仍未确认复原；请重新同步后再次求解。"),
-          );
-        }
-        return;
-      }
+      if (smartSolveStatusRef.current !== "idle") return;
 
       if (practiceModeRef.current === "free" && phaseRef.current !== "solving") {
         if (confirmFreeScrambleIdle(nextFacelets)) return;
@@ -1561,10 +1217,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       detectFormulaRecognition,
       finishSolve,
       markCfopTimes,
+      orientation,
       resetAttempt,
       setFreePracticeState,
       syncVisualFacelets,
-      t,
     ],
   );
 
@@ -1582,6 +1238,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
   const [displayStateSave] = useState(() => createDeferredTask());
   const getInitialProjectionDistance = useEffectEvent(() => backFaceProjectionDistance);
+  const getGuideHintMove = useEffectEvent(() => nextScrambleMove(progress));
 
   useEffect(() => {
     const flush = () => displayStateSave.flush();
@@ -1634,10 +1291,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     container.addEventListener("pointerup", flushDisplayState);
     container.addEventListener("pointercancel", flushDisplayState);
     cubeApiRef.current = api;
-    if (smartSolveStatusRef.current === "active") {
-      api.setHintMove(getSmartSolveHintMove());
-    } else if (phaseRef.current === "scrambling") {
-      api.setHintMove(getScrambleHintMove());
+    if (smartSolveStatusRef.current === "active" || phaseRef.current === "scrambling") {
+      api.setHintMove(getGuideHintMove());
     }
 
     return () => {
@@ -1735,30 +1390,16 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     };
   }, [cancelInspectionAudio, inspectionDurationMs, phase, playInspectionBeep, scheduleInspectionAudio, startSolving]);
 
-  function getSmartSolveHintMove() {
-    const undoNext = smartSolveUndoStackRef.current[smartSolveUndoStackRef.current.length - 1];
-    if (undoNext) return hintMoveForDoubleTurnProgress(smartSolvePendingUndoMovesRef.current, undoNext);
-    const expected = smartSolveStepsRef.current[smartSolveIndexRef.current];
-    return expected ? hintMoveForDoubleTurnProgress(smartSolvePendingMovesRef.current, expected) : null;
-  }
-
-  function getScrambleHintMove() {
-    const undoNext = undoStackRef.current[undoStackRef.current.length - 1];
-    if (undoNext) return hintMoveForDoubleTurnProgress(pendingUndoMovesRef.current, undoNext);
-    const expected = scrambleRef.current[scrambleIndexRef.current];
-    return expected ? hintMoveForDoubleTurnProgress(pendingScrambleMovesRef.current, expected) : null;
-  }
+  useEffect(() => {
+    const guiding = smartSolveStatus === "active" || phase === "scrambling";
+    cubeApiRef.current?.setHintMove(guiding ? nextScrambleMove(progress) : null);
+  }, [phase, progress, smartSolveStatus]);
 
   useEffect(() => {
-    const smartSolveNext = smartSolveStatus === "active"
-      ? getSmartSolveHintMove()
-      : null;
-    const scrambleNext = phase === "scrambling"
-      ? getScrambleHintMove()
-      : null;
-    const next = smartSolveNext ?? scrambleNext;
-    cubeApiRef.current?.setHintMove(next);
-  }, [phase, scrambleIndex, scrambleStatus, smartSolveIndex, smartSolveStatus, smartSolveStepStatus, smartSolveUndoDisplay, undoDisplay]);
+    if (smartSolveStatus !== "active" || progress.status !== "confirming") return;
+    const retry = setTimeout(() => { void requestFacelets(); }, SMART_SOLVE_FACELETS_TIMEOUT_MS);
+    return () => clearTimeout(retry);
+  }, [progress, requestFacelets, smartSolveStatus]);
 
   const beginManualTimerHold = useCallback(() => {
     if (timingModeRef.current !== "timer") return;
@@ -1859,6 +1500,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       discardVisualPendingMoves();
       clearAutoNextScrambleTimer();
       clearPendingAutoNextScrambleMoves();
+      guideSessionRef.current?.stop();
       smartSolveRunRef.current += 1;
       clearSmartSolveFaceletsWait();
     };
@@ -1915,8 +1557,35 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     }
   }
 
+  function beginMoveGuide(moves: string[], startFacelets: string | null, mode: "scramble" | "solve") {
+    const session = startScrambleSession(moves, startFacelets, {
+      update(next) {
+        setProgress(next);
+        if (next.corrections.length === 1 || next.status === "correction") requestFaceletsThrottled();
+      },
+      requestConfirmation: mode === "solve" ? () => { void requestFacelets(); } : undefined,
+      finish(finalProgress) {
+        if (mode === "solve") {
+          setProgress(finalProgress);
+          smartSolveStatusRef.current = "done";
+          setSmartSolveStatus("done");
+          return;
+        }
+        setInspectMs(inspectionDurationMs ?? 0);
+        phaseRef.current = "inspect";
+        setPhase("inspect");
+        void requestFacelets();
+      },
+      syncError() {
+        notify("warning", t("未能同步魔方状态，请转动一下面或重新连接。"), "guide-sync");
+      },
+    });
+    guideSessionRef.current = session;
+    return session;
+  }
+
   function cancelSmartSolve() {
-    resetSmartSolveState();
+    resetMoveGuide();
     cubeApiRef.current?.setHintMove(null);
     if (practiceModeRef.current === "free") {
       resetFreeReadiness();
@@ -1935,48 +1604,36 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     dismiss("smart-solve");
     const run = ++smartSolveRunRef.current;
     smartSolveStatusRef.current = "loading";
-    smartSolveStepsRef.current = [];
-    smartSolveIndexRef.current = 0;
     setSmartSolveStatus("loading");
-    setSmartSolveSteps([]);
-    setSmartSolveIndex(0);
-    setSmartSolveStepStatus([]);
-    setSmartSolveWrong(false);
-    setSmartSolveUndoDisplay([]);
 
     try {
       const faceletsPromise = waitForSmartSolveFacelets();
       await requestFacelets();
-      const latestFacelets = (await faceletsPromise) ?? faceletsRef.current;
+      let latestFacelets = (await faceletsPromise) ?? faceletsRef.current;
 
-      if (smartSolveRunRef.current !== run || smartSolveStatusRef.current !== "loading") return;
-      if (!latestFacelets) {
-        failSmartSolve(t("未收到真实魔方状态，请确认连接稳定后再试。"));
-        return;
-      }
+      while (smartSolveRunRef.current === run && smartSolveStatusRef.current === "loading") {
+        if (!latestFacelets) {
+          failSmartSolve(t("未收到真实魔方状态，请确认连接稳定后再试。"));
+          return;
+        }
 
-      const steps = (await solveFacelets(latestFacelets)).map((move) => mapMoveToOrientation(move, orientation));
-      if (smartSolveRunRef.current !== run || smartSolveStatusRef.current !== "loading") return;
-      smartSolveStatusRef.current = steps.length ? "active" : "done";
-      smartSolveStepsRef.current = steps;
-      smartSolveIndexRef.current = 0;
-      smartSolvePendingMovesRef.current = [];
-      smartSolvePendingAnimatedCountRef.current = 0;
-      smartSolvePendingUndoMovesRef.current = [];
-      smartSolvePendingUndoAnimatedCountRef.current = 0;
-      smartSolveUndoStackRef.current = [];
-      setSmartSolveStatus(steps.length ? "active" : "done");
-      setSmartSolveSteps(steps);
-      setSmartSolveIndex(0);
-      setSmartSolveStepStatus(freshSmartSolveStatus(steps.length));
-      setSmartSolveWrong(false);
-      setSmartSolveUndoDisplay([]);
-      setSmartSolveNotice(steps.length
-        ? t(`已生成 ${steps.length} 步复原公式，请转第 1 步：${steps[0]}`)
-        : t("智能求解完成，真实魔方已复原。"));
-      if (cubeApiRef.current?.setFacelets(latestFacelets)) {
-        lastAppliedFaceletsRef.current = latestFacelets;
+        const start = hardwareFaceletsToDisplayFacelets(latestFacelets, orientation);
+        const steps = isSolvedFacelets(start) ? [] : await solveFacelets(start);
+        if (smartSolveRunRef.current !== run || smartSolveStatusRef.current !== "loading") return;
+        // The cube may have moved while the solver was running.
+        if (faceletsRef.current && faceletsRef.current !== latestFacelets) {
+          latestFacelets = faceletsRef.current;
+          continue;
+        }
+
+        syncVisualFacelets(latestFacelets);
         hasRealtimeMovesRef.current = false;
+        smartSolveStatusRef.current = "active";
+        setSmartSolveStatus("active");
+        setProgress(initialProgress(steps));
+        beginMoveGuide(steps, start, "solve");
+        if (steps.length) void requestFacelets();
+        return;
       }
     } catch {
       if (smartSolveRunRef.current === run) failSmartSolve(t("求解失败，请重新同步魔方状态后再试。"));
@@ -2004,15 +1661,12 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     });
     setPhase("scrambling");
     phaseRef.current = "scrambling";
-    const activeDailyTest = dailyTestRef.current;
-    const prefix = activeDailyTest ? t(`每日五次测试 ${activeDailyTest.solves.length + 1}/${DAILY_TEST_TARGET}：`) : "";
-    setScrambleNotice(t(`${prefix}请转第 1 步：${nextScramble[0]}`));
+    const start = preservePostSolveMoveGate ? autoNextStartRef.current : getFacelets();
+    const startFacelets = start ? hardwareFaceletsToDisplayFacelets(start, orientation) : null;
+    const session = beginMoveGuide(nextScramble, startFacelets, "scramble");
+    for (const { move, serial } of pendingAutoNextScrambleMovesRef.current) session.turn(move, serial);
+    clearPendingAutoNextScrambleMoves();
     void requestFacelets();
-    if (preservePostSolveMoveGate && pendingAutoNextScrambleMovesRef.current.length > 0) {
-      const pendingMoves = pendingAutoNextScrambleMovesRef.current;
-      pendingAutoNextScrambleMovesRef.current = [];
-      pendingMoves.forEach((move) => handleScrambleMove(move, { animate: false }));
-    }
   }
 
   function beginScramble() {
@@ -2270,11 +1924,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     ? completedSolveTimeline
     : null;
 
-  const undoExpected = undoStackRef.current[undoStackRef.current.length - 1];
-  const smartSolveUndoExpected = smartSolveUndoDisplay[smartSolveUndoDisplay.length - 1];
-  const smartSolveCounterValue = smartSolveSteps.length === 0
-    ? 0
-    : Math.min(smartSolveSteps.length, smartSolveIndex + (smartSolveStatus === "done" ? 0 : 1));
   const stableScoreDescription = t(describeAverageTimeSettings(averageSettings));
 
   const dailyTestAverageLabel = todayDailyLevel ? fmtShort(todayDailyLevel.averageMs) : null;
@@ -2361,16 +2010,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     formulaTopViewFaceColors={formulaTopViewFaceColors}
   />
   );
-  const scramblePanel = !isManualTimer && phase === "scrambling" ? (
-    <PracticeScramblePanel
-      mode="guided"
-      moves={scramble}
-      index={scrambleIndex}
-      statuses={scrambleStatus}
-      wrong={scrambleWrong}
-      undoDisplay={undoDisplay}
-      undoExpected={undoExpected}
-    />
+  const guidePanel = isManualTimer ? null : smartSolveVisible ? (
+    <PracticeScramblePanel mode="solve" progress={progress} done={smartSolveStatus === "done"} />
+  ) : phase === "scrambling" ? (
+    <PracticeScramblePanel mode="guided" progress={progress} />
   ) : null;
   return (
     <div className={`app lf-practice-app practice-focus-app${isManualTimer ? " manual-timer-mode" : ""}${isManualTimerFocused ? " manual-timer-focused" : ""}${dailyTest ? " daily-test-focused" : ""}`}>
@@ -2406,7 +2049,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         </div>
 
         {isSmallScreen && <PracticeMobilePanels key={`${timingMode}-${formulaRecognitionEnabled}`} panels={isManualTimer ? [statsPanel, dailyPanel] : [...(recognitionPanel ? [recognitionPanel] : []), scorePanel, dailyPanel, statsPanel]}
-          overlay={scramblePanel} disabled={isManualTimerFocused}
+          overlay={guidePanel} disabled={isManualTimerFocused}
           onChange={() => setHistoryCfopTip(null)} />}
 
         <section className="practice-center">
@@ -2447,9 +2090,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
               </div>
             )}
 
-            {!isManualTimer && !stageGuidanceVisible && (
+            {!isManualTimer && !freePracticeVisible && (
               <div className="stage-timer-stack">
-                {!isSmallScreen && scramblePanel ? scramblePanel : (
+                {!isSmallScreen && guidePanel ? guidePanel : !smartSolveVisible && (
                   <div className={`timer practice-timer timer-${phase}${practiceMode === "free" ? ` timer-free timer-free-${freeState}` : ""}`}>
                     {(phase === "idle" || phase === "scrambling") && <div className="t-display">{fmtTime(0)}</div>}
                     {phase === "inspect" && (
@@ -2483,11 +2126,16 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
                       </span>
                     </button>
                   )}
-                  {isConnected && practiceMode === "scramble" && (phase === "idle" || phase === "done") && (
+                  {isConnected && !smartSolveVisible && practiceMode === "scramble" && (phase === "idle" || phase === "done") && (
                     <button className="practice-btn practice-btn-primary" onClick={beginScramble} disabled={smartSolveBusy}>
                       <span>
                         {t(showKeyboardHints ? "开始打乱 · 按 SPACE" : "开始打乱")}
                       </span>
+                    </button>
+                  )}
+                  {smartSolveVisible && (
+                    <button className="practice-btn practice-btn-primary" onClick={cancelSmartSolve} aria-label={t("关闭智能求解")}>
+                      <span>{smartSolveStatus === "active" ? t("取消") : t("关闭")}</span>
                     </button>
                   )}
                   {phase === "scrambling" && (
@@ -2510,93 +2158,28 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
             )}
 
             <div className="practice-mobile-actions">
-              {isSmallScreen && stageGuidanceVisible && !freePracticeVisible && (
-                <div className="timer-controls">
-                  <button type="button" className="practice-btn practice-btn-primary" onClick={cancelCurrentAttempt}>
-                    {t("取消")}
-                  </button>
-                </div>
-              )}
               {!(isSmallScreen && freePracticeVisible) && (
                 <PracticeSettingsButton onClick={() => setMobileDialog("settings")} expanded={mobileDialog === "settings"}
                   disabled={!!dailyTest || isManualTimerFocused || phase === "solving"} />
               )}
             </div>
 
-            {(stageGuidanceVisible || manualScrambleVisible) && (
+            {(freePracticeVisible || manualScrambleVisible) && (
               <div className="stage-bottom-stack" inert={isManualTimerFocused}>
                 {isSmallScreen && freePracticeVisible && (
                   <PracticeSettingsButton onClick={() => setMobileDialog("settings")} expanded={mobileDialog === "settings"}
                     disabled={!!dailyTest} />
                 )}
                 {manualScrambleVisible && (
-<PracticeScramblePanel
-    mode="manual"
-    moves={scramble}
-    dailyProgress={dailyTest ? dailyTestProgress : null}
-    dailyTarget={DAILY_TEST_TARGET}
-    changeDisabled={manualTimerArmState !== "idle"}
-    onChange={refreshManualScramble}
-  />
-
+                  <PracticeScramblePanel
+                    mode="manual"
+                    moves={scramble}
+                    dailyProgress={dailyTest ? dailyTestProgress : null}
+                    dailyTarget={DAILY_TEST_TARGET}
+                    changeDisabled={manualTimerArmState !== "idle"}
+                    onChange={refreshManualScramble}
+                  />
                 )}
-                {smartSolveVisible && (
-                <div className="stage-hint solve-stage-hint" role="status" aria-label={t("智能求解")}>
-                  <div className="sh-head">
-                    <div className="sh-kicker">{t("智能求解")}</div>
-                    {smartSolveSteps.length > 0 && (
-                      <div className="sh-counter">
-                        <span className="sh-counter-num">{smartSolveCounterValue}</span>
-                        <span className="sh-counter-sep">/</span>
-                        <span className="sh-counter-total">{smartSolveSteps.length}</span>
-                      </div>
-                    )}
-                    <button className="sh-cancel" onClick={cancelSmartSolve} aria-label={t("关闭智能求解")}>
-                      {smartSolveStatus === "active" ? t("取消") : t("关闭")}
-                    </button>
-                  </div>
-                  {smartSolveSteps.length > 0 && (
-                    <div className="sh-grid">
-                      {smartSolveSteps.map((move, index) => {
-                        const stepStatus: AlgorithmStepStatus =
-                          index === smartSolveIndex && (smartSolveWrong || smartSolveUndoExpected)
-                            ? "wrong"
-                            : smartSolveStepStatus[index] === "correct"
-                              ? "correct"
-                              : smartSolveStepStatus[index] === "partial"
-                                ? "partial"
-                                : "pending";
-                        return (
-                          <AlgorithmStepToken
-                            key={`${move}-${index}`}
-                            move={move}
-                            index={index}
-                            status={stepStatus}
-                            active={smartSolveStatus === "active" && index === smartSolveIndex}
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
-                  {(smartSolveUndoDisplay.length > 0 || smartSolveStatus === "done") && (
-                    <div className={`sh-notice${smartSolveUndoExpected ? " error" : ""}`}>
-                      {smartSolveUndoDisplay.length > 0 ? (
-                        <>
-                          <span className="sh-notice-label">{t("撤销提示：请依次转")}</span>
-                          <span className="sh-undo-list">
-                            {[...smartSolveUndoDisplay].reverse().map((move, index) => (
-                              <MoveToken key={`${move}-${index}`} move={move} />
-                            ))}
-                          </span>
-                        </>
-                      ) : (
-                        smartSolveNotice
-                      )}
-                    </div>
-                  )}
-                </div>
-                )}
-
                 {freePracticeVisible && (
                 <div className="stage-hint free-stage-hint" role="status" aria-label={t("自由练习状态")}>
                   <div className="sh-head">

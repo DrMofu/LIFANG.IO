@@ -15,9 +15,8 @@
 .formula-keypad-label {
   padding-top: 9px;
   color: var(--tech-muted);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 10px;
-  font-weight: 850;
+  font-weight: 600;
   letter-spacing: 0.12em;
 }
 
@@ -45,9 +44,8 @@
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.82);
   color: var(--tech-ink);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 600;
   letter-spacing: 0;
   cursor: pointer;
   transition:

@@ -1,11 +1,12 @@
 "use client";
 
-import { Circle, CircleCheck, Clock3 } from "lucide-react";
+import { MetricText } from "@/components/ui/metric-text";
+import { FormulaLearningTag } from "@/components/formulas/formula-learning-tag";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { renderAlgorithmWithGroups } from "@/components/formulas/formula-algorithm-display";
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { FormulaCaseItem, FormulaStats, FormulaVariantItem } from "@/lib/formulas/formula-case-model";
-import { FORMULA_LEARNING_STATUSES, getFormulaLearningStatus, type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
+import { getFormulaLearningStatus, type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import { calculateAverageTime, type AverageTimeSettings } from "@/lib/records/average-time";
 import { fmtShort } from "@/lib/utils/format";
 
@@ -74,23 +75,19 @@ export function FormulaPreview({ item, stats, learning, averageSettings, onSelec
       <div className="fft-list">
         {item.variants.map((variant) => {
           const status = getFormulaLearningStatus(learning, variant.key);
-          const StatusIcon = status === "mastered" ? CircleCheck : status === "learning" ? Clock3 : Circle;
           const record = stats[variant.key];
           const average = record && calculateAverageTime(record.times, averageSettings);
           return (
             <button type="button" className="fft-row" key={variant.key} onClick={() => onSelect(variant)}>
               <span className="fft-name">
                 <strong>{variant.id === "main" ? t(variant.description ?? variant.name) : t(variant.name)}</strong>
-                <span className={`formula-progress status-${status}`}>
-                  <StatusIcon size={15} aria-hidden />
-                  {t(FORMULA_LEARNING_STATUSES.find((entry) => entry.key === status)!.label)}
-                </span>
+                <FormulaLearningTag status={status} />
               </span>
               <span className="fft-algo">{renderAlgorithmWithGroups(variant.algo)}</span>
               <span className="fft-stats">
-                <span>{t("formulaCatalog.practiced").replace("{count}", String(record?.count ?? 0))}</span>
-                <span>{t("最佳")} {record?.bestMs ? fmtShort(record.bestMs) : "—"}</span>
-                <span>{t("稳定")} {average ? fmtShort(average.valueMs) : "—"}</span>
+                <span><MetricText>{t("formulaCatalog.practiced").replace("{count}", String(record?.count ?? 0))}</MetricText></span>
+                <span>{t("最佳")} <span className="metric-value">{record?.bestMs ? fmtShort(record.bestMs) : "—"}</span></span>
+                <span>{t("稳定")} <span className="metric-value">{average ? fmtShort(average.valueMs) : "—"}</span></span>
               </span>
             </button>
           );

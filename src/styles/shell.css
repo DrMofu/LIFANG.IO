@@ -48,30 +48,19 @@
   align-items: baseline;
   gap: 8px;
   color: var(--tech-ink);
-  font-family: var(--sans);
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
-.brand-domain {
-  font-size: inherit;
-  font-weight: inherit;
-}
-
-.brand-sub {
+.brand-version {
+  margin-inline-start: -4px;
   color: var(--mute);
-  font-family: var(--mono);
   font-size: 10px;
-  line-height: 1.2;
-  letter-spacing: 0.06em;
-}
-
-@media (width > 700px) {
-  .brand-text {
-    padding-top: 2px;
-  }
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: normal;
 }
 
 .topnav {
@@ -119,9 +108,8 @@
   background: transparent;
   padding: 0 14px;
   color: var(--tech-ink-2);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0;
   text-decoration: none;
   cursor: pointer;
@@ -205,9 +193,8 @@
   border-radius: 999px;
   padding: 0 14px;
   color: var(--tech-ink-2);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0;
   text-decoration: none;
   white-space: nowrap;
@@ -252,9 +239,8 @@
   box-shadow: var(--tech-shadow-soft);
   padding: 0 13px;
   color: var(--tech-ink-2);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0;
   white-space: nowrap;
   cursor: pointer;
@@ -301,9 +287,8 @@
   border-radius: 5px;
   background: #ffffff;
   color: var(--tech-ink-2);
-  font-family: var(--mono);
   font-size: 9px;
-  font-weight: 950;
+  font-weight: 700;
   line-height: 1;
   overflow: visible;
 }
@@ -332,7 +317,7 @@
   position: relative;
   z-index: 1;
   color: var(--tech-ink);
-  font-weight: 950;
+  font-weight: 700;
 }
 
 .top-battery-text-invert {
@@ -385,7 +370,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 13px;
-  font-family: var(--sans);
   text-align: left;
 }
 
@@ -431,7 +415,6 @@
   border-radius: 12px;
   background: rgba(237, 244, 255, 0.86);
   color: var(--tech-muted);
-  font-family: var(--sans);
   font-size: 24px;
   line-height: 1;
   cursor: pointer;
@@ -477,7 +460,7 @@
 .top-connect-prompt-title {
   color: var(--tech-ink);
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -485,7 +468,7 @@
   margin-top: 7px;
   color: var(--tech-muted);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.55;
 }
 
@@ -511,7 +494,7 @@
   padding: 11px 14px 11px 52px;
   color: var(--tech-ink-2);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 500;
   line-height: 1.55;
   counter-increment: pairing-step;
 }
@@ -529,7 +512,7 @@
   color: #ffffff;
   content: counter(pairing-step);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   transform: translateY(-50%);
 }
 
@@ -537,7 +520,6 @@
   margin-top: 16px;
   padding: 14px 16px;
   color: var(--tech-muted);
-  font-family: var(--sans);
   font-size: 13px;
   font-weight: 700;
   line-height: 1.55;
@@ -551,7 +533,7 @@
   margin: 0;
   color: var(--tech-ink-2);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .top-connect-environment-icon {
@@ -611,7 +593,7 @@
   margin-top: 16px;
   color: var(--tech-muted);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 500;
   line-height: 1.4;
 }
 
@@ -626,7 +608,7 @@
 .top-connect-brand-field > label {
   color: var(--tech-ink-2);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -656,9 +638,8 @@
   background: rgba(247, 250, 255, 0.88);
   padding: 0 42px 0 14px;
   color: var(--tech-ink);
-  font-family: var(--sans);
   font-size: 13px;
-  font-weight: 850;
+  font-weight: 600;
   outline: none;
 }
 
@@ -690,9 +671,8 @@
   background: rgba(255, 255, 255, 0.82);
   padding: 0 16px;
   color: var(--tech-ink-2);
-  font-family: var(--sans);
   font-size: 12px;
-  font-weight: 850;
+  font-weight: 600;
   cursor: pointer;
   transition: border-color 150ms ease, background 150ms ease, color 150ms ease, opacity 150ms ease;
 }
@@ -739,9 +719,8 @@
   margin-bottom: 1px;
   border-bottom: 1px solid var(--tech-line);
   color: var(--tech-muted);
-  font-family: var(--mono);
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.12em;
   padding: 0 2px 8px;
   text-transform: uppercase;
@@ -772,7 +751,7 @@
 .top-vector-cell span {
   color: var(--tech-muted);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .top-info-row b,
@@ -781,9 +760,8 @@
   min-width: 0;
   overflow: hidden;
   color: var(--tech-ink);
-  font-family: var(--mono);
   font-size: 11px;
-  font-weight: 850;
+  font-weight: 600;
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -851,7 +829,6 @@
   display: block;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-family: var(--mono);
   font-size: 12px;
   user-select: text;
 }
@@ -872,7 +849,7 @@
   color: var(--tech-ink-2);
   font: inherit;
   font-size: 12px;
-  font-weight: 850;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -895,7 +872,6 @@
   bottom: 12px;
   z-index: 3;
   color: #9aa8bf;
-  font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.16em;
   pointer-events: none;
@@ -947,7 +923,6 @@
   box-shadow: -16px 0 60px rgba(30, 57, 100, 0.15);
   padding: max(20px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));
   color: #19386f;
-  font-family: var(--sans);
   touch-action: pan-y;
   animation: mobileNavIn 180ms ease-out;
 }
@@ -980,15 +955,13 @@
   align-items: baseline;
   gap: 8px;
   font-size: 24px;
-  font-weight: 900;
+  font-weight: 700;
   white-space: nowrap;
 }
 
 .mobile-nav-brand-name .brand-domain {
   position: absolute;
   visibility: hidden;
-  font-size: inherit;
-  font-weight: 600;
 }
 
 .mobile-nav-brand-name[data-domain-visible="true"] .brand-domain {
@@ -1022,7 +995,7 @@
   color: #243b65;
   font: inherit;
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 600;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -1080,7 +1053,7 @@
   gap: 12px;
   padding: 12px 8px 0;
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .mobile-nav-language-options {
@@ -1100,6 +1073,7 @@
   color: #243b65;
   font: inherit;
   font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -1192,7 +1166,6 @@
     padding: 9px min(3vw, 12px);
   }
 
-  .brand-sub,
   .topbar .topnav,
   .topright > .language-toggle {
     display: none;
@@ -1207,6 +1180,7 @@
   }
 
   .topbar .brand-domain,
+  .topbar .brand-version,
   .mobile-nav-brand-name .brand-domain {
     display: none;
   }

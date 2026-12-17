@@ -1,13 +1,33 @@
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "LiFang Timer";
+  src: url("/fonts/lifang-timer.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   --bg: #F5F4EF;
   --ink: #0E0E0C;
   --mute: #8A8880;
   --accent: #C9352A;
   --green: #1F6B3A;
-  --mono: "JetBrains Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
-  --sans: "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif;
-  --timer-number: "DIN Alternate", "Roboto Condensed", "Arial Narrow", var(--sans);
-}:root {
+  --font-ui: Inter, system-ui, sans-serif;
+  --font-data: "LiFang Timer", var(--font-ui);
+  --font-formula: "JetBrains Mono", ui-monospace, monospace;
   --tech-bg: #f4f8ff;
   --tech-panel: rgba(255, 255, 255, 0.82);
   --tech-floating-panel: #ffffff;
@@ -35,6 +55,6 @@
   --ui-type-xl: 18px;
   --ui-type-2xl: 24px;
   --ui-type-hero: 40px;
-  --ui-weight-support: 800;
-  --ui-weight-emphasis: 900;
+  --ui-weight-support: 600;
+  --ui-weight-emphasis: 700;
 }

@@ -1,3 +1,4 @@
+import { MetricText } from "@/components/ui/metric-text";
 import type { SolveTimelineRecord } from "@/lib/training/practice-model";
 import { fmtShort } from "@/lib/utils/format";
 import { useEffect,useId,useRef,useState } from "react";
@@ -154,11 +155,11 @@ export function SolveTimeline({ record, label, moveUnit, placementKey }: {
         ))}
         {labelTicks.map((ms) => (
           <text key={`moves-${ms}`} x={x(ms)} y="14" textAnchor="middle" dominantBaseline="middle">
-            {moveLabel(ms)}
+            <MetricText as="tspan">{moveLabel(ms)}</MetricText>
           </text>
         ))}
         {labelTicks.map((ms) => (
-          <text key={`label-${ms}`} x={x(ms)} y="60" textAnchor="middle" dominantBaseline="middle">{fmtShort(ms)}</text>
+          <text key={`label-${ms}`} x={x(ms)} y="60" textAnchor="middle" dominantBaseline="middle"><tspan className="metric-value">{fmtShort(ms)}</tspan></text>
         ))}
       </svg>
     </div>
