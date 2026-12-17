@@ -4,7 +4,7 @@
   "items": [
     {
       "id": "pll-h",
-      "name": "H-Perm",
+      "name": "H Perm",
       "algos": [
         {
           "id": "pll-h-1",
@@ -31,7 +31,7 @@
     },
     {
       "id": "pll-z",
-      "name": "Z-Perm",
+      "name": "Z Perm",
       "algos": [
         {
           "id": "pll-z-1",
@@ -59,7 +59,7 @@
     },
     {
       "id": "pll-ua",
-      "name": "Ua-Perm",
+      "name": "Ua Perm",
       "algos": [
         {
           "id": "pll-ua-1",
@@ -97,7 +97,7 @@
     },
     {
       "id": "pll-ub",
-      "name": "Ub-Perm",
+      "name": "Ub Perm",
       "algos": [
         {
           "id": "pll-ub-1",
@@ -135,7 +135,7 @@
     },
     {
       "id": "pll-aa",
-      "name": "Aa-Perm",
+      "name": "Aa Perm",
       "algos": [
         {
           "id": "pll-aa-1",
@@ -167,7 +167,7 @@
     },
     {
       "id": "pll-ab",
-      "name": "Ab-Perm",
+      "name": "Ab Perm",
       "algos": [
         {
           "id": "pll-ab-1",
@@ -199,7 +199,7 @@
     },
     {
       "id": "pll-e",
-      "name": "E-Perm",
+      "name": "E Perm",
       "algos": [
         {
           "id": "pll-e-1",
@@ -227,7 +227,7 @@
     },
     {
       "id": "pll-t",
-      "name": "T-Perm",
+      "name": "T Perm",
       "algos": [
         {
           "id": "pll-t-1",
@@ -249,7 +249,7 @@
     },
     {
       "id": "pll-y",
-      "name": "Y-Perm",
+      "name": "Y Perm",
       "algos": [
         {
           "id": "pll-y-1",
@@ -271,7 +271,7 @@
     },
     {
       "id": "pll-f",
-      "name": "F-Perm",
+      "name": "F Perm",
       "algos": [
         {
           "id": "pll-f-1",
@@ -298,7 +298,7 @@
     },
     {
       "id": "pll-v",
-      "name": "V-Perm",
+      "name": "V Perm",
       "algos": [
         {
           "id": "pll-v-1",
@@ -325,7 +325,7 @@
     },
     {
       "id": "pll-ja",
-      "name": "Ja-Perm",
+      "name": "Ja Perm",
       "algos": [
         {
           "id": "pll-ja-1",
@@ -353,7 +353,7 @@
     },
     {
       "id": "pll-jb",
-      "name": "Jb-Perm",
+      "name": "Jb Perm",
       "algos": [
         {
           "id": "pll-jb-1",
@@ -375,7 +375,7 @@
     },
     {
       "id": "pll-ra",
-      "name": "Ra-Perm",
+      "name": "Ra Perm",
       "algos": [
         {
           "id": "pll-ra-1",
@@ -403,7 +403,7 @@
     },
     {
       "id": "pll-rb",
-      "name": "Rb-Perm",
+      "name": "Rb Perm",
       "algos": [
         {
           "id": "pll-rb-1",
@@ -425,7 +425,7 @@
     },
     {
       "id": "pll-na",
-      "name": "Na-Perm",
+      "name": "Na Perm",
       "algos": [
         {
           "id": "pll-na-1",
@@ -447,7 +447,7 @@
     },
     {
       "id": "pll-nb",
-      "name": "Nb-Perm",
+      "name": "Nb Perm",
       "algos": [
         {
           "id": "pll-nb-1",
@@ -474,7 +474,7 @@
     },
     {
       "id": "pll-ga",
-      "name": "Ga-Perm",
+      "name": "Ga Perm",
       "algos": [
         {
           "id": "pll-ga-1",
@@ -510,7 +510,7 @@
     },
     {
       "id": "pll-gb",
-      "name": "Gb-Perm",
+      "name": "Gb Perm",
       "algos": [
         {
           "id": "pll-gb-1",
@@ -546,7 +546,7 @@
     },
     {
       "id": "pll-gc",
-      "name": "Gc-Perm",
+      "name": "Gc Perm",
       "algos": [
         {
           "id": "pll-gc-1",
@@ -582,7 +582,7 @@
     },
     {
       "id": "pll-gd",
-      "name": "Gd-Perm",
+      "name": "Gd Perm",
       "algos": [
         {
           "id": "pll-gd-1",

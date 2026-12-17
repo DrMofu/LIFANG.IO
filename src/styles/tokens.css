@@ -62,7 +62,7 @@
 :root,
 [data-score-font="inter"] {
   --font-data: var(--font-ui);
-  --data-weight: 900;
+  --data-weight: 800;
 }
 
 [data-score-font="din"] {
