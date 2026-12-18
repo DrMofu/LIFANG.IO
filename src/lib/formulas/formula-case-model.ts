@@ -2,7 +2,7 @@
 import { isFormulaLearningStatus as isLearningStatus,type FormulaLearningStatus as LearningStatus } from "@/lib/formulas/formula-learning-status";
 import { type FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
 import {
-  getFormulaVariants, OLL_SHAPES, type FormulaArrow, type FormulaItem, type FormulaKey, type FormulaVariant, type OllShape,
+  formulaVariantKey, getFormulaVariants, OLL_SHAPES, type FormulaArrow, type FormulaItem, type FormulaKey, type FormulaVariant, type OllShape,
 } from "@/lib/formulas/formulas-data";
 
 export type FormulaViewKey = FormulaKey | "favorites";
@@ -11,6 +11,7 @@ export type FormulaVariantItem = FormulaVariant & {
   key: string;
   caseId: string;
   caseName: string;
+  triggerGroup?: string;
   caseImage?: string;
   caseArrows?: FormulaArrow[];
   sourceCat: FormulaKey;
@@ -57,11 +58,12 @@ export function formulaPracticeStatsKey(baseKey: string, sourceCat: FormulaKey, 
 export function normalizeFormulaCase(item: FormulaItem, sourceCat: FormulaKey): FormulaCaseItem {
   const variants = getFormulaVariants(item).map((variant) => ({
     ...variant,
-    key: `${item.id}:${variant.id}`,
+    key: formulaVariantKey(item, variant),
     description: variant.description ?? item.description,
     facelets: variant.facelets ?? item.facelets,
     caseId: item.id,
     caseName: item.name,
+    triggerGroup: item.triggerGroup?.name,
     caseImage: item.image,
     caseArrows: item.arrows,
     sourceCat,

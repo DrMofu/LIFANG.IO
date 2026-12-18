@@ -3,8 +3,8 @@ import { type FormulaStats,type FormulaViewKey,type LearningStatusFilter,type Ol
 import { FORMULA_LEARNING_STATUS_KEY } from "@/lib/formulas/formula-learning-status";
 import { AVERAGE_TIME_SETTINGS_KEY } from "@/lib/records/average-time";
 import { FORMULA_STATS_LIMIT } from "@/lib/formulas/formula-time-distribution";
-import { FORMULAS } from "@/lib/formulas/formulas-data";
-import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
+import { FORMULA_CATALOG, FORMULAS, formulaVariantKey } from "@/lib/formulas/formulas-data";
+import { ACTIVE_STATISTICS_ARCHIVE_KEY, DEFAULT_STATISTICS_ARCHIVE_ID, getArchiveScopedStorageKey } from "@/lib/records/solve-history";
 
 const FAV_KEY = "formula-favs";
 
@@ -18,6 +18,19 @@ const CATALOG_STATUS_KEY = "formula-catalog-show-learning-status";
 const STATS_KEY = "formula-practice-stats";
 
 const FOCUS_MODE_KEY = "formula-focus-mode";
+
+// Run before first paint. Only defer regions whose contents depend on saved preferences.
+export const formulaRestoreScript = `try {
+  const grid = document.currentScript.parentElement;
+  const archive = localStorage.getItem("${ACTIVE_STATISTICS_ARCHIVE_KEY}");
+  const saved = localStorage.getItem(archive && archive !== "${DEFAULT_STATISTICS_ARCHIVE_ID}" ? "${STATE_KEY}:" + archive : "${STATE_KEY}");
+  if (saved && grid.hasAttribute("data-library")) grid.dataset.restore = "page";
+  else {
+    if (localStorage.getItem("${CATALOG_VIEW_KEY}") === "list" || localStorage.getItem("${CATALOG_STATUS_KEY}") === "0") grid.dataset.restore = "catalog";
+    const method = grid.dataset.method && JSON.parse(localStorage.getItem("${METHOD_PREFERENCES_KEY}") || "{}")[grid.dataset.initialCase];
+    if (method && method !== grid.dataset.method) grid.dataset.restoreMethod = "";
+  }
+} catch {}`;
 
 // A solve or practice-duration update in another tab must not restart formula playback.
 export function subscribeFormulaStorage(archiveId: string, onChange: () => void) {
@@ -196,8 +209,16 @@ export function readFormulaState(): FormulaPageState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || (parsed.cat !== "favorites" && !Object.hasOwn(FORMULAS, parsed.cat))) return null;
-    // Older versions stored a full case:method key. Only restore its case.
-    const activeCaseId = parsed.activeCaseId ?? parsed.activeId?.split(":")[0];
+    // Older versions stored a full case:method key.
+    let activeCaseId = parsed.activeCaseId ?? parsed.activeId?.split(":")[0];
+    // A saved trigger used to point at the group, with its specific method stored separately.
+    if (FORMULAS.triggers.items.some((group) => group.id === activeCaseId)) {
+      const saved = parsed.activeId ?? readMethodPreferences()[activeCaseId];
+      const trigger = FORMULA_CATALOG.triggers.items.find((item) =>
+        item.triggerGroup.id === activeCaseId && formulaVariantKey(item, item.algos[0]) === saved,
+      );
+      if (trigger) activeCaseId = trigger.id;
+    }
     return {
       cat: parsed.cat,
       activeCaseId: typeof activeCaseId === "string" ? activeCaseId : getDefaultFormulaState().activeCaseId,

@@ -43,12 +43,12 @@ function navItemActive(pathname: string, href: string) {
 
 // The server can render navigation, but only the browser knows the selected archive.
 // On client-side navigation the children mount immediately, with their lazy initial state.
-export function LocalDataPage({ className, children }: { className: string; children: ReactNode }) {
+export function LocalDataPage({ className, children, fallback }: { className: string; children: ReactNode; fallback?: ReactNode }) {
   const ready = useClientReady();
   return (
     <div className={`app ${className}`}>
       <AppTopbar />
-      {ready ? children : <main aria-busy="true" />}
+      {ready ? children : fallback ?? <main aria-busy="true" />}
       <AppFooter />
     </div>
   );
@@ -446,6 +446,7 @@ export function LanguageToggleButton() {
   return (
     <Link
       href={alternateHref}
+      prefetch={withoutLocale(alternateHref).startsWith("/formulas/") ? false : null}
       className="ghost-link language-toggle"
       aria-label={t("nav.switchLanguage")}
       title={t("nav.switchLanguage")}

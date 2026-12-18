@@ -1,5 +1,5 @@
 "use client";
-import { CUBE_CAMERA_PRESETS } from "@/lib/cube/cube-camera-presets";
+import { CUBE_CAMERA_PRESETS, matchesDisplayState } from "@/lib/cube/cube-camera-presets";
 import { type CubeDisplayState } from "@/lib/cube/smart-cube";
 import { getArchiveScopedStorageKey,type SolveSource } from "@/lib/records/solve-history";
 
@@ -39,12 +39,7 @@ export function savePracticeFormulaRecognitionEnabled(enabled: boolean) {
 }
 
 export function isDefaultDisplayState(state: CubeDisplayState) {
-  const defaultState = PRACTICE_CUBE_CAMERA_PRESET.displayState;
-  return (
-    Math.abs(state.cameraDistance - defaultState.cameraDistance) <= DISPLAY_STATE_EPSILON &&
-    Math.abs(state.cameraLatitude - defaultState.cameraLatitude) <= DISPLAY_STATE_EPSILON &&
-    Math.abs(state.cameraLongitude - defaultState.cameraLongitude) <= DISPLAY_STATE_EPSILON
-  );
+  return matchesDisplayState(state, PRACTICE_CUBE_CAMERA_PRESET.displayState);
 }
 
 function isStoredDisplayState(value: unknown): value is CubeDisplayState {

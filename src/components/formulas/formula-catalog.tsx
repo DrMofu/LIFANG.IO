@@ -2,7 +2,7 @@
 
 import { ChevronDown, LayoutGrid, List, Search } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { FormulaCubeImage, FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { FormulaFilters, hasFormulaFilters, resetFilters } from "@/components/formulas/formula-filters";
@@ -17,16 +17,40 @@ import {
 } from "@/lib/formulas/formula-case-model";
 import { getFormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import { readCatalogStatusVisible, saveCatalogStatusVisible, type FormulaCatalogView, type FormulaPageState } from "@/lib/formulas/formula-preferences";
+import { formulaPath } from "@/lib/formulas/formula-routes";
+import { localizedPath } from "@/lib/i18n/i18n";
 import { FORMULAS, OLL_SHAPES, OLL_SHAPE_LABELS, type FormulaKey, type OllShape } from "@/lib/formulas/formulas-data";
+
+// A new selection changes the row highlight, not the other diagrams.
+const CatalogCubeImage = memo(FormulaCubeImage);
+const CatalogTopViewImage = memo(FormulaTopViewImage);
 
 const categories = [...Object.keys(FORMULAS) as FormulaKey[], "favorites"] as const;
 const shapes = Array.from(new Set<OllShape>(["dot", "fish", "line", ...OLL_SHAPES]));
+
+function activateLink(event: MouseEvent<HTMLAnchorElement>, select: () => void) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  select();
+}
+
+function handleLinkKey(event: ReactKeyboardEvent<HTMLAnchorElement>) {
+  if (event.key !== " ") return;
+  event.preventDefault();
+  if (!event.repeat) event.currentTarget.click();
+}
 
 function groupCases(items: FormulaCaseItem[], cat: FormulaViewKey) {
   if (cat === "oll") {
     return shapes.map((shape) => ({
       label: OLL_SHAPE_LABELS[shape],
       items: items.filter((item) => item.shape === shape),
+    })).filter((group) => group.items.length);
+  }
+  if (cat === "triggers") {
+    return FORMULAS.triggers.items.map((group) => ({
+      label: group.name,
+      items: items.filter((item) => item.triggerGroup?.id === group.id),
     })).filter((group) => group.items.length);
   }
   if (cat === "favorites") {
@@ -39,6 +63,7 @@ function groupCases(items: FormulaCaseItem[], cat: FormulaViewKey) {
 }
 
 type CatalogProps = FormulaPreviewData & {
+  prerender: boolean;
   cases: FormulaCaseItem[];
   active: FormulaVariantItem;
   page: FormulaPageState;
@@ -51,17 +76,17 @@ type CatalogProps = FormulaPreviewData & {
 };
 
 export function FormulaCatalog({
-  cases, active, page, view, onToggleView, onPageChange, compact, preferences, favorites, stats, learning, averageSettings, onSelect,
+  prerender, cases, active, page, view, onToggleView, onPageChange, compact, preferences, favorites, stats, learning, averageSettings, onSelect,
 }: CatalogProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { orientation, faceColors } = useCubeAppearance();
   const topColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
   const [search, setSearch] = useState("");
-  const [showStatus, setShowStatus] = useState(readCatalogStatusVisible);
+  const [showStatus, setShowStatus] = useState(() => prerender || readCatalogStatusVisible());
   const listView = view === "list";
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
-  const hover = useFormulaPreview(!compact);
+  const hover = useFormulaPreview(!prerender && !compact);
   const { cat, statusFilter, showFavOnly, ollShapeFilter } = page;
   const groups = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -69,7 +94,8 @@ export function FormulaCatalog({
     const items = cases.flatMap((item) => {
       if (cat !== "favorites" && item.sourceCat !== cat) return [];
       if (cat === "oll" && ollShapeFilter !== "all" && item.shape !== ollShapeFilter) return [];
-      const matches = item.name.toLowerCase().includes(query) || t(item.name).toLowerCase().includes(query);
+      const matches = item.name.toLowerCase().includes(query) || t(item.name).toLowerCase().includes(query)
+        || item.triggerGroup?.name.toLowerCase().includes(query);
       const variants = item.variants.filter((variant) =>
         (!favoriteOnly || favorites.includes(variant.key)) &&
         (statusFilter === "all" || getFormulaLearningStatus(learning, variant.key) === statusFilter) &&
@@ -105,10 +131,11 @@ export function FormulaCatalog({
   }
 
   useLayoutEffect(() => {
+    if (prerender) return;
     const current = list.current?.querySelector<HTMLElement>(".fm-case-row.active");
     current?.scrollIntoView({ block: "nearest" });
     list.current?.closest(".fm-left")?.querySelector(".fm-category-tab.active")?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [cat, listView]);
+  }, [cat, listView, prerender]);
 
   const navigate = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey ||
@@ -125,23 +152,32 @@ export function FormulaCatalog({
   });
 
   useEffect(() => {
-    if (compact) return;
+    if (prerender || compact) return;
     const handle = (event: KeyboardEvent) => navigate(event);
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
-  }, [compact]);
+  }, [compact, prerender]);
 
   const viewLabel = t(listView ? "formulaCatalog.grid" : "formulaCatalog.list");
   const placeholder = t("formulaCatalog.search");
   return (
     <section className="fm-left practice-card ui-info-panel">
       <div className="fm-category-tabs" role="group" aria-label={t("公式类别")}>
-        {categories.map((key) => (
-          <button key={key} type="button" className={`fm-category-tab${cat === key ? " active" : ""}`}
-            aria-pressed={cat === key} onClick={() => changePage({ cat: key, showFavOnly: key !== "favorites" && showFavOnly })}>
-            {t(key === "favorites" ? "收藏" : FORMULAS[key].name)}
-          </button>
-        ))}
+        {categories.map((key) => {
+          const className = `fm-category-tab${cat === key ? " active" : ""}`;
+          const chooseCategory = () => changePage({ cat: key, showFavOnly: key !== "favorites" && showFavOnly });
+          return key === "favorites" ? (
+            <button key={key} type="button" className={className} aria-pressed={cat === key} onClick={chooseCategory}>
+              {t("收藏")}
+            </button>
+          ) : (
+            <a key={key} href={localizedPath(formulaPath(key), locale)} className={className}
+              aria-current={cat === key ? "true" : undefined} onKeyDown={handleLinkKey}
+              onClick={(event) => activateLink(event, chooseCategory)}>
+              {t(FORMULAS[key].name)}
+            </a>
+          );
+        })}
       </div>
       <div className="fm-search">
         <label>
@@ -198,24 +234,26 @@ export function FormulaCatalog({
                       }}
                       onPointerLeave={() => hover.schedule(null, 250)}
                       onBlur={(event) => { if (preview && !event.currentTarget.contains(event.relatedTarget)) hover.close(); }}>
-                      <button type="button" className={`fm-case-row${selected ? " active" : ""}`}
-                        aria-pressed={selected} aria-expanded={compact ? undefined : preview} data-case-id={item.id}
+                      <a href={localizedPath(formulaPath(item.sourceCat, item.id), locale)} className={`fm-case-row${selected ? " active" : ""}`}
+                        aria-current={selected ? "page" : undefined} aria-expanded={compact ? undefined : preview} data-case-id={item.id}
                         onFocus={(event) => { if (!compact && event.target.matches(":focus-visible")) hover.schedule(item.id, 0); }}
-                        onClick={() => choose(item)}>
-                        {usesTopViewFormulaImage(item.sourceCat) && facelets ? (
-                          <FormulaTopViewImage facelets={facelets} faceColors={topColors} arrows={item.arrows} className="fmr-img" transparentBackground />
+                        onKeyDown={handleLinkKey} onClick={(event) => activateLink(event, () => choose(item))}>
+                        {prerender && (facelets || item.image) ? (
+                          <span className="fmr-img" />
+                        ) : usesTopViewFormulaImage(item.sourceCat) && facelets ? (
+                          <CatalogTopViewImage facelets={facelets} faceColors={topColors} arrows={item.arrows} className="fmr-img" transparentBackground />
                         ) : item.image ? (
                           <Image className="fmr-img" src={item.image} alt="" width={56} height={56} />
                         ) : facelets ? (
-                          <FormulaCubeImage facelets={facelets} faceColors={faceColors} className="fmr-img" />
+                          <CatalogCubeImage facelets={facelets} faceColors={faceColors} className="fmr-img" />
                         ) : (
                           <span className="fm-trigger">{item.variants[0].algo}</span>
                         )}
                         <span className="fm-case-label">
                           <span>{t(item.name)}</span>
-                          {showStatus && <FormulaLearningTag status={status} iconOnly={!listView} />}
+                          {prerender ? <span className="fm-status-space" /> : showStatus && <FormulaLearningTag status={status} iconOnly={!listView} />}
                         </span>
-                      </button>
+                      </a>
                       {preview && <FormulaPreview item={item} stats={stats} learning={learning} averageSettings={averageSettings} onSelect={select} />}
                     </div>
                   );

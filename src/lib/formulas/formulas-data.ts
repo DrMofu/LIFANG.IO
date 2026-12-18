@@ -33,6 +33,7 @@ export type FormulaItem = {
   id: string;
   name: string;
   shape?: OllShape;
+  triggerGroup?: { id: string; name: string };
   description?: string;
   algo?: string;
   algos?: FormulaVariant[];
@@ -196,9 +197,29 @@ export function getFormulaVariants(item: FormulaItem): FormulaVariant[] {
   return item.algo ? [{ id: "main", name: "主公式", algo: item.algo }] : [];
 }
 
+// Keep the first trigger's existing URL. Each sibling gets its own catalog entry.
+const triggerCases = FORMULAS.triggers.items.flatMap((group) =>
+  getFormulaVariants(group).map((variant, index) => ({
+    id: index === 0 ? group.id : variant.id,
+    name: variant.id === "main" ? group.name : variant.name,
+    triggerGroup: { id: group.id, name: group.name },
+    algos: [{ ...variant, name: "主公式" }],
+  })),
+);
+
+export const FORMULA_CATALOG = {
+  ...FORMULAS,
+  triggers: { ...FORMULAS.triggers, items: triggerCases },
+} satisfies Record<FormulaKey, FormulaCategory>;
+
+// Favorites, learning status and timings are keyed by the original group and method.
+export function formulaVariantKey(item: FormulaItem, variant: FormulaVariant) {
+  return `${item.triggerGroup?.id ?? item.id}:${variant.id}`;
+}
+
 export function getFormulaVariantKeys(category?: FormulaKey) {
-  const categories = category ? [FORMULAS[category]] : Object.values(FORMULAS);
+  const categories = category ? [FORMULA_CATALOG[category]] : Object.values(FORMULA_CATALOG);
   return new Set(categories.flatMap(({ items }) =>
-    items.flatMap((item) => getFormulaVariants(item).map((variant) => `${item.id}:${variant.id}`)),
+    items.flatMap((item) => getFormulaVariants(item).map((variant) => formulaVariantKey(item, variant))),
   ));
 }

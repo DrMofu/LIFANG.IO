@@ -24,7 +24,7 @@ import {
 } from "@/lib/settings/console-logging";
 import { saveAverageTimeSettings, type AverageTimeMethod, type AverageTimeSettings } from "@/lib/records/average-time";
 import { loadScoreFont, normalizeScoreFont, SCORE_FONT_KEY, type ScoreFont } from "@/lib/settings/score-font";
-import { getFormulaVariantKeys } from "@/lib/formulas/formulas-data";
+import { FORMULA_CATALOG, getFormulaVariantKeys } from "@/lib/formulas/formulas-data";
 import {
   getArchiveScopedStorageKey,
   loadDailyPracticeSeconds,
@@ -292,7 +292,9 @@ function sanitizeFormulaState(state: Record<string, unknown>, validFormulaKeys =
   if (typeof next.activeId === "string" && !validFormulaKeys.has(next.activeId)) {
     delete next.activeId;
   }
-  if (typeof next.activeCaseId === "string" && !Array.from(validFormulaKeys).some((key) => key.startsWith(`${next.activeCaseId}:`))) {
+  if (typeof next.activeCaseId === "string" && !Object.values(FORMULA_CATALOG).some(
+    (category) => category.items.some((item) => item.id === next.activeCaseId),
+  )) {
     delete next.activeCaseId;
   }
   return next;

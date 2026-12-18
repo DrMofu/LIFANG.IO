@@ -13,6 +13,16 @@ export type CubeCameraPreset = {
   sceneOffset?: CubeSceneOffset;
 };
 
+const DISPLAY_STATE_EPSILON = 0.001;
+
+export function matchesDisplayState(state: CubeDisplayState, defaultState: CubeDisplayState) {
+  return (
+    Math.abs(state.cameraDistance - defaultState.cameraDistance) <= DISPLAY_STATE_EPSILON &&
+    Math.abs(state.cameraLatitude - defaultState.cameraLatitude) <= DISPLAY_STATE_EPSILON &&
+    Math.abs(state.cameraLongitude - defaultState.cameraLongitude) <= DISPLAY_STATE_EPSILON
+  );
+}
+
 const PRACTICE_TRAINER_CAMERA_PRESET = {
   displayState: {
     ...DEFAULT_CUBE_DISPLAY_STATE,

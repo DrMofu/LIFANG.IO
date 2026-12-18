@@ -3,9 +3,7 @@ import { useCubeConnection,type CubeMoveSignal } from "@/components/connection/c
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { FormulaCubeImage,FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { TurnSpeed } from "@/components/cube/turn-speed";
-import { groupAlgorithmRows } from "@/components/formulas/formula-algorithm-display";
-import { Star } from "lucide-react";
-import { FormulaMethodSelect, FormulaStatusSelect } from "@/components/formulas/formula-method-select";
+import { FormulaPanel, FormulaSteps } from "@/components/formulas/formula-panel";
 import { FormulaPracticeStats } from "@/components/formulas/formula-practice-stats";
 import { PracticeMobilePanels } from "@/components/practice/practice-mobile-panels";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -17,7 +15,7 @@ import { FormulaKeypad } from "@/components/ui/formula-keypad";
 import { isFormulaTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { advanceFormulaRotationSteps,appendNormalizedMoveLogMove,createMoveCoordinateState,expandMoveNotation,hintMoveForDoubleTurnProgress,invertMoveNotation,isRotationMoveNotation,movePartiallyMatchesExpectedDoubleTurn,normalizeMoveCoordinate,parseAlgorithm,parseMoveNotation,planFormulaMoveAnimation,updateMoveCoordinateStateAfterMatch,updateMoveCoordinateStateAfterMove,type MoveCoordinateState,} from "@/lib/cube/algorithms";
 import { getFaceHexColors } from "@/lib/cube/cube-appearance";
-import { CUBE_CAMERA_PRESETS,type CubeCameraPreset } from "@/lib/cube/cube-camera-presets";
+import { CUBE_CAMERA_PRESETS, matchesDisplayState, type CubeCameraPreset } from "@/lib/cube/cube-camera-presets";
 import { mountSmartCube,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { formulaPracticeStatsKey,getTodayPracticeCount,usesTopViewFormulaImage,type FormulaStats,type FormulaVariantItem,} from "@/lib/formulas/formula-case-model";
 import type { FormulaLearningStatus as LearningStatus } from "@/lib/formulas/formula-learning-status";
@@ -163,7 +161,6 @@ export function FormulaStage({
     () => algoMoves.toReversed().map(invertMoveNotation),
     [algoMoves],
   );
-  const algoRows = useMemo(() => groupAlgorithmRows(displayAlgo), [displayAlgo]);
   const [practiceActive, setPracticeActive] = useState(false);
   const [practiceIndex, setPracticeIndex] = useState(0);
   const [practiceStatus, setPracticeStatus] = useState<PracticeStatus[]>(() => freshPracticeStatus(algoMoves.length));
@@ -564,11 +561,7 @@ export function FormulaStage({
       cameraDistanceRange: distanceRange,
       sceneOffset,
       onDisplayOrientationChange: () => {
-        const { cameraLatitude, cameraLongitude } = api.getDisplayState();
-        setViewResetEnabled(
-          Math.abs(cameraLatitude - displayState.cameraLatitude) > 0.001 ||
-          Math.abs(cameraLongitude - displayState.cameraLongitude) > 0.001,
-        );
+        setViewResetEnabled(!matchesDisplayState(api.getDisplayState(), displayState));
       },
     });
     cubeApiRef.current = api;
@@ -796,80 +789,53 @@ export function FormulaStage({
   );
 
   const formulaPanel = (
-          <div className="formula-primary-panel practice-card ui-info-panel">
-            <div className="formula-main-section">
-              <div className="formula-hero">
-                <div className="formula-hero-image" aria-hidden="true">
-                  {usesTopViewFormulaImage(active.sourceCat) && displayFacelets ? (
-                    <FormulaTopViewImage
-                      facelets={displayFacelets}
-                      faceColors={formulaTopViewFaceColors}
-                      arrows={active.caseArrows}
-                    />
-                  ) : active.caseImage ? (
-                    <Image src={active.caseImage} alt="" width={96} height={96} />
-                  ) : displayFacelets ? (
-                    <FormulaCubeImage
-                      facelets={displayFacelets}
-                      faceColors={faceColors}
-                    />
-                  ) : (
-                    <span>{t(active.caseName)}</span>
-                  )}
-                </div>
-                <div className="formula-hero-info">
-                  <div className="formula-hero-title">
-                    <h2 className="ui-section-title">{t(active.caseName)}</h2>
-                    <FormulaStatusSelect key={rotationOffset} status={learningStatus} onChange={onLearningStatusChange} />
-                    <button type="button" className="formula-favorite" aria-label={t("收藏")} aria-pressed={favorite}
-                      onClick={onToggleFavorite}>
-                      <Star size={18} fill={favorite ? "currentColor" : "none"} aria-hidden />
-                    </button>
-                  </div>
-                  <FormulaMethodSelect active={active} methods={methods} onChange={onMethodChange} />
-                </div>
-              </div>
-              {researchMode ? (
-                <div className="algo-display" aria-label={t("研究模式转动记录")}>
-                  {researchMoves.length > 0 ? (
-                    <div className="algo-row">
-                      {researchMoves.map((move, index) => (
-                        <AlgorithmStepToken
-                          key={`${move}-${index}`}
-                          move={move}
-                          index={index}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="formula-research-empty">{t("转动魔方开始记录")}</div>
-                  )}
-                </div>
-              ) : (
-                <div ref={algorithmScrollRef} className="algo-display">
-                  {algoRows.map((row, rowIndex) => (
-                    <div key={`row-${rowIndex}`} className="algo-row">
-                      {row.moves.map(({ move, index }) => (
-                        <AlgorithmStepToken
-                          key={`${move}-${index}`}
-                          move={move}
-                          index={index}
-                          status={playbackActive ? playbackStatus[index] : practiceStatus[index]}
-                          active={!playbackActive && practiceActive && index === practiceIndex}
-                        />
-                      ))}
-                      {active.sourceCat !== "triggers" && (row.triggerName || row.structureNotation) && (
-                        <span className="algo-trigger-name">{row.triggerName ? t(row.triggerName) : <span className="formula-notation">{row.structureNotation}</span>}</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {researchMode && (
-                <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={() => void copyResearchMoves()} disabled={researchMoves.length === 0}>{t("复制记录")}</button>
-              )}
+    <FormulaPanel active={active} methods={methods} onMethodChange={onMethodChange}
+      rotationOffset={rotationOffset} learningStatus={learningStatus} onLearningStatusChange={onLearningStatusChange}
+      favorite={favorite} onToggleFavorite={onToggleFavorite}
+      image={
+        usesTopViewFormulaImage(active.sourceCat) && displayFacelets ? (
+          <FormulaTopViewImage
+            facelets={displayFacelets}
+            faceColors={formulaTopViewFaceColors}
+            arrows={active.caseArrows}
+          />
+        ) : active.caseImage ? (
+          <Image src={active.caseImage} alt="" width={96} height={96} />
+        ) : displayFacelets ? (
+          <FormulaCubeImage
+            facelets={displayFacelets}
+            faceColors={faceColors}
+          />
+        ) : (
+          <span>{t(active.triggerGroup ?? active.caseName)}</span>
+        )
+      }
+    >
+      {researchMode ? (
+        <div className="algo-display" aria-label={t("研究模式转动记录")}>
+          {researchMoves.length > 0 ? (
+            <div className="algo-row">
+              {researchMoves.map((move, index) => (
+                <AlgorithmStepToken
+                  key={`${move}-${index}`}
+                  move={move}
+                  index={index}
+                />
+              ))}
             </div>
-          </div>
+          ) : (
+            <div className="formula-research-empty">{t("转动魔方开始记录")}</div>
+          )}
+        </div>
+      ) : (
+        <FormulaSteps algo={displayAlgo} scrollRef={algorithmScrollRef} showTriggers={active.sourceCat !== "triggers"}
+          status={playbackActive ? playbackStatus : practiceStatus}
+          activeIndex={!playbackActive && practiceActive ? practiceIndex : undefined} />
+      )}
+      {researchMode && (
+        <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={() => void copyResearchMoves()} disabled={researchMoves.length === 0}>{t("复制记录")}</button>
+      )}
+    </FormulaPanel>
   );
   const secondaryPanel = (
         <div className={`fm-side-bottom practice-card ui-info-panel${researchMode ? "" : " fm-side-bottom-stats"}`}>

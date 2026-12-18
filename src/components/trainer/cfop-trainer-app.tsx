@@ -20,7 +20,7 @@ import { isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { useKeyboardHints } from "@/lib/browser/use-keyboard-hints";
 import { advanceFormulaRotationSteps,compressMoveSequence,createMoveCoordinateState,expandMoveNotation,flushFormulaMoveAnimation,groupAlgorithmMoves,hintMoveForDoubleTurnProgress,moveCanStillMatchExpected,movePartiallyMatchesExpectedDoubleTurn,movesMatchExpected,normalizeMoveCoordinate,parseAlgorithm,parseMoveNotation,planFormulaMoveAnimation,updateMoveCoordinateStateAfterMatch,updateMoveCoordinateStateAfterMove,type FormulaMoveAnimationState,type MoveCoordinateState,} from "@/lib/cube/algorithms";
 import { loadPracticeGyroDisabled,savePracticeGyroDisabled } from "@/lib/cube/cube-appearance";
-import { CUBE_CAMERA_PRESETS } from "@/lib/cube/cube-camera-presets";
+import { CUBE_CAMERA_PRESETS, matchesDisplayState } from "@/lib/cube/cube-camera-presets";
 import { CubeIdleFaceletsSync } from "@/lib/cube/cube-idle-facelets-sync";
 import { getInitialCubeVisualState } from "@/lib/cube/cube-visual-state";
 import { applyMoveToFacelets,applyMoveToFormulaFacelets,applyMovesToFormulaFacelets } from "@/lib/cube/facelets-pattern";
@@ -40,17 +40,10 @@ import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState } from "re
 
 const TRAINER_MOVE_ANIMATION_MS = 100;
 
-const DISPLAY_STATE_EPSILON = 0.001;
-
 const TRAINER_CUBE_CAMERA_PRESET = CUBE_CAMERA_PRESETS.trainer;
 
 function isDefaultDisplayState(state: CubeDisplayState) {
-  const defaultState = TRAINER_CUBE_CAMERA_PRESET.displayState;
-  return (
-    Math.abs(state.cameraDistance - defaultState.cameraDistance) <= DISPLAY_STATE_EPSILON &&
-    Math.abs(state.cameraLatitude - defaultState.cameraLatitude) <= DISPLAY_STATE_EPSILON &&
-    Math.abs(state.cameraLongitude - defaultState.cameraLongitude) <= DISPLAY_STATE_EPSILON
-  );
+  return matchesDisplayState(state, TRAINER_CUBE_CAMERA_PRESET.displayState);
 }
 
 function freshFormulaHintStatus(moves: string[]) {
@@ -300,7 +293,7 @@ function CfopTrainerClient() {
       initialGyroQuaternion,
       initialFacelets: initialState?.facelets,
       initialMoves: initialState?.moves,
-      onDisplayOrientationChange: () => setViewResetEnabled(true),
+      onDisplayOrientationChange: () => setViewResetEnabled(!isDefaultDisplayState(api.getDisplayState())),
     });
     cubeApiRef.current = api;
     if (!initialState) renderTrainerCubeFacelets(currentFaceletsRef.current);

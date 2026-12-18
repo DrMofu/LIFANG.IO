@@ -8,6 +8,13 @@
   overflow: hidden;
 }
 
+.fm-grid[data-initial-case] :is(.formula-favorite, .formula-status-menu-wrap),
+.fm-grid[data-restore="page"],
+.fm-grid[data-restore="catalog"] > .fm-left,
+.fm-grid[data-restore-method] .fm-side {
+  visibility: hidden;
+}
+
 .fm-grid > .fm-left {
   position: absolute;
   z-index: 10;
@@ -47,7 +54,16 @@
   cursor: pointer;
 }
 
+.fm-category-tab,
+.fm-case-row {
+  text-decoration: none;
+  text-align: center;
+}
+
 .fm-category-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 1 0 auto;
   min-height: 44px;
 }
@@ -65,7 +81,7 @@
 .fm-category-tab:is(:hover, .active),
 .formula-methods button:is(:hover, [aria-pressed="true"]),
 .formula-favorite:is(:hover, [aria-pressed="true"]) { color: var(--tech-blue); }
-.fm-left button:focus-visible,
+.fm-left :is(a, button):focus-visible,
 .formula-methods button:focus-visible,
 .formula-status-menu button:focus-visible,
 .formula-status-select:focus-visible {
@@ -200,10 +216,14 @@
   border-color: var(--tech-blue);
 }
 .fmr-img { width: 66px; height: 66px; max-width: 100%; object-fit: contain; }
+.fm-tiles:has(.fm-trigger) {
+  grid-template-columns: repeat(auto-fill, minmax(min(148px, 100%), 1fr));
+}
 .fm-trigger { font: 600 12px/1.5 var(--font-formula); color: var(--tech-muted); }
 .fm-list.is-list .fm-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .fm-list.is-list .fm-case-row { flex-direction: row; justify-content: start; padding: 6px 12px; gap: 14px; }
 .fm-list.is-list .fmr-img { width: 44px; height: 44px; }
+.fm-status-space { width: 13px; }
 .fm-case-label {
   display: inline-flex;
   align-items: center;
@@ -1189,5 +1209,15 @@
     --fm-visible-rows: 2;
     /* Reserve the 24px title, 128px chart and divider. */
     --fm-row-height: min(44px, (100cqh - 154px) / 2);
+  }
+}
+
+/* With scripting disabled, the directory links take the place of the 3D stage. */
+@media (scripting: none) and (width <= 1240px) {
+  .lf-tech-app .fm-grid > .fm-left {
+    position: static;
+    display: grid;
+    grid-area: stage;
+    width: auto;
   }
 }

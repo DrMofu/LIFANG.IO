@@ -3,6 +3,19 @@ import { LANGUAGE_TAGS, localizedPath, SUPPORTED_LOCALES, type Locale } from "@/
 
 export const SITE_URL = "https://www.lifang.io";
 
+export const formulaLibrary = {
+  zh: {
+    title: "魔方公式库",
+    shareTitle: "三阶魔方公式库，F2L、OLL、PLL 公式与 3D 动画演示｜立方",
+    description: "按图查找三阶魔方 CFOP 公式，浏览 41 种 F2L、57 种 OLL 和 21 种 PLL 情形。逐步播放转动动画，选择适合自己的手法并跟练。",
+  },
+  en: {
+    title: "Rubik's Cube Algorithm Library",
+    shareTitle: "3×3 Cube Algorithms with 3D Demos – F2L, OLL & PLL | LiFang.io",
+    description: "Browse 41 F2L, 57 OLL and 21 PLL cases by diagram. Play algorithms move by move, compare alternatives and practice your preferred solutions.",
+  },
+};
+
 const pages = {
   "/": {
     zh: {
@@ -28,18 +41,7 @@ const pages = {
       description: "Use the space bar or touch controls to time your solves, get scrambles and track averages. Connect a GAN smart cube for automatic timing and CFOP splits.",
     },
   },
-  "/formulas": {
-    zh: {
-      title: "魔方公式库",
-      shareTitle: "三阶魔方公式库，F2L、OLL、PLL 公式与 3D 动画演示｜立方",
-      description: "按图查找三阶魔方 CFOP 公式，浏览 41 种 F2L、57 种 OLL 和 21 种 PLL 情形。逐步播放转动动画，选择适合自己的手法并跟练。",
-    },
-    en: {
-      title: "Rubik's Cube Algorithm Library",
-      shareTitle: "3×3 Cube Algorithms with 3D Demos – F2L, OLL & PLL | LiFang.io",
-      description: "Browse 41 F2L, 57 OLL and 21 PLL cases by diagram. Play algorithms move by move, compare alternatives and practice your preferred solutions.",
-    },
-  },
+  "/formulas": formulaLibrary,
   "/trainer": {
     zh: {
       title: "魔方CFOP专项练习",
