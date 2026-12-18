@@ -91,10 +91,3 @@ export function getLocalDayKey(date = new Date()) {
 export function getTodayPracticeCount(stats: FormulaStats) {
   return stats.todayKey === getLocalDayKey() ? stats.todayCount ?? 0 : 0;
 }
-
-export function getTodayPracticeTone(count: number) {
-  if (count >= 50) return "gold";
-  if (count >= 10) return "silver";
-  if (count >= 1) return "bronze";
-  return "idle";
-}

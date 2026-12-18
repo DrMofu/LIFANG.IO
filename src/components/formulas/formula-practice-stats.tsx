@@ -1,9 +1,10 @@
 "use client";
 
 import { MetricText } from "@/components/ui/metric-text";
-import { memo, useEffect, useId, useRef, useState } from "react";
-import { buildFormulaTimeDistribution, buildSmoothDistributionCurve } from "@/lib/formulas/formula-time-distribution";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { buildFormulaTimeDistribution, buildSmoothDistributionCurve, layoutDistributionOverlay } from "@/lib/formulas/formula-time-distribution";
 import { useFormulaDistributionAnimation } from "@/components/formulas/use-formula-distribution-animation";
+import { calculateAverageTime, describeAverageTimeSettings, type AverageTimeSettings } from "@/lib/records/average-time";
 import { calculateTps, formatTps } from "@/lib/records/tps";
 import { fmtShort } from "@/lib/utils/format";
 
@@ -12,16 +13,15 @@ type Props = {
   count: number;
   moves: number;
   bestMs?: number;
+  averageSettings: AverageTimeSettings;
   todayPracticeCount: number;
-  todayPracticeTone: string;
   compact?: boolean;
   t: (key: string) => string;
 };
 
 const WIDTH = 348;
 const LEFT = 14;
-const RECENT_LIMIT = 20;
-export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, count, moves, bestMs, todayPracticeCount, todayPracticeTone, compact = false, t }: Props) {
+export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, count, moves, bestMs, averageSettings, todayPracticeCount, compact = false, t }: Props) {
   const chartId = useId().replaceAll(":", "");
   const [history, setHistory] = useState(() => ({ times, count, distribution: buildFormulaTimeDistribution(times) }));
   if (history.times !== times || history.count !== count) {
@@ -32,17 +32,42 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
   }
   const distribution = history.distribution;
   const frame = useFormulaDistributionAnimation(distribution);
-  const chartContainerRef = useRef<HTMLDivElement>(null);
-  const [chartWidth, setChartWidth] = useState(WIDTH);
-  useEffect(() => {
-    if (!chartContainerRef.current) return;
-    const container = chartContainerRef.current;
-    const updateWidth = () => setChartWidth(Math.max(160, container.clientWidth));
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(container);
-    updateWidth();
+  const chartRef = useRef<HTMLElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<SVGTextElement>(null);
+  const hasChart = !!distribution && !!frame;
+  const [{ chartWidth, summaryWidth, overlap, labelWidth }, setLayout] = useState({
+    chartWidth: WIDTH, summaryWidth: 0, overlap: 0, labelWidth: 0,
+  });
+
+  useLayoutEffect(() => {
+    const chart = chartRef.current;
+    const summary = summaryRef.current;
+    const label = labelRef.current;
+    if (!chart || !summary || !label) return;
+
+    // Measure actual localized text, including score-font and language changes.
+    const measure = () => {
+      const bounds = chart.getBoundingClientRect();
+      if (!bounds.width) return;
+      const stats = summary.getBoundingClientRect();
+      const next = {
+        chartWidth: bounds.width,
+        summaryWidth: stats.width,
+        overlap: Math.max(0, stats.bottom - bounds.top),
+        labelWidth: Math.ceil(label.getComputedTextLength()),
+      };
+      setLayout(old => old.chartWidth === next.chartWidth && old.summaryWidth === next.summaryWidth
+        && old.overlap === next.overlap && old.labelWidth === next.labelWidth ? old : next);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(chart);
+    observer.observe(summary);
+    observer.observe(label);
+    observer.observe(chart.parentElement!);
+    measure();
     return () => observer.disconnect();
-  }, []);
+  }, [hasChart, compact]);
 
   const recentListRef = useRef<HTMLOListElement>(null);
 
@@ -87,18 +112,40 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
     };
   }, [times, chartWidth, compact]);
 
+  const average = calculateAverageTime(times, averageSettings);
   const recentHeader = (
-    <div className="practice-card-head fm-stats-head">
+    <div className="fm-stats-head">
       <div className="practice-title-line">
         <h3 className="practice-card-title">{t("最近记录")}</h3>
         <span className="practice-kicker" aria-hidden="true">RECENT</span>
       </div>
-      <span className={`formula-hero-tag formula-today-stat tone-${todayPracticeTone}`}>{t("今日")} <span className="metric-value">{todayPracticeCount}</span> {t("次")}</span>
+      {hasChart && (
+        <div className="fm-score-anchor">
+          <div ref={summaryRef} className="fm-score-summary">
+            <span className="formula-average-tag" tabIndex={0}>
+              <span>{t("稳定")}</span>
+              <span className="metric-value">{average ? fmtShort(average.valueMs) : "--"}</span>
+              <span className="formula-average-popover" role="tooltip">{t(describeAverageTimeSettings(averageSettings))}</span>
+            </span>
+            <span>
+              <span>{t("最佳")}</span>
+              <span className="metric-value">{bestMs == null ? "--" : fmtShort(bestMs)}</span>
+            </span>
+            <span aria-hidden={todayPracticeCount === 0}>
+              <span>{t("今日")}</span>
+              <span>
+                <span className="metric-value">{todayPracticeCount}</span>{" "}
+                {t(todayPracticeCount === 1 ? "formulaStats.rep" : "formulaStats.reps")}
+              </span>
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
-  if (!distribution || !frame) {
+  if (!hasChart) {
     return (
-      <div ref={chartContainerRef} className="fm-stats-dashboard">
+      <div className="fm-stats-dashboard">
         {recentHeader}
         <section className="fm-stats-recent" aria-label={t("最近记录")}>
           <div className="fm-stats-empty">{t("暂无记录")}</div>
@@ -106,10 +153,9 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
       </div>
     );
   }
-  const { samples, bins } = distribution;
+  const { samples, bins, recent } = distribution;
   const width = chartWidth;
   const right = width - 22;
-  const top = 22;
   const bottom = compact ? 100 : 154;
   const chartHeight = compact ? 128 : 182;
   const { minMs, maxMs, xTicks } = frame;
@@ -117,26 +163,27 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
   const latestIsBest = latest === bestMs;
   const showCurve = samples.length >= 5;
   const x = (ms: number) => LEFT + (ms - minMs) / (maxMs - minMs) * (right - LEFT);
+  const latestX = x(frame.latestMs);
+  const { top, labelX, labelY, markerTop } = layoutDistributionOverlay({
+    left: LEFT, right, bottom, latestX, labelWidth, summaryLeft: width - summaryWidth, overlap,
+    heights: showCurve ? frame.heights : [],
+  });
   const curve = buildSmoothDistributionCurve(frame.heights.map((height, index) => ({
     x: LEFT + index / (frame.heights.length - 1) * (right - LEFT),
     y: bottom - height * (bottom - top),
   })));
   const area = `${curve.path} L${right},${bottom} L${LEFT},${bottom} Z`;
-  const latestX = x(frame.latestMs);
   const latestLabel = `${fmtShort(latest)}${latestIsBest ? ` ${t("最佳")}` : ""}`;
   const rangeLabel = `${t("中位数")} ${(distribution.medianMs / 1000).toFixed(2)}s`;
-  const labelWidth = Array.from(latestLabel).reduce((sum, character) => sum + (character.charCodeAt(0) > 255 ? 11 : 7), 0);
-  const labelX = latestX + labelWidth + 8 <= right ? latestX + 8 : Math.max(LEFT, latestX - labelWidth - 8);
   const medianX = x(frame.medianMs);
   // Leave room for the unit at the right and keep labels readable in narrow sidebars.
   const tickStride = Math.max(1, Math.ceil((xTicks.length - 1) / Math.max(2, Math.floor((right - LEFT) / 56))));
-  const recent = samples.slice(-RECENT_LIMIT).toReversed();
   const fastestRecentMs = Math.min(...recent);
 
   return (
-    <div ref={chartContainerRef} className="fm-stats-dashboard">
+    <div className="fm-stats-dashboard">
       {recentHeader}
-      <section className={`fm-distribution${latestIsBest ? " is-best" : ""}`} aria-label={t("用时分布")}>
+      <section ref={chartRef} className={`fm-distribution${latestIsBest ? " is-best" : ""}`} aria-label={t("用时分布")}>
         <svg className="fm-distribution-chart" viewBox={`0 0 ${width} ${chartHeight}`} role="img" aria-label={`${t("用时分布")}，${latestLabel}${showCurve ? `，${rangeLabel}` : ""}`}>
           <desc>{t(showCurve ? "横轴为用时，曲线表示成绩集中程度，竖线表示上次成绩。中位数左侧的曲线区域加深。" : "横轴为用时，圆点表示每次成绩，竖线表示上次成绩。")}</desc>
           <defs>
@@ -174,9 +221,9 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
             </g>
           ))}
           <text className="fm-chart-label" x={width - 1} y={bottom + 20} textAnchor="end">s</text>
-          <text className="fm-chart-result" x={labelX} y={16}><MetricText as="tspan">{latestLabel}</MetricText></text>
+          <text ref={labelRef} className="fm-chart-result" x={labelX} y={labelY}><MetricText as="tspan">{latestLabel}</MetricText></text>
           <g className="fm-chart-latest">
-            <line x1={latestX} x2={latestX} y1={4} y2={bottom} />
+            <line x1={latestX} x2={latestX} y1={markerTop} y2={bottom} />
             <circle cx={latestX} cy={bottom} r={4.5} />
           </g>
         </svg>

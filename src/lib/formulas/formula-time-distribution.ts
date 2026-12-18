@@ -1,6 +1,34 @@
 export const FORMULA_STATS_LIMIT = 100;
+const RECENT_LIMIT = 20;
+const PROTECTED_RESULTS = 10;
+const SHRINK_CONFIRMATIONS = 5;
 
 type CurvePoint = { x: number; y: number };
+
+/** Keep the axis fixed while fitting the latest result and curve around the summary. */
+export function layoutDistributionOverlay({
+  left, right, bottom, latestX, labelWidth, summaryLeft, overlap, heights,
+}: {
+  left: number; right: number; bottom: number; latestX: number; labelWidth: number;
+  summaryLeft: number; overlap: number; heights: readonly number[];
+}) {
+  const limit = overlap > 0 ? Math.min(right, summaryLeft - 6) : right;
+  const fitsRight = latestX + 8 + labelWidth <= limit;
+  const fitsLeft = latestX <= limit && latestX - 8 - labelWidth >= left;
+  const offset = fitsRight || fitsLeft ? 0 : overlap;
+  const labelX = fitsRight || (!fitsLeft && latestX + 8 + labelWidth <= right)
+    ? latestX + 8 : Math.max(left, latestX - 8 - labelWidth);
+
+  // A right-hand peak only needs extra clearance when it reaches the text.
+  let top = 22 + offset;
+  if (overlap > 0 && heights.length > 1 && top < overlap + 6) {
+    const first = Math.max(0, Math.floor((limit - left) / (right - left) * (heights.length - 1)));
+    for (let i = first; i < heights.length; i++) {
+      if (heights[i] > 0) top = Math.max(top, bottom - (bottom - overlap - 6) / heights[i]);
+    }
+  }
+  return { top, labelX, labelY: 16 + offset, markerTop: 4 + offset };
+}
 
 /** Monotone cubic interpolation rounds the curve without inventing peaks or negative frequencies. */
 export function buildSmoothDistributionCurve(points: readonly CurvePoint[]) {
@@ -73,7 +101,7 @@ export function getFormulaDistributionRange(samples: readonly number[], previous
       const step = (upper - lower) / previous.tickStepMs <= 8
         ? previous.tickStepMs : Math.max(100, niceStep((upper - lower) / 5));
       range = { ...fitRange(lower, upper, step), tickStepMs: step };
-    } else if (shrinkStreak < 5) {
+    } else if (shrinkStreak < SHRINK_CONFIRMATIONS) {
       range = previous;
     } else {
       shrinkStreak = 0;
@@ -89,22 +117,50 @@ function quantile(sorted: readonly number[], fraction: number) {
   return sorted[lower] + (sorted[Math.ceil(index)] - sorted[lower]) * (index - lower);
 }
 
-/** Reflected Gaussian KDE keeps all probability on the nonnegative time axis. */
-export function buildFormulaTimeDistribution(times: readonly number[], previous?: FormulaDistributionRange, newResult = true) {
-  const samples = times.filter((time) => Number.isFinite(time) && time > 0).slice(-FORMULA_STATS_LIMIT);
-  if (samples.length === 0) return null;
-
+function quartiles(samples: readonly number[]) {
   const sorted = samples.toSorted((a, b) => a - b);
-  const q1Ms = quantile(sorted, 0.25);
-  const q3Ms = quantile(sorted, 0.75);
-  const median = quantile(sorted, 0.5);
+  return { q1Ms: quantile(sorted, 0.25), median: quantile(sorted, 0.5), q3Ms: quantile(sorted, 0.75) };
+}
+
+function kernelStats(samples: readonly number[]) {
+  const { q1Ms, median, q3Ms } = quartiles(samples);
   const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
   const deviation = Math.sqrt(samples.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, samples.length - 1));
   // When the IQR collapses, repeated results should remain a compact peak even with outliers.
   const scale = q3Ms > q1Ms ? Math.min(deviation, (q3Ms - q1Ms) / 1.34) : median * 0.05;
   const bandwidthMs = Math.max(35, 0.9 * scale * samples.length ** -0.2 * (samples.length < 15 ? 1.25 : 1));
-  const range = getFormulaDistributionRange(samples, previous, newResult, bandwidthMs * 3);
+  return { median, bandwidthMs };
+}
+
+function axisSamples(history: readonly number[]) {
+  if (history.length <= PROTECTED_RESULTS) return history;
+  const { q1Ms, median, q3Ms } = quartiles(history);
+  const margin = 1.5 * Math.max(q3Ms - q1Ms, median * 0.1, 100);
+  return history.filter((time, index) => index >= history.length - PROTECTED_RESULTS
+    || (time >= q1Ms - margin && time <= q3Ms + margin));
+}
+
+function updateRange(history: readonly number[], previous?: FormulaDistributionRange, newResult = true) {
+  const selected = axisSamples(history);
+  return getFormulaDistributionRange(selected, previous, newResult, kernelStats(selected).bandwidthMs * 3);
+}
+
+/** Reflected Gaussian KDE keeps all probability on the nonnegative time axis. */
+export function buildFormulaTimeDistribution(times: readonly number[], previous?: FormulaDistributionRange, newResult = true) {
+  const history = times.filter((time) => Number.isFinite(time) && time > 0).slice(-FORMULA_STATS_LIMIT);
+  if (history.length === 0) return null;
+
+  // On remount, recover pending shrink checks from the saved solves without replaying the KDE.
+  if (!previous) {
+    for (let end = PROTECTED_RESULTS; end < history.length; end++) {
+      previous = updateRange(history.slice(0, end), previous);
+    }
+  }
+  const range = updateRange(history, previous, newResult);
   const { minMs, maxMs, tickStepMs } = range;
+  // Keep all points in the displayed interval, including outliers during the confirmation period.
+  const samples = history.filter(time => time >= minMs && time <= maxMs);
+  const { median, bandwidthMs } = kernelStats(samples);
   const densityAt = (ms: number) => samples.reduce((sum, time) => sum
     + Math.exp(-0.5 * ((ms - time) / bandwidthMs) ** 2)
     + Math.exp(-0.5 * ((ms + time) / bandwidthMs) ** 2), 0) / (samples.length * bandwidthMs * Math.sqrt(2 * Math.PI));
@@ -124,7 +180,8 @@ export function buildFormulaTimeDistribution(times: readonly number[], previous?
   }));
   const xTicks = Array.from({ length: Math.round((maxMs - minMs) / tickStepMs) + 1 }, (_, index) => minMs + index * tickStepMs);
 
-  return { ...range, samples, bins, heights, medianMs: median, bandwidthMs, xTicks };
+  const recent = history.slice(-RECENT_LIMIT).toReversed();
+  return { ...range, samples, recent, bins, heights, medianMs: median, bandwidthMs, xTicks };
 }
 
 export type FormulaTimeDistribution = NonNullable<ReturnType<typeof buildFormulaTimeDistribution>>;

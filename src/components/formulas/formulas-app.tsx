@@ -125,7 +125,6 @@ function FormulaWorkspace() {
         shouldSolveToReset={active.sourceCat !== "triggers"}
         stats={stats}
         onStatsChange={(key, value) => setStats((old) => ({ ...old, [key]: value }))}
-        learningStatuses={learning}
         learningStatus={getFormulaLearningStatus(learning, active.key)}
         onLearningStatusChange={changeLearningStatus}
         averageSettings={averageSettings}

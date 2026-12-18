@@ -1,25 +1,39 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useId, useRef, useState } from "react";
 import { FormulaLearningTag } from "@/components/formulas/formula-learning-tag";
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { FormulaVariantItem } from "@/lib/formulas/formula-case-model";
-import { FORMULA_LEARNING_STATUSES, getFormulaLearningStatus, type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
+import { FORMULA_LEARNING_STATUSES, type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 
-function FormulaMenu({ kind, label, selected, triggerContent, triggerLabel, options }: {
-  kind: "method" | "status";
-  label: string;
-  selected: string;
-  triggerContent: ReactNode;
-  triggerLabel?: string;
-  options: { key: string; content: ReactNode; select(): void }[];
+export function FormulaMethodSelect({ active, methods, onChange }: {
+  active: FormulaVariantItem;
+  methods: FormulaVariantItem[];
+  onChange(method: FormulaVariantItem): void;
 }) {
+  const { t } = useLanguage();
+  return (
+    <div className="formula-methods" role="group" aria-label={t("切换公式方法")}>
+      {methods.map((method) => (
+        <button key={method.key} type="button" aria-pressed={method.key === active.key}
+          onClick={() => { if (method.key !== active.key) onChange(method); }}>
+          {t(method.name)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function FormulaStatusSelect({ status, onChange }: {
+  status: FormulaLearningStatus;
+  onChange(status: FormulaLearningStatus): void;
+}) {
+  const { t } = useLanguage();
   const id = useId();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const menuWidth = kind === "method" ? 268 : 152;
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -29,9 +43,9 @@ function FormulaMenu({ kind, label, selected, triggerContent, triggerLabel, opti
     function position() {
       const rect = button.getBoundingClientRect();
       const bounds = container.getBoundingClientRect();
-      const width = Math.min(bounds.width, menuWidth);
+      const width = Math.min(bounds.width, 152);
       const below = window.innerHeight - rect.bottom;
-      const above = below < options.length * 44 + 24 && rect.top > below;
+      const above = below < FORMULA_LEARNING_STATUSES.length * 44 + 24 && rect.top > below;
       Object.assign(menu.style, {
         left: `${Math.min(rect.left, bounds.right - width)}px`,
         width: `${width}px`,
@@ -48,10 +62,10 @@ function FormulaMenu({ kind, label, selected, triggerContent, triggerLabel, opti
       window.removeEventListener("resize", position);
       document.removeEventListener("scroll", position, true);
     };
-  }, [options.length, menuWidth, open]);
+  }, [open]);
 
   return (
-    <div className={kind === "method" ? "formula-method-wrap" : "formula-status-menu-wrap"}
+    <div className="formula-status-menu-wrap"
       onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) panel.current?.hidePopover(); }}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -67,62 +81,24 @@ function FormulaMenu({ kind, label, selected, triggerContent, triggerLabel, opti
         options[index].focus();
       }}>
       <button type="button" popoverTarget={id} ref={trigger}
-        className={kind === "method" ? "formula-method-select" : `formula-hero-tag formula-status-select status-${selected}`}
-        aria-haspopup="menu" aria-expanded={open} aria-label={triggerLabel} title={triggerLabel}>
-        {triggerContent}
+        className={`formula-hero-tag formula-status-select status-${status}`}
+        aria-haspopup="menu" aria-expanded={open} title={t("切换学习状态")}>
+        <FormulaLearningTag status={status} />
         <ChevronDown size={14} aria-hidden />
       </button>
       <div id={id} popover="auto" onBeforeToggle={(event) => setOpen(event.newState === "open")}
-        className={`formula-${kind}-menu`} role="menu" aria-label={label} ref={panel}>
-        {options.map((option) => (
-          <button key={option.key} type="button" role="menuitemradio" aria-checked={option.key === selected}
+        className="formula-status-menu" role="menu" aria-label={t("切换学习状态")} ref={panel}>
+        {FORMULA_LEARNING_STATUSES.map(({ key }) => (
+          <button key={key} type="button" role="menuitemradio" aria-checked={key === status}
             onClick={() => {
               panel.current?.hidePopover();
-              if (option.key !== selected) option.select();
+              if (key !== status) onChange(key);
             }}>
             <Check size={17} strokeWidth={2.5} aria-hidden />
-            {option.content}
+            <FormulaLearningTag status={key} />
           </button>
         ))}
       </div>
     </div>
-  );
-}
-
-export function FormulaMethodSelect({ active, methods, learningStatuses, onChange }: {
-  active: FormulaVariantItem;
-  methods: FormulaVariantItem[];
-  learningStatuses: Record<string, FormulaLearningStatus>;
-  onChange(method: FormulaVariantItem): void;
-}) {
-  const { t } = useLanguage();
-  const label = t("切换公式方法");
-  return (
-    <FormulaMenu kind="method" label={label} selected={active.key}
-      triggerLabel={`${label} · ${t(active.name)}`} triggerContent={<span>{t(active.name)}</span>}
-      options={methods.map((method) => ({
-        key: method.key,
-        content: <>
-          <span>{t(method.name)}</span>
-          <FormulaLearningTag status={getFormulaLearningStatus(learningStatuses, method.key)} />
-        </>,
-        select: () => onChange(method),
-      }))} />
-  );
-}
-
-export function FormulaStatusSelect({ status, onChange }: {
-  status: FormulaLearningStatus;
-  onChange(status: FormulaLearningStatus): void;
-}) {
-  const { t } = useLanguage();
-  return (
-    <FormulaMenu kind="status" label={t("切换学习状态")} selected={status}
-      triggerContent={<FormulaLearningTag status={status} />}
-      options={FORMULA_LEARNING_STATUSES.map(({ key }) => ({
-        key,
-        content: <FormulaLearningTag status={key} />,
-        select: () => onChange(key),
-      }))} />
   );
 }

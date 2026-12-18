@@ -71,7 +71,7 @@ export function saveAverageTimeSettings(settings: AverageTimeSettings) {
   }
 }
 
-export function calculateAverageTime(times: number[], settings: AverageTimeSettings): AverageTimeResult | null {
+export function calculateAverageTime(times: readonly number[], settings: AverageTimeSettings): AverageTimeResult | null {
   const normalized = normalizeAverageTimeSettings(settings);
   const sample = times
     .filter((time) => Number.isFinite(time) && time > 0)

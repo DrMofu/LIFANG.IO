@@ -19,11 +19,11 @@ import { advanceFormulaRotationSteps,appendNormalizedMoveLogMove,createMoveCoord
 import { getFaceHexColors } from "@/lib/cube/cube-appearance";
 import { CUBE_CAMERA_PRESETS,type CubeCameraPreset } from "@/lib/cube/cube-camera-presets";
 import { mountSmartCube,type SmartCubeApi } from "@/lib/cube/smart-cube";
-import { formulaPracticeStatsKey,getTodayPracticeCount,getTodayPracticeTone,usesTopViewFormulaImage,type FormulaStats,type FormulaVariantItem,} from "@/lib/formulas/formula-case-model";
+import { formulaPracticeStatsKey,getTodayPracticeCount,usesTopViewFormulaImage,type FormulaStats,type FormulaVariantItem,} from "@/lib/formulas/formula-case-model";
 import type { FormulaLearningStatus as LearningStatus } from "@/lib/formulas/formula-learning-status";
 import { readFocusModeEnabled,readFormulaStats,saveFocusModeEnabled,saveFormulaCompletion } from "@/lib/formulas/formula-preferences";
 import { normalizeFormulaRotationOffset,rotateAlgorithmByYOffset,rotateFaceletsByYOffset,type FormulaRotationOffset,} from "@/lib/formulas/formula-rotation";
-import { calculateAverageTime,describeAverageTimeSettings,type AverageTimeSettings } from "@/lib/records/average-time";
+import type { AverageTimeSettings } from "@/lib/records/average-time";
 import { fmtShort, fmtTime } from "@/lib/utils/format";
 import { FormulaPracticeClock } from "@/lib/formulas/formula-practice-clock";
 import Image from "next/image";
@@ -94,7 +94,6 @@ export function FormulaStage({
   onMethodChange,
   favorite,
   onToggleFavorite,
-  learningStatuses,
   shouldSolveToReset,
   stats,
   onStatsChange,
@@ -110,7 +109,6 @@ export function FormulaStage({
   onMethodChange(method: FormulaVariantItem): void;
   favorite: boolean;
   onToggleFavorite(): void;
-  learningStatuses: Record<string, LearningStatus>;
   shouldSolveToReset: boolean;
   stats: Record<string, FormulaStats>;
   onStatsChange(id: string, stats: FormulaStats): void;
@@ -209,12 +207,7 @@ export function FormulaStage({
   const connected = connectionState === "connected";
   const canUseFocusMode = active.sourceCat === "oll" || active.sourceCat === "pll";
   const canUseTransparentDisplay = active.sourceCat === "cross";
-  const formulaAverage = calculateAverageTime(practiceStats.times, averageSettings);
-  const formulaAverageLabel = formulaAverage ? fmtShort(formulaAverage.valueMs) : "--";
-  const formulaAverageDescription = t(describeAverageTimeSettings(averageSettings));
   const todayPracticeCount = getTodayPracticeCount(practiceStats);
-  const todayPracticeTone = getTodayPracticeTone(todayPracticeCount);
-  const bestPracticeValue = typeof practiceStats.bestMs === "number" ? fmtShort(practiceStats.bestMs) : "--";
 
   function setPracticeStatuses(next: PracticeStatus[]) {
     practiceStatusRef.current = next;
@@ -827,29 +820,13 @@ export function FormulaStage({
                 <div className="formula-hero-info">
                   <div className="formula-hero-title">
                     <h2 className="ui-section-title">{t(active.caseName)}</h2>
-                    {methods.length > 1 && (
-                      <FormulaMethodSelect active={active} methods={methods} learningStatuses={learningStatuses} onChange={onMethodChange} />
-                    )}
+                    <FormulaStatusSelect key={rotationOffset} status={learningStatus} onChange={onLearningStatusChange} />
                     <button type="button" className="formula-favorite" aria-label={t("收藏")} aria-pressed={favorite}
                       onClick={onToggleFavorite}>
                       <Star size={18} fill={favorite ? "currentColor" : "none"} aria-hidden />
                     </button>
                   </div>
-                  <div className="formula-hero-tags" aria-label={t("公式信息")}>
-                    <FormulaStatusSelect key={rotationOffset} status={learningStatus} onChange={onLearningStatusChange} />
-                    <div className="formula-performance-tags">
-                      <span className="formula-stat-text formula-detail-stat">
-                        <span>{t("最佳")}</span>{"\u00a0"}<span className="metric-value">{bestPracticeValue}</span>
-                      </span>
-                      <span className="formula-stat-text formula-detail-stat formula-average-tag" tabIndex={0}>
-                        <span>{t("稳定")}</span>{"\u00a0"}<span className="metric-value">{formulaAverageLabel}</span>
-                        <span className="formula-average-popover" role="tooltip">
-                          {formulaAverageDescription}
-                        </span>
-                      </span>
-                      {!smallScreen && chooseFormulaButton}
-                    </div>
-                  </div>
+                  <FormulaMethodSelect active={active} methods={methods} onChange={onMethodChange} />
                 </div>
               </div>
               {researchMode ? (
@@ -923,8 +900,8 @@ export function FormulaStage({
                 count={practiceStats.count}
                 moves={algoMoves.length}
                 bestMs={practiceStats.bestMs}
+                averageSettings={averageSettings}
                 todayPracticeCount={todayPracticeCount}
-                todayPracticeTone={todayPracticeTone}
                 compact={smallScreen}
                 t={t}
               />
@@ -937,7 +914,7 @@ export function FormulaStage({
   return (
     <>
       <div className="fm-stage">
-        {smallScreen && chooseFormulaButton}
+        {chooseFormulaButton}
         <div className="formula-mode-switch" role="group" aria-label={t("公式模式")}>
           <button
             type="button"
