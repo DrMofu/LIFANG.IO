@@ -19,6 +19,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "LiFang Timer";
+  src: url("/fonts/lifang-timer-800.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+
 :root {
   --bg: #F5F4EF;
   --ink: #0E0E0C;
@@ -27,6 +34,7 @@
   --green: #1F6B3A;
   --font-ui: Inter, system-ui, sans-serif;
   --font-timer: "LiFang Timer", var(--font-ui);
+  --data-weight: 800;
   --font-formula: "JetBrains Mono", ui-monospace, monospace;
   --tech-bg: #f4f8ff;
   --tech-panel: rgba(255, 255, 255, 0.82);
@@ -62,10 +70,8 @@
 :root,
 [data-score-font="inter"] {
   --font-data: var(--font-ui);
-  --data-weight: 800;
 }
 
 [data-score-font="din"] {
   --font-data: var(--font-timer);
-  --data-weight: 700;
 }

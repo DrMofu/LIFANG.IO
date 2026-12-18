@@ -1,4 +1,4 @@
-LiFang Timer Bold is a modified subset of Datto's D-DIN Regular.
+LiFang Timer Bold and ExtraBold are modified subsets of Datto's D-DIN Regular.
 Source: https://github.com/amcchord/datto-d-din/blob/main/D-DIN.woff2
 The subset uses tabular digits, adjusted strokes, spacing and vertical
 metrics, and a new family name. It retains the original license below.

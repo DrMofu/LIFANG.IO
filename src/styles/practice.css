@@ -1034,13 +1034,10 @@
   height: calc(var(--time-size) * 0.9);
 }
 
-.t-display {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.t-display,
+.solve-timeline-trigger > em {
   font-family: var(--font-timer);
-  /* Reserve equal space on both sides as the minute count grows. */
-  font-size: min(var(--time-size), calc((100cqi - 2 * var(--tps-space, 0px)) / (0.6 * var(--time-length, 5))));
+  font-style: normal;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.015em;
@@ -1048,6 +1045,14 @@
   white-space: nowrap;
   color: var(--time-color, var(--tech-blue));
   -webkit-text-stroke: 0.025em;
+}
+
+.t-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Reserve equal space on both sides as the minute count grows. */
+  font-size: min(var(--time-size), calc((100cqi - 2 * var(--tps-space, 0px)) / (0.6 * var(--time-length, 5))));
 }
 
 .practice-timer .turn-speed {
@@ -1190,9 +1195,7 @@
 }
 
 .solve-timeline-trigger > em {
-  color: var(--tech-blue);
-  font: var(--data-weight) min(var(--score-size), calc(100cqi / (0.6 * var(--score-length)))) / 1 var(--font-data);
-  font-variant-numeric: tabular-nums;
+  font-size: min(var(--score-size), calc(100cqi / (0.6 * var(--score-length))));
 }
 
 .solve-metric-secondary {
