@@ -2,6 +2,7 @@ import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognitio
 import { f2lSubphaseMetricDelta,phaseMetricDelta } from "@/lib/records/phase-metrics";
 import { getLocalDateKey,MISSING_HISTORY_VALUE,type CfopPhaseMetrics,type DailyLevelSolve,type F2lSubphaseMetrics,type HistoryMetricValue,type SolveSource } from "@/lib/records/solve-history";
 import { calculateTps, formatTps } from "@/lib/records/tps";
+import type { PracticeMode } from "@/lib/training/practice-preferences";
 import { fmtShort } from "@/lib/utils/format";
 
 export const DAILY_TEST_TARGET = 5;
@@ -71,13 +72,12 @@ export type Phase = "idle" | "scrambling" | "inspect" | "solving" | "done";
 
 export type ManualTimerArmState = "idle" | "holding" | "ready";
 
-export type FreePracticeState = "waitingSolved" | "ready" | "scrambling" | "armed";
-
 export type SmartSolveStatus = "idle" | "loading" | "active" | "done";
 
 export type DailyTestRun = {
   id: string;
   localDate: string;
+  previousPracticeMode: PracticeMode;
   solves: DailyLevelSolve[];
 };
 

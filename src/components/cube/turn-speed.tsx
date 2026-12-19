@@ -5,13 +5,13 @@ import { useCubeConnection } from "@/components/connection/cube-connection-provi
 import { useLanguage } from "@/components/i18n/language-provider";
 import { formatTps } from "@/lib/records/tps";
 
-export function TurnSpeed() {
+export function TurnSpeed({ average }: { average?: string }) {
   const { t } = useLanguage();
   const { connectionState, getLiveTps, subscribeMove } = useCubeConnection();
   const [speed, setSpeed] = useState(0);
 
   useEffect(() => {
-    if (connectionState !== "connected") return;
+    if (connectionState !== "connected" || average !== undefined) return;
     const update = () => setSpeed(getLiveTps());
     const unsubscribe = subscribeMove(update);
     const initial = window.setTimeout(update, 0);
@@ -21,12 +21,12 @@ export function TurnSpeed() {
       window.clearTimeout(initial);
       window.clearInterval(timer);
     };
-  }, [connectionState, getLiveTps, subscribeMove]);
+  }, [average, connectionState, getLiveTps, subscribeMove]);
 
   return (
-    <div className="turn-speed" role="group" aria-label={t("实时转速")}>
+    <div className="turn-speed" role="group" aria-label={t(average === undefined ? "实时转速" : "平均 TPS")}>
       <span className="turn-speed-value">
-        {formatTps(connectionState === "connected" ? speed : null)} <small>TPS</small>
+        {average ?? formatTps(connectionState === "connected" ? speed : null)} <small>TPS</small>
       </span>
     </div>
   );

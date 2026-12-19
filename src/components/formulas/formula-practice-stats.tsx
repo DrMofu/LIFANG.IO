@@ -20,7 +20,7 @@ type Props = {
 };
 
 const WIDTH = 348;
-const LEFT = 14;
+const LEFT = 20;
 export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, count, moves, bestMs, averageSettings, todayPracticeCount, compact = false, t }: Props) {
   const chartId = useId().replaceAll(":", "");
   const [history, setHistory] = useState(() => ({ times, count, distribution: buildFormulaTimeDistribution(times) }));
@@ -154,7 +154,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
   }
   const { samples, bins, recent } = distribution;
   const width = chartWidth;
-  const right = width - 22;
+  const right = width - 30;
   const bottom = compact ? 100 : 154;
   const chartHeight = compact ? 128 : 182;
   const { minMs, maxMs, xTicks } = frame;

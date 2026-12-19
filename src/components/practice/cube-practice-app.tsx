@@ -39,9 +39,10 @@ import {
   subscribeStatisticsArchiveChange, type DailyLevelEntry, type SolveHistoryEntry, type SolveSource,
 } from "@/lib/records/solve-history";
 import { TurnCounter } from "@/lib/records/tps";
+import { createFreePracticeClock, type FreePracticeDisplay } from "@/lib/training/free-practice";
 import { getPracticeInspectionDurationMs,loadPracticeInspectionSettings,type PracticeInspectionSettings,} from "@/lib/training/practice-inspection";
-import type { SolveTimelineRecord } from "@/lib/training/practice-model";
-import { DAILY_TEST_TARGET,F2L_SUBPHASES,toHistoryCfopMetrics,toHistoryF2lSubphaseMetrics,type CfopPhaseKey,type CurrentPracticeResult,type DailyTestRun,type FreePracticeState,type LiveCfopMetrics,type LiveF2lSubphaseMetrics,type ManualTimerArmState,type Phase,type SmartSolveStatus } from "@/lib/training/practice-model";
+import { formatCurrentSolveTps, type SolveTimelineRecord } from "@/lib/training/practice-model";
+import { DAILY_TEST_TARGET,F2L_SUBPHASES,toHistoryCfopMetrics,toHistoryF2lSubphaseMetrics,type CfopPhaseKey,type CurrentPracticeResult,type DailyTestRun,type LiveCfopMetrics,type LiveF2lSubphaseMetrics,type ManualTimerArmState,type Phase,type SmartSolveStatus } from "@/lib/training/practice-model";
 import { PRACTICE_CUBE_CAMERA_PRESET,isDefaultDisplayState,loadPracticeDisplayState,loadPracticeFormulaRecognitionEnabled,loadPracticeUiPreferences,savePracticeDisplayState,savePracticeFormulaRecognitionEnabled,savePracticeUiPreferences,type PracticeMode,type TimingMode,} from "@/lib/training/practice-preferences";
 import { initialProgress, nextScrambleMove } from "@/lib/training/scramble-guide";
 import { startScrambleSession } from "@/lib/training/scramble-session";
@@ -58,12 +59,6 @@ const SCRAMBLE_AXES: Record<CubeFace, "ud" | "lr" | "fb"> = {
   F: "fb",
   B: "fb",
 };
-
-const FREE_SCRAMBLE_IDLE_MS = 6000;
-
-const FREE_SCRAMBLE_FILL_DELAY_MS = 1000;
-
-const FREE_SCRAMBLE_FILL_MS = FREE_SCRAMBLE_IDLE_MS - FREE_SCRAMBLE_FILL_DELAY_MS;
 
 const SCRAMBLE_LENGTH = 20;
 
@@ -182,9 +177,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const autoNextScrambleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const beginAutoNextScrambleRef = useRef<() => void>(() => undefined);
   const inspectionEndCueUntilRef = useRef(0);
-  const freeIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const freeCountdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const freeFaceletsFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualTimerArmRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [result] = useState(() => lastCompletedPracticeResult?.archiveId === archiveId ? lastCompletedPracticeResult : null);
   const [phase, setPhase] = useState<Phase>(result ? "done" : "idle");
@@ -203,7 +195,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const manualTimerOverrideRef = useRef(timingMode === "timer");
   const pendingSmartModeRef = useRef(false);
   const wasConnectedRef = useRef(false);
-  const freeStateRef = useRef<FreePracticeState>("waitingSolved");
   const solveStartRef = useRef(0);
   const solveStartedAtEpochRef = useRef(0);
   const solveMsRef = useRef(result?.ms ?? 0);
@@ -211,8 +202,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const solveTimelineMovesRef = useRef<SolveTimelineRecord["moves"]>([]);
   const [completedSolveTimeline, setCompletedSolveTimeline] = useState<SolveTimelineRecord | null>(result?.timeline ?? null);
   const turnCounterRef = useRef(new TurnCounter());
-  const freeAwaitingIdleFaceletsRef = useRef(false);
-  const lastFreeMoveAtRef = useRef(0);
   const gyroDisabledRef = useRef(gyroDisabled);
   const scrambleRef = useRef<string[]>(INITIAL_SCRAMBLE);
   const guideSessionRef = useRef<ReturnType<typeof startScrambleSession> | null>(null);
@@ -247,9 +236,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
   const [manualTimerArmState, setManualTimerArmState] = useState<ManualTimerArmState>("idle");
   const [manualFallbackNotice, setManualFallbackNotice] = useState(false);
-  const [freeState, setFreeState] = useState<FreePracticeState>("waitingSolved");
-  const [freeIdleMsLeft, setFreeIdleMsLeft] = useState(FREE_SCRAMBLE_IDLE_MS);
-  const [freeNotice, setFreeNotice] = useState<string | null>(null);
+  const [freeDisplay, setFreeDisplay] = useState<FreePracticeDisplay>("shuffle");
   const { notifyGyroEnabled } = useGyroPowerNotice();
   const { notify, dismiss } = useNotification();
   const smartSolveRunRef = useRef(0);
@@ -290,6 +277,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     subscribeFacelets,
     getVisualState,
   } = useCubeConnection();
+  const freePracticeActive = practiceMode === "free" && timingMode === "smart-cube"
+    && connectionState === "connected" && smartSolveStatus === "idle";
+  const freeClock = useMemo(() => createFreePracticeClock(setFreeDisplay, requestFacelets), [requestFacelets]);
+  const clearFreeTimers = freeClock.reset;
   const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const formulaTopViewFaceColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
   isConnectedRef.current = connectionState === "connected";
@@ -313,10 +304,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     manualTimerArmStateRef.current = manualTimerArmState;
   }, [manualTimerArmState]);
 
-  useEffect(() => {
-    freeStateRef.current = freeState;
-  }, [freeState]);
-
   useEffect(() => subscribeStatisticsArchiveChange(() => {
     if (getActiveStatisticsArchiveId() !== archiveId) {
       lastCompletedPracticeResult = null;
@@ -324,7 +311,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     }
     const disabled = loadPracticeGyroDisabled();
     const recognitionEnabled = loadPracticeFormulaRecognitionEnabled();
-    const uiPreferences = loadPracticeUiPreferences();
+    // Saving each round also triggers this listener. Keep the active test's modes until it ends.
+    const uiPreferences = dailyTestRef.current ? null : loadPracticeUiPreferences();
     const nextHistory = loadSolveHistory();
     gyroDisabledRef.current = disabled;
     formulaRecognitionEnabledRef.current = recognitionEnabled;
@@ -447,27 +435,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     return false;
   }, []);
 
-  const setFreePracticeState = useCallback((next: FreePracticeState) => {
-    freeStateRef.current = next;
-    setFreeState(next);
-  }, []);
-
-  const clearFreeTimers = useCallback(() => {
-    if (freeIdleTimerRef.current) {
-      clearTimeout(freeIdleTimerRef.current);
-      freeIdleTimerRef.current = null;
-    }
-    if (freeCountdownTimerRef.current) {
-      clearInterval(freeCountdownTimerRef.current);
-      freeCountdownTimerRef.current = null;
-    }
-    if (freeFaceletsFallbackTimerRef.current) {
-      clearTimeout(freeFaceletsFallbackTimerRef.current);
-      freeFaceletsFallbackTimerRef.current = null;
-    }
-    freeAwaitingIdleFaceletsRef.current = false;
-  }, []);
-
   const clearAutoNextScrambleTimer = useCallback(() => {
     if (autoNextScrambleTimerRef.current === null) return;
     clearTimeout(autoNextScrambleTimerRef.current);
@@ -477,92 +444,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const clearPendingAutoNextScrambleMoves = useCallback(() => {
     pendingAutoNextScrambleMovesRef.current = [];
   }, []);
-
-  const confirmFreeScrambleIdle = useCallback(
-    (nextFacelets: string | null) => {
-      if (practiceModeRef.current !== "free" || freeStateRef.current !== "scrambling") return false;
-      if (!freeAwaitingIdleFaceletsRef.current) return false;
-
-      freeAwaitingIdleFaceletsRef.current = false;
-      if (freeFaceletsFallbackTimerRef.current) {
-        clearTimeout(freeFaceletsFallbackTimerRef.current);
-        freeFaceletsFallbackTimerRef.current = null;
-      }
-
-      if (!nextFacelets) {
-        setFreeIdleMsLeft(0);
-        setFreeNotice(t("未能同步魔方状态，请转动一下面或重新连接。"));
-        return true;
-      }
-
-      if (isSolvedFacelets(nextFacelets)) {
-        setFreeIdleMsLeft(FREE_SCRAMBLE_IDLE_MS);
-        setFreePracticeState("ready");
-        setFreeNotice(null);
-        return true;
-      }
-
-      setFreePracticeState("armed");
-      setFreeIdleMsLeft(0);
-      setFreeNotice(null);
-      return true;
-    },
-    [setFreePracticeState, t],
-  );
-
-  const scheduleFreeIdleCheck = useCallback(() => {
-    if (freeIdleTimerRef.current) clearTimeout(freeIdleTimerRef.current);
-    if (freeCountdownTimerRef.current) clearInterval(freeCountdownTimerRef.current);
-    if (freeFaceletsFallbackTimerRef.current) {
-      clearTimeout(freeFaceletsFallbackTimerRef.current);
-      freeFaceletsFallbackTimerRef.current = null;
-    }
-
-    freeAwaitingIdleFaceletsRef.current = false;
-    lastFreeMoveAtRef.current = performance.now();
-    setFreeIdleMsLeft(FREE_SCRAMBLE_IDLE_MS);
-
-    freeCountdownTimerRef.current = setInterval(() => {
-      const left = Math.max(0, FREE_SCRAMBLE_IDLE_MS - (performance.now() - lastFreeMoveAtRef.current));
-      setFreeIdleMsLeft(left);
-    }, 100);
-
-    freeIdleTimerRef.current = setTimeout(() => {
-      if (freeCountdownTimerRef.current) {
-        clearInterval(freeCountdownTimerRef.current);
-        freeCountdownTimerRef.current = null;
-      }
-      freeIdleTimerRef.current = null;
-      setFreeIdleMsLeft(0);
-      freeAwaitingIdleFaceletsRef.current = true;
-      setFreeNotice(null);
-      void requestFacelets();
-      freeFaceletsFallbackTimerRef.current = setTimeout(() => {
-        confirmFreeScrambleIdle(faceletsRef.current);
-      }, 700);
-    }, FREE_SCRAMBLE_IDLE_MS);
-  }, [confirmFreeScrambleIdle, requestFacelets]);
-
-  const resetFreeReadiness = useCallback(
-    (nextFacelets = faceletsRef.current) => {
-      clearPostSolveMoveGate();
-      clearFreeTimers();
-      setFreeIdleMsLeft(FREE_SCRAMBLE_IDLE_MS);
-
-      if (isSolvedFacelets(nextFacelets)) {
-        setFreePracticeState("ready");
-        setFreeNotice(null);
-      } else if (nextFacelets) {
-        setFreeIdleMsLeft(0);
-        setFreePracticeState("armed");
-        setFreeNotice(null);
-      } else {
-        setFreePracticeState("waitingSolved");
-        setFreeNotice(t("请连接魔方并复原。"));
-      }
-    },
-    [clearFreeTimers, clearPostSolveMoveGate, setFreePracticeState, t],
-  );
 
   const beginSolveTimer = useCallback(
     (initialMove: string | null = null) => {
@@ -666,6 +547,15 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     setF2lSubMoves(subMoves);
   }, []);
 
+  const endDailyTest = useCallback(() => {
+    const run = dailyTestRef.current;
+    if (!run) return;
+    dailyTestRef.current = null;
+    setDailyTest(null);
+    practiceModeRef.current = run.previousPracticeMode;
+    setPracticeMode(run.previousPracticeMode);
+  }, []);
+
   const finishSolve = useCallback(
     (source: "auto" | "manual") => {
       if (phaseRef.current !== "solving") return;
@@ -760,13 +650,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         addDailyPracticeDuration(solveStartedAtEpochRef.current, entryTs);
       }
 
-      if (entryMode === "free") {
-        clearFreeTimers();
-        setFreeIdleMsLeft(FREE_SCRAMBLE_IDLE_MS);
-        setFreePracticeState("ready");
-        setFreeNotice(null);
-      }
-
+      if (dailyTestComplete) endDailyTest();
       if (source === "auto" && recordingSource === "smart-cube") {
         autoNextStartRef.current = faceletsRef.current;
         forceNextVisualFaceletsSyncRef.current = true;
@@ -808,8 +692,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
           saveDailyLevels(next);
           return next;
         });
-        dailyTestRef.current = null;
-        setDailyTest(null);
         setDailyTestResult(completedLevel);
       } else {
         const nextRun = { ...activeDailyTest, solves: nextDailySolves };
@@ -838,7 +720,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         }
       }
     },
-    [appendAndCommitSolveHistory, archiveId, clearAutoNextScrambleTimer, clearFreeTimers, clearPendingAutoNextScrambleMoves, clearSolveTick, requestBattery, requestFacelets, setFreePracticeState, updateSolveMs],
+    [appendAndCommitSolveHistory, archiveId, clearAutoNextScrambleTimer, clearPendingAutoNextScrambleMoves, clearSolveTick, endDailyTest, requestBattery, requestFacelets, updateSolveMs],
   );
 
   const startSolving = useCallback(
@@ -918,9 +800,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     setScramble(nextScramble);
     setProgress(initialProgress(nextScramble));
     setInspectMs(inspectionDurationMs ?? 0);
-    if (practiceModeRef.current === "free") {
-      resetFreeReadiness();
-    }
   }, [
     cancelInspectionAudio,
     clearManualTimerArm,
@@ -931,20 +810,14 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     clearSolveTick,
     flushVisualPendingMove,
     inspectionDurationMs,
-    resetFreeReadiness,
     resetMoveGuide,
     scramble,
   ]);
 
   const cancelCurrentAttempt = useCallback(() => {
-    if (!dailyTestRef.current) {
-      resetAttempt();
-      return;
-    }
-    dailyTestRef.current = null;
-    setDailyTest(null);
+    endDailyTest();
     resetAttempt();
-  }, [resetAttempt]);
+  }, [endDailyTest, resetAttempt]);
 
   const failSmartSolve = useCallback((message: string) => {
     resetMoveGuide();
@@ -962,59 +835,19 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     [discardVisualPendingMoves],
   );
 
-  const handleFreePracticeMove = useCallback(
-    (notation: string) => {
-      const parsed = parseMoveNotation(notation);
-      if (!parsed) return;
-
-      if (freeStateRef.current === "waitingSolved") {
-        queueVisualMove(parsed.notation);
-        requestFaceletsThrottled();
-        setFreeNotice(t("请先复原魔方，等待状态同步。"));
-        return;
-      }
-
-      if (freeStateRef.current === "ready" || freeStateRef.current === "scrambling") {
-        if (freeStateRef.current === "ready") {
-          updateSolveMs(0);
-          phaseRef.current = "idle";
-          setPhase("idle");
-          setFreePracticeState("scrambling");
-        }
-        setFreeNotice(null);
-        queueVisualMove(parsed.notation);
-        requestFaceletsThrottled();
-        scheduleFreeIdleCheck();
-        return;
-      }
-
-      flushVisualPendingMove();
-      queueVisualMove(parsed.notation);
-      clearFreeTimers();
-      setFreeNotice(null);
-      beginSolveTimer(parsed.notation);
-    },
-    [
-      beginSolveTimer,
-      clearFreeTimers,
-      flushVisualPendingMove,
-      queueVisualMove,
-      requestFaceletsThrottled,
-      scheduleFreeIdleCheck,
-      setFreePracticeState,
-      updateSolveMs, t,
-    ],
-  );
-
   const ingestMove = useCallback(
     (notation: string, signal?: CubeMoveSignal) => {
       if (timingModeRef.current !== "smart-cube") return;
       const parsed = parseMoveNotation(notation);
       if (!parsed || !cubeApiRef.current) return;
 
+      const free = isConnectedRef.current && practiceModeRef.current === "free" && smartSolveStatusRef.current === "idle";
+      if (free && "xyz".includes(parsed.layer)) return;
       if (shouldIgnoreInitialPostSolveMove(signal)) return false;
 
+      // Free practice accepts the next serial immediately, even on a fast restart.
       if (
+        !free &&
         phaseRef.current === "done" &&
         autoNextScrambleTimerRef.current === null &&
         performance.now() < suppressSolvedTrailingMoveUntilRef.current &&
@@ -1052,8 +885,19 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         return;
       }
 
-      if (practiceModeRef.current === "free" && phaseRef.current !== "solving") {
-        handleFreePracticeMove(notation);
+      if (free && (phaseRef.current === "idle" || phaseRef.current === "done")) {
+        const startSolve = freeClock.turn();
+        if (startSolve) flushVisualPendingMove();
+        queueVisualMove(parsed.notation);
+        if (startSolve) {
+          beginSolveTimer(parsed.notation);
+        } else {
+          if (phaseRef.current === "done") {
+            phaseRef.current = "idle";
+            setPhase("idle");
+          }
+          requestFaceletsThrottled();
+        }
         return;
       }
 
@@ -1071,7 +915,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     },
     [
       flushVisualPendingMove,
-      handleFreePracticeMove,
+      beginSolveTimer,
+      freeClock,
       animateCubeMoves,
       queueVisualMove,
       requestFaceletsThrottled,
@@ -1111,16 +956,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
       if (smartSolveStatusRef.current !== "idle") return;
 
-      if (practiceModeRef.current === "free" && phaseRef.current !== "solving") {
-        if (confirmFreeScrambleIdle(nextFacelets)) return;
-        const solved = isSolvedFacelets(nextFacelets);
-        const state = freeStateRef.current;
-        if (state === "waitingSolved" || (state === "ready" && !solved) || (state === "armed" && solved)) {
-          setFreeIdleMsLeft(solved ? FREE_SCRAMBLE_IDLE_MS : 0);
-          setFreePracticeState(solved ? "ready" : "armed");
-          setFreeNotice(null);
-        }
-        return;
+      if (practiceModeRef.current === "free" && phaseRef.current === "idle" && isConnectedRef.current) {
+        freeClock.sync(isSolvedFacelets(nextFacelets));
       }
 
       if (phaseRef.current !== "solving") return;
@@ -1136,13 +973,12 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     [
       armPostSolveMoveGate,
       clearSmartSolveFaceletsWait,
-      confirmFreeScrambleIdle,
+      freeClock,
       detectFormulaRecognition,
       finishSolve,
       markCfopTimes,
       orientation,
       resetAttempt,
-      setFreePracticeState,
       syncVisualFacelets,
     ],
   );
@@ -1239,6 +1075,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     if (connectionState === "connected") {
       const justConnected = !wasConnectedRef.current;
       wasConnectedRef.current = true;
+      if (justConnected && freePracticeActive && phaseRef.current === "done") {
+        resetAttempt();
+      }
       if (justConnected && timingModeRef.current === "timer" && !manualTimerOverrideRef.current) {
         if (phaseRef.current === "solving" || manualTimerArmStateRef.current !== "idle") {
           pendingSmartModeRef.current = true;
@@ -1267,10 +1106,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       } else {
         resetAttempt();
       }
-    } else if (practiceModeRef.current === "free" && timingModeRef.current === "smart-cube") {
-      resetFreeReadiness(null);
     }
-  }, [connectionState, failSmartSolve, resetAttempt, resetFreeReadiness, t]);
+  }, [connectionState, failSmartSolve, freePracticeActive, resetAttempt, t]);
 
   useEffect(() => {
     if (!pendingSmartModeRef.current || phase !== "done" || connectionState !== "connected") return;
@@ -1286,6 +1123,14 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   }, [applyGyroOrientation, subscribeGyro, gyroDisabled]);
 
   useEffect(() => subscribeFacelets(handleFacelets), [handleFacelets, subscribeFacelets]);
+
+  useEffect(() => {
+    if (!freePracticeActive || phase !== "idle") return;
+    const current = getFacelets();
+    if (current) freeClock.sync(isSolvedFacelets(current));
+    void requestFacelets();
+    return freeClock.reset;
+  }, [freePracticeActive, freeClock, getFacelets, phase, requestFacelets]);
 
   useEffect(() => {
     if (phase !== "inspect") return;
@@ -1510,9 +1355,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   function cancelSmartSolve() {
     resetMoveGuide();
     cubeApiRef.current?.setHintMove(null);
-    if (practiceModeRef.current === "free") {
-      resetFreeReadiness();
-    }
   }
 
   async function beginSmartSolve() {
@@ -1521,9 +1363,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       return;
     }
 
-    dailyTestRef.current = null;
-    setDailyTest(null);
-    resetAttempt();
+    cancelCurrentAttempt();
     dismiss("smart-solve");
     const run = ++smartSolveRunRef.current;
     smartSolveStatusRef.current = "loading";
@@ -1563,14 +1403,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     }
   }
 
-  function cancelFreePractice() {
-    if (practiceModeRef.current !== "free") return;
-    clearFreeTimers();
-    practiceModeRef.current = "scramble";
-    setPracticeMode("scramble");
-    resetAttempt();
-  }
-
   function startScrambleAttempt(preservePostSolveMoveGate: boolean) {
     if (!isConnectedRef.current) return;
     warmInspectionAudio();
@@ -1601,9 +1433,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     beginAutoNextScrambleRef.current = beginAutoNextScramble;
   });
 
-  function startDailyLevelTest(localDate = getLocalDateKey()) {
+  function startDailyLevelTest(localDate = getLocalDateKey(), retryId?: string) {
     if (timingModeRef.current === "smart-cube" && !isConnected) return;
-    if (dailyLevels.some((entry) => entry.localDate === localDate)) return;
+    const existing = dailyLevels.find((entry) => entry.localDate === localDate);
+    if (retryId ? existing?.id !== retryId : !!existing) return;
     const canStartFromScramble =
       practiceModeRef.current === "scramble" &&
       (phaseRef.current === "idle" || phaseRef.current === "done" || phaseRef.current === "scrambling" || phaseRef.current === "inspect");
@@ -1612,6 +1445,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     const run: DailyTestRun = {
       id: `daily-${localDate}-${Date.now()}`,
       localDate,
+      previousPracticeMode: practiceModeRef.current,
       solves: [],
     };
     clearFreeTimers();
@@ -1636,6 +1470,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     setPracticeMode("scramble");
     dailyTestRef.current = run;
     setDailyTest(run);
+    if (retryId) setDailyTestResult(null);
     if (timingModeRef.current === "smart-cube") {
       beginScramble();
     } else {
@@ -1652,9 +1487,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     setPracticeMode(nextMode);
     savePracticeUiPreferences(nextMode, timingModeRef.current);
     resetAttempt();
-    if (nextMode === "free" && isConnected && timingModeRef.current === "smart-cube") {
-      void requestFacelets();
-    }
   }
 
   function changeTimingMode(nextMode: TimingMode) {
@@ -1683,7 +1515,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     setTimingMode("smart-cube");
     savePracticeUiPreferences(practiceModeRef.current, "smart-cube");
     resetAttempt();
-    if (practiceModeRef.current === "free" && isConnected) void requestFacelets();
   }
 
   function refreshManualScramble() {
@@ -1790,8 +1621,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const dailyTestDisplaySolves = dailyTest?.solves ?? todayDailyLevel?.solves ?? [];
   const smartSolveVisible = smartSolveStatus === "active" || smartSolveStatus === "done";
   const smartSolveBusy = smartSolveStatus === "loading" || smartSolveStatus === "active";
-  const freePracticeVisible = !isManualTimer && practiceMode === "free" && isConnected && smartSolveStatus === "idle" && phase !== "solving";
-  const stageGuidanceVisible = !isManualTimer && (smartSolveVisible || freePracticeVisible);
   const canInterruptScrambleAttempt = practiceMode === "scramble" && (phase === "scrambling" || phase === "inspect");
   const canStartDailyTestFromScramble = practiceMode === "scramble" && (phase === "idle" || phase === "done" || canInterruptScrambleAttempt);
   const canStartDailyTestFromFree = practiceMode === "free" && phase !== "solving";
@@ -1802,17 +1631,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const canStartTodayDailyTest = !todayDailyLevel && canStartDailyTestSession;
   const showYesterdayMakeupTest = !todayDailyLevel && !yesterdayDailyLevel;
   const canStartYesterdayMakeupTest = showYesterdayMakeupTest && canStartDailyTestSession;
-  const freeIdleProgress = freeState === "armed"
-    ? 1
-    : freeState === "scrambling"
-      ? Math.min(
-          1,
-          Math.max(
-            0,
-            (FREE_SCRAMBLE_IDLE_MS - freeIdleMsLeft - FREE_SCRAMBLE_FILL_DELAY_MS) / FREE_SCRAMBLE_FILL_MS,
-          ),
-        )
-      : 0;
   const manualTimerPhaseLabel = manualFallbackNotice && phase === "solving"
     ? t(showKeyboardHints ? "连接已断开 · 按空格或点击界面结束并仅保存总用时" : "连接已断开 · 点击界面结束并仅保存总用时")
     : phase === "solving"
@@ -1905,7 +1723,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     solveMoveCount={solveMoveCount}
     currentSolveTimeline={currentSolveTimeline}
     phase={phase}
-    stageGuidanceVisible={stageGuidanceVisible || phase === "scrambling"}
+    stageGuidanceVisible={smartSolveVisible || phase === "scrambling"}
     cfopTimes={cfopTimes}
     cfopMoves={cfopMovesRef.current}
     f2lSubTimes={f2lSubTimes}
@@ -1994,11 +1812,19 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
               </div>
             )}
 
-            {!isManualTimer && !freePracticeVisible && (
+            {!isManualTimer && (
               <div className="stage-timer-stack">
                 {!isSmallScreen && guidePanel ? guidePanel : !smartSolveVisible && (
-                  <div className={`timer practice-timer timer-${phase}${practiceMode === "free" ? ` timer-free timer-free-${freeState}` : ""}`}>
-                    {(phase === "idle" || phase === "scrambling") && <div className="t-display">{fmtTime(0)}</div>}
+                  <div className={`timer practice-timer timer-${phase}${freePracticeActive ? " timer-free" : ""}`}>
+                    {freePracticeActive && phase === "idle" ? (
+                      <div className="t-display free-readout" role="status" aria-atomic="true">
+                        {typeof freeDisplay === "number" ? (
+                          <>{freeDisplay}<span className="t-unit">s</span></>
+                        ) : (
+                          <span className="free-prompt">{t(freeDisplay === "armed" ? "freePractice.start" : "freePractice.shuffle")}</span>
+                        )}
+                      </div>
+                    ) : (phase === "idle" || phase === "scrambling") && <div className="t-display">{fmtTime(0)}</div>}
                     {phase === "inspect" && (
                       <div className="t-display t-warn">
                         {inspectionDurationMs === null ? (
@@ -2015,7 +1841,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
                       </div>
                     )}
                     {(phase === "solving" || phase === "done") && <LiveTime store={solveTime} />}
-                    <TurnSpeed />
+                    <TurnSpeed average={freePracticeActive && phase === "done" ? formatCurrentSolveTps(solveMoveCount, solveMs) : undefined} />
                   </div>
                 )}
 
@@ -2062,61 +1888,20 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
             )}
 
             <div className="practice-mobile-actions">
-              {!(isSmallScreen && freePracticeVisible) && (
-                <PracticeSettingsButton onClick={() => setMobileDialog("settings")} expanded={mobileDialog === "settings"}
-                  disabled={!!dailyTest || isManualTimerFocused || phase === "solving"} />
-              )}
+              <PracticeSettingsButton onClick={() => setMobileDialog("settings")} expanded={mobileDialog === "settings"}
+                disabled={!!dailyTest || isManualTimerFocused || phase === "solving"} />
             </div>
 
-            {(freePracticeVisible || manualScrambleVisible) && (
+            {manualScrambleVisible && (
               <div className="stage-bottom-stack" inert={isManualTimerFocused}>
-                {isSmallScreen && freePracticeVisible && (
-                  <PracticeSettingsButton onClick={() => setMobileDialog("settings")} expanded={mobileDialog === "settings"}
-                    disabled={!!dailyTest} />
-                )}
-                {manualScrambleVisible && (
-                  <PracticeScramblePanel
-                    mode="manual"
-                    moves={scramble}
-                    dailyProgress={dailyTest ? dailyTestProgress : null}
-                    dailyTarget={DAILY_TEST_TARGET}
-                    changeDisabled={manualTimerArmState !== "idle"}
-                    onChange={refreshManualScramble}
-                  />
-                )}
-                {freePracticeVisible && (
-                <div className="stage-hint free-stage-hint" role="status" aria-label={t("自由练习状态")}>
-                  <div className="sh-head">
-                    <div className="sh-kicker">{t("自由练习")}</div>
-                    <div className="sh-actions">
-                      <button className="sh-cancel" onClick={cancelFreePractice} aria-label={t("取消自由练习")}>{t("取消")}</button>
-                      {(freeState === "scrambling" || freeState === "armed" || phase === "done") && (
-                        <button className="sh-cancel" onClick={cancelCurrentAttempt} aria-label={t("重置自由练习")}>{t("重置")}</button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="free-state-grid">
-                    {[
-                      [t("状态同步"), freeState === "waitingSolved" ? "active" : freeState === "ready" || freeState === "scrambling" || freeState === "armed" ? "done" : ""],
-                      [t("自由打乱"), freeState === "scrambling" || freeState === "armed" ? "done" : ""],
-                      [t("静止 5 秒"), freeState === "scrambling" ? "filling" : freeState === "armed" ? "done" : ""],
-                      [t("开始复原"), freeState === "armed" ? "active" : ""],
-                    ].map(([label, status]) => (
-                      <span key={label} className={`free-state-cell ${status}`}>
-                        {label === t("静止 5 秒") && status === "filling" && (
-                          <span
-                            className="free-state-fill"
-                            style={{ width: `${freeIdleProgress * 100}%` }}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="free-state-label">{label}</span>
-                      </span>
-                    ))}
-                  </div>
-                  {freeNotice && <div className="sh-notice">{freeNotice}</div>}
-                </div>
-                )}
+                <PracticeScramblePanel
+                  mode="manual"
+                  moves={scramble}
+                  dailyProgress={dailyTest ? dailyTestProgress : null}
+                  dailyTarget={DAILY_TEST_TARGET}
+                  changeDisabled={manualTimerArmState !== "idle"}
+                  onChange={refreshManualScramble}
+                />
               </div>
             )}
           </div>
@@ -2135,7 +1920,13 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
           {settingsPanel}
         </PracticeMobileDialog>
       )}
-      {dailyTestResult && <DailyTestResultDialog entry={dailyTestResult} onClose={() => setDailyTestResult(null)} />}
+      {dailyTestResult && (
+        <DailyTestResultDialog
+          entry={dailyTestResult}
+          onRetry={canStartDailyTestSession ? () => startDailyLevelTest(dailyTestResult.localDate, dailyTestResult.id) : undefined}
+          onClose={() => setDailyTestResult(null)}
+        />
+      )}
       {isSmallScreen && dailySolveDetails && (
         <PracticeMobileDialog title={`${t("单次成绩")} #${dailySolveDetails.index + 1}`} onClose={() => setDailySolveDetails(null)}>
           <div className="stats-cfop-floating-tip daily-solve-details">

@@ -129,7 +129,8 @@ const HEATMAP_TIP_MARGIN = 12;
 const HEATMAP_FULL_SECONDS = 60 * 60;
 const HEATMAP_ESTIMATED_SECONDS_PER_SOLVE = 2 * 60;
 const HEATMAP_MIN_WEEKS = 16;
-const HEATMAP_TARGET_CELL_SIZE = 18;
+const HEATMAP_TABLET_CELL_SIZE = 18;
+const HEATMAP_DESKTOP_CELL_SIZE = 22;
 const DL_HOVER_SCROLL_DELAY_MS = 120;
 const TREND_DOMAIN_MIN_POINTS = 40;
 const TREND_DOMAIN_UPPER_QUANTILE = 0.99;
@@ -444,9 +445,9 @@ function chartLayout(
   padTop: number,
 ) {
   const yLabels = axis.ticks.map((tick) => fmtTrendAxisValue(tick, metric));
-  const padLeft = Math.max(32, 10 + Math.max(...yLabels.map((label) => label.length)) * 7);
+  const padLeft = Math.max(34, 10 + Math.max(...yLabels.map((label) => label.length)) * 8);
   const plotRight = width - 12;
-  const plotBottom = height - 20;
+  const plotBottom = height - 24;
   const plotWidth = Math.max(1, plotRight - padLeft);
   const plotHeight = plotBottom - padTop;
   const x = (index: number) => padLeft + plotWidth * (length === 1 ? 0.5 : index / (length - 1));
@@ -603,18 +604,22 @@ function StatsContent() {
     const cols = heatmapColsRef.current;
     if (!cols) return;
     const smallScreen = window.matchMedia("(width <= 700px)");
+    const largeScreen = window.matchMedia("(width > 1240px)");
     const updateWeeks = () => {
       const gap = parseFloat(getComputedStyle(cols).columnGap);
-      const weeks = Math.round((cols.clientWidth + gap) / (HEATMAP_TARGET_CELL_SIZE + gap));
+      const cellSize = largeScreen.matches ? HEATMAP_DESKTOP_CELL_SIZE : HEATMAP_TABLET_CELL_SIZE;
+      const weeks = Math.round((cols.clientWidth + gap) / (cellSize + gap));
       setWeekCount(smallScreen.matches ? HEATMAP_MIN_WEEKS : Math.max(HEATMAP_MIN_WEEKS, weeks));
     };
     updateWeeks();
     const observer = new ResizeObserver(updateWeeks);
     observer.observe(cols);
     smallScreen.addEventListener("change", updateWeeks);
+    largeScreen.addEventListener("change", updateWeeks);
     return () => {
       observer.disconnect();
       smallScreen.removeEventListener("change", updateWeeks);
+      largeScreen.removeEventListener("change", updateWeeks);
     };
   }, []);
 
@@ -1404,13 +1409,13 @@ function StatsContent() {
             <div className="hm-panel">
               <div className="hm-panel-top">
                 <div className="hm-focus">
-                  <span className="hm-focus-k">{t("今日")}</span>
-                  <span className="hm-focus-v">
-                    {heatmap.today.getMonth() + 1}/{heatmap.today.getDate()}
+                  <span className="hm-focus-k">
+                    {t("今日")}
+                    <span className="hm-focus-v">{heatmap.today.getMonth() + 1}/{heatmap.today.getDate()}</span>
                   </span>
-                  <span className="hm-focus-k">{t("今日练习时长")}</span>
-                  <span className="hm-focus-v">
-                    <MetricText>{t(fmtPracticeMinutesCompact(heatmap.todayPracticeSeconds))}</MetricText>
+                  <span className="hm-focus-k">
+                    {t("今日练习时长")}
+                    <span className="hm-focus-v"><MetricText>{t(fmtPracticeMinutesCompact(heatmap.todayPracticeSeconds))}</MetricText></span>
                   </span>
                 </div>
                 <div className="st-legend hm-legend" aria-label={t("热力图颜色图例")}>

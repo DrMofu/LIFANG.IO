@@ -118,31 +118,10 @@
   color: var(--abandon-ink);
 }
 
-.trainer-focus-app .practice-timer {
-  --timer-side-gap: clamp(12px, 4cqi, 32px);
-}
-
-.trainer-focus-app .t-display {
-  /* Balance the letter spacing after the final digit. */
-  padding-inline-start: 0.015em;
-}
-
-.trainer-session-progress,
-.trainer-focus-app .turn-speed {
-  width: max-content;
-}
-
-.trainer-focus-app .turn-speed {
-  left: calc(100% + var(--timer-side-gap));
-}
-
-.trainer-focus-app .turn-speed-value {
-  min-width: 0;
-}
-
 .trainer-session-progress {
   position: absolute;
-  right: calc(100% + var(--timer-side-gap));
+  right: calc(100% + clamp(12px, 4cqi, 32px));
+  width: max-content;
   display: grid;
   gap: 2px;
   text-align: center;
@@ -331,15 +310,6 @@
   }
 
   .formula-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-
-  .trainer-focus-app .practice-mobile-panels {
-    height: 200px;
-  }
-
-  .trainer-focus-app .practice-mobile-slide,
-  .trainer-focus-app .practice-mobile-slide > .ui-info-panel {
-    height: 100%;
-  }
 
   .trainer-results-panel .solve-phase-card {
     min-height: 0;

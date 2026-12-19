@@ -170,8 +170,8 @@
   --topbar-glow: rgba(72, 134, 255, 0.12);
   --surface-raised-rgb: 247 251 255;
   --nav-line: rgba(220, 230, 246, 0.9);
-  --disconnected: #98a2b3;
   --battery-line: rgba(173, 190, 216, 0.92);
+  --battery-on-fill: var(--on-primary);
   --connect-backdrop: rgba(22, 40, 70, 0.2);
   --connect-shadow: rgba(29, 55, 96, 0.28);
   --connect-close-hover: rgba(222, 234, 252, 0.96);
@@ -439,8 +439,8 @@
   --topbar-glow: rgb(var(--tech-blue-rgb) / 0.048);
   --surface-raised-rgb: 23 23 24;
   --nav-line: var(--tech-line);
-  --disconnected: #a5a8ad;
   --battery-line: var(--switch-line);
+  --battery-on-fill: var(--success-bg);
   --connect-backdrop: var(--dialog-backdrop);
   --connect-shadow: var(--menu-shadow);
   --connect-close-hover: var(--surface-menu);
@@ -533,7 +533,6 @@
 
   /* 教程阅读区与交互图示 */
   --tutorial-cover: var(--segmented-bg);
-  --tutorial-cover-filter: brightness(0.76);
   --toc-active-start: var(--tech-blue-soft);
   --toc-active-end: var(--surface-tint);
   --article-ink: var(--tech-ink-2);

@@ -28,7 +28,11 @@ export const messages = {
     "dailyResult.title": "每日测试成绩",
     "dailyResult.average": "平均用时",
     "dailyResult.details": "五次测试成绩",
+    "dailyResult.retry": "重新练习",
     "dailyResult.continue": "继续练习",
+
+    "freePractice.shuffle": "随意打乱魔方",
+    "freePractice.start": "转动开始计时",
 
     "brand.name": "立方",
     "nav.home": "返回首页",
@@ -115,7 +119,7 @@ export const messages = {
     "cube.face.b": "B 后",
     "cube.face.l": "L 左",
     "connection.connecting": "连接魔方中",
-    "connection.disconnected": "未连接",
+    "connection.disconnected": "魔方未连接",
     "connection.wakeHint": "转动魔方的白色面以开启魔方蓝牙响应",
     "connection.pairingTitle": "正在配对智能魔方",
     "connection.failure.title": "魔方连接失败",
@@ -211,7 +215,11 @@ export const messages = {
     "dailyResult.title": "Daily test results",
     "dailyResult.average": "Average time",
     "dailyResult.details": "Five test results",
+    "dailyResult.retry": "Retry",
     "dailyResult.continue": "Continue practicing",
+
+    "freePractice.shuffle": "Scramble freely",
+    "freePractice.start": "Turn to start",
 
     "brand.name": "LIFANG.IO",
     "nav.home": "Back to home",

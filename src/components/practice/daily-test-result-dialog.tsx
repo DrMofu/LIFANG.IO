@@ -5,9 +5,16 @@ import { useLanguage } from "@/components/i18n/language-provider";
 import { fmtShort } from "@/lib/utils/format";
 import { getDailyLevelExcludedSolveIndexes, type DailyLevelEntry } from "@/lib/records/solve-history";
 
-export function DailyTestResultDialog({ entry, onClose }: { entry: DailyLevelEntry; onClose: () => void }) {
+type DailyTestResultDialogProps = {
+  entry: DailyLevelEntry;
+  onRetry?: () => void;
+  onClose: () => void;
+};
+
+export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResultDialogProps) {
   const { t } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const continueRef = useRef<HTMLButtonElement>(null);
   const excluded = getDailyLevelExcludedSolveIndexes(entry.solves);
 
   useEffect(() => {
@@ -15,6 +22,7 @@ export function DailyTestResultDialog({ entry, onClose }: { entry: DailyLevelEnt
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     dialog?.showModal();
+    continueRef.current?.focus();
     document.body.style.overflow = "hidden";
     return () => {
       dialog?.close();
@@ -38,9 +46,12 @@ export function DailyTestResultDialog({ entry, onClose }: { entry: DailyLevelEnt
         ) onClose();
       }}
     >
-      <header className="daily-result-head">
+      <header className="ui-section-head daily-result-head">
         <div className="ui-section-title-line"><h2 id="daily-result-title" className="ui-section-title">{t("dailyResult.title")}</h2><span className="ui-section-kicker" aria-hidden="true">DAILY TEST</span></div>
-        <time dateTime={entry.localDate}>{entry.localDate}</time>
+        <div className="daily-result-actions">
+          <button type="button" className="ui-setting-action" disabled={!onRetry} onClick={onRetry}>{t("dailyResult.retry")}</button>
+          <time dateTime={entry.localDate}>{entry.localDate}</time>
+        </div>
       </header>
       <div className="daily-result-score">
         <span>{t("dailyResult.average")} <span className="daily-result-ao5">Ao5</span></span>
@@ -53,7 +64,7 @@ export function DailyTestResultDialog({ entry, onClose }: { entry: DailyLevelEnt
           </li>
         ))}
       </ol>
-      <button type="button" className="practice-btn practice-btn-primary" onClick={onClose}>{t("dailyResult.continue")}</button>
+      <button ref={continueRef} type="button" className="practice-btn practice-btn-primary" onClick={onClose}>{t("dailyResult.continue")}</button>
     </dialog>
   );
 }

@@ -851,7 +851,7 @@
 
 .lf-tech-app .fm-chart-result {
   fill: var(--tech-muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .lf-tech-app .fm-distribution-chart {
@@ -863,7 +863,7 @@
 .lf-tech-app .fm-chart-label {
   fill: var(--tech-muted);
   font-family: var(--font-data);
-  font-size: 10px;
+  font-size: var(--ui-type-md);
   font-weight: var(--data-weight);
   font-variant-numeric: tabular-nums;
 }

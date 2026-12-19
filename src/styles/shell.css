@@ -279,15 +279,15 @@
 .top-battery {
   position: relative;
   display: inline-grid;
-  width: 46px;
-  height: 20px;
+  width: 52px;
+  height: 24px;
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid var(--battery-line);
   border-radius: 5px;
   background: var(--surface);
   color: var(--tech-ink-2);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
   overflow: visible;
@@ -295,10 +295,10 @@
 
 .top-battery::after {
   position: absolute;
-  top: 5px;
+  top: 6px;
   right: -4px;
   width: 3px;
-  height: 8px;
+  height: 10px;
   border-radius: 0 2px 2px 0;
   background: var(--battery-line);
   content: "";
@@ -310,7 +310,7 @@
   width: var(--battery-level);
   max-width: calc(100% - 4px);
   border-radius: 3px;
-  background: var(--success-fill);
+  background: var(--tech-green);
 }
 
 .top-battery-text {
@@ -326,7 +326,7 @@
   display: grid;
   place-items: center;
   clip-path: inset(2px calc(100% - var(--battery-level)) 2px 2px);
-  color: var(--on-primary);
+  color: var(--battery-on-fill);
 }
 
 .top-connect-action {
@@ -338,14 +338,6 @@
 
 .top-connect-action > .ghost-link {
   max-width: 100%;
-}
-
-.top-connect-action .dot {
-  flex: none;
-}
-
-.top-connect-action .dot:not(.dot-on, .dot-pulse) {
-  background: var(--disconnected);
 }
 
 .top-connect-label {

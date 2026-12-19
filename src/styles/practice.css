@@ -11,21 +11,27 @@
   backdrop-filter: blur(8px);
 }
 .daily-result-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 16px;
+  row-gap: 4px;
+  margin: 0;
 }
 .daily-result-head .ui-section-title-line {
   align-self: baseline;
 }
+.daily-result-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.daily-result-actions .ui-setting-action {
+  padding-inline: 8px;
+}
 .daily-result-head time {
-  display: block;
-  margin: 0;
   color: var(--tech-muted);
   font-size: 12px;
   font-weight: 500;
-  white-space: nowrap;
 }
 .daily-result-score {
   display: grid;
@@ -63,7 +69,7 @@
   overflow-x: auto;
   list-style: none;
   font-family: var(--font-data);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: var(--data-weight);
   font-variant-numeric: tabular-nums;
 }
@@ -129,26 +135,6 @@
   border-color: rgb(var(--tech-blue-rgb) / 0.28);
   background: var(--tech-blue-soft);
   color: var(--tech-blue);
-}
-.practice-focus-app .free-stage-hint {
-  border: 1px solid rgb(var(--surface-rgb) / 0.86);
-  border-radius: 18px;
-  background: var(--tech-floating-panel);
-  padding: 14px;
-  color: var(--tech-ink);
-}
-.lf-practice-app .sh-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.lf-practice-app .sh-kicker {
-  color: var(--tech-ink);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0;
 }
 .lf-practice-app .sh-head-scramble {
   align-items: center;
@@ -265,54 +251,10 @@
   align-items: center;
   gap: 4px;
 }
-.lf-practice-app .free-stage-hint .sh-notice {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .lf-practice-app .sh-undo-list .move-token {
   width: 18px;
   min-width: 18px;
   height: 18px;
-}
-.lf-practice-app .free-state-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-.lf-practice-app .free-state-cell {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgb(var(--tech-blue-rgb) / 0.18);
-  border-radius: 12px;
-  background: rgb(var(--surface-light-rgb) / 0.82);
-  padding: 10px 8px;
-  color: var(--tech-muted);
-  font-size: 12px;
-  font-weight: 600;
-  text-align: center;
-}
-.lf-practice-app .free-state-cell.active {
-  border-color: rgb(var(--tech-blue-rgb) / 0.44);
-  background: rgb(var(--tech-blue-soft-rgb) / 0.82);
-  color: var(--tech-blue);
-}
-.lf-practice-app .free-state-cell.done {
-  border-color: rgb(var(--tech-blue-rgb) / 0.32);
-  background: var(--tech-blue-soft);
-  color: var(--tech-blue);
-}
-.lf-practice-app .free-state-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: rgb(var(--tech-blue-rgb) / 0.18);
-}
-.lf-practice-app .free-state-label {
-  position: relative;
-  z-index: 1;
-}
-.lf-practice-app .free-stage-hint {
-  border-color: rgb(var(--tech-blue-rgb) / 0.34);
 }
 .lf-practice-app .tag-btn:disabled {
   cursor: wait;
@@ -465,7 +407,7 @@
 }
 .practice-stats .st-v {
   color: var(--tech-ink);
-  font: var(--data-weight) 22px/1.1 var(--font-data);
+  font: var(--data-weight) var(--ui-type-2xl)/1.1 var(--font-data);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -474,9 +416,6 @@
   color: var(--tech-muted);
   font-size: 12px;
   line-height: 1;
-}
-.practice-stats .hist-row small {
-  font-size: 10px;
 }
 .lf-practice-app .st-stable-score {
   position: relative;
@@ -503,7 +442,7 @@
   background: var(--tech-floating-panel);
   box-shadow: 0 18px 40px var(--score-shadow);
   color: var(--tech-muted);
-  font-size: 11px;
+  font-size: var(--ui-type-md);
   line-height: 1.55;
   opacity: 0;
   pointer-events: none;
@@ -545,12 +484,12 @@
 :is(.lf-practice-app, .lf-tech-app) .hist-row > * {
   min-width: 0;
 }
-:is(.lf-practice-app, .lf-tech-app) .hr-i,
-:is(.lf-practice-app, .lf-tech-app) .hr-m {
+:is(.lf-practice-app, .lf-tech-app) .hr-i {
   color: var(--tech-muted);
-  font-size: 10px;
+  font-size: var(--ui-type-sm);
 }
 :is(.lf-practice-app, .lf-tech-app) .hr-m {
+  color: var(--tech-muted);
   justify-self: end;
   text-align: right;
   overflow: visible;
@@ -577,9 +516,8 @@
 }
 :is(.lf-practice-app, .lf-tech-app) .hr-t {
   justify-self: end;
-  color: var(--tech-ink);
+  color: var(--detail-heading);
   font-family: var(--font-data);
-  font-size: 12px;
   font-weight: var(--data-weight);
   font-variant-numeric: tabular-nums;
   overflow: visible;
@@ -1051,6 +989,30 @@
   font-size: min(var(--time-size), calc((100cqi - 2 * var(--tps-space, 0px)) / (0.6 * var(--time-length, 5))));
 }
 
+/* Match 00.00 in LiFang Timer, including the decimal point and tracking. */
+.free-readout {
+  width: calc(4ch + 0.315em);
+}
+
+.free-readout > span {
+  -webkit-text-stroke: 0;
+}
+
+.free-prompt {
+  font: 700 0.35em/1.2 var(--font-ui);
+  letter-spacing: normal;
+}
+
+.free-prompt:lang(en) {
+  font-size: 0.26em;
+}
+
+@media (width > 700px) {
+  .timer-free + .timer-controls:empty {
+    min-height: var(--ui-control-compact);
+  }
+}
+
 .practice-timer .turn-speed {
   position: absolute;
   left: 100%;
@@ -1376,7 +1338,7 @@
 
 .solve-timeline-popover text {
   fill: var(--timeline-label);
-  font-size: 11px;
+  font-size: var(--ui-type-md);
   font-weight: 500;
 }
 
@@ -1416,7 +1378,7 @@
   display: block;
   overflow: hidden;
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-style: normal;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -1495,7 +1457,11 @@
 }
 
 :is(.practice-focus-app, .lf-tech-app) :is(.hr-t, .hr-m, .hr-tps) {
-  font-size: 12px;
+  font-size: 14px;
+}
+
+.hist-row small {
+  font-size: var(--ui-type-sm);
 }
 
 .practice-focus-app .stable-score-popover,
@@ -1513,10 +1479,6 @@
 
 :is(.practice-focus-app, .lf-tech-app) .hr-bar {
   background: var(--tech-blue);
-}
-
-:is(.practice-focus-app, .lf-tech-app) .hr-t {
-  color: var(--detail-heading);
 }
 
 .practice-focus-app .hr-m.source-timer {
@@ -1787,7 +1749,7 @@
     --time-size: min(19vw, 86px);
   }
 
-  .practice-focus-app .t-unit { display: none; }
+  .practice-focus-app :not(.free-readout) > .t-unit { display: none; }
 
   .practice-focus-app .practice-mobile-gear {
     grid-column: 1;
@@ -1806,45 +1768,6 @@
     max-height: min(30dvh, 40cqh);
     overflow: auto;
     overscroll-behavior: contain;
-  }
-
-  .practice-focus-app .stage-bottom-stack:has(.free-stage-hint) {
-    margin-inline: 12px;
-    align-self: end;
-    height: auto;
-    max-height: 100%;
-    min-height: 0;
-    overflow: visible;
-  }
-
-  .practice-focus-app .stage-bottom-stack:has(.free-stage-hint) > .practice-mobile-gear {
-    position: absolute;
-    grid-area: auto;
-    right: 0;
-    bottom: calc(100% + 8px);
-  }
-
-  .practice-focus-app .free-stage-hint {
-    min-width: 0;
-    padding: 8px;
-  }
-
-  .practice-focus-app .free-stage-hint .sh-head {
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-
-  .practice-focus-app .free-state-grid {
-    gap: 4px;
-  }
-
-  .practice-focus-app .free-state-cell {
-    padding: 6px 2px;
-    font-size: 11px;
-  }
-
-  .practice-focus-app .free-stage-hint .sh-notice {
-    margin-top: 4px;
   }
 
   .practice-focus-app .practice-right {
@@ -1936,9 +1859,9 @@
     justify-content: space-between;
   }
 
-  .practice-focus-app .practice-mobile-panels:has(.daily-test-card) { height: 204px; }
-  .practice-mobile-panels:has(.daily-test-card) .practice-mobile-slide,
-  .practice-mobile-panels:has(.daily-test-card) .practice-mobile-slide > .ui-info-panel { height: 100%; }
+  .practice-focus-app .practice-mobile-panels { height: 204px; }
+  .practice-focus-app .practice-mobile-slide,
+  .practice-focus-app .practice-mobile-slide > .ui-info-panel { height: 100%; }
 
   .practice-focus-app .practice-mobile-panels .dt-progress { margin: 0 4px 4px; }
   .practice-focus-app .practice-mobile-panels .dt-step {
@@ -1966,7 +1889,7 @@
     width: auto;
     height: auto;
     clip-path: none;
-    font-size: 10px;
+    font-size: var(--ui-type-md);
     white-space: nowrap;
   }
 
@@ -2057,7 +1980,7 @@
   }
 
   .practice-mobile-panels .practice-stats :is(.hr-t, .hr-m) {
-    font-size: clamp(12px, 5cqi, 13px);
+    font-size: clamp(12px, 4cqi, 14px);
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
   }

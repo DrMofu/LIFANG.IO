@@ -611,7 +611,6 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
           aria-controls={tooltipOpen ? "top-connect-detail" : undefined}
           aria-expanded={tooltipOpen}
         >
-          <span className="dot dot-on" aria-hidden="true" />
           <span className="top-connect-label">{label}</span>
           <BatteryIndicator level={connectionInfo.batteryLevel} />
         </button>
@@ -626,7 +625,6 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
           aria-expanded={connectionPromptVisible}
           aria-controls={connectionPromptVisible ? "top-connect-prompt" : undefined}
         >
-          <span className={connecting ? "dot dot-pulse" : "dot"} aria-hidden="true" />
           <span className="top-connect-label">{label}</span>
         </button>
       )}
