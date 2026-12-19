@@ -78,9 +78,14 @@
 
 .fm-category-tab.active,
 .formula-methods button[aria-pressed="true"] { border-color: currentColor; }
-.fm-category-tab:is(:hover, .active),
-.formula-methods button:is(:hover, [aria-pressed="true"]),
-.formula-favorite:is(:hover, [aria-pressed="true"]) { color: var(--tech-blue); }
+.fm-category-tab.active,
+.formula-methods button[aria-pressed="true"],
+.formula-favorite[aria-pressed="true"] { color: var(--tech-blue); }
+@media (hover: hover) {
+  .fm-category-tab:hover,
+  .formula-methods button:hover,
+  .formula-favorite:hover { color: var(--tech-blue); }
+}
 .fm-left :is(a, button):focus-visible,
 .formula-methods button:focus-visible,
 .formula-status-menu button:focus-visible,
@@ -124,7 +129,13 @@
 }
 .fm-search input[type="search"]::placeholder { color: var(--tech-muted); }
 .fm-tool { width: 100%; padding: 0; cursor: pointer; }
-.fm-tool:is(:hover, .has-filters, [aria-expanded="true"]) {
+@media (hover: hover) {
+  .fm-tool:hover {
+    background: var(--tech-blue-soft);
+    color: var(--tech-blue);
+  }
+}
+.fm-tool:is(.has-filters, [aria-expanded="true"]) {
   background: var(--tech-blue-soft);
   color: var(--tech-blue);
 }
@@ -209,7 +220,10 @@
   font-weight: var(--ui-weight-support);
   overflow-wrap: anywhere;
 }
-.fm-case-row:is(:hover, [aria-expanded="true"]), .fft-row:hover { background: var(--case-hover); }
+.fm-case-row[aria-expanded="true"] { background: var(--case-hover); }
+@media (hover: hover) {
+  .fm-case-row:hover, .fft-row:hover { background: var(--case-hover); }
+}
 .fm-case-row.active {
   color: var(--tech-blue);
   background: var(--tech-blue-soft);
@@ -458,7 +472,7 @@
   pointer-events: none;
 }
 
-@media (any-hover: hover) {
+@media (hover: hover) {
   .formula-icon-button:hover::after { content: attr(aria-label); }
 }
 
@@ -539,7 +553,9 @@
   transition: color 0.16s ease, border-color 0.16s ease;
 }
 
-.lf-tech-app .formula-mode-switch button:hover,
+@media (hover: hover) {
+  .lf-tech-app .formula-mode-switch button:hover { color: var(--tech-blue); }
+}
 .lf-tech-app .formula-mode-switch button.active {
   color: var(--tech-blue);
 }
@@ -704,7 +720,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.formula-status-menu button:hover { background: var(--surface-menu); }
+@media (hover: hover) {
+  .formula-status-menu button:hover { background: var(--surface-menu); }
+}
 .formula-status-menu button[aria-checked="true"] { background: var(--tech-blue-soft); color: var(--tech-blue); }
 .formula-status-menu button > svg { flex: none; order: 1; margin-left: auto; }
 .formula-status-menu button[aria-checked="false"] > svg { visibility: hidden; }

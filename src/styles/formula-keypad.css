@@ -56,11 +56,13 @@
     transform 0.14s ease;
 }
 
-.formula-keypad-btn:hover {
-  border-color: rgb(var(--tech-blue-rgb) / 0.36);
-  background: var(--tech-blue-soft);
-  box-shadow: 0 8px 18px rgb(var(--tech-blue-rgb) / 0.12);
-  color: var(--tech-blue);
+@media (hover: hover) {
+  .formula-keypad-btn:hover {
+    border-color: rgb(var(--tech-blue-rgb) / 0.36);
+    background: var(--tech-blue-soft);
+    box-shadow: 0 8px 18px rgb(var(--tech-blue-rgb) / 0.12);
+    color: var(--tech-blue);
+  }
 }
 
 .formula-keypad-btn.is-selected,
@@ -86,11 +88,13 @@
   color: var(--keypad-delete);
 }
 
-.formula-keypad-delete:hover,
-.formula-keypad-clear:hover {
-  border-color: rgb(var(--incorrect-rgb) / 0.38);
-  background: rgb(var(--cancel-hover-rgb) / 0.94);
-  color: var(--keypad-delete-hover);
+@media (hover: hover) {
+  .formula-keypad-delete:hover,
+  .formula-keypad-clear:hover {
+    border-color: rgb(var(--incorrect-rgb) / 0.38);
+    background: rgb(var(--cancel-hover-rgb) / 0.94);
+    color: var(--keypad-delete-hover);
+  }
 }
 
 .formula-keypad-delete:disabled,

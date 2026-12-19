@@ -57,7 +57,9 @@
   cursor: pointer;
 }
 
-.trainer-phase-list button:enabled[aria-pressed="false"]:hover { background: var(--case-hover); }
+@media (hover: hover) {
+  .trainer-phase-list button:enabled[aria-pressed="false"]:hover { background: var(--case-hover); }
+}
 .trainer-phase-list button[aria-pressed="true"] {
   color: var(--tech-blue-2);
   background: var(--tech-blue-soft);
@@ -309,7 +311,9 @@
 }
 
 .formula-library-case.is-selected { border-color: var(--library-selected-line); background: var(--surface-highlight); }
-.formula-library-case:hover { border-color: var(--library-accent); }
+@media (hover: hover) {
+  .formula-library-case:hover { border-color: var(--library-accent); }
+}
 .formula-library-case:focus-within { outline: 2px solid var(--library-accent); outline-offset: 1px; }
 .formula-library-case img,
 .formula-library-case svg { width: 68px; height: 68px; border-radius: 6px; }
@@ -403,7 +407,10 @@
   text-align: left;
   cursor: pointer;
 }
-.trainer-method-option:hover, .trainer-method-option[aria-selected="true"] { background: var(--tech-blue-soft); }
+@media (hover: hover) {
+  .trainer-method-option:hover { background: var(--tech-blue-soft); }
+}
+.trainer-method-option[aria-selected="true"] { background: var(--tech-blue-soft); }
 .trainer-method-image { width: 40px; height: 40px; object-fit: contain; background: transparent; }
 .trainer-method-copy { display: grid; min-width: 0; gap: 4px; }
 .trainer-method-name { font-size: 12px; font-weight: 700; }

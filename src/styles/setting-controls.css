@@ -70,13 +70,15 @@
   font: 600 12px/1.4 var(--font-ui);
   cursor: pointer;
 }
-.ui-setting-action:hover:not(:disabled) { background: var(--tech-blue-soft); border-color: var(--action-hover-line); color: var(--tech-blue); }
 .ui-setting-action-primary { background: var(--primary-fill); border-color: var(--primary-line); color: var(--on-primary); }
-.ui-setting-action-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--on-primary); }
 .ui-setting-action-danger { color: var(--danger-ink); border-color: var(--danger-line); }
-.ui-setting-action-danger:hover:not(:disabled) { color: var(--danger-hover-ink); background: var(--danger-hover-bg); border-color: var(--danger-hover-line); }
 .ui-setting-action-danger-primary { background: var(--danger-button); border-color: var(--danger-button); color: var(--on-primary); }
-.ui-setting-action-danger-primary:hover:not(:disabled) { background: var(--danger-button-hover); border-color: var(--danger-button-hover); color: var(--on-primary); }
+@media (hover: hover) {
+  .ui-setting-action:hover:not(:disabled) { background: var(--tech-blue-soft); border-color: var(--action-hover-line); color: var(--tech-blue); }
+  .ui-setting-action-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--on-primary); }
+  .ui-setting-action-danger:hover:not(:disabled) { color: var(--danger-hover-ink); background: var(--danger-hover-bg); border-color: var(--danger-hover-line); }
+  .ui-setting-action-danger-primary:hover:not(:disabled) { background: var(--danger-button-hover); border-color: var(--danger-button-hover); color: var(--on-primary); }
+}
 .ui-setting-action:disabled { border-color: var(--tech-line); color: var(--tech-muted); background: var(--disabled-bg); cursor: not-allowed; }
 .ui-number-field { display: grid; min-width: 0; gap: 4px; }
 .ui-number-field input {

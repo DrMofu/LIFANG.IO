@@ -598,7 +598,13 @@
   letter-spacing: 0.08em;
 }
 
-.ui-setting-action-subtle:hover,
+@media (hover: hover) {
+  .ui-setting-action-subtle:hover {
+    border-color: rgb(var(--tech-blue-rgb) / 0.24);
+    background: rgb(var(--tech-blue-soft-rgb) / 0.68);
+    color: var(--tech-blue);
+  }
+}
 .ui-setting-action-subtle.active {
   border-color: rgb(var(--tech-blue-rgb) / 0.24);
   background: rgb(var(--tech-blue-soft-rgb) / 0.68);
