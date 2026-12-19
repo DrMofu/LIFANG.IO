@@ -274,6 +274,7 @@
 }
 .lf-tech-app .formula-hero-tag.status-learning { background: var(--learning-bg); color: var(--learning-ink); }
 .lf-tech-app .formula-hero-tag.status-mastered { background: var(--mastered-bg); color: var(--mastered-ink); }
+[data-theme="dark"] .formula-hero-tag.status-mastered { box-shadow: inset 0 0 0 1px var(--success-line); }
 
 .lf-tech-app .fm-filter-menu,
 .lf-tech-app .formula-floating-tip,
@@ -375,7 +376,7 @@
 .formula-progress.status-mastered svg { color: var(--tech-green); fill: currentColor; }
 .formula-progress.status-mastered path {
   fill: none;
-  stroke: var(--on-primary);
+  stroke: var(--mastered-check);
   stroke-width: 2.5;
   transform-origin: center;
   transform: scale(1.35);

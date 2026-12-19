@@ -1,10 +1,14 @@
 "use client";
+import { PracticeSettingsCard } from "@/components/practice/practice-settings-card";
 import { SolveMetrics } from "@/components/practice/solve-metrics";
 import { useLiveTime } from "@/components/ui/live-time";
 import type { SnapshotStore } from "@/lib/browser/snapshot-store";
 import { calculateTps, formatTps } from "@/lib/records/tps";
 import { fmtShort } from "@/lib/utils/format";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
+import { Check, Redo, Undo } from "lucide-react";
+import { FormulaCubeImage, FormulaTopViewImage } from "@/components/cube/formula-cube-image";
+import { COLOR_HEX } from "@/lib/cube/cube-appearance";
 import { TrainerMethodPicker,type TrainerMethod } from "@/components/trainer/trainer-method-picker";
 import type { FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -46,65 +50,66 @@ type TrainerSettingsPanelProps = {
 };
 
 export function TrainerSettingsPanel({ sessionRoundLimit, settingsLocked, updateSessionRoundLimit, isRecognitionSpecialty, recognitionIncludeSlices, changeRecognitionIncludeSlices, recognitionIncludeWideMoves, changeRecognitionIncludeWideMoves, recognitionHintEnabled, changeRecognitionHintEnabled, selectedPhase, onSelectPhase, onOpenFormulaLibrary, selectedCaseIds, f2lEdgeOnly, changeF2lEdgeOnly, formulaHintEnabled, changeFormulaHintEnabled, formulaArrowEnabled, changeFormulaArrowEnabled, canUseFocusMode, f2lFocusMode, toggleF2lFocusMode, gyroDisabled, toggleGyroDisabled, resetDisplayOrientation, canResetDisplayOrientation }: TrainerSettingsPanelProps) {
-  const { t } = useLanguage();
-  return (
-<div className="practice-control-panel trainer-settings-panel ui-info-panel">
-              <div className="practice-card-head practice-control-head">
-                <div className="practice-title-line">
-                  <div className="practice-card-title">{t("专项设置")}</div>
-                <span className="practice-kicker" aria-hidden="true">SETTINGS</span>
-                </div>
-              </div>
-              {onSelectPhase && (
-                <label className="ui-setting-row">
-                  <span>{t("练习内容")}</span>
-                  <select className="ui-setting-action" value={selectedPhase} disabled={settingsLocked}
-                    onChange={(event) => {
-                      const phase = TRAINER_SPECIALTIES.find((item) => item.key === event.target.value);
-                      if (phase && phase.key !== selectedPhase) onSelectPhase(phase.key);
-                    }}>
-                    {TRAINER_SPECIALTIES.map((phase) => <option key={phase.key} value={phase.key}>{t(phase.name)}</option>)}
-                  </select>
-                </label>
-              )}
-              <label className="ui-setting-row trainer-round-setting">
-                <span>
-                  <b>{t("每组测试轮数")}</b>
-                </span>
-                <SettingNumber data-testid="trainer-round-limit" min={MIN_TRAINER_SESSION_ROUNDS} max={MAX_TRAINER_SESSION_ROUNDS} value={sessionRoundLimit} disabled={settingsLocked} aria-label={t("每组测试轮数")} onCommit={(value) => updateSessionRoundLimit(String(value))} />
-              </label>
-              {isRecognitionSpecialty ? (
-                <div className="trainer-option-list">
-                  <SettingToggle label={t("加入中层转动")} checked={recognitionIncludeSlices} disabled={settingsLocked} onChange={changeRecognitionIncludeSlices} />
-                  <SettingToggle label={t("加入宽层转动")} checked={recognitionIncludeWideMoves} disabled={settingsLocked} onChange={changeRecognitionIncludeWideMoves} />
-                  <SettingToggle label={t("显示旋转箭头")} checked={recognitionHintEnabled} disabled={settingsLocked} onChange={changeRecognitionHintEnabled} />
-                </div>
-              ) : (
-                <>
-                  <div className="trainer-option-list">
-                    {isFormulaTrainerPhase(selectedPhase) && (
-                      <button type="button" className="ui-setting-row trainer-library-button" disabled={settingsLocked} onClick={onOpenFormulaLibrary} aria-haspopup="dialog">
-                        <span><b>{t("formulaLibrary.title")}</b><small>{t("formulaLibrary.selected").replace("{count}", String(selectedCaseIds[selectedPhase].length)).replace("{total}", String(FORMULAS[selectedPhase].items.length))}</small></span>
-                        <span aria-hidden="true">›</span>
-                      </button>
-                    )}
-                    {selectedPhase === "f2l" && (
-                      <SettingToggle label={t("仅判定目标棱")} checked={f2lEdgeOnly} disabled={settingsLocked} onChange={changeF2lEdgeOnly} />
-                    )}
-                    <SettingToggle label={t("公式提示")} checked={formulaHintEnabled} disabled={settingsLocked} onChange={changeFormulaHintEnabled} />
-                    <SettingToggle label={t("显示旋转箭头")} checked={formulaArrowEnabled} disabled={settingsLocked || !formulaHintEnabled} onChange={changeFormulaArrowEnabled} />
-                  </div>
-                </>
-              )}
+  const { t, locale } = useLanguage();
+  const rounds = locale === "en"
+    ? `${sessionRoundLimit} ${sessionRoundLimit === 1 ? "round" : "rounds"} per set`
+    : `每组 ${sessionRoundLimit} 轮`;
+  const hint = isRecognitionSpecialty
+    ? t(recognitionHintEnabled ? "旋转箭头开" : "旋转箭头关")
+    : t(formulaHintEnabled ? "公式提示开" : "公式提示关");
 
-              <div className="ui-setting-stack ui-setting-divider">
-                {canUseFocusMode && <SettingToggle label={t("专注模式")} checked={f2lFocusMode} onChange={toggleF2lFocusMode} disabled={settingsLocked} shortcut="H" />}
-                <SettingToggle label={t("connection.field.gyro")} checked={!gyroDisabled} onChange={toggleGyroDisabled} shortcut="L" />
-              </div>
-              <div className="ui-setting-actions ui-setting-divider">
-                <button className="ui-setting-action trainer-reset-action" type="button" onClick={resetDisplayOrientation} disabled={!canResetDisplayOrientation} aria-keyshortcuts="R">{t("视角归位")}</button>
-              </div>
-            </div>
+  return (
+    <PracticeSettingsCard page="trainer" isSmallScreen={!!onSelectPhase} summary={[rounds, hint]}>
+      {onSelectPhase && (
+        <label className="ui-setting-row">
+          <span>{t("练习内容")}</span>
+          <select className="ui-setting-action" value={selectedPhase} disabled={settingsLocked}
+            onChange={(event) => {
+              const phase = TRAINER_SPECIALTIES.find((item) => item.key === event.target.value);
+              if (phase && phase.key !== selectedPhase) onSelectPhase(phase.key);
+            }}>
+            {TRAINER_SPECIALTIES.map((phase) => <option key={phase.key} value={phase.key}>{t(phase.name)}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="ui-setting-row trainer-round-setting">
+        <span>
+          <b>{t("每组测试轮数")}</b>
+        </span>
+        <SettingNumber data-testid="trainer-round-limit" min={MIN_TRAINER_SESSION_ROUNDS} max={MAX_TRAINER_SESSION_ROUNDS} value={sessionRoundLimit} disabled={settingsLocked} aria-label={t("每组测试轮数")} onCommit={(value) => updateSessionRoundLimit(String(value))} />
+      </label>
+      {isRecognitionSpecialty ? (
+        <div className="trainer-option-list">
+          <SettingToggle label={t("加入中层转动")} checked={recognitionIncludeSlices} disabled={settingsLocked} onChange={changeRecognitionIncludeSlices} />
+          <SettingToggle label={t("加入宽层转动")} checked={recognitionIncludeWideMoves} disabled={settingsLocked} onChange={changeRecognitionIncludeWideMoves} />
+          <SettingToggle label={t("显示旋转箭头")} checked={recognitionHintEnabled} disabled={settingsLocked} onChange={changeRecognitionHintEnabled} />
+        </div>
+      ) : (
+        <>
+          <div className="trainer-option-list">
+            {isFormulaTrainerPhase(selectedPhase) && (
+              <button type="button" className="ui-setting-row trainer-library-button" disabled={settingsLocked} onClick={onOpenFormulaLibrary} aria-haspopup="dialog">
+                <span><b>{t("formulaLibrary.title")}</b><small>{t("formulaLibrary.selected").replace("{count}", String(selectedCaseIds[selectedPhase].length)).replace("{total}", String(FORMULAS[selectedPhase].items.length))}</small></span>
+                <span aria-hidden="true">›</span>
+              </button>
+            )}
+            {selectedPhase === "f2l" && (
+              <SettingToggle label={t("仅判定目标棱")} checked={f2lEdgeOnly} disabled={settingsLocked} onChange={changeF2lEdgeOnly} />
+            )}
+            <SettingToggle label={t("公式提示")} checked={formulaHintEnabled} disabled={settingsLocked} onChange={changeFormulaHintEnabled} />
+            <SettingToggle label={t("显示旋转箭头")} checked={formulaArrowEnabled} disabled={settingsLocked || !formulaHintEnabled} onChange={changeFormulaArrowEnabled} />
+          </div>
+        </>
+      )}
+
+      <div className="ui-setting-stack ui-setting-divider">
+        {canUseFocusMode && <SettingToggle label={t("专注模式")} checked={f2lFocusMode} onChange={toggleF2lFocusMode} disabled={settingsLocked} shortcut="H" />}
+        <SettingToggle label={t("connection.field.gyro")} checked={!gyroDisabled} onChange={toggleGyroDisabled} shortcut="L" />
+      </div>
+      <div className="ui-setting-actions ui-setting-divider">
+        <button className="ui-setting-action trainer-reset-action" type="button" onClick={resetDisplayOrientation} disabled={!canResetDisplayOrientation} aria-keyshortcuts="R">{t("视角归位")}</button>
+      </div>
+    </PracticeSettingsCard>
   );
 }
 
@@ -114,33 +119,68 @@ type TrainerCatalogPanelProps = {
   settingsLocked: boolean;
 };
 
+const iconColors = {
+  U: "#f4f7ff", R: "#d6e1f4", F: "#e6edf9",
+  D: COLOR_HEX.yellow, L: "#609eff", B: "#3678ea",
+};
+
+// In U/R/F order, color the FR edge and DFR corner on both visible sides.
+const iconFacelets = {
+  f2l: "UUUUUUUUU" + "RRRBRRBRR" + "FFFFFLFFL",
+  oll: "UDUDDDUDU",
+  pll: "DDDDDDDDD",
+  "turn-recognition": "UUUUUUUUU" + "RRRRRRRRR" + "FFFFFFFFF",
+};
+
+const TrainerPhaseIcon = memo(function TrainerPhaseIcon({ phase }: { phase: TrainerSpecialty }) {
+  const facelets = iconFacelets[phase];
+  return (
+    <span className="trainer-phase-icon" aria-hidden="true">
+      {phase === "oll" || phase === "pll" ? (
+        <FormulaTopViewImage faceOnly transparentBackground cubeStyle="classic" facelets={facelets} faceColors={iconColors} />
+      ) : (
+        <FormulaCubeImage className="trainer-phase-cube" cubeStyle="classic" facelets={facelets} faceColors={iconColors} />
+      )}
+      {phase === "pll" && <>
+        <Undo className="trainer-swap-top" size={16} strokeWidth={3} />
+        <Undo className="trainer-swap-bottom" size={16} strokeWidth={3} />
+      </>}
+      {phase === "turn-recognition" && <Redo className="trainer-turn-arrow" size={40} strokeWidth={2} />}
+    </span>
+  );
+});
+
 export function TrainerCatalogPanel({ selectedPhase, selectPhase, settingsLocked }: TrainerCatalogPanelProps) {
   const { t } = useLanguage();
   return (
-<div className="practice-control-panel trainer-catalog-panel ui-info-panel">
-            <div className="practice-card-head practice-control-head">
-              <div className="practice-title-line">
-                <div className="practice-card-title">{t("专项列表")}</div>
-                <span className="practice-kicker" aria-hidden="true">LIST</span>
-              </div>
-            </div>
-            <div className="stage-tools trainer-phase-list" aria-label={t("专项阶段选择")}>
-              {TRAINER_SPECIALTIES.map((phase) => (
-                <button
-                  key={phase.key}
-                  type="button"
-                  className={`tag tag-btn${selectedPhase === phase.key ? " active" : ""}`}
-                  onClick={() => selectPhase(phase.key)}
-                  disabled={settingsLocked}
-                  aria-pressed={selectedPhase === phase.key}
-                >
-                  <span className="trainer-phase-copy">
-                    <strong>{t(phase.name)}</strong>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+    <div className="practice-control-panel trainer-catalog-panel ui-info-panel">
+      <div className="practice-title-line">
+        <div className="practice-card-title">{t("trainer.content")}</div>
+        <span className="practice-kicker" aria-hidden="true">TRAINING</span>
+      </div>
+      <div className="trainer-phase-list" role="group" aria-label={t("专项阶段选择")}>
+        {TRAINER_SPECIALTIES.map(({ key, name }) => (
+          <button
+            key={key}
+            type="button"
+            aria-label={t(name)}
+            aria-pressed={selectedPhase === key}
+            disabled={settingsLocked}
+            onKeyDown={(event) => {
+              if (event.key === " " || event.key === "Enter") event.stopPropagation();
+            }}
+            onClick={(event) => {
+              if (event.detail > 0) event.currentTarget.blur();
+              if (selectedPhase !== key) selectPhase(key);
+            }}
+          >
+            <TrainerPhaseIcon phase={key} />
+            {key === "turn-recognition" ? t("trainer.turns") : key.toUpperCase()}
+            {selectedPhase === key && <Check size={16} strokeWidth={3} aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

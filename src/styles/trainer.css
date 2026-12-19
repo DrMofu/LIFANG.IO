@@ -35,23 +35,57 @@
   padding-left: 10px;
 }
 
-.trainer-focus-app .trainer-phase-list {
-  grid-template-columns: 1fr;
+.trainer-phase-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.trainer-focus-app .trainer-phase-list .tag-btn {
-  grid-template-columns: 1fr;
-  justify-items: center;
-  text-align: center;
+.trainer-phase-list button {
+  display: grid;
+  grid-template-columns: 30px 1fr 16px;
+  align-items: center;
+  gap: 7px;
+  min-height: 52px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--heading);
+  font: 700 14px/1.2 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
 }
 
-.trainer-focus-app .trainer-phase-copy {
-  white-space: nowrap;
+.trainer-phase-list button:enabled[aria-pressed="false"]:hover { background: var(--case-hover); }
+.trainer-phase-list button[aria-pressed="true"] {
+  color: var(--tech-blue-2);
+  background: var(--tech-blue-soft);
+}
+.trainer-phase-list button:focus-visible { outline: 2px solid var(--tech-blue); outline-offset: 2px; }
+.trainer-phase-list button:disabled { cursor: not-allowed; }
+.trainer-phase-list button:disabled[aria-pressed="false"] { opacity: 0.5; }
+
+.trainer-phase-icon {
+  position: relative;
+  display: grid;
+  grid-template-columns: 100%;
+  place-items: center;
+  width: 30px;
+  height: 32px;
+  color: var(--tech-blue);
 }
 
-.trainer-focus-app .trainer-phase-copy strong {
-  font-weight: 700;
+.trainer-phase-icon > img { width: 26px; height: 26px; }
+.trainer-phase-cube { width: 36px; }
+.trainer-phase-cube path { fill: #193052; stroke: #193052; stroke-width: 2.5; }
+.trainer-phase-icon .lucide {
+  position: absolute;
+  filter: drop-shadow(0 1px 0 var(--surface)) drop-shadow(0 -1px 0 var(--surface));
 }
+.trainer-swap-top { top: -4px; right: -2px; }
+.trainer-swap-bottom { bottom: -4px; left: -2px; transform: rotate(180deg); }
+.trainer-turn-arrow { transform: translateY(2px) scaleY(-0.6); }
 
 .trainer-focus-app .trainer-round-setting { gap: 12px; }
 .trainer-round-setting .ui-number-field { width: 76px; flex-shrink: 0; }
@@ -72,27 +106,6 @@
 .trainer-library-button small { color: var(--tech-muted); font-size: 12px; }
 .trainer-library-button:disabled { color: var(--tech-muted); cursor: not-allowed; }
 .trainer-library-button:focus-visible { outline: 2px solid var(--tech-blue); outline-offset: 3px; }
-
-@media (width > 700px) and (width <= 1240px) {
-  .trainer-focus-app .trainer-catalog-panel {
-    gap: 8px;
-  }
-
-  .trainer-focus-app .trainer-phase-list {
-    gap: 4px;
-  }
-
-  .trainer-focus-app .trainer-phase-list .tag-btn {
-    min-height: 40px;
-    border-radius: 12px;
-    padding: 6px 8px;
-  }
-
-  .trainer-focus-app .trainer-phase-copy {
-    white-space: normal;
-  }
-
-  }
 
 .trainer-focus-app .trainer-timer-controls {
   --round-action-width: 84px;

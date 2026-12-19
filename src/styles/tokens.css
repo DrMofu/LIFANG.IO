@@ -139,6 +139,7 @@
   --learning-bg: #fff3e3;
   --mastered-ink: #13804a;
   --mastered-bg: #e7f8ef;
+  --mastered-check: var(--on-primary);
   --unpracticed-bg: #f5f8fd;
 
   /* 按钮和设置 */
@@ -175,7 +176,6 @@
   --connect-backdrop: rgba(22, 40, 70, 0.2);
   --connect-shadow: rgba(29, 55, 96, 0.28);
   --connect-close-hover: rgba(222, 234, 252, 0.96);
-  --connect-preview: rgba(232, 241, 255, 0.92);
   --unsupported-ink: #9a5415;
   --unsupported-bg: rgba(184, 111, 34, 0.1);
   --supported-rgb: 22 115 76;
@@ -208,7 +208,6 @@
   --timer-holding: #d58a00;
   --timer-ready: #138852;
   --timer-warning: #b66a0a;
-  --tag-active: #164aab;
   --timeline-label: #647897;
   --detail-heading: #173567;
   --subphase-ink: #1c5fd8;
@@ -327,7 +326,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   background-color: var(--body-bg);
-  --timer-ink: #b9b9ba;
+  --timer-ink: var(--tech-ink);
   --metric-ink: #c4c4c5;
   --range-average-ink: var(--metric-ink);
   --tech-blue-rgb: 195 198 203;
@@ -409,14 +408,17 @@
   --learning-ink: var(--warning-ink);
   --learning-bg: var(--warning-bg);
   --mastered-ink: var(--success-ink);
-  --mastered-bg: var(--success-bg);
+  --mastered-bg: #193e30;
+  --mastered-check: var(--success-bg);
   --unpracticed-bg: var(--surface);
 
   /* 控件、设置、导航和连接 */
-  --switch-line: #65666a;
-  --switch-track: #494a4d;
-  --switch-on: #797c82;
-  --switch-knob: var(--on-primary);
+  --graphite-line: #65666a;
+  --switch-line: #77797e;
+  --switch-track: #353639;
+  --switch-on: #dde0e5;
+  --switch-knob: #d1d3d6;
+  --switch-knob-on: #242529;
   --switch-shadow: rgb(0 0 0 / 0.4);
   --action-hover-line: var(--primary-line);
   --danger-ink: var(--danger);
@@ -439,12 +441,11 @@
   --topbar-glow: rgb(var(--tech-blue-rgb) / 0.048);
   --surface-raised-rgb: 23 23 24;
   --nav-line: var(--tech-line);
-  --battery-line: var(--switch-line);
+  --battery-line: var(--graphite-line);
   --battery-on-fill: var(--success-bg);
   --connect-backdrop: var(--dialog-backdrop);
   --connect-shadow: var(--menu-shadow);
   --connect-close-hover: var(--surface-menu);
-  --connect-preview: var(--surface-light);
   --unsupported-ink: var(--warning-ink);
   --unsupported-bg: var(--warning-bg);
   --supported-rgb: var(--success-ink-rgb);
@@ -471,7 +472,6 @@
   --timer-holding: #ffca6e;
   --timer-ready: var(--tech-green);
   --timer-warning: var(--tech-orange);
-  --tag-active: var(--tech-blue-2);
   --timeline-label: var(--tech-muted);
   --detail-heading: var(--heading);
   --subphase-ink: var(--metric-ink);
@@ -492,7 +492,7 @@
   --filter-track: var(--switch-track);
   --filter-line: var(--switch-line);
   --case-hover: var(--surface-highlight);
-  --distribution-axis: var(--switch-line);
+  --distribution-axis: var(--graphite-line);
   --catalog-backdrop: var(--dialog-backdrop);
   --abandon-line: var(--danger-line);
   --abandon-ink: var(--danger);
@@ -522,7 +522,7 @@
   --history-row-hover: var(--case-hover);
   --delete-hover-bg: var(--error-bg);
   --delete-hover-ink: var(--danger);
-  --table-scrollbar: var(--switch-line);
+  --table-scrollbar: var(--graphite-line);
   --test-result-bg: var(--surface-light);
   --heatmap-line: var(--tech-line);
   --heatmap-line-1: #57585b;

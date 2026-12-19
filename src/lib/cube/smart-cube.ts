@@ -153,11 +153,14 @@ type Cubie = THREE.Group & {
   };
 };
 
+export type HintArrowStyle = "standard" | "compact";
+
 type HintArrowAssets = {
   group: THREE.Group;
   rings: THREE.Group[];
   geometries: THREE.BufferGeometry[];
-  material: THREE.Material;
+  material: THREE.MeshBasicMaterial;
+  outline: THREE.MeshBasicMaterial;
 };
 
 const AXIS_VECTOR: Record<"x" | "y" | "z", THREE.Vector3> = {
@@ -173,65 +176,65 @@ function freezeLocalTransform(object: THREE.Object3D) {
   object.matrixAutoUpdate = false;
 }
 
-function createHintArrowRing(material: THREE.Material, geometries: THREE.BufferGeometry[]) {
-  const group = new THREE.Group();
-  const radius = 2.2;
-  const tubeRadius = 0.065;
-  const arcAngle = (Math.PI * 2) / 3; // 120° arc per arrow
-
-  // Two arrows on opposite sides of the face perimeter so the rotation
-  // direction is unambiguous regardless of viewing angle.
-  for (let i = 0; i < 2; i++) {
-    const arrowGroup = new THREE.Group();
-
-    const torusGeom = new THREE.TorusGeometry(radius, tubeRadius, 10, 40, arcAngle);
-    geometries.push(torusGeom);
-    const torus = new THREE.Mesh(torusGeom, material);
-    torus.renderOrder = 10;
-    freezeLocalTransform(torus);
-    arrowGroup.add(torus);
-
-    const headLength = tubeRadius * 7.2;
-    const headRadius = tubeRadius * 3.4;
-    const coneGeom = new THREE.ConeGeometry(headRadius, headLength, 18);
-    geometries.push(coneGeom);
-    const cone = new THREE.Mesh(coneGeom, material);
-    cone.renderOrder = 10;
-    // End point of the arc, with the arrowhead extending slightly past it
-    // along the tangent so the geometry meets the torus cleanly.
-    const tipRadius = radius;
-    cone.position.set(Math.cos(arcAngle) * tipRadius, Math.sin(arcAngle) * tipRadius, 0);
-    cone.rotation.z = arcAngle; // align cone +Y with tangent at end of arc
-    cone.translateY(headLength / 2 - tubeRadius * 0.4);
-    freezeLocalTransform(cone);
-    arrowGroup.add(cone);
-
-    arrowGroup.rotation.z = i * Math.PI;
-    freezeLocalTransform(arrowGroup);
-    group.add(arrowGroup);
-  }
-
-  group.visible = false;
-  return group;
-}
-
-function createHintArrow(): HintArrowAssets {
-  const group = new THREE.Group();
+function createHintArrow(style: HintArrowStyle = "standard"): HintArrowAssets {
+  const compact = style === "compact";
   const material = new THREE.MeshBasicMaterial({
-    color: CUBE_RENDER_COLORS.outline,
     transparent: true,
-    opacity: 0.9,
     side: THREE.DoubleSide,
     depthTest: true,
   });
-  const geometries: THREE.BufferGeometry[] = [];
+  const outline = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
+  const radius = 2.2;
+  const tubeRadius = 0.065;
+  const arcAngle = (Math.PI * 2) / 3;
+  const headLength = tubeRadius * 7.2;
+  const headRadius = tubeRadius * 3.4;
+  const edge = compact ? 0.045 : 0.03;
+
+  // All layers and both directions share the same geometry and theme materials.
+  const segments = 10;
+  // The open end of the torus starts at +X and runs towards +Y.
+  // Match its cross-section with the lower hemisphere, including the outline.
+  const tailCap = (size: number) => new THREE.SphereGeometry(
+    size, segments, 5, 0, 2 * Math.PI, Math.PI / 2, Math.PI / 2,
+  ).translate(radius, 0, 0);
+  const arc = new THREE.TorusGeometry(radius, tubeRadius, segments, 40, arcAngle);
+  const tail = tailCap(tubeRadius);
+  const head = new THREE.ConeGeometry(headRadius, headLength, 18);
+  const arcEdge = new THREE.TorusGeometry(radius, tubeRadius + edge, segments, 40, arcAngle);
+  const tailEdge = tailCap(tubeRadius + edge);
+  const headEdge = new THREE.ConeGeometry(headRadius + edge * 1.5, headLength + edge * 3, 18);
+
+  const group = new THREE.Group();
   const rings = Array.from({ length: HINT_MAX_RINGS }, () => {
-    const ring = createHintArrowRing(material, geometries);
+    const ring = new THREE.Group();
+    // The static thumbnail only needs the front arc. Interactive cubes can be viewed from any angle.
+    for (let i = 0; i < (compact ? 1 : 2); i++) {
+      const arrow = new THREE.Group();
+      const torus = new THREE.Mesh(arc, material);
+      const cap = new THREE.Mesh(tail, material);
+      const cone = new THREE.Mesh(head, material);
+      torus.renderOrder = cap.renderOrder = cone.renderOrder = 10;
+      // Align the arrowhead with the tangent at the end of the arc.
+      cone.position.set(Math.cos(arcAngle) * radius, Math.sin(arcAngle) * radius, 0);
+      cone.rotation.z = arcAngle;
+      cone.translateY(headLength / 2 - tubeRadius * 0.4);
+      const border = new THREE.Mesh(headEdge, outline);
+      border.position.copy(cone.position);
+      border.rotation.copy(cone.rotation);
+      border.translateY(edge / 2);
+      arrow.add(torus, cap, cone, new THREE.Mesh(arcEdge, outline), new THREE.Mesh(tailEdge, outline), border);
+      arrow.children.forEach(freezeLocalTransform);
+      arrow.rotation.z = i * Math.PI;
+      freezeLocalTransform(arrow);
+      ring.add(arrow);
+    }
+    ring.visible = false;
     group.add(ring);
     return ring;
   });
   group.visible = false;
-  return { group, rings, geometries, material };
+  return { group, rings, geometries: [arc, tail, head, arcEdge, tailEdge, headEdge], material, outline };
 }
 
 type QueuedMove = {
@@ -560,6 +563,7 @@ export type SmartCubeOptions = {
   fitToViewport?: boolean;
   preserveDrawingBuffer?: boolean;
   animateHintArrow?: boolean;
+  hintArrowStyle?: HintArrowStyle;
   initialHintMove?: string | null;
   showBackFaceProjection?: boolean;
   transparentFormulaFacelets?: boolean;
@@ -780,7 +784,7 @@ export function mountSmartCube(
   let gyroBasis: THREE.Quaternion | null = null;
   let gyroActive = false;
 
-  const hintArrow = createHintArrow();
+  const hintArrow = createHintArrow(options.hintArrowStyle);
   cubeRoot.add(hintArrow.group);
   let lastFrameTime = performance.now();
   let hintSpinSign = 1;
@@ -834,8 +838,13 @@ export function mountSmartCube(
   }
 
   // Update the existing materials without interrupting a turn or resetting the camera.
-  function applyProjectionTheme() {
+  function applyCubeTheme() {
     const dark = isNightMode();
+    hintArrow.material.color.setHex(dark ? CUBE_RENDER_COLORS.nightArrow : CUBE_RENDER_COLORS.outline);
+    hintArrow.material.opacity = dark ? 1 : 0.9;
+    hintArrow.outline.visible = dark || options.hintArrowStyle === "compact";
+    hintArrow.outline.color.setHex(dark ? CUBE_RENDER_COLORS.nightArrowOutline : 0xffffff);
+
     const outline = dark ? CUBE_RENDER_COLORS.nightProjectionOutline : CUBE_RENDER_COLORS.outline;
     for (const cubie of projectionCubies) {
       for (const { projectionSticker, projectionBorder } of cubie.userData.faces) {
@@ -878,7 +887,7 @@ export function mountSmartCube(
         }
       }
     }
-    if (projectionCubies.length) applyProjectionTheme();
+    applyCubeTheme();
     viewportFitDirty = true;
     projectionsDirty = true;
   }
@@ -1325,6 +1334,8 @@ export function mountSmartCube(
       // then sits through the moving layer instead of floating outside a face.
       hintTmpQuat.setFromUnitVectors(hintDefaultAxis, normal);
       ring.quaternion.copy(hintTmpQuat);
+      // Keep the arrowhead in front of the stickers in the compact three-quarter view.
+      if (options.hintArrowStyle === "compact") ring.rotateZ(THREE.MathUtils.degToRad(52));
       ring.scale.set(1, hintDirection, 1);
       ring.visible = true;
     });
@@ -1547,10 +1558,10 @@ export function mountSmartCube(
     if (wheelZoomEnabled) surface.addEventListener("wheel", onWheel, { passive: false });
   }
   document.addEventListener("visibilitychange", handleVisibilityChange);
-  const unsubscribeTheme = showBackFaceProjection ? subscribeNightMode(() => {
-    applyProjectionTheme();
-    requestRender();
-  }) : undefined;
+  const unsubscribeTheme = subscribeNightMode(() => {
+    applyCubeTheme();
+    if (showBackFaceProjection || hintArrow.group.visible) requestRender();
+  });
   requestRender();
 
   return {
@@ -1690,7 +1701,7 @@ export function mountSmartCube(
     },
     dispose() {
       disposed = true;
-      unsubscribeTheme?.();
+      unsubscribeTheme();
       cancelAnimationFrame(frameId);
       if (frameTimeoutId) window.clearTimeout(frameTimeoutId);
       resizeObserver.disconnect();
@@ -1709,6 +1720,7 @@ export function mountSmartCube(
       styleAssets.dispose();
       hintArrow.geometries.forEach((geom) => geom.dispose());
       hintArrow.material.dispose();
+      hintArrow.outline.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       container.replaceChildren();

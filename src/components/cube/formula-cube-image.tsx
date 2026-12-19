@@ -12,6 +12,7 @@ type FormulaCubeImageProps = {
   faceColors: Record<CubeFace, string>;
   className?: string;
   title?: string;
+  cubeStyle?: CubeStyle;
   displayMode?: "full" | "last-layer";
   highlightedFacelets?: number[];
 };
@@ -19,6 +20,7 @@ type FormulaCubeImageProps = {
 type FormulaTopViewImageProps = FormulaCubeImageProps & {
   arrows?: FormulaArrow[];
   transparentBackground?: boolean;
+  faceOnly?: boolean;
 };
 
 type Point = [number, number];
@@ -209,20 +211,21 @@ function drawTopViewArrows(context: CanvasRenderingContext2D, arrows: FormulaArr
   context.restore();
 }
 
-function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, string>, style: CubeStyle, arrows?: FormulaArrow[]) {
+function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, string>, style: CubeStyle, arrows?: FormulaArrow[], faceOnly = false) {
   if (typeof document === "undefined") return "";
   const { radius, bodyColor, stickerSize } = CUBE_STYLE_SPECS[style];
-  const cacheKey = `${style}|${facelets}|${colorCacheKey(faceColors)}|${arrowCacheKey(arrows)}`;
+  const cacheKey = `${style}|${faceOnly}|${facelets}|${colorCacheKey(faceColors)}|${arrowCacheKey(arrows)}`;
   const cached = topViewImageCache.get(cacheKey);
   if (cached) return cached;
 
   const canvas = document.createElement("canvas");
-  canvas.width = TOP_VIEW_SIZE;
-  canvas.height = TOP_VIEW_SIZE;
+  const sizePx = faceOnly ? 3 * TOP_VIEW_PITCH * TOP_VIEW_SCALE : TOP_VIEW_SIZE;
+  canvas.width = canvas.height = sizePx;
   const context = canvas.getContext("2d");
   if (!context) return "";
 
   context.scale(TOP_VIEW_SCALE, TOP_VIEW_SCALE);
+  if (faceOnly) context.translate(TOP_VIEW_GAP / 2 - TOP_VIEW_ORIGIN_X, TOP_VIEW_GAP / 2 - TOP_VIEW_ORIGIN_Y);
   context.imageSmoothingEnabled = false;
   const size = stickerSize * TOP_VIEW_PITCH;
   const inset = (TOP_VIEW_CELL - size) / 2;
@@ -232,7 +235,7 @@ function generateTopViewImage(facelets: string, faceColors: Record<CubeFace, str
   context.miterLimit = 2;
 
   // Outline each side once so the gaps between stickers match the top face.
-  for (const { indices, vertical, inner, outer } of TOP_VIEW_SIDES) {
+  for (const { indices, vertical, inner, outer } of faceOnly ? [] : TOP_VIEW_SIDES) {
     const origin = vertical ? TOP_VIEW_ORIGIN_Y : TOP_VIEW_ORIGIN_X;
     const end = origin + TOP_VIEW_SPAN;
     const taper = vertical ? 5 : 4;
@@ -297,11 +300,13 @@ export function FormulaCubeImage({
   faceColors,
   className,
   title,
+  cubeStyle: styleOverride,
   displayMode = "full",
   highlightedFacelets = [],
 }: FormulaCubeImageProps) {
   const facelets = rawFacelets.padEnd(54, UNKNOWN_FACELET);
-  const { cubeStyle } = useCubeAppearance();
+  const appearance = useCubeAppearance();
+  const cubeStyle = styleOverride ?? appearance.cubeStyle;
   const { radius, bodyColor, stickerSize } = CUBE_STYLE_SPECS[cubeStyle];
   const inset = (1 - stickerSize) / 2;
   const sideRows = displayMode === "last-layer" ? 1 : 3;
@@ -383,14 +388,15 @@ export function FormulaCubeImage({
   );
 }
 
-export function FormulaTopViewImage({ facelets: rawFacelets, faceColors, className, title, arrows, transparentBackground = false }: FormulaTopViewImageProps) {
+export function FormulaTopViewImage({ facelets: rawFacelets, faceColors, className, title, cubeStyle: styleOverride, arrows, transparentBackground = false, faceOnly = false }: FormulaTopViewImageProps) {
   const mounted = useClientReady();
-  const { cubeStyle } = useCubeAppearance();
+  const appearance = useCubeAppearance();
+  const cubeStyle = styleOverride ?? appearance.cubeStyle;
   const facelets = rawFacelets.padEnd(54, UNKNOWN_FACELET);
 
   const src = useMemo(
-    () => (mounted ? generateTopViewImage(facelets, faceColors, cubeStyle, arrows) : ""),
-    [mounted, facelets, faceColors, cubeStyle, arrows],
+    () => (mounted ? generateTopViewImage(facelets, faceColors, cubeStyle, arrows, faceOnly) : ""),
+    [mounted, facelets, faceColors, cubeStyle, arrows, faceOnly],
   );
 
   return (

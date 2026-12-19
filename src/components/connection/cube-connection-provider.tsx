@@ -750,23 +750,12 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     showConnectionPrompt();
     const brand = getSmartCubeBrand(brandId);
 
-    if (typeof navigator === "undefined" || !navigator.bluetooth) {
+    if (!window.isSecureContext || typeof navigator.bluetooth?.requestDevice !== "function") {
       setConnectionState("error");
       setConnectionInfo({
         ...EMPTY_INFO,
-        error: "当前浏览器不支持 Web Bluetooth。请使用 Chrome / Edge 连接你的智能魔方。",
+        error: !window.isSecureContext ? "Web Bluetooth 需要安全上下文" : "不支持 Web Bluetooth",
       });
-      showConnectionPrompt();
-      return false;
-    }
-
-    if (!window.isSecureContext) {
-      setConnectionState("error");
-      setConnectionInfo({
-        ...EMPTY_INFO,
-        error: "Web Bluetooth 需要 HTTPS 或 localhost 安全上下文。",
-      });
-      showConnectionPrompt();
       return false;
     }
 
@@ -872,7 +861,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       }, BATTERY_RETRY_DELAY_MS);
       return true;
     } catch (error) {
-      console.error("[LI-FANG Cube] Connection failed", error);
+      if (consoleLoggingRef.current.enabled) console.warn("[LI-FANG Cube] Connection failed", error);
       await disconnectCube();
       setConnectionState("error");
       setConnectionInfo({

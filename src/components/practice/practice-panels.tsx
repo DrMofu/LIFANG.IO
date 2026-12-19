@@ -1,4 +1,5 @@
 "use client";
+import { PracticeSettingsCard } from "@/components/practice/practice-settings-card";
 import { MetricText } from "@/components/ui/metric-text";
 import type { ConnectionState } from "@/components/connection/cube-connection-provider";
 import { FormulaTopViewImage } from "@/components/cube/formula-cube-image";
@@ -15,6 +16,7 @@ import { type PracticeMode,type TimingMode } from "@/lib/training/practice-prefe
 import { fmtShort } from "@/lib/utils/format";
 
 type PracticeSettingsPanelProps = {
+  isSmallScreen: boolean;
   dailyTest: DailyTestRun | null;
   practiceMode: PracticeMode;
   changePracticeMode: (nextMode: PracticeMode) => void;
@@ -34,6 +36,7 @@ type PracticeSettingsPanelProps = {
 };
 
 export function PracticeSettingsPanel({
+  isSmallScreen,
   dailyTest,
   practiceMode,
   changePracticeMode,
@@ -52,13 +55,12 @@ export function PracticeSettingsPanel({
   smartSolveStatus, }: PracticeSettingsPanelProps) {
   const { t } = useLanguage();
   return (
-    <div className="practice-control-panel practice-settings-panel ui-info-panel" inert={!!dailyTest}>
-      <div className="practice-card-head practice-control-head">
-        <div className="practice-title-line">
-          <div className="practice-card-title">{t("练习设置")}</div>
-          <span className="practice-kicker" aria-hidden="true">SETTINGS</span>
-        </div>
-      </div>
+    <PracticeSettingsCard
+      page="practice"
+      isSmallScreen={isSmallScreen}
+      inert={!!dailyTest}
+      summary={[t(practiceMode === "scramble" ? "打乱练习" : "自由练习"), t(isManualTimer ? "纯计时器" : "智能魔方")]}
+    >
       <SettingChoice label={t("练习模式")}><div className="ui-setting-segments" role="group" aria-label={t("练习模式")}>
         <button
           type="button"
@@ -101,7 +103,7 @@ export function PracticeSettingsPanel({
           <button type="button" className="ui-setting-action" onClick={onSmartSolve} disabled={smartSolveStatus === "loading"} aria-keyshortcuts="Q">{smartSolveStatus === "loading" ? t("求解中") : t("智能求解")}</button>
         </div>
       </>}
-    </div>
+    </PracticeSettingsCard>
   );
 }
 
@@ -239,7 +241,7 @@ export function PracticeRecognitionPanel({ dailyTest, recognizedFormula, formula
       <div className="practice-card-head">
         <div className="practice-title-line">
           <div className="practice-card-title">{t("公式识别")}</div>
-          <span className="practice-kicker" aria-hidden="true">OLL · PLL</span>
+          <span className="practice-kicker" aria-hidden="true">RECOGNITION</span>
         </div>
       </div>
       {recognizedFormula ? (

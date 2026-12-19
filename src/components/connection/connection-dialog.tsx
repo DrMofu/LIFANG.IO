@@ -1,0 +1,184 @@
+"use client";
+
+import Image from "next/image";
+import dynamic from "next/dynamic";
+import { Check, ChevronDown, Copy, ExternalLink, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
+import { useLanguage } from "@/components/i18n/language-provider";
+import { detectClientEnvironment, type ClientEnvironment } from "@/lib/connection/client-environment";
+import { classifyCubeConnectionError, isSmartCubeBrandId } from "@/lib/connection/smart-cube-connection";
+import { getFaceHexColors, HARDWARE_ORIENTATION } from "@/lib/cube/cube-appearance";
+import { BLUEFY_URL } from "./bluefy-notice-dialog";
+import { useCubeConnection } from "./cube-connection-provider";
+
+const StaticCube = dynamic(() => import("@/components/tutorials/tutorial-static-cube").then((m) => m.TutorialStaticCube));
+
+function PairingCube() {
+  const { colorPaletteId } = useCubeAppearance();
+  const faceColors = useMemo(() => getFaceHexColors(HARDWARE_ORIENTATION, colorPaletteId), [colorPaletteId]);
+  return (
+    <StaticCube orientation={HARDWARE_ORIENTATION} faceColors={faceColors}
+      hintMove="U" hintArrowStyle="compact" cameraDistance={5.4} sizes="132px" />
+  );
+}
+
+function useClientEnvironment() {
+  const [environment, setEnvironment] = useState<ClientEnvironment | null>(null);
+  useEffect(() => {
+    let revision = 0;
+    const refresh = async () => {
+      const request = ++revision;
+      const result = await detectClientEnvironment();
+      if (request === revision) setEnvironment(result);
+    };
+    void refresh();
+    navigator.bluetooth?.addEventListener?.("availabilitychanged", refresh);
+    return () => {
+      revision++;
+      navigator.bluetooth?.removeEventListener?.("availabilitychanged", refresh);
+    };
+  }, []);
+  return environment;
+}
+
+const buttonClass = "ui-setting-action ui-setting-action-primary";
+
+function CopyAddress({ bluefy }: { bluefy: boolean }) {
+  const { t } = useLanguage();
+  const [result, setResult] = useState<"idle" | "copied" | "manual">("idle");
+  const url = location.origin + location.pathname;
+  useEffect(() => {
+    if (result !== "copied") return;
+    const timeout = window.setTimeout(() => setResult("idle"), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [result]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setResult("copied");
+    } catch {
+      setResult("manual");
+    }
+  }
+  return (
+    <>
+      {result === "manual" ? (
+        <input readOnly aria-label={t("connection.copyUrl")} value={url} onFocus={(event) => event.target.select()} />
+      ) : (
+        <button type="button" className={buttonClass} onClick={copy} aria-live="polite">
+          {result === "copied" ? <Check size={19} /> : <Copy size={19} />}
+          {t(result === "copied" ? "connection.copied" : "connection.copyUrl")}
+        </button>
+      )}
+      {bluefy && <a href={BLUEFY_URL} target="_blank" rel="noopener noreferrer">
+        {t("connection.downloadBluefy")} <ExternalLink size={15} />
+      </a>}
+    </>
+  );
+}
+
+export function ConnectionDialog() {
+  const { t } = useLanguage();
+  const {
+    connectionState, connectionInfo, cubeBrands, selectedCubeBrand, setSelectedCubeBrand,
+    closeConnectionPrompt, connectRealCube,
+  } = useCubeConnection();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const environment = useClientEnvironment();
+  const connecting = connectionState === "connecting";
+  const failure = !connecting && connectionInfo.error
+    ? classifyCubeConnectionError(connectionInfo.error, environment)
+    : null;
+  const warning = failure && failure !== "selection";
+  const brand = cubeBrands.find(({ id }) => id === selectedCubeBrand)!.name;
+  const action = failure === "selection" || failure === "device" ? "connection.reselect"
+    : failure ? "connection.failure.retry" : "connection.startPairing";
+
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  return (
+    <dialog ref={dialog} id="top-connect-prompt" className="top-connect-prompt"
+      aria-labelledby="top-connect-prompt-title" aria-describedby="top-connect-prompt-intro"
+      onCancel={(event) => {
+        event.preventDefault();
+        closeConnectionPrompt();
+      }}>
+      {!connecting && (
+        <button type="button" className="system-notice-close" aria-label={t("connection.cancelPairing")}
+          onClick={closeConnectionPrompt}><X size={21} /></button>
+      )}
+      <div className="pairing-body" key={failure ?? "pairing"}>
+        <div className="pairing-visual">
+          {warning
+            ? <Image src="/connection/pairing-error.png" fill alt="" unoptimized loading="eager" />
+            : <PairingCube />}
+        </div>
+        <div role={warning ? "alert" : "status"}>
+          <h2 id="top-connect-prompt-title">{t(failure ? `connection.failure.${failure}` : "connection.pairingTitle")}</h2>
+          <p id="top-connect-prompt-intro">
+            {t(failure ? `connection.failure.${failure}Help` : "connection.pairingIntro").replace("{brand}", brand)}
+          </p>
+        </div>
+        <div className="ui-setting-row pairing-brand">
+          <label htmlFor="top-connect-brand">{t("connection.cubeBrand")}</label>
+          <div>
+            <select id="top-connect-brand" value={selectedCubeBrand} disabled={connecting}
+              onChange={({ target }) => {
+                if (isSmartCubeBrandId(target.value)) setSelectedCubeBrand(target.value);
+              }}>
+              {cubeBrands.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+            <ChevronDown aria-hidden size={20} />
+          </div>
+        </div>
+        <div className="pairing-environment">
+          {environment?.os && <span>{environment.os}</span>}
+          {environment?.browser && <span>{environment.browser}</span>}
+        </div>
+        {failure === "selection" && (
+          <details className="pairing-help">
+            <summary>{t("connection.failure.wake")}</summary>
+            <p>{t("connection.failure.wakeHelp")}</p>
+          </details>
+        )}
+        {failure === "mac" && (
+          <details className="pairing-help">
+            <summary>{t("connection.failure.more")}</summary>
+            <p>{t("connection.failure.otherConnectionHelp")}</p>
+            {environment?.browser.includes("Chrome") && (
+              <>
+                <p>{t("connection.failure.chromeFlagsCheck")}</p>
+                <code>chrome://flags/#enable-experimental-web-platform-features</code>
+                <p>{t("connection.failure.chromeFlagsHelp")}</p>
+              </>
+            )}
+          </details>
+        )}
+      </div>
+      <footer className="pairing-actions">
+        {connecting ? (
+          <div role="status">
+            <LoaderCircle className="app-notice-spinner" size={24} aria-hidden />
+            {t("connection.waitingForPairing")}
+          </div>
+        ) : failure === "bluefy" || failure === "unsupported" ? (
+          <CopyAddress bluefy={failure === "bluefy"} />
+        ) : failure === "insecure" ? (
+          <a className={buttonClass} href={location.href.replace(/^http:/, "https:")}>
+            {t("connection.openSecure")} <ExternalLink size={18} />
+          </a>
+        ) : (
+          <button type="button" className={buttonClass} onClick={() => void connectRealCube(selectedCubeBrand)}>
+            {failure && <RefreshCw size={20} aria-hidden />}
+            {t(action)}
+          </button>
+        )}
+      </footer>
+    </dialog>
+  );
+}

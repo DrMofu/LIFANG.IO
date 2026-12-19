@@ -1,5 +1,6 @@
 import type { Observable } from "rxjs";
 import type { GanCubeMove } from "gan-web-bluetooth";
+import type { ClientEnvironment } from "./client-environment";
 
 export const SMART_CUBE_BRANDS = [
   {
@@ -106,13 +107,19 @@ export function connectSmartCube(brandId: SmartCubeBrandId): Promise<SmartCubeCo
   return SMART_CUBE_ADAPTERS[brandId].connect();
 }
 
-export function classifyCubeConnectionError(message: string) {
-  if (/Unable to determine cube MAC address/i.test(message)) return "mac";
-  if (/不支持 Web Bluetooth/.test(message)) return "unsupported";
-  if (/安全上下文/.test(message)) return "insecure";
-  if (/NotFoundError|User cancelled|No device selected/i.test(message)) return "selection";
+export function classifyCubeConnectionError(message: string, environment?: ClientEnvironment | null) {
+  if (environment?.status === "insecure" || /安全上下文|secure context/i.test(message)) return "insecure";
+  if (environment?.status === "unsupported" || /不支持 Web Bluetooth/.test(message)) {
+    if (environment && /^(iOS|iPadOS)$/.test(environment.os) && !/^Bluefy\b/i.test(environment.browser)) {
+      return "bluefy";
+    }
+    return "unsupported";
+  }
   if (/SecurityError|NotAllowedError|permission|access denied/i.test(message)) return "permission";
-  if (/unsupported cube|wrong or unsupported|Can't find target BLE services/i.test(message)) return "device";
-  if (/NetworkError|GATT|startNotifications|Bluetooth.*(connect|service)/i.test(message)) return "bluetooth";
+  if (environment?.status === "unavailable" || /Bluetooth (?:adapter )?(?:is )?not available|Bluetooth is turned off/i.test(message)) return "unavailable";
+  if (/Unable to determine cube MAC address/i.test(message)) return "mac";
+  if (/unsupported cube|wrong or unsupported|Can't find target BLE services|no (?:characteristics?|services?) matching/i.test(message)) return "device";
+  if (/NetworkError|GATT|startNotifications|Bluetooth.*(connect|service)|connection is closed/i.test(message)) return "bluetooth";
+  if (/NotFoundError|User cancel+ed|No device selected/i.test(message)) return "selection";
   return "unknown";
 }

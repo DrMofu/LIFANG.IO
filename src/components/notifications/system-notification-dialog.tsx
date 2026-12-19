@@ -29,6 +29,16 @@ const SystemNotificationContext = createContext<SystemNotificationContextValue |
 
 const CHANGELOG_ENTRIES = [
   {
+    version: "v0.2.2",
+    changes: [
+      "新增夜间模式，开关状态更醒目，计时数字与「总次数」同色",
+      "练习设置和专项设置支持折叠",
+      "调整自由练习流程，修复该模式下的每日测试问题",
+      "调整公式页布局和链接，方便搜索引擎收录",
+      "改进魔方连接窗口，调整字体和部分数据字号",
+    ],
+  },
+  {
     version: "v0.2.1",
     changes: [
       "重写层先法教程",

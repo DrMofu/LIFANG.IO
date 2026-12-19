@@ -1660,6 +1660,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   ) : null;
   const settingsPanel = (
     <PracticeSettingsPanel
+    isSmallScreen={isSmallScreen}
     dailyTest={dailyTest}
     practiceMode={practiceMode}
     changePracticeMode={changePracticeMode}

@@ -49,7 +49,10 @@
   box-shadow: 0 1px 3px var(--switch-shadow);
 }
 .ui-setting-switch:checked { background: var(--switch-on); border-color: var(--switch-on); }
-.ui-setting-switch:checked::after { left: 16px; }
+.ui-setting-switch:checked::after {
+  left: 16px;
+  background: var(--switch-knob-on, var(--switch-knob));
+}
 .ui-setting-switch:disabled { opacity: .55; }
 .ui-setting-choice { display: grid; min-width: 0; gap: var(--setting-choice-gap, 8px); }
 .ui-setting-label { font-size: 12px; color: var(--tech-ink-2); font-weight: 600; }

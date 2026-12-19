@@ -4,14 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import type { CubeOrientation } from "@/lib/cube/cube-appearance";
+import { useNightMode } from "@/lib/settings/theme";
 import { CUBE_CAMERA_PRESETS } from "@/lib/cube/cube-camera-presets";
-import { mountSmartCube, type CubeFace, type SmartCubeApi } from "@/lib/cube/smart-cube";
+import { mountSmartCube, type CubeFace, type HintArrowStyle, type SmartCubeApi } from "@/lib/cube/smart-cube";
 
 type TutorialStaticCubeProps = {
   faceColors: Record<CubeFace, string>;
   orientation: CubeOrientation;
   formulaFacelets?: string;
   hintMove?: string;
+  hintArrowStyle?: HintArrowStyle;
   transparentFormulaFacelets?: boolean;
   cameraDistance?: number;
   cameraLatitude?: number;
@@ -44,6 +46,7 @@ function snapshotKey({
   orientation,
   formulaFacelets,
   hintMove,
+  hintArrowStyle,
   transparentFormulaFacelets,
   cameraDistance,
   cameraLatitude,
@@ -52,6 +55,7 @@ function snapshotKey({
   const colors = FACE_ORDER.map((face) => faceColors[face]).join("|");
   return [
     hintMove ?? "",
+    hintArrowStyle ?? "standard",
     formulaFacelets ?? "",
     transparentFormulaFacelets ? "transparent" : "solid",
     String(cameraDistance ?? CUBE_CAMERA_PRESETS.formulas.displayState.cameraDistance),
@@ -69,6 +73,7 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
     orientation,
     formulaFacelets,
     hintMove,
+    hintArrowStyle,
     transparentFormulaFacelets = false,
     cameraDistance = CUBE_CAMERA_PRESETS.formulas.displayState.cameraDistance,
     cameraLatitude = CUBE_CAMERA_PRESETS.formulas.displayState.cameraLatitude,
@@ -78,7 +83,8 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
   } = props;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const { cubeStyle } = useCubeAppearance();
-  const key = `${cubeStyle}|${snapshotKey(props)}`;
+  const nightMode = useNightMode();
+  const key = `${cubeStyle}|${hintMove && nightMode ? "night" : "default"}|${snapshotKey(props)}`;
   const [renderedSnapshot, setRenderedSnapshot] = useState<{ key: string; src: string } | null>(null);
   const snapshot = renderedSnapshot?.key === key
     ? renderedSnapshot.src
@@ -123,6 +129,7 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
               interactionLocked: true,
               wheelZoomEnabled: false,
               animateHintArrow: false,
+              hintArrowStyle,
               initialHintMove: hintMove,
               initialFormulaFacelets: formulaFacelets,
               transparentFormulaFacelets,
@@ -172,6 +179,7 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
     cameraLongitude,
     formulaFacelets,
     hintMove,
+    hintArrowStyle,
     key,
     orientation,
     transparentFormulaFacelets,

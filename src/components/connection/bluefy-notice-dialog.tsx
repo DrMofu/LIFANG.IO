@@ -4,7 +4,9 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { recordBluefyNoticeShown, shouldShowBluefyNotice } from "@/lib/connection/bluefy-notice";
 
-export function BluefyNoticeDescription() {
+export const BLUEFY_URL = "https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055";
+
+function BluefyNoticeDescription() {
   const { t } = useLanguage();
   const parts = t("connection.environment.bluefyRequired").split(/(Bluefy\s*浏览器|Bluefy browser)/g);
 
@@ -14,7 +16,7 @@ export function BluefyNoticeDescription() {
         <a
           key={index}
           className="bluefy-app-store-link"
-          href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055"
+          href={BLUEFY_URL}
           target="_blank"
           rel="noopener noreferrer"
         >

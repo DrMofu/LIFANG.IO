@@ -125,17 +125,6 @@
   cursor: not-allowed;
   opacity: 0.58;
 }
-.lf-practice-app .tag {
-  justify-content: center;
-  box-sizing: border-box;
-  border: 1px solid var(--tech-line);
-  letter-spacing: 0;
-}
-.lf-practice-app .tag-btn:hover {
-  border-color: rgb(var(--tech-blue-rgb) / 0.28);
-  background: var(--tech-blue-soft);
-  color: var(--tech-blue);
-}
 .lf-practice-app .sh-head-scramble {
   align-items: center;
 }
@@ -255,10 +244,6 @@
   width: 18px;
   min-width: 18px;
   height: 18px;
-}
-.lf-practice-app .tag-btn:disabled {
-  cursor: wait;
-  opacity: 0.62;
 }
 .lf-practice-app .formula-recognition-panel {
   display: flex;
@@ -756,23 +741,81 @@
   gap: 12px;
 }
 
-.practice-focus-app .practice-settings-panel {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .practice-focus-app :is(.practice-settings-panel, .trainer-settings-panel) {
   --setting-choice-gap: 4px;
   --setting-stack-gap: 0px;
   --setting-divider-padding: 8px;
   --setting-divider-margin: 0px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.practice-settings-toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 0fr;
+  column-gap: 12px;
+  margin: -10px -8px;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 8px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.practice-settings-toggle:is(:hover, :focus-visible) .practice-card-title,
+.practice-settings-toggle svg { color: var(--tech-blue); }
+
+.practice-settings-toggle[aria-expanded="false"] { grid-template-rows: auto 1fr; }
+.practice-settings-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.practice-settings-summary {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 0;
+  overflow: clip;
+  column-gap: 12px;
+  color: var(--tech-ink-2);
+  font: 500 13px/1.25 var(--font-ui);
+}
+
+.practice-settings-summary > span { margin-top: 6px; }
+
+.practice-settings-summary > span + span {
+  border-left: 1px solid var(--tech-line);
+  padding-left: 12px;
+}
+
+.practice-settings-body {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.practice-settings-toggle + .practice-settings-body { margin-top: 8px; }
+
+.practice-settings-body[inert] {
+  grid-template-rows: 0fr;
+  margin-top: 0;
+}
+
+.practice-settings-fields {
+  display: grid;
+  min-height: 0;
   gap: 8px;
+  overflow: clip;
+}
+
+.practice-settings-fields:focus-within { overflow: visible; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .practice-settings-toggle { transition: grid-template-rows 180ms ease; }
+  .practice-settings-body { transition: grid-template-rows 180ms ease, margin-top 180ms ease; }
+  .practice-settings-toggle svg { transition: transform 180ms ease; }
 }
 
 .practice-settings-actions > * { flex: 1 1 90px; }
-
-.practice-focus-app .practice-control-head {
-  margin: 0;
-}
 
 .practice-focus-app .practice-right > .stats {
   order: 2;
@@ -1072,54 +1115,6 @@
   bottom: 12px;
   left: 0;
   z-index: 9;
-}
-
-.practice-focus-app .stage-tools {
-  align-items: center;
-  z-index: 8;
-  left: 20px;
-  right: auto;
-  top: 20px;
-  position: static;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  max-width: none;
-}
-
-.practice-focus-app .tag {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  min-height: 46px;
-  grid-template-columns: 30px minmax(0, 1fr);
-  grid-template-rows: 1fr;
-  align-items: center;
-  justify-items: start;
-  gap: 8px;
-  border-color: rgb(var(--tag-line-rgb) / 0.78);
-  border-radius: var(--tech-radius-md);
-  background: var(--surface);
-  box-shadow: none;
-  padding: 6px 9px;
-  color: var(--label-strong);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: left;
-  backdrop-filter: none;
-}
-
-.practice-focus-app .tag > span:last-child {
-  min-width: 0;
-  text-align: left;
-}
-
-.practice-focus-app .tag-btn.active,
-.practice-focus-app .tag-btn.active:hover {
-  border-color: rgb(var(--tech-blue-rgb) / 0.26);
-  background: var(--tech-blue-soft);
-  color: var(--tag-active);
 }
 
 .practice-score-panel {
@@ -1676,7 +1671,7 @@
   box-shadow: none;
 }
 
-.practice-mobile-dialog :is(.practice-settings-panel, .trainer-settings-panel, .practice-score-panel) .practice-card-head {
+.practice-mobile-dialog .practice-score-panel .practice-card-head {
   display: none;
 }
 

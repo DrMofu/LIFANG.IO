@@ -1,9 +1,11 @@
 import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
 
-// Canvas and Three.js use fixed sticker colors. Only the projected edges adapt to the backdrop.
+// Canvas and Three.js use fixed sticker colors. Projection edges and turn hints adapt to the backdrop.
 export const CUBE_RENDER_COLORS = {
   outline: 0x0e0e0c,
   nightProjectionOutline: 0x69788f,
+  nightArrow: 0xffffff,
+  nightArrowOutline: 0x1d1d1f,
   dimmedSticker: "#9B9B96",
   transparentBody: "#DCE3E1",
   unknownFacelet: "#A6ACB5",

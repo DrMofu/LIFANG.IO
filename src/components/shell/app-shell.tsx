@@ -8,9 +8,8 @@ import { usePathname } from "next/navigation";
 import { localizedPath, withoutLocale } from "@/lib/i18n/i18n";
 import { useCubeConnection, useCubeTelemetry, useCubeFacelets } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { ConnectionEnvironment } from "@/components/connection/connection-environment";
+import { ConnectionDialog } from "@/components/connection/connection-dialog";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
-import { classifyCubeConnectionError, isSmartCubeBrandId } from "@/lib/connection/smart-cube-connection";
 import { useClientReady } from "@/lib/browser/client-ready";
 import settings from "@/settings.json";
 
@@ -477,10 +476,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
     connectionState,
     connectionInfo,
     connectionPromptVisible,
-    cubeBrands,
     selectedCubeBrand,
-    setSelectedCubeBrand,
-    closeConnectionPrompt,
     connectRealCube,
     disconnectCube,
     requestBattery,
@@ -495,7 +491,6 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
 
   const connected = connectionState === "connected";
   const connecting = connectionState === "connecting";
-  const failure = connectionInfo.error ? classifyCubeConnectionError(connectionInfo.error) : null;
   const label = connected
     ? connectionInfo.deviceName
     : connecting
@@ -628,114 +623,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
           <span className="top-connect-label">{label}</span>
         </button>
       )}
-      {connectionPromptVisible && typeof document !== "undefined" && createPortal(
-        <>
-          <div className="top-connect-prompt-backdrop" aria-hidden="true" />
-          <div
-            className="top-connect-prompt"
-            id="top-connect-prompt"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="top-connect-prompt-title"
-          >
-            <button
-              type="button"
-              className="top-connect-prompt-close"
-              onClick={closeConnectionPrompt}
-              disabled={connecting}
-              aria-label={t("connection.cancelPairing")}
-            >
-              <span aria-hidden="true">×</span>
-            </button>
-            <div className="top-connect-prompt-head">
-              <div className="top-connect-prompt-visual" aria-hidden="true">
-                <Image src="/li-fang-logo.png" alt="" width={42} height={42} />
-              </div>
-              <div>
-                <div className="top-connect-prompt-title" id="top-connect-prompt-title">
-                  {t("connection.pairingTitle")}
-                </div>
-                <div className="top-connect-prompt-intro">
-                  {t(connecting ? "connection.pairingConnectingIntro" : "connection.pairingIntro")}
-                </div>
-              </div>
-            </div>
-            <ol className="top-connect-prompt-steps">
-              <li>{t("connection.pairingStepWake")}</li>
-              <li>{t("connection.pairingStepSelect")}</li>
-              <li>{t("connection.pairingStepWait")}</li>
-            </ol>
-            <ConnectionEnvironment />
-            {failure && (
-              <div className="top-connect-environment top-connect-error" data-status="error" role="alert">
-                <p className="top-connect-environment-status">
-                  <span className="top-connect-environment-icon" aria-hidden="true">
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M10 5v6m0 4h.01" />
-                    </svg>
-                  </span>
-                  <span>{t(`connection.failure.${failure}`)}</span>
-                </p>
-                <div className="top-connect-error-help">
-                  <p>{t(`connection.failure.${failure}Help`)}</p>
-                  {failure === "mac" && (
-                    <ol className="top-connect-error-checks">
-                      <li>
-                        <strong>{t("connection.failure.otherConnectionCheck")}</strong>
-                        <p>{t("connection.failure.otherConnectionHelp")}</p>
-                      </li>
-                      <li>
-                        <strong>{t("connection.failure.chromeFlagsCheck")}</strong>
-                        <code>chrome://flags/#enable-experimental-web-platform-features</code>
-                        <p>{t("connection.failure.chromeFlagsHelp")}</p>
-                      </li>
-                    </ol>
-                  )}
-                </div>
-              </div>
-            )}
-            <div className="top-connect-brand-field">
-              <label htmlFor="top-connect-brand">{t("connection.cubeBrand")}</label>
-              <div className="top-connect-brand-select-wrap">
-                <select
-                  id="top-connect-brand"
-                  value={selectedCubeBrand}
-                  disabled={connecting}
-                  autoFocus
-                  onChange={(event) => {
-                    if (isSmartCubeBrandId(event.target.value)) {
-                      setSelectedCubeBrand(event.target.value);
-                    }
-                  }}
-                >
-                  {cubeBrands.map((brand) => (
-                    <option key={brand.id} value={brand.id}>
-                      {brand.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="top-connect-prompt-note">
-                {t("connection.ganOnly")}
-              </div>
-            </div>
-            <div className="top-connect-prompt-actions">
-              <button type="button" onClick={closeConnectionPrompt} disabled={connecting}>
-                {t("connection.cancelPairing")}
-              </button>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => void connectRealCube(selectedCubeBrand)}
-                disabled={connecting}
-              >
-                {t(connecting ? "connection.waitingForPairing" : failure ? "connection.failure.retry" : "connection.startPairing")}
-              </button>
-            </div>
-          </div>
-        </>,
-        document.body,
-      )}
+      {connectionPromptVisible && <ConnectionDialog />}
       {tooltipOpen && createPortal(<div
         ref={tooltipRef}
         className="top-connect-tooltip"
