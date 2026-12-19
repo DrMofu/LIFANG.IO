@@ -111,7 +111,7 @@ export const englishSourceMessages: Record<string, string> = {
   "热力图颜色图例": "Heatmap color scale",
   "少": "Less",
   "多": "More",
-  "最近 16 周每天练习热力图": "Daily practice heatmap for the last 16 weeks",
+  "最近 {weeks} 周每天练习热力图": "Daily practice heatmap for the last {weeks} weeks",
   "一": "Mon",
   "二": "Tue",
   "三": "Wed",
@@ -195,8 +195,6 @@ export const englishSourceMessages: Record<string, string> = {
   "连接已断开 · 点击界面结束并仅保存总用时": "Disconnected · Tap the screen to finish and save only the total time",
   "连接已断开 · 按空格或点击界面结束并仅保存总用时": "Disconnected · Press the spacebar or tap the screen to finish and save only the total time",
   "按空格或点击界面结束": "Press the spacebar or tap the screen to finish",
-  "按照公式自行完成打乱，准备复原时长按界面。": "Scramble manually using the algorithm, then hold the screen when ready to solve.",
-  "按照公式自行完成打乱，准备复原时长按空格或界面。": "Scramble manually using the algorithm, then hold the spacebar or screen when ready to solve.",
   "平均观察": "Avg. inspection",
   "平均复原": "Avg. solve",
   "本组进度": "Set progress",
@@ -265,7 +263,6 @@ export const englishSourceMessages: Record<string, string> = {
   "还没有收藏公式": "No favorite algorithms yet",
 
   "切换到自由练习后，请先连接并复原魔方。": "After switching to free practice, connect and solve the cube first.",
-  "点击开始打乱后，按公式转动真实魔方。": "Select Start Scramble, then follow the algorithm on your physical cube.",
   "无限观察": "Unlimited inspection",
   "未收到 facelets，无法确认打乱完成；请再转一下或重新同步魔方状态。": "No facelets received, so the scramble cannot be confirmed. Make another turn or sync the cube again.",
   "检测到魔方仍为复原态，可继续自由打乱。": "The cube is still solved. Continue scrambling freely.",
@@ -275,9 +272,6 @@ export const englishSourceMessages: Record<string, string> = {
   "当前为非复原态，转任意面开始复原计时。": "The cube is not solved. Turn any face to start the solve timer.",
   "等待魔方状态，同步后可自由打乱或直接开始复原。": "Waiting for cube state. After syncing, scramble freely or start solving.",
   "复原完成。保持复原态后可直接开始下一次自由打乱。": "Solve complete. Keep the cube solved, then begin the next free scramble.",
-  "复原完成，自动进入下一次打乱。": "Solve complete. Moving to the next scramble.",
-  "今日测试": "Today's test",
-  "补测成绩": "Make-up test result",
   "正在确认魔方是否复原…": "Checking whether the cube is solved…",
   "打乱完成，进入无限观察；转第一下开始复原计时。": "Scramble complete. Inspect as long as needed, then make the first move to start timing.",
   "仍需先确认复原态；如果已经复原，请稍等 facelets 同步。": "The solved state still needs confirmation. If it is solved, wait for facelets to sync.",
@@ -290,10 +284,6 @@ export const englishSourceMessages: Record<string, string> = {
   "请先连接智能魔方，再使用智能求解。": "Connect the smart cube before using Smart Solve.",
   "未收到真实魔方状态，请确认连接稳定后再试。": "No physical cube state received. Check the connection and try again.",
   "求解失败，请重新同步魔方状态后再试。": "Solve failed. Sync the cube state and try again.",
-  "已取消每日五次测试。": "Daily five-solve test canceled.",
-  "请先连接智能魔方。": "Connect the smart cube first.",
-  "今日测试已完成，明天再来。": "Today's test is complete. Come back tomorrow.",
-  "该日期测试已完成。": "The test for this date is complete.",
   "同步状态 · SYNC STATE": "Sync state · SYNC STATE",
   "自由打乱待命 · FREE READY": "Free scramble ready · FREE READY",
   "自由打乱中 · IDLE CHECK": "Free scrambling · IDLE CHECK",
@@ -565,12 +555,10 @@ const englishDynamicFragments: Record<string, string> = {
   "当前使用": "Using ",
   "？此操作会删除该存档内的统计数据，无法撤销。": "? This permanently deletes its statistics.",
   " 天练习时长？此操作无法撤销。": " practice days? This cannot be undone.",
-  " 次完成，自动进入第 ": " complete. Moving automatically to solve ",
   " 阶段第 ": " stage, round ",
   " 局完成，准备自动下一局。": " complete. Preparing the next round.",
   " 阶段训练完成，已记录平均成绩。": " stage training complete; average saved.",
   " 阶段十局完成，已记录平均成绩。": " stage: ten rounds complete; average saved.",
-  " 次已保留在历史中。": " completed solves were kept in history.",
   " 天水平测试和 ": " level-test days and ",
   " 条复原记录、": " solve records, ",
   "中的练习数据、公式数据和设置偏好。是否继续？": "'s practice data, algorithm data, and preferences. Continue?",
@@ -580,10 +568,7 @@ const englishDynamicFragments: Record<string, string> = {
   " 局专项完成": "-round training complete",
   " 局专项计时器": "-round training timer",
   " 秒观察": "s inspection",
-  "完成，平均 ": " complete, average ",
-  " 次打乱。": " scramble.",
   "打乱完成，进入 ": "Scramble complete. Entering ",
-  "已取消每日五次测试，已完成的 ": "Daily five-solve test canceled. The ",
   "每日五次测试 ": "Daily five-solve test ",
   "，每日 00:00 更新": ", resets daily at 00:00",
   "今日平均用时 ": "Today's average time: ",
@@ -641,8 +626,9 @@ export function translateEnglishSource(source: string) {
   if (cfopSampleCount) {
     return `${cfopSampleCount[1]}/${cfopSampleCount[2]} solves with CFOP stage data available.`;
   }
-  return sortedDynamicFragments.reduce(
-    (translated, [fragment, replacement]) => translated.split(fragment).join(replacement),
-    source,
-  );
+  let translated = source;
+  for (const [fragment, replacement] of sortedDynamicFragments) {
+    if (translated.includes(fragment)) translated = translated.replaceAll(fragment, replacement);
+  }
+  return translated;
 }

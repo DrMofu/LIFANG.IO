@@ -21,20 +21,23 @@ import { LiveTime } from "@/components/ui/live-time";
 import { createDeferredTask } from "@/lib/browser/deferred-task";
 import { createSnapshotStore } from "@/lib/browser/snapshot-store";
 import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
-import { isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
-import { useKeyboardHints } from "@/lib/browser/use-keyboard-hints";
+import { isTextEntryTarget, useKeyboardHints } from "@/lib/browser/keyboard-shortcuts";
 import { isCubeSerialAfter,normalizeCubeSerial } from "@/lib/connection/cube-serial";
 import { expandMoveNotation, parseMoveNotation } from "@/lib/cube/algorithms";
 import { getFaceHexColors,hardwareFaceletsToDisplayFacelets,loadPracticeGyroDisabled,savePracticeGyroDisabled } from "@/lib/cube/cube-appearance";
-import { detectCfopMilestones,detectF2lSolvedSlotCount,isSolvedFacelets } from "@/lib/cube/cube-state";
+import { detectCfopMilestones,isSolvedFacelets,type CfopMilestones } from "@/lib/cube/cube-state";
 import { getInitialCubeVisualState } from "@/lib/cube/cube-visual-state";
 import { solveFacelets } from "@/lib/cube/cubing-solver";
 import { PendingMoveQueue } from "@/lib/cube/pending-move-queue";
 import { mountSmartCube,type CubeFace,type CubeQuaternion,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { readFormulaLearningStatuses,type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
-import { calculateAverageTime,describeAverageTimeSettings,loadAverageTimeSettings,type AverageTimeSettings,} from "@/lib/records/average-time";
-import { addDailyPracticeDuration,calculateDailyLevelAverage,getActiveStatisticsArchiveId,getDailyTestDateKey,loadDailyLevels,loadSolveHistory,prependSolveHistoryEntry,saveDailyLevels,saveSolveHistory,subscribeStatisticsArchiveChange,type DailyLevelEntry,type SolveHistoryEntry,type SolveSource,} from "@/lib/records/solve-history";
+import { calculateAverageTime,describeAverageTimeSettings,loadAverageTimeSettings,trimmedMean,type AverageTimeSettings,} from "@/lib/records/average-time";
+import {
+  addDailyPracticeDuration, calculateDailyLevelAverage, getActiveStatisticsArchiveId, getLocalDateKey,
+  loadDailyLevels, loadSolveHistory, prependSolveHistoryEntry, saveDailyLevels, saveSolveHistory,
+  subscribeStatisticsArchiveChange, type DailyLevelEntry, type SolveHistoryEntry, type SolveSource,
+} from "@/lib/records/solve-history";
 import { TurnCounter } from "@/lib/records/tps";
 import { getPracticeInspectionDurationMs,loadPracticeInspectionSettings,type PracticeInspectionSettings,} from "@/lib/training/practice-inspection";
 import type { SolveTimelineRecord } from "@/lib/training/practice-model";
@@ -85,6 +88,8 @@ let lastCompletedPracticeResult: CurrentPracticeResult | null = null;
 
 type FormulaRecognitionModule = typeof import("@/lib/formulas/formula-recognition");
 
+const CFOP_PHASE_KEYS: CfopPhaseKey[] = ["cross", "f2l", "oll", "pll"];
+
 const EMPTY_CFOP: LiveCfopMetrics = {
   cross: null,
   f2l: null,
@@ -102,7 +107,7 @@ const EMPTY_F2L_SUBPHASES: LiveF2lSubphaseMetrics = {
 function getYesterdayDailyTestDateKey() {
   const date = new Date();
   date.setDate(date.getDate() - 1);
-  return getDailyTestDateKey(date);
+  return getLocalDateKey(date);
 }
 
 const INITIAL_SCRAMBLE = [
@@ -146,18 +151,6 @@ function generateScramble(len = SCRAMBLE_LENGTH) {
     prev = move;
   }
   return out;
-}
-
-function solveHistoryEntryKey(entry: SolveHistoryEntry) {
-  return `${entry.ts}:${entry.ms}:${entry.mode ?? ""}:${entry.dailyTest?.id ?? ""}:${entry.dailyTest?.index ?? ""}`;
-}
-
-function mergeSolveHistories(...histories: SolveHistoryEntry[][]) {
-  const byKey = new Map<string, SolveHistoryEntry>();
-  histories.flat().forEach((entry) => {
-    byKey.set(solveHistoryEntryKey(entry), entry);
-  });
-  return Array.from(byKey.values()).sort((left, right) => right.ts - left.ts);
 }
 
 export function CubePracticeApp() {
@@ -218,7 +211,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const solveTimelineMovesRef = useRef<SolveTimelineRecord["moves"]>([]);
   const [completedSolveTimeline, setCompletedSolveTimeline] = useState<SolveTimelineRecord | null>(result?.timeline ?? null);
   const turnCounterRef = useRef(new TurnCounter());
-  const freeScrambleMoveCountRef = useRef(0);
   const freeAwaitingIdleFaceletsRef = useRef(false);
   const lastFreeMoveAtRef = useRef(0);
   const gyroDisabledRef = useRef(gyroDisabled);
@@ -257,7 +249,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const [manualFallbackNotice, setManualFallbackNotice] = useState(false);
   const [freeState, setFreeState] = useState<FreePracticeState>("waitingSolved");
   const [freeIdleMsLeft, setFreeIdleMsLeft] = useState(FREE_SCRAMBLE_IDLE_MS);
-  const [, setFreeScrambleMoveCount] = useState(0);
   const [freeNotice, setFreeNotice] = useState<string | null>(null);
   const { notifyGyroEnabled } = useGyroPowerNotice();
   const { notify, dismiss } = useNotification();
@@ -279,7 +270,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(loadAverageTimeSettings);
   const [scramble, setScramble] = useState(INITIAL_SCRAMBLE);
   const [progress, setProgress] = useState(() => initialProgress(INITIAL_SCRAMBLE));
-  const [, setScrambleNotice] = useState(t("点击开始打乱后，按公式转动真实魔方。"));
   const [smartSolveStatus, setSmartSolveStatus] = useState<SmartSolveStatus>("idle");
 
   const [historyCfopTip, setHistoryCfopTip] = useState<HistoryCfopTip | null>(null);
@@ -506,8 +496,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       }
 
       if (isSolvedFacelets(nextFacelets)) {
-        freeScrambleMoveCountRef.current = 0;
-        setFreeScrambleMoveCount(0);
         setFreeIdleMsLeft(FREE_SCRAMBLE_IDLE_MS);
         setFreePracticeState("ready");
         setFreeNotice(null);
@@ -559,8 +547,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     (nextFacelets = faceletsRef.current) => {
       clearPostSolveMoveGate();
       clearFreeTimers();
-      freeScrambleMoveCountRef.current = 0;
-      setFreeScrambleMoveCount(0);
       setFreeIdleMsLeft(FREE_SCRAMBLE_IDLE_MS);
 
       if (isSolvedFacelets(nextFacelets)) {
@@ -636,12 +622,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   }, []);
 
   const appendAndCommitSolveHistory = useCallback((entry: SolveHistoryEntry, completedDailyTestId: string | null = null) => {
-    const current = mergeSolveHistories(historyRef.current, loadSolveHistory());
-    const entryKey = solveHistoryEntryKey(entry);
-    const appended = prependSolveHistoryEntry(
-      current.filter((candidate) => solveHistoryEntryKey(candidate) !== entryKey),
-      entry,
-    );
+    const appended = prependSolveHistoryEntry(historyRef.current, entry, loadSolveHistory());
     const next = completedDailyTestId
       ? appended.map((candidate) =>
           candidate.dailyTest?.id === completedDailyTestId
@@ -652,47 +633,37 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     commitSolveHistory(next);
   }, [commitSolveHistory]);
 
-  const markCfopTimes = useCallback((nextFacelets: string, forceSolved = false) => {
-    if (phaseRef.current !== "solving") return cfopTimesRef.current;
+  const markCfopTimes = useCallback((milestones: CfopMilestones) => {
     const elapsed = Math.max(0, performance.now() - solveStartRef.current);
-    const milestones = detectCfopMilestones(nextFacelets);
-    const f2lSolvedSlotCount = detectF2lSolvedSlotCount(nextFacelets);
-    const next = { ...cfopTimesRef.current };
-    const nextMoves = { ...cfopMovesRef.current };
-    const nextF2lSubTimes = { ...f2lSubTimesRef.current };
-    const nextF2lSubMoves = { ...f2lSubMovesRef.current };
-
-    function markPhase(key: CfopPhaseKey, solved: boolean) {
-      if (!solved || next[key] != null) return;
-      next[key] = elapsed;
-      nextMoves[key] = solveMoveCountRef.current;
-    }
-
-    markPhase("cross", milestones.cross || forceSolved);
-    markPhase("f2l", milestones.f2l || forceSolved);
-    markPhase("oll", milestones.oll || forceSolved);
-    markPhase("pll", milestones.pll || forceSolved);
-
-    const cappedF2lSolvedSlotCount = Math.min(F2L_SUBPHASES.length, f2lSolvedSlotCount);
-    if (cappedF2lSolvedSlotCount > highestF2lSolvedSlotCountRef.current) {
-      for (let index = highestF2lSolvedSlotCountRef.current; index < cappedF2lSolvedSlotCount; index += 1) {
-        const subphase = F2L_SUBPHASES[index];
-        if (subphase && nextF2lSubTimes[subphase.key] == null) {
-          nextF2lSubTimes[subphase.key] = elapsed;
-          nextF2lSubMoves[subphase.key] = solveMoveCountRef.current;
-        }
+    const moves = solveMoveCountRef.current;
+    const times = cfopTimesRef.current;
+    const reached = CFOP_PHASE_KEYS.filter((key) => milestones[key] && times[key] === null);
+    if (reached.length) {
+      const next = { ...times };
+      const nextMoves = { ...cfopMovesRef.current };
+      for (const key of reached) {
+        next[key] = elapsed;
+        nextMoves[key] = moves;
       }
-      highestF2lSolvedSlotCountRef.current = cappedF2lSolvedSlotCount;
+      cfopTimesRef.current = next;
+      cfopMovesRef.current = nextMoves;
+      setCfopTimes(next);
     }
 
-    cfopTimesRef.current = next;
-    cfopMovesRef.current = nextMoves;
-    f2lSubTimesRef.current = nextF2lSubTimes;
-    f2lSubMovesRef.current = nextF2lSubMoves;
-    setCfopTimes(next);
-    setF2lSubTimes(nextF2lSubTimes);
-    setF2lSubMoves(nextF2lSubMoves);
-    return next;
+    const previous = highestF2lSolvedSlotCountRef.current;
+    if (milestones.solvedSlots <= previous) return;
+    const subTimes = { ...f2lSubTimesRef.current };
+    const subMoves = { ...f2lSubMovesRef.current };
+    for (let index = previous; index < milestones.solvedSlots; index++) {
+      const { key } = F2L_SUBPHASES[index];
+      subTimes[key] = elapsed;
+      subMoves[key] = moves;
+    }
+    highestF2lSolvedSlotCountRef.current = milestones.solvedSlots;
+    f2lSubTimesRef.current = subTimes;
+    f2lSubMovesRef.current = subMoves;
+    setF2lSubTimes(subTimes);
+    setF2lSubMoves(subMoves);
   }, []);
 
   const finishSolve = useCallback(
@@ -791,8 +762,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
       if (entryMode === "free") {
         clearFreeTimers();
-        freeScrambleMoveCountRef.current = 0;
-        setFreeScrambleMoveCount(0);
         setFreeIdleMsLeft(FREE_SCRAMBLE_IDLE_MS);
         setFreePracticeState("ready");
         setFreeNotice(null);
@@ -807,7 +776,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
       if (!activeDailyTest) {
         if (recordingSource === "smart-cube" && entryMode === "scramble" && practiceModeRef.current === "scramble") {
-          setScrambleNotice(t("复原完成，自动进入下一次打乱。"));
           clearAutoNextScrambleTimer();
           clearPendingAutoNextScrambleMoves();
           autoNextScrambleTimerRef.current = setTimeout(() => {
@@ -843,13 +811,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         dailyTestRef.current = null;
         setDailyTest(null);
         setDailyTestResult(completedLevel);
-        const completedLabel = activeDailyTest.localDate === getDailyTestDateKey() ? t("今日测试") : t("补测成绩");
-        setScrambleNotice(t(`${completedLabel}完成，平均 ${fmtShort(averageMs)}。`));
       } else {
         const nextRun = { ...activeDailyTest, solves: nextDailySolves };
         dailyTestRef.current = nextRun;
         setDailyTest(nextRun);
-        setScrambleNotice(t(`第 ${nextDailySolves.length} 次完成，自动进入第 ${nextDailySolves.length + 1} 次打乱。`));
         if (recordingSource === "smart-cube") {
           clearAutoNextScrambleTimer();
           clearPendingAutoNextScrambleMoves();
@@ -873,7 +838,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         }
       }
     },
-    [appendAndCommitSolveHistory, archiveId, clearAutoNextScrambleTimer, clearFreeTimers, clearPendingAutoNextScrambleMoves, clearSolveTick, requestBattery, requestFacelets, setFreePracticeState, updateSolveMs, t],
+    [appendAndCommitSolveHistory, archiveId, clearAutoNextScrambleTimer, clearFreeTimers, clearPendingAutoNextScrambleMoves, clearSolveTick, requestBattery, requestFacelets, setFreePracticeState, updateSolveMs],
   );
 
   const startSolving = useCallback(
@@ -952,7 +917,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     setPhase("idle");
     setScramble(nextScramble);
     setProgress(initialProgress(nextScramble));
-    setScrambleNotice(t("点击开始打乱后，按公式转动真实魔方。"));
     setInspectMs(inspectionDurationMs ?? 0);
     if (practiceModeRef.current === "free") {
       resetFreeReadiness();
@@ -970,7 +934,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     resetFreeReadiness,
     resetMoveGuide,
     scramble,
-    t,
   ]);
 
   const cancelCurrentAttempt = useCallback(() => {
@@ -978,16 +941,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       resetAttempt();
       return;
     }
-    const completedCount = dailyTestRef.current.solves.length;
     dailyTestRef.current = null;
     setDailyTest(null);
     resetAttempt();
-    setScrambleNotice(
-      completedCount > 0
-        ? t(`已取消每日五次测试，已完成的 ${completedCount} 次已保留在历史中。`)
-        : t("已取消每日五次测试。"),
-    );
-  }, [resetAttempt, t]);
+  }, [resetAttempt]);
 
   const failSmartSolve = useCallback((message: string) => {
     resetMoveGuide();
@@ -1017,24 +974,13 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         return;
       }
 
-      if (freeStateRef.current === "ready") {
-        updateSolveMs(0);
-        phaseRef.current = "idle";
-        setPhase("idle");
-        freeScrambleMoveCountRef.current = 1;
-        setFreeScrambleMoveCount(1);
-        setFreePracticeState("scrambling");
-        setFreeNotice(null);
-        queueVisualMove(parsed.notation);
-        requestFaceletsThrottled();
-        scheduleFreeIdleCheck();
-        return;
-      }
-
-      if (freeStateRef.current === "scrambling") {
-        freeScrambleMoveCountRef.current += 1;
-        setFreeScrambleMoveCount(freeScrambleMoveCountRef.current);
-        setFreePracticeState("scrambling");
+      if (freeStateRef.current === "ready" || freeStateRef.current === "scrambling") {
+        if (freeStateRef.current === "ready") {
+          updateSolveMs(0);
+          phaseRef.current = "idle";
+          setPhase("idle");
+          setFreePracticeState("scrambling");
+        }
         setFreeNotice(null);
         queueVisualMove(parsed.notation);
         requestFaceletsThrottled();
@@ -1056,7 +1002,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       requestFaceletsThrottled,
       scheduleFreeIdleCheck,
       setFreePracticeState,
-      updateSolveMs,, t
+      updateSolveMs, t,
     ],
   );
 
@@ -1168,42 +1114,19 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       if (practiceModeRef.current === "free" && phaseRef.current !== "solving") {
         if (confirmFreeScrambleIdle(nextFacelets)) return;
         const solved = isSolvedFacelets(nextFacelets);
-        if (freeStateRef.current === "waitingSolved") {
-          freeScrambleMoveCountRef.current = 0;
-          setFreeScrambleMoveCount(0);
-          if (solved) {
-            setFreeIdleMsLeft(FREE_SCRAMBLE_IDLE_MS);
-            setFreePracticeState("ready");
-            setFreeNotice(null);
-          } else {
-            setFreeIdleMsLeft(0);
-            setFreePracticeState("armed");
-            setFreeNotice(null);
-          }
-        } else if (freeStateRef.current === "ready" && !solved) {
-          if (freeScrambleMoveCountRef.current > 0) {
-            setFreePracticeState("armed");
-            setFreeIdleMsLeft(0);
-            setFreeNotice(null);
-          } else {
-            setFreePracticeState("armed");
-            setFreeIdleMsLeft(0);
-            setFreeNotice(null);
-          }
-        } else if (freeStateRef.current === "armed" && solved) {
-          freeScrambleMoveCountRef.current = 0;
-          setFreeScrambleMoveCount(0);
-          setFreeIdleMsLeft(FREE_SCRAMBLE_IDLE_MS);
-          setFreePracticeState("ready");
+        const state = freeStateRef.current;
+        if (state === "waitingSolved" || (state === "ready" && !solved) || (state === "armed" && solved)) {
+          setFreeIdleMsLeft(solved ? FREE_SCRAMBLE_IDLE_MS : 0);
+          setFreePracticeState(solved ? "ready" : "armed");
           setFreeNotice(null);
         }
         return;
       }
 
       if (phaseRef.current !== "solving") return;
-      const solved = isSolvedFacelets(nextFacelets);
-      markCfopTimes(nextFacelets, solved);
-      if (solved) {
+      const milestones = detectCfopMilestones(nextFacelets);
+      markCfopTimes(milestones);
+      if (milestones.pll) {
         syncVisualFacelets(nextFacelets);
         suppressSolvedTrailingMoveUntilRef.current = performance.now() + SOLVED_TRAILING_MOVE_SUPPRESS_MS;
         if (signal && Number.isFinite(signal.serial)) armPostSolveMoveGate(signal.serial);
@@ -1231,7 +1154,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
   const getInitialVisualCubeState = useCallback(() => {
     faceletsRef.current = getFacelets();
-    const initialState = getInitialCubeVisualState(getVisualState(), getFacelets());
+    const initialState = getInitialCubeVisualState(getVisualState(), faceletsRef.current);
     if (initialState.facelets) lastAppliedFaceletsRef.current = initialState.facelets;
     return initialState;
   }, [getFacelets, getVisualState]);
@@ -1649,10 +1572,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   }
 
   function startScrambleAttempt(preservePostSolveMoveGate: boolean) {
-    if (!isConnectedRef.current) {
-      setScrambleNotice(t("请先连接智能魔方。"));
-      return;
-    }
+    if (!isConnectedRef.current) return;
     warmInspectionAudio();
     const nextScramble = generateScramble(SCRAMBLE_LENGTH);
     resetAttempt(nextScramble, {
@@ -1681,15 +1601,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     beginAutoNextScrambleRef.current = beginAutoNextScramble;
   });
 
-  function startDailyLevelTest(localDate = getDailyTestDateKey()) {
-    if (timingModeRef.current === "smart-cube" && !isConnected) {
-      setScrambleNotice(t("请先连接智能魔方。"));
-      return;
-    }
-    if (dailyLevels.some((entry) => entry.localDate === localDate)) {
-      setScrambleNotice(localDate === getDailyTestDateKey() ? t("今日测试已完成，明天再来。") : t("该日期测试已完成。"));
-      return;
-    }
+  function startDailyLevelTest(localDate = getLocalDateKey()) {
+    if (timingModeRef.current === "smart-cube" && !isConnected) return;
+    if (dailyLevels.some((entry) => entry.localDate === localDate)) return;
     const canStartFromScramble =
       practiceModeRef.current === "scramble" &&
       (phaseRef.current === "idle" || phaseRef.current === "done" || phaseRef.current === "scrambling" || phaseRef.current === "inspect");
@@ -1727,9 +1641,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     } else {
       const nextScramble = generateScramble(SCRAMBLE_LENGTH);
       resetAttempt(nextScramble);
-      setScrambleNotice(t(showKeyboardHints
-        ? "按照公式自行完成打乱，准备复原时长按空格或界面。"
-        : "按照公式自行完成打乱，准备复原时长按界面。"));
     }
   }
 
@@ -1845,21 +1756,14 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   }
 
   const stats = useMemo(() => {
-    if (history.length === 0) return { best: null, avg5: null, avg20: null, count: 0 };
-    const ms = history.map((entry) => entry.ms);
-    const avg = (arr: number[]) => {
-      if (arr.length < 3) return null;
-      const sorted = [...arr].sort((a, b) => a - b);
-      const trimmed = sorted.slice(1, -1);
-      return trimmed.reduce((a, b) => a + b, 0) / trimmed.length;
-    };
-    const avg20 = history.length >= averageSettings.sampleSize
-      ? calculateAverageTime(history.slice(0, averageSettings.sampleSize).toReversed().map((entry) => entry.ms), averageSettings)?.valueMs ?? null
-      : null;
+    const { sampleSize } = averageSettings;
+    const recent = history.slice(0, Math.max(5, sampleSize)).map((entry) => entry.ms);
     return {
-      best: Math.min(...ms),
-      avg5: history.length >= 5 ? avg(ms.slice(0, 5)) : null,
-      avg20,
+      best: history.length ? history.reduce((best, entry) => Math.min(best, entry.ms), Infinity) : null,
+      avg5: history.length >= 5 ? trimmedMean(recent.slice(0, 5)) : null,
+      stableScore: history.length >= sampleSize
+        ? calculateAverageTime(recent.slice(0, sampleSize).reverse(), averageSettings)
+        : null,
       count: history.length,
     };
   }, [averageSettings, history]);
@@ -1871,7 +1775,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const isConnected = connectionState === "connected";
   const isManualTimer = timingMode === "timer";
   const isManualTimerFocused = isManualTimer && (manualTimerArmState === "ready" || phase === "solving");
-  const todayLocalDate = getDailyTestDateKey();
+  const todayLocalDate = getLocalDateKey();
   const yesterdayLocalDate = getYesterdayDailyTestDateKey();
   const todayDailyLevel = useMemo(
     () => dailyLevels.find((entry) => entry.localDate === todayLocalDate) ?? null,

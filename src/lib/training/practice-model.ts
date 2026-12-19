@@ -1,12 +1,19 @@
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
 import { f2lSubphaseMetricDelta,phaseMetricDelta } from "@/lib/records/phase-metrics";
-import { MISSING_HISTORY_VALUE,type CfopPhaseMetrics,type DailyLevelSolve,type F2lSubphaseMetrics,type HistoryMetricValue,type SolveSource } from "@/lib/records/solve-history";
+import { getLocalDateKey,MISSING_HISTORY_VALUE,type CfopPhaseMetrics,type DailyLevelSolve,type F2lSubphaseMetrics,type HistoryMetricValue,type SolveSource } from "@/lib/records/solve-history";
 import { calculateTps, formatTps } from "@/lib/records/tps";
 import { fmtShort } from "@/lib/utils/format";
 
 export const DAILY_TEST_TARGET = 5;
 
-export type CfopPhaseKey = "cross" | "f2l" | "oll" | "pll";
+export const CFOP_PHASE_COLORS = {
+  cross: "var(--phase-cross)",
+  f2l: "var(--phase-f2l)",
+  oll: "var(--phase-oll)",
+  pll: "var(--phase-pll)",
+} as const;
+
+export type CfopPhaseKey = keyof typeof CFOP_PHASE_COLORS;
 
 export type F2lSubphaseKey = "one" | "two" | "three" | "four";
 
@@ -57,8 +64,7 @@ export function toHistoryF2lSubphaseMetrics(metrics: LiveF2lSubphaseMetrics): F2
 }
 
 export function fmtSolveDate(timestamp: number) {
-  const date = new Date(timestamp);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return getLocalDateKey(new Date(timestamp));
 }
 
 export type Phase = "idle" | "scrambling" | "inspect" | "solving" | "done";

@@ -1,7 +1,7 @@
 "use client";
 
 import { MetricText } from "@/components/ui/metric-text";
-import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildFormulaTimeDistribution, buildSmoothDistributionCurve, layoutDistributionOverlay } from "@/lib/formulas/formula-time-distribution";
 import { useFormulaDistributionAnimation } from "@/components/formulas/use-formula-distribution-animation";
 import { calculateAverageTime, describeAverageTimeSettings, type AverageTimeSettings } from "@/lib/records/average-time";
@@ -46,7 +46,6 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
     const label = labelRef.current;
     if (!chart || !summary || !label) return;
 
-    // Measure actual localized text, including score-font and language changes.
     const measure = () => {
       const bounds = chart.getBoundingClientRect();
       if (!bounds.width) return;
@@ -112,7 +111,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
     };
   }, [times, chartWidth, compact]);
 
-  const average = calculateAverageTime(times, averageSettings);
+  const average = useMemo(() => calculateAverageTime(times, averageSettings), [times, averageSettings]);
   const recentHeader = (
     <div className="fm-stats-head">
       <div className="practice-title-line">
@@ -124,7 +123,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
           <div ref={summaryRef} className="fm-score-summary">
             <span className="formula-average-tag" tabIndex={0}>
               <span>{t("稳定")}</span>
-              <span className="metric-value">{average ? fmtShort(average.valueMs) : "--"}</span>
+              <span className="metric-value">{average == null ? "--" : fmtShort(average)}</span>
               <span className="formula-average-popover" role="tooltip">{t(describeAverageTimeSettings(averageSettings))}</span>
             </span>
             <span>
@@ -168,11 +167,11 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
     left: LEFT, right, bottom, latestX, labelWidth, summaryLeft: width - summaryWidth, overlap,
     heights: showCurve ? frame.heights : [],
   });
-  const curve = buildSmoothDistributionCurve(frame.heights.map((height, index) => ({
+  const curve = showCurve ? buildSmoothDistributionCurve(frame.heights.map((height, index) => ({
     x: LEFT + index / (frame.heights.length - 1) * (right - LEFT),
     y: bottom - height * (bottom - top),
-  })));
-  const area = `${curve.path} L${right},${bottom} L${LEFT},${bottom} Z`;
+  }))) : "";
+  const area = `${curve} L${right},${bottom} L${LEFT},${bottom} Z`;
   const latestLabel = `${fmtShort(latest)}${latestIsBest ? ` ${t("最佳")}` : ""}`;
   const rangeLabel = `${t("中位数")} ${(distribution.medianMs / 1000).toFixed(2)}s`;
   const medianX = x(frame.medianMs);
@@ -201,7 +200,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
           {showCurve && <>
             <path fill={`url(#${chartId}-fill)`} d={area} />
             <path className="fm-chart-range" clipPath={`url(#${chartId}-range)`} d={area} />
-            <path className="fm-chart-line" d={curve.path} />
+            <path className="fm-chart-line" d={curve} />
           </>}
           {bins.map((bin) => (
             <rect className="fm-chart-bin-target" key={bin.startMs} x={x(bin.startMs)} y={top} width={x(bin.endMs) - x(bin.startMs)} height={bottom - top}>

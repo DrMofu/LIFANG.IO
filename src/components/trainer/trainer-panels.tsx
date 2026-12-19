@@ -13,8 +13,7 @@ import { MoveToken } from "@/components/ui/move-token";
 import { SettingNumber,SettingToggle } from "@/components/ui/setting-controls";
 import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { isFormulaTrainerPhase,MAX_TRAINER_SESSION_ROUNDS,MIN_TRAINER_SESSION_ROUNDS } from "@/lib/training/trainer-preferences";
-import type { TrainerRoundResult, TrainerSpecialty } from "@/lib/training/trainer-session-model";
-import { TRAINER_SPECIALTIES,type FormulaHintStepStatus } from "@/lib/training/trainer-session-model";
+import { TRAINER_SPECIALTIES, type FormulaHintStepStatus, type TrainerRoundResult, type TrainerSpecialty } from "@/lib/training/trainer-session-model";
 
 type TrainerSettingsPanelProps = {
   sessionRoundLimit: number;

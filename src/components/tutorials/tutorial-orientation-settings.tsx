@@ -37,6 +37,7 @@ export function TutorialOrientationSettings() {
       interactionLocked: true,
       wheelZoomEnabled: false,
       pinchZoomEnabled: false,
+      fitToViewport: true,
       showBackFaceProjection: true,
       backFaceProjectionDistance: getInitialProjectionDistance(),
       defaultDisplayState: { cameraDistance: 8 },

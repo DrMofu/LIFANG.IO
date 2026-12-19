@@ -25,19 +25,19 @@
 *.scrollbar-scrolling,
 html.scrollbar-scrolling,
 body.scrollbar-scrolling {
-  scrollbar-color: rgba(126, 145, 177, 0.72) transparent;
+  scrollbar-color: rgb(var(--scrollbar-rgb) / 0.72) transparent;
 }
 
 *.scrollbar-scrolling::-webkit-scrollbar-thumb,
 html.scrollbar-scrolling::-webkit-scrollbar-thumb,
 body.scrollbar-scrolling::-webkit-scrollbar-thumb {
-  background-color: rgba(126, 145, 177, 0.72);
+  background-color: rgb(var(--scrollbar-rgb) / 0.72);
 }
 
 *.scrollbar-scrolling::-webkit-scrollbar-thumb:hover,
 html.scrollbar-scrolling::-webkit-scrollbar-thumb:hover,
 body.scrollbar-scrolling::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(47, 111, 242, 0.86);
+  background-color: rgb(var(--tech-blue-rgb) / 0.86);
 }
 
 html,
@@ -49,8 +49,8 @@ body {
 
 body {
   overflow: hidden;
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--body-bg);
+  color: var(--body-ink);
   font-family: var(--font-ui);
   font-size: 12px;
   line-height: 1.4;
@@ -75,10 +75,7 @@ button {
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 26% 8%, rgba(82, 143, 255, 0.14), transparent 34%),
-    radial-gradient(circle at 74% 18%, rgba(83, 198, 255, 0.1), transparent 30%),
-    linear-gradient(180deg, #f8fbff 0%, var(--tech-bg) 100%);
+  background: var(--page-background);
   color: var(--tech-ink);
 }
 
@@ -89,10 +86,15 @@ button {
   z-index: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(45, 111, 242, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(45, 111, 242, 0.03) 1px, transparent 1px);
+    linear-gradient(to right, rgb(var(--grid-rgb) / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--grid-rgb) / 0.03) 1px, transparent 1px);
   background-size: 56px 56px;
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 74%);
+  mask-image: linear-gradient(to bottom, rgb(var(--mask-rgb) / 0.7), transparent 74%);
+}
+
+.home-cube-mount,
+.fm-stage .cube-mount {
+  background-image: var(--cube-backlight, none);
 }
 
 @media (width <= 1240px) {

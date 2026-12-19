@@ -1,5 +1,16 @@
 import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
 
+// Canvas and Three.js use fixed sticker colors. Only the projected edges adapt to the backdrop.
+export const CUBE_RENDER_COLORS = {
+  outline: 0x0e0e0c,
+  nightProjectionOutline: 0x69788f,
+  dimmedSticker: "#9B9B96",
+  transparentBody: "#DCE3E1",
+  unknownFacelet: "#A6ACB5",
+  ivorySeam: "rgba(86, 63, 41, 0.45)",
+  topViewArrow: "rgba(68, 72, 82, 0.96)",
+} as const;
+
 // Sizes are fractions of one cubie's pitch.
 export const CUBE_STYLE_SPECS = {
   classic: { bodySize: 1, bodyColor: "#000000", stickerSize: 0.90, radius: 0.08, offset: 0.502 },

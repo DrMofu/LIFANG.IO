@@ -16,10 +16,9 @@ import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { readTrainerHintMethods,saveTrainerHintMethods } from "@/lib/training/trainer-preferences";
 import type { CfopTrainerScenario } from "@/lib/training/cfop-trainer";
 import { type AlgorithmStepStatus } from "@/components/ui/algorithm-step-token";
-import { isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
-import { useKeyboardHints } from "@/lib/browser/use-keyboard-hints";
+import { isTextEntryTarget, useKeyboardHints } from "@/lib/browser/keyboard-shortcuts";
 import { advanceFormulaRotationSteps,compressMoveSequence,createMoveCoordinateState,expandMoveNotation,flushFormulaMoveAnimation,groupAlgorithmMoves,hintMoveForDoubleTurnProgress,moveCanStillMatchExpected,movePartiallyMatchesExpectedDoubleTurn,movesMatchExpected,normalizeMoveCoordinate,parseAlgorithm,parseMoveNotation,planFormulaMoveAnimation,updateMoveCoordinateStateAfterMatch,updateMoveCoordinateStateAfterMove,type FormulaMoveAnimationState,type MoveCoordinateState,} from "@/lib/cube/algorithms";
-import { loadPracticeGyroDisabled,savePracticeGyroDisabled } from "@/lib/cube/cube-appearance";
+import { displayFaceletsToHardwareFacelets,loadPracticeGyroDisabled,savePracticeGyroDisabled } from "@/lib/cube/cube-appearance";
 import { CUBE_CAMERA_PRESETS, matchesDisplayState } from "@/lib/cube/cube-camera-presets";
 import { CubeIdleFaceletsSync } from "@/lib/cube/cube-idle-facelets-sync";
 import { getInitialCubeVisualState } from "@/lib/cube/cube-visual-state";
@@ -29,11 +28,12 @@ import { PendingMoveQueue } from "@/lib/cube/pending-move-queue";
 import { mountSmartCube,type CubeDisplayState,type CubeQuaternion,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
 import { TurnCounter,calculateTps,formatTps } from "@/lib/records/tps";
-import { F2L_FOCUS_SOLVED_FACELETS,SOLVED_FACELETS,canUseFocusModeForPhase,createFormulaTrainerScenario,displayFaceletsToHardwareFacelets,focusSolvedFaceletsForPhase,phaseComplete,type CfopTrainerPhase } from "@/lib/training/cfop-trainer";
+import { F2L_FOCUS_SOLVED_FACELETS,SOLVED_FACELETS,canUseFocusModeForPhase,createFormulaTrainerScenario,focusSolvedFaceletsForPhase,phaseComplete,type CfopTrainerPhase } from "@/lib/training/cfop-trainer";
 import { TRAINER_F2L_EDGE_ONLY_KEY,TRAINER_FORMULA_HINT_KEY,TRAINER_RECOGNITION_HINT_KEY,TRAINER_RECOGNITION_SLICES_KEY,TRAINER_RECOGNITION_WIDE_KEY,TRAINER_ROTATION_ARROW_KEY,isFormulaTrainerPhase,normalizeTrainerSessionRounds,readF2lFocusModeEnabled,readStoredFormulaCases,readStoredTrainerBoolean,readStoredTrainerPhase,readStoredTrainerRotationVariants,readStoredTrainerSessionRounds,saveF2lFocusModeEnabled,saveStoredTrainerBoolean,saveStoredTrainerPhase,saveStoredTrainerSessionRounds,trainerLibraryKey,trainerRotationVariantsKey,} from "@/lib/training/trainer-preferences";
-import type { TrainerSpecialty } from "@/lib/training/trainer-session-model";
-import { type FormulaHintStepStatus,type TrainerRoundResult,type TrainerState } from "@/lib/training/trainer-session-model";
-import { createTurnRecognitionSequence } from "@/lib/training/turn-recognition-trainer";
+import {
+  createTurnRecognitionSequence, summarizeTrainerSession, type FormulaHintStepStatus,
+  type TrainerRoundResult, type TrainerSpecialty, type TrainerState,
+} from "@/lib/training/trainer-session-model";
 import { appendTurnRecognitionResult, deleteTurnRecognitionResult, loadTurnRecognitionHistory } from "@/lib/training/turn-recognition-history";
 import { fmtShort } from "@/lib/utils/format";
 import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState } from "react";
@@ -48,12 +48,6 @@ function isDefaultDisplayState(state: CubeDisplayState) {
 
 function freshFormulaHintStatus(moves: string[]) {
   return moves.map(() => "pending" as FormulaHintStepStatus);
-}
-
-function averageTime(values: number[]) {
-  const valid = values.filter((value) => Number.isFinite(value) && value >= 0);
-  if (valid.length === 0) return null;
-  return valid.reduce((sum, value) => sum + value, 0) / valid.length;
 }
 
 function CfopTrainerClient() {
@@ -178,26 +172,11 @@ function CfopTrainerClient() {
   const recognitionAccuracy = recognitionAttemptCount > 0
     ? Math.round((recognitionCorrect / recognitionAttemptCount) * 100)
     : 0;
-  const sessionDnfCount = sessionResults.filter((entry) => entry.dnf).length;
-  const sessionSuccessRate = sessionRoundCount > 0
-    ? Math.round(((sessionRoundCount - sessionDnfCount) / sessionRoundCount) * 100)
-    : null;
+  const { sessionDnfCount, sessionSuccessRate, sessionAverageObserveMs, sessionAverageSolveMs, sessionTps } =
+    useMemo(() => summarizeTrainerSession(sessionResults), [sessionResults]);
   const roundInProgress = state === "loading" || state === "observe" || state === "solving";
   const autoNextPending = !isRecognitionSpecialty && sessionInProgress && state === "done" && connected && sessionRoundCount > 0 && sessionRoundCount < sessionRoundLimit;
   const settingsLocked = sessionInProgress;
-  const sessionAverageObserveMs = useMemo(
-    () => averageTime(sessionResults.filter((entry) => !entry.dnf).map((entry) => entry.observeMs)),
-    [sessionResults],
-  );
-  const sessionAverageSolveMs = useMemo(
-    () => averageTime(sessionResults.filter((entry) => !entry.dnf).map((entry) => entry.solveMs)),
-    [sessionResults],
-  );
-
-  const validTpsResults = sessionResults.filter((entry) => !entry.dnf && calculateTps(entry.moves, entry.solveMs) !== null);
-  const sessionTps = validTpsResults.length > 0
-    ? calculateTps(validTpsResults.reduce((sum, entry) => sum + entry.moves, 0), validTpsResults.reduce((sum, entry) => sum + entry.solveMs, 0))
-    : null;
 
   const updateTrainerState = useCallback((next: TrainerState) => {
     if (next !== "error") setTrainerError(null);
@@ -284,6 +263,7 @@ function CfopTrainerClient() {
       faceColors,
       maxFps: renderMaxFps,
       compactGestureRegion: true,
+      fitToViewport: true,
       showBackFaceProjection: backFaceProjectionEnabled,
       backFaceProjectionDistance: getInitialProjectionDistance(),
       cameraDistanceRange: TRAINER_CUBE_CAMERA_PRESET.distanceRange,
@@ -695,19 +675,8 @@ function CfopTrainerClient() {
     [animateCubeMoves, finishRun, recordSolveMove, updateFormulaHintMove],
   );
 
-  const buildRecognitionMoves = useCallback((count: number, previousMove: string | null = null) => {
-    return createTurnRecognitionSequence(
-      {
-        includeSlices: recognitionIncludeSlices,
-        includeWideMoves: recognitionIncludeWideMoves,
-      },
-      count,
-      previousMove,
-    );
-  }, [recognitionIncludeSlices, recognitionIncludeWideMoves]);
-
   const prepareRecognitionSequence = useCallback(() => {
-    const moves = buildRecognitionMoves(sessionRoundLimit);
+    const moves = createTurnRecognitionSequence(sessionRoundLimit, recognitionIncludeSlices, recognitionIncludeWideMoves);
     const statuses = moves.map(() => "pending" as AlgorithmStepStatus);
     recognitionMovesRef.current = moves;
     recognitionStatusesRef.current = statuses;
@@ -719,7 +688,7 @@ function CfopTrainerClient() {
     setRecognitionStatuses(statuses);
     setRecognitionIndex(0);
     setRecognitionExpectedMove(moves[0] ?? null);
-  }, [buildRecognitionMoves, sessionRoundLimit]);
+  }, [sessionRoundLimit, recognitionIncludeSlices, recognitionIncludeWideMoves]);
 
   const completeRecognitionPrompt = useCallback((expected: string, pendingMoves: string[], correct: boolean) => {
     const now = performance.now();

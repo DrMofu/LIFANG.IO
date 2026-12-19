@@ -47,13 +47,14 @@ export function buildSmoothDistributionCurve(points: readonly CurvePoint[]) {
       tangents[index + 1] *= 3 / length;
     }
   });
-  const segments = points.slice(1).map((end, index) => {
-    const start = points[index];
+  let path = `M${points[0].x},${points[0].y}`;
+  for (let index = 1; index < points.length; index++) {
+    const start = points[index - 1];
+    const end = points[index];
     const third = (end.x - start.x) / 3;
-    return { start, end, c1: { x: start.x + third, y: start.y + tangents[index] * third }, c2: { x: end.x - third, y: end.y - tangents[index + 1] * third } };
-  });
-  const path = `M${points[0].x},${points[0].y} ` + segments.map(({ c1, c2, end }) => `C${c1.x},${c1.y} ${c2.x},${c2.y} ${end.x},${end.y}`).join(" ");
-  return { path };
+    path += ` C${start.x + third},${start.y + tangents[index - 1] * third} ${end.x - third},${end.y - tangents[index] * third} ${end.x},${end.y}`;
+  }
+  return path;
 }
 
 function niceStep(value: number) {
@@ -122,8 +123,7 @@ function quartiles(samples: readonly number[]) {
   return { q1Ms: quantile(sorted, 0.25), median: quantile(sorted, 0.5), q3Ms: quantile(sorted, 0.75) };
 }
 
-function kernelStats(samples: readonly number[]) {
-  const { q1Ms, median, q3Ms } = quartiles(samples);
+function kernelStats(samples: readonly number[], { q1Ms, median, q3Ms } = quartiles(samples)) {
   const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
   const deviation = Math.sqrt(samples.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, samples.length - 1));
   // When the IQR collapses, repeated results should remain a compact peak even with outliers.
@@ -132,17 +132,15 @@ function kernelStats(samples: readonly number[]) {
   return { median, bandwidthMs };
 }
 
-function axisSamples(history: readonly number[]) {
-  if (history.length <= PROTECTED_RESULTS) return history;
-  const { q1Ms, median, q3Ms } = quartiles(history);
-  const margin = 1.5 * Math.max(q3Ms - q1Ms, median * 0.1, 100);
-  return history.filter((time, index) => index >= history.length - PROTECTED_RESULTS
-    || (time >= q1Ms - margin && time <= q3Ms + margin));
-}
-
 function updateRange(history: readonly number[], previous?: FormulaDistributionRange, newResult = true) {
-  const selected = axisSamples(history);
-  return getFormulaDistributionRange(selected, previous, newResult, kernelStats(selected).bandwidthMs * 3);
+  const stats = quartiles(history);
+  const { q1Ms, median, q3Ms } = stats;
+  const margin = 1.5 * Math.max(q3Ms - q1Ms, median * 0.1, 100);
+  const selected = history.length <= PROTECTED_RESULTS ? history
+    : history.filter((time, index) => index >= history.length - PROTECTED_RESULTS
+      || (time >= q1Ms - margin && time <= q3Ms + margin));
+  const kernel = kernelStats(selected, selected.length === history.length ? stats : undefined);
+  return getFormulaDistributionRange(selected, previous, newResult, kernel.bandwidthMs * 3);
 }
 
 /** Reflected Gaussian KDE keeps all probability on the nonnegative time axis. */

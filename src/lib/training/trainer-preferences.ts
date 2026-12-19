@@ -2,8 +2,7 @@
 import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
 import { type CfopTrainerPhase } from "@/lib/training/cfop-trainer";
-import type { TrainerSpecialty } from "@/lib/training/trainer-session-model";
-import { TRAINER_SPECIALTIES } from "@/lib/training/trainer-session-model";
+import { TRAINER_SPECIALTIES, type TrainerSpecialty } from "@/lib/training/trainer-session-model";
 
 const DEFAULT_TRAINER_SESSION_ROUNDS = 20;
 
@@ -45,7 +44,8 @@ export function readStoredFormulaCases(phase: CfopTrainerPhase): string[] {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(getArchiveScopedStorageKey(trainerLibraryKey(phase))) || "null");
     if (Array.isArray(stored)) {
-      const valid = allCaseIds.filter((id) => stored.includes(id));
+      const selection = new Set(stored);
+      const valid = allCaseIds.filter((id) => selection.has(id));
       if (valid.length) return valid;
     }
   } catch {

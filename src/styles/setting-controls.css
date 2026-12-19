@@ -15,14 +15,14 @@
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--ui-control-size);
   color: var(--tech-ink-2);
   font-size: 12px;
   font-weight: 600;
 }
 
 .ui-setting-copy { display: grid; min-width: 0; gap: 4px; }
-.ui-setting-copy small, .ui-setting-status { color: var(--tech-muted); font-size: 12px; font-weight: 500; line-height: 1.5; }
+.ui-setting-copy small { color: var(--tech-muted); font-size: 12px; font-weight: 500; line-height: 1.5; }
 .ui-toggle-row { cursor: pointer; }
 .ui-toggle-row:has(:disabled) { color: var(--tech-muted); cursor: not-allowed; }
 .ui-setting-switch {
@@ -32,9 +32,9 @@
   width: 36px;
   height: 22px;
   margin: 0;
-  border: 1px solid #b6c5dc;
+  border: 1px solid var(--switch-line);
   border-radius: 99px;
-  background: #dce5f2;
+  background: var(--switch-track);
   cursor: inherit;
 }
 .ui-setting-switch::after {
@@ -45,10 +45,10 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 3px #25365626;
+  background: var(--switch-knob);
+  box-shadow: 0 1px 3px var(--switch-shadow);
 }
-.ui-setting-switch:checked { background: var(--tech-blue); border-color: var(--tech-blue); }
+.ui-setting-switch:checked { background: var(--switch-on); border-color: var(--switch-on); }
 .ui-setting-switch:checked::after { left: 16px; }
 .ui-setting-switch:disabled { opacity: .55; }
 .ui-setting-choice { display: grid; min-width: 0; gap: var(--setting-choice-gap, 8px); }
@@ -58,23 +58,23 @@
 .ui-setting-divider { border-top: 1px solid var(--tech-line-2); padding-top: var(--setting-divider-padding, 16px); margin-top: var(--setting-divider-margin, 8px); }
 .ui-setting-action {
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--ui-control-size);
   padding: 8px 14px;
   border: 1px solid var(--tech-line);
   border-radius: var(--tech-radius-sm);
-  background: rgba(255,255,255,.8);
+  background: rgb(var(--surface-rgb) / 0.8);
   color: var(--tech-ink-2);
   font: 600 12px/1.4 var(--font-ui);
   cursor: pointer;
 }
-.ui-setting-action:hover:not(:disabled) { background: var(--tech-blue-soft); border-color: #a9c4f1; color: var(--tech-blue); }
-.ui-setting-action-primary { background: var(--tech-blue); border-color: var(--tech-blue); color: white; }
-.ui-setting-action-primary:hover:not(:disabled) { background: var(--tech-blue-2); color: white; }
-.ui-setting-action-danger { color: #b83228; border-color: #e8bdb8; }
-.ui-setting-action-danger:hover:not(:disabled) { color: #a82a21; background: #fff0ef; border-color: #d49c96; }
-.ui-setting-action-danger-primary { background: #ae4542; border-color: #ae4542; color: white; }
-.ui-setting-action-danger-primary:hover:not(:disabled) { background: #9a3936; border-color: #9a3936; color: white; }
-.ui-setting-action:disabled { border-color: var(--tech-line); color: var(--tech-muted); background: #f0f4fa; cursor: not-allowed; }
+.ui-setting-action:hover:not(:disabled) { background: var(--tech-blue-soft); border-color: var(--action-hover-line); color: var(--tech-blue); }
+.ui-setting-action-primary { background: var(--primary-fill); border-color: var(--primary-line); color: var(--on-primary); }
+.ui-setting-action-primary:hover:not(:disabled) { background: var(--primary-hover); color: var(--on-primary); }
+.ui-setting-action-danger { color: var(--danger-ink); border-color: var(--danger-line); }
+.ui-setting-action-danger:hover:not(:disabled) { color: var(--danger-hover-ink); background: var(--danger-hover-bg); border-color: var(--danger-hover-line); }
+.ui-setting-action-danger-primary { background: var(--danger-button); border-color: var(--danger-button); color: var(--on-primary); }
+.ui-setting-action-danger-primary:hover:not(:disabled) { background: var(--danger-button-hover); border-color: var(--danger-button-hover); color: var(--on-primary); }
+.ui-setting-action:disabled { border-color: var(--tech-line); color: var(--tech-muted); background: var(--disabled-bg); cursor: not-allowed; }
 .ui-number-field { display: grid; min-width: 0; gap: 4px; }
 .ui-number-field input {
   width: 100%;
@@ -83,13 +83,13 @@
   padding: 8px 10px;
   border: 1px solid var(--tech-line);
   border-radius: var(--tech-radius-sm);
-  background: #f8fbff;
+  background: var(--surface-light);
   color: var(--tech-ink-2);
   font: 600 12px var(--font-ui);
 }
-.ui-number-field input:disabled { color: var(--tech-muted); background: #f0f4fa; }
-.ui-number-field input[aria-invalid="true"] { border-color: #c9352a; }
-.ui-number-field small { color: #b83228; font-size: 12px; line-height: 1.5; }
+.ui-number-field input:disabled { color: var(--tech-muted); background: var(--disabled-bg); }
+.ui-number-field input[aria-invalid="true"] { border-color: var(--danger); }
+.ui-number-field small { color: var(--danger-ink); font-size: 12px; line-height: 1.5; }
 :is(.ui-setting-action, .ui-setting-switch, .ui-number-field input):focus-visible { outline: 2px solid var(--tech-blue); outline-offset: 3px; }
 .ui-settings-dialog {
   width: min(440px, calc(100vw - 32px));
@@ -98,12 +98,12 @@
   margin: auto;
   border: 1px solid var(--tech-line);
   border-radius: var(--tech-radius-lg);
-  background: #f7faff;
+  background: var(--surface-tint);
   padding: 24px;
   color: var(--tech-ink-2);
   box-shadow: var(--tech-shadow);
 }
-.ui-settings-dialog::backdrop { background: #192d4b52; backdrop-filter: blur(5px); }
+.ui-settings-dialog::backdrop { background: var(--settings-backdrop); backdrop-filter: blur(5px); }
 .ui-settings-dialog form { display: grid; gap: 16px; }
 .ui-settings-dialog p { margin: 0; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-line; }
 .ui-settings-dialog .ui-settings-dialog-detail { margin-top: 4px; color: var(--tech-muted); }
@@ -121,24 +121,25 @@
   padding: 4px;
   border: 1px solid var(--tech-line);
   border-radius: 12px;
-  background: #eef4fd;
+  background: var(--segmented-bg);
 }
 .ui-setting-segments > button {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--ui-control-compact);
   padding: 6px 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #526581;
+  color: var(--segmented-ink);
   font: 600 12px/1.4 var(--font-ui);
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  .ui-setting-segments > button:hover:not(:disabled):not(.active) { background: white; color: var(--tech-blue); }
+  .ui-setting-segments > button:hover:not(:disabled):not(.active) { background: var(--surface); color: var(--tech-blue); }
 }
-.ui-setting-segments > button.active { background: var(--tech-blue); color: white; }
+.ui-setting-segments > button.active { background: var(--primary-fill); color: var(--on-primary); }
+.ui-setting-segments > button.active:enabled { box-shadow: inset 0 0 0 1px var(--primary-line); }
 .ui-setting-segments > button:disabled { color: var(--tech-muted); cursor: not-allowed; }
-.ui-setting-segments > button.active:disabled { background: #c3d4ef; color: #344f79; }
+.ui-setting-segments > button.active:disabled { background: var(--segmented-disabled-bg); color: var(--segmented-disabled-ink); }
 .ui-setting-segments > button:focus-visible { outline: 2px solid var(--tech-blue); outline-offset: 2px; }

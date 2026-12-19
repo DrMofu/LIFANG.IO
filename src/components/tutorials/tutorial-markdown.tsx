@@ -2,7 +2,8 @@ import { Fragment, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { TutorialOrientationSettings } from "@/components/tutorials/tutorial-orientation-settings";
-import { CubeU, CubeD, CubeF, CubeB, CubeR, CubeL } from "@/components/tutorials/cube-inline-labels";
+import { CubeFaceLabel } from "@/components/cube/cube-color-legend";
+import type { CubeFace } from "@/lib/cube/smart-cube";
 import { TutorialAlgorithmPlayer } from "@/components/tutorials/tutorial-algorithm-player";
 import { TutorialCubePlayground } from "@/components/tutorials/tutorial-cube-playground";
 import { TutorialCubeStage, TutorialSolveFlow, type TutorialCubeStageProps } from "@/components/tutorials/tutorial-cube-stage";
@@ -24,8 +25,6 @@ const TUTORIAL_WIDGETS: Record<string, TutorialWidgetRenderer> = {
   "notation-gallery": ({ group }) => <TutorialNotationGallery group={group} />,
   "pll-recognition": ({ group }) => <TutorialPllRecognition group={group} />,
 };
-
-const TUTORIAL_FACES: Record<string, typeof CubeU> = { U: CubeU, D: CubeD, F: CubeF, B: CubeB, R: CubeR, L: CubeL };
 
 function parseWidgetObject(source: string | undefined): Record<string, unknown> {
   if (!source) return {};
@@ -112,8 +111,7 @@ export function TutorialMarkdown({ markdown }: { markdown: string }) {
     // `face:U` embeds the current face label; move notation such as `U` stays plain code.
     code: ({ children, className }: { children?: ReactNode; className?: string }) => {
       const face = /^face:([UDFBRL])$/.exec(String(children))?.[1];
-      const Face = face ? TUTORIAL_FACES[face] : null;
-      return Face ? <Face /> : <code className={className}>{children}</code>;
+      return face ? <CubeFaceLabel face={face as CubeFace} /> : <code className={className}>{children}</code>;
     },
     h2: ({ children }: { children?: ReactNode }) => {
       const title = String(children);

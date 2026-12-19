@@ -10,8 +10,7 @@ import { useCubeConnection, useCubeTelemetry, useCubeFacelets } from "@/componen
 import { useLanguage } from "@/components/i18n/language-provider";
 import { ConnectionEnvironment } from "@/components/connection/connection-environment";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
-import { isSmartCubeBrandId } from "@/lib/connection/smart-cube-connection";
-import { classifyCubeConnectionError } from "@/lib/connection/cube-connection-error";
+import { classifyCubeConnectionError, isSmartCubeBrandId } from "@/lib/connection/smart-cube-connection";
 import { useClientReady } from "@/lib/browser/client-ready";
 import settings from "@/settings.json";
 
@@ -467,7 +466,7 @@ export function AppFooter() {
 export function BrandMark() {
   return (
     <div className="brand-mark" aria-hidden="true">
-      <Image src="/li-fang-logo.png" alt="" width={40} height={40} />
+      <Image src="/li-fang-logo.png" alt="" width={40} height={40} loading="eager" />
     </div>
   );
 }

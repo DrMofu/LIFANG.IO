@@ -39,10 +39,10 @@
 .formula-keypad-delete,
 .formula-keypad-clear {
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--ui-control-compact);
   border: 1px solid var(--tech-line);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.82);
+  border-radius: var(--tech-radius-sm);
+  background: rgb(var(--surface-rgb) / 0.82);
   color: var(--tech-ink);
   font-size: 13px;
   font-weight: 600;
@@ -57,19 +57,19 @@
 }
 
 .formula-keypad-btn:hover {
-  border-color: rgba(47, 111, 242, 0.36);
+  border-color: rgb(var(--tech-blue-rgb) / 0.36);
   background: var(--tech-blue-soft);
-  box-shadow: 0 8px 18px rgba(47, 111, 242, 0.12);
+  box-shadow: 0 8px 18px rgb(var(--tech-blue-rgb) / 0.12);
   color: var(--tech-blue);
 }
 
 .formula-keypad-btn.is-selected,
 .formula-keypad-btn.is-selected:hover {
-  border-color: rgba(47, 111, 242, 0.64);
-  background: rgba(220, 233, 255, 0.98);
+  border-color: rgb(var(--tech-blue-rgb) / 0.64);
+  background: var(--keypad-selected);
   box-shadow:
-    0 0 0 2px rgba(47, 111, 242, 0.14),
-    0 10px 22px rgba(47, 111, 242, 0.18);
+    0 0 0 2px rgb(var(--tech-blue-rgb) / 0.14),
+    0 10px 22px rgb(var(--tech-blue-rgb) / 0.18);
   color: var(--tech-blue);
 }
 
@@ -81,16 +81,16 @@
 .formula-keypad-delete,
 .formula-keypad-clear {
   width: 100%;
-  border-color: rgba(239, 85, 70, 0.28);
-  background: rgba(255, 246, 245, 0.86);
-  color: #d43d31;
+  border-color: rgb(var(--incorrect-rgb) / 0.28);
+  background: rgb(var(--cancel-bg-rgb) / 0.86);
+  color: var(--keypad-delete);
 }
 
 .formula-keypad-delete:hover,
 .formula-keypad-clear:hover {
-  border-color: rgba(239, 85, 70, 0.38);
-  background: rgba(255, 236, 233, 0.94);
-  color: #b92f25;
+  border-color: rgb(var(--incorrect-rgb) / 0.38);
+  background: rgb(var(--cancel-hover-rgb) / 0.94);
+  color: var(--keypad-delete-hover);
 }
 
 .formula-keypad-delete:disabled,
@@ -98,15 +98,15 @@
 .formula-keypad-clear:disabled,
 .formula-keypad-clear:disabled:hover {
   border-color: var(--tech-line);
-  background: rgba(238, 241, 245, 0.72);
+  background: var(--keypad-disabled-bg);
   box-shadow: none;
-  color: #9aa5b5;
+  color: var(--keypad-disabled-ink);
   cursor: not-allowed;
 }
 
 .formula-keypad-btn:focus-visible,
 .formula-keypad-delete:focus-visible,
 .formula-keypad-clear:focus-visible {
-  outline: 3px solid rgba(47, 111, 242, 0.18);
+  outline: 3px solid rgb(var(--tech-blue-rgb) / 0.18);
   outline-offset: 2px;
 }

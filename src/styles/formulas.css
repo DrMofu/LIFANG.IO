@@ -65,7 +65,7 @@
   align-items: center;
   justify-content: center;
   flex: 1 0 auto;
-  min-height: 44px;
+  min-height: var(--ui-control-size);
 }
 
 .fm-category-tab,
@@ -92,7 +92,7 @@
 .fm-search {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  grid-template-columns: minmax(0, 1fr) repeat(2, var(--ui-control-size));
   gap: 8px;
 }
 
@@ -102,11 +102,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
+  height: var(--ui-control-size);
   border: 1px solid var(--tech-line);
-  border-radius: 10px;
+  border-radius: var(--tech-radius-sm);
   background: var(--tech-panel);
-  color: #526989;
+  color: var(--label-secondary);
 }
 
 .fm-search > label { gap: 8px; padding: 0 10px; }
@@ -145,13 +145,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 44px;
+  min-height: var(--ui-control-size);
   font: 600 12px var(--font-ui);
 }
 .fm-filter-menu select { max-width: 60%; min-width: 45%; padding-inline: 6px; }
 .fm-filter-menu .ui-setting-switch:not(:checked) {
-  background: #c3d2e7;
-  border-color: #879dbd;
+  background: var(--filter-track);
+  border-color: var(--filter-line);
 }
 
 .fm-list {
@@ -180,7 +180,7 @@
   align-items: center;
   gap: 7px;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--ui-control-size);
   color: var(--tech-ink);
   font-size: 15px;
   font-weight: var(--ui-weight-support);
@@ -209,7 +209,7 @@
   font-weight: var(--ui-weight-support);
   overflow-wrap: anywhere;
 }
-.fm-case-row:is(:hover, [aria-expanded="true"]), .fft-row:hover { background: #f0f5ff; }
+.fm-case-row:is(:hover, [aria-expanded="true"]), .fft-row:hover { background: var(--case-hover); }
 .fm-case-row.active {
   color: var(--tech-blue);
   background: var(--tech-blue-soft);
@@ -248,7 +248,7 @@
 .practice-focus-app .formula-status-badge {
   border: 1px solid var(--tech-line);
   border-radius: 6px;
-  background: rgb(245, 248, 253);
+  background: var(--unpracticed-bg);
   padding: 3px 8px;
   color: var(--tech-muted);
 }
@@ -257,33 +257,33 @@
   min-height: 24px;
   border: 0;
   border-radius: 7px;
-  background: rgb(237, 243, 251);
+  background: var(--tech-line-2);
   padding: 3px 8px;
   color: var(--tech-muted);
 }
 
 .practice-focus-app .formula-status-badge.status-learning {
   border-color: var(--tech-orange);
-  background: var(--tech-orange);
-  color: #fff;
+  background: var(--learning-fill);
+  color: var(--on-primary);
 }
 .practice-focus-app .formula-status-badge.status-mastered {
   border-color: var(--tech-green);
-  background: var(--tech-green);
-  color: #fff;
+  background: var(--success-fill);
+  color: var(--on-primary);
 }
-.lf-tech-app .formula-hero-tag.status-learning { background: #fff3e3; color: #af5800; }
-.lf-tech-app .formula-hero-tag.status-mastered { background: #e7f8ef; color: #13804a; }
+.lf-tech-app .formula-hero-tag.status-learning { background: var(--learning-bg); color: var(--learning-ink); }
+.lf-tech-app .formula-hero-tag.status-mastered { background: var(--mastered-bg); color: var(--mastered-ink); }
 
 .lf-tech-app .fm-filter-menu,
 .lf-tech-app .formula-floating-tip,
 .lf-tech-app .formula-average-popover,
 .lf-tech-app .formula-icon-button::after,
 .lf-tech-app .formula-status-menu {
-  border: 1px solid rgba(222, 232, 248, 0.96);
+  border: 1px solid rgb(var(--panel-line-rgb) / 0.96);
   border-radius: 12px;
   background: var(--tech-floating-panel);
-  box-shadow: 0 16px 38px rgba(36, 52, 84, 0.16);
+  box-shadow: 0 16px 38px var(--menu-shadow);
 }
 
 .lf-tech-app .formula-floating-tip {
@@ -293,7 +293,7 @@
   flex-direction: column;
   width: 340px;
   padding: 12px 8px 8px;
-  border-radius: 16px;
+  border-radius: var(--tech-radius-md);
 }
 /* Leave a continuous pointer path across the gap to the floating choices. */
 .formula-floating-tip::before {
@@ -363,8 +363,8 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.formula-progress.status-learning { color: #af5800; }
-.formula-progress.status-mastered { color: #13804a; }
+.formula-progress.status-learning { color: var(--learning-ink); }
+.formula-progress.status-mastered { color: var(--mastered-ink); }
 .formula-progress svg { flex: none; }
 .formula-progress.status-learning svg { color: var(--tech-orange); transform: scaleX(-1); }
 .formula-progress.status-learning path {
@@ -375,7 +375,7 @@
 .formula-progress.status-mastered svg { color: var(--tech-green); fill: currentColor; }
 .formula-progress.status-mastered path {
   fill: none;
-  stroke: white;
+  stroke: var(--on-primary);
   stroke-width: 2.5;
   transform-origin: center;
   transform: scale(1.35);
@@ -403,7 +403,7 @@
 
 .formula-timer-controls {
   --timer-button-width: 216px;
-  --icon-size: var(--mobile-action-size, 36px);
+  --icon-size: var(--ui-control-compact);
   position: relative;
   /* Leave two icon slots on each side even while reset is hidden. */
   max-width: calc(100cqi - 4 * (var(--icon-size) + 8px));
@@ -432,9 +432,9 @@
 }
 
 .formula-timer-controls :is(.formula-icon-button, .formula-rotation-controls) {
-  border-color: #cdddf5;
+  border-color: var(--rotation-line);
   border-radius: 999px;
-  box-shadow: 0 3px 8px -3px rgba(45, 78, 128, 0.2);
+  box-shadow: 0 3px 8px -3px rgb(var(--shadow-rgb) / 0.2);
 }
 
 .fm-stage .formula-icon-button {
@@ -476,9 +476,9 @@
 
 .formula-rotation-controls {
   display: flex;
-  outline: 1px solid #cdddf5;
+  outline: 1px solid var(--rotation-line);
   outline-offset: -1px;
-  background: linear-gradient(#cdddf5, #cdddf5) center / 1px 50% no-repeat var(--tech-panel);
+  background: linear-gradient(var(--rotation-line), var(--rotation-line)) center / 1px 50% no-repeat var(--tech-panel);
 }
 
 .formula-rotation-controls .formula-icon-button {
@@ -618,7 +618,7 @@
   overflow: hidden;
   border: 1px solid var(--tech-line);
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.78);
+  background: rgb(var(--surface-rgb) / 0.78);
 }
 
 .lf-tech-app .formula-hero-image img,
@@ -674,7 +674,7 @@
   place-items: center;
   color: var(--tech-muted);
   width: 30px;
-  height: 44px;
+  height: var(--ui-control-size);
   margin: -8px 0 -8px auto;
 }
 
@@ -682,13 +682,13 @@
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--ui-control-size);
   gap: 8px;
   padding: 7px 10px;
   background: transparent;
   color: var(--tech-ink-2);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--tech-radius-sm);
   font: 600 14px/1.4 var(--font-ui);
   text-align: left;
   cursor: pointer;
@@ -696,14 +696,14 @@
 .formula-status-select[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .lf-tech-app .formula-status-menu {
   position: fixed;
-  border-radius: 16px;
+  border-radius: var(--tech-radius-md);
   margin: 0;
   padding: 6px;
   max-width: none;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.formula-status-menu button:hover { background: #f5f9ff; }
+.formula-status-menu button:hover { background: var(--surface-menu); }
 .formula-status-menu button[aria-checked="true"] { background: var(--tech-blue-soft); color: var(--tech-blue); }
 .formula-status-menu button > svg { flex: none; order: 1; margin-left: auto; }
 .formula-status-menu button[aria-checked="false"] > svg { visibility: hidden; }
@@ -737,8 +737,8 @@
   min-height: 46px;
   flex: 0 0 46px;
   place-items: center;
-  border: 1px dashed rgba(47, 111, 242, 0.28);
-  border-radius: 10px;
+  border: 1px dashed rgb(var(--tech-blue-rgb) / 0.28);
+  border-radius: var(--tech-radius-sm);
   color: var(--tech-muted);
   font-size: var(--ui-type-md);
   font-weight: var(--ui-weight-support);
@@ -831,7 +831,7 @@
 .fm-score-summary > span > :nth-child(2) { justify-self: end; }
 
 .fm-score-summary .metric-value {
-  color: #19386f;
+  color: var(--heading);
   font-size: 14px;
 }
 
@@ -875,7 +875,7 @@
 
 .lf-tech-app .fm-chart-axis {
   fill: none;
-  stroke: #b9c9e1;
+  stroke: var(--distribution-axis);
   stroke-width: 0.75;
 }
 
@@ -919,7 +919,7 @@
 }
 
 .lf-tech-app .fm-chart-latest circle {
-  stroke: #fff;
+  stroke: var(--surface);
   stroke-width: 2;
 }
 
@@ -1023,13 +1023,13 @@
     z-index: 8;
     top: 0;
     left: 0;
-    min-height: 44px;
+    min-height: var(--ui-control-size);
     padding: 8px 10px;
     font-size: 12px;
     display: inline-flex;
     flex: none;
     border-radius: 8px;
-    background: #fff;
+    background: var(--surface);
     box-shadow: none;
   }
 
@@ -1046,7 +1046,7 @@
     overflow: hidden;
     border: 0;
     border-radius: 24px 24px 0 0;
-    background: #f8fbff;
+    background: var(--surface-light);
     color: var(--tech-ink);
   }
 
@@ -1055,7 +1055,7 @@
   }
 
   .fm-library-dialog::backdrop {
-    background: rgba(24, 43, 75, 0.32);
+    background: var(--catalog-backdrop);
   }
 
   .fm-library-dialog .fm-left {
@@ -1069,8 +1069,8 @@
     right: 16px;
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: var(--ui-control-size);
+    height: var(--ui-control-size);
     padding: 0;
   }
 
@@ -1087,10 +1087,7 @@
 
   .lf-tech-app .fm-grid {
     grid-template-rows: minmax(0, 1fr);
-    grid-template-columns: clamp(280px, 32vw, 360px) minmax(0, 1fr);
     grid-template-areas: "side stage";
-    gap: 14px;
-    padding: 14px;
   }
 
   .lf-tech-app .fm-stage .cube-mount {
@@ -1112,6 +1109,8 @@
 }
 
 @media (width <= 700px) {
+  .formula-timer-controls { --icon-size: var(--ui-control-size); }
+
   .lf-tech-app .fm-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "stage" "side";

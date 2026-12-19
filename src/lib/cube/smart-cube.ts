@@ -1,9 +1,13 @@
 import * as THREE from "three";
-import { DEFAULT_CUBE_STYLE, type CubeStyle } from "@/lib/cube/cube-style";
+import { CUBE_RENDER_COLORS, DEFAULT_CUBE_STYLE, type CubeStyle } from "@/lib/cube/cube-style";
 import { createCubeStyleAssets } from "@/lib/cube/cube-style-renderer";
-import { COLOR_HEX, DEFAULT_ORIENTATION, getFaceColors, type CubeColor, type CubeOrientation } from "@/lib/cube/cube-appearance";
+import {
+  DEFAULT_BACK_FACE_PROJECTION_DISTANCE, DEFAULT_ORIENTATION, DEFAULT_RENDER_MAX_FPS,
+  HARDWARE_ORIENTATION, faceletIndex, getFaceHexColors, getOrientationMapping,
+  type CubeColor, type CubeOrientation,
+} from "@/lib/cube/cube-appearance";
 import { expandMoveNotation } from "@/lib/cube/algorithms";
-import { advanceCubeMoveProgress } from "@/lib/cube/cube-move-animation";
+import { isNightMode, subscribeNightMode } from "@/lib/settings/theme";
 
 export type CubeFace = "U" | "D" | "L" | "R" | "F" | "B";
 export type CubeSlice = "M" | "E" | "S";
@@ -67,18 +71,7 @@ export type SmartCubeApi = {
   dispose(): void;
 };
 
-// Default face colors correspond to the yellow-U, green-F orientation.
-const FACE_COLORS: Record<CubeFace, string> = {
-  U: "#F2C744",
-  D: "#F5F4EF",
-  F: "#1F6B3A",
-  B: "#1F4FB6",
-  L: "#C9352A",
-  R: "#E7741A",
-};
-const OLL_DIMMED_STICKER = "#9B9B96";
-const LOWER_LAYER_DIMMED_STICKER = OLL_DIMMED_STICKER;
-const TRANSPARENT_FORMULA_CUBIE = "#DCE3E1";
+const FACE_COLORS = getFaceHexColors(DEFAULT_ORIENTATION);
 const TRANSPARENT_FORMULA_CUBIE_OPACITY = 0.045;
 const TRANSPARENT_FORMULA_FACELET_OPACITY = 0.1;
 
@@ -104,16 +97,12 @@ const DEFAULT_CAMERA_LATITUDE = DEFAULT_CUBE_DISPLAY_STATE.cameraLatitude;
 const DEFAULT_CAMERA_LONGITUDE = DEFAULT_CUBE_DISPLAY_STATE.cameraLongitude;
 const CAMERA_LATITUDE_LIMIT = 35;
 const CAMERA_ORBIT_DRAG_SPEED = 2;
-const DEFAULT_MAX_FPS = 120;
 const GYRO_SETTLE_ANGLE = 0.001;
 const GYRO_FOLLOW_SLERP = 0.35;
-const DEFAULT_BACK_FACE_PROJECTION_DISTANCE = 1.8;
-const BACK_FACE_PROJECTION_OPACITY = 0.45;
 const BACK_FACE_PROJECTION_BORDER_OFFSET = 0.006;
 const BACK_FACE_PROJECTION_BORDER_OPACITY = 0.82;
 const PROJECTION_DISTANCE_EPSILON = 1e-6;
 
-const DEFAULT_GYRO_ORIENTATION: CubeOrientation = { top: "white", front: "green" };
 const COLOR_VECTOR: Record<CubeColor, THREE.Vector3> = {
   white: new THREE.Vector3(0, 1, 0),
   yellow: new THREE.Vector3(0, -1, 0),
@@ -121,15 +110,6 @@ const COLOR_VECTOR: Record<CubeColor, THREE.Vector3> = {
   blue: new THREE.Vector3(0, 0, -1),
   red: new THREE.Vector3(1, 0, 0),
   orange: new THREE.Vector3(-1, 0, 0),
-};
-
-const HARDWARE_FACE_COLOR: Record<CubeFace, CubeColor> = {
-  U: "white",
-  D: "yellow",
-  F: "green",
-  B: "blue",
-  R: "red",
-  L: "orange",
 };
 
 const FACE_VECTOR: Record<CubeFace, THREE.Vector3> = {
@@ -238,7 +218,7 @@ function createHintArrowRing(material: THREE.Material, geometries: THREE.BufferG
 function createHintArrow(): HintArrowAssets {
   const group = new THREE.Group();
   const material = new THREE.MeshBasicMaterial({
-    color: 0x0e0e0c,
+    color: CUBE_RENDER_COLORS.outline,
     transparent: true,
     opacity: 0.9,
     side: THREE.DoubleSide,
@@ -280,8 +260,7 @@ function makeCubie(
   z: number,
   assets: ReturnType<typeof createCubeStyleAssets>,
   colors: Record<CubeFace, string>,
-  orientation: CubeOrientation,
-  colorByCubeColor: Record<CubeColor, string>,
+  mapping: ReturnType<typeof getOrientationMapping>,
   facelets?: string,
   formulaFacelets?: string | null,
   transparentFormulaFacelets = false,
@@ -293,7 +272,7 @@ function makeCubie(
   const group = new THREE.Group() as Cubie;
   group.userData.faces = [];
   const inner = new THREE.MeshBasicMaterial({
-    color: transparentFormulaMode ? TRANSPARENT_FORMULA_CUBIE : assets.spec.bodyColor,
+    color: transparentFormulaMode ? CUBE_RENDER_COLORS.transparentBody : assets.spec.bodyColor,
     transparent: transparentFormulaMode,
     opacity: transparentFormulaMode ? TRANSPARENT_FORMULA_CUBIE_OPACITY : 1,
     depthWrite: !transparentFormulaMode,
@@ -325,18 +304,17 @@ function makeCubie(
     let transparentFacelet = false;
 
     if (facelets) {
-      const hardwarePos = displayPositionToHardware(x, y, z, orientation);
-      const hardwareFace = displayFaceToHardware(sticker.face, orientation);
-      const facelet = facelets[faceletIndex(hardwareFace, hardwarePos.x, hardwarePos.y, hardwarePos.z)];
+      const index = faceletIndex(sticker.face, x, y, z);
+      const facelet = facelets[mapping.hardwareIndexes[index]];
       const rawFace = toCubeFace(facelet);
       if (rawFace) {
         stickerBaseFace = rawFace;
-        stickerColor = colorByCubeColor[HARDWARE_FACE_COLOR[rawFace]];
+        stickerColor = colors[mapping.displayFaces[rawFace]];
       }
     } else if (formulaFacelets) {
       const facelet = formulaFacelets[faceletIndex(sticker.face, x, y, z)];
       if (facelet === "X") {
-        stickerColor = OLL_DIMMED_STICKER;
+        stickerColor = CUBE_RENDER_COLORS.dimmedSticker;
         transparentFacelet = transparentFormulaMode;
       } else {
         const formulaFace = toCubeFace(facelet);
@@ -364,14 +342,10 @@ function makeCubie(
   ) {
     const transparent = projected || transparentFacelet;
     const parameters = {
-      color: lowerLayerDimmed && stickerLowerLayerDimmed ? LOWER_LAYER_DIMMED_STICKER : stickerColor,
+      color: lowerLayerDimmed && stickerLowerLayerDimmed ? CUBE_RENDER_COLORS.dimmedSticker : stickerColor,
       side: projected ? THREE.BackSide : transparentFormulaMode ? THREE.DoubleSide : THREE.FrontSide,
       transparent,
-      opacity: projected
-        ? BACK_FACE_PROJECTION_OPACITY
-        : transparentFacelet
-          ? TRANSPARENT_FORMULA_FACELET_OPACITY
-          : 1,
+      opacity: transparentFacelet ? TRANSPARENT_FORMULA_FACELET_OPACITY : 1,
       depthWrite: !transparent,
       forceSinglePass: transparentFacelet,
     } satisfies THREE.MeshBasicMaterialParameters;
@@ -401,7 +375,6 @@ function makeCubie(
     const border = new THREE.LineSegments(
       assets.projectionBorder,
       new THREE.LineBasicMaterial({
-        color: 0x0e0e0c,
         transparent: true,
         opacity: BACK_FACE_PROJECTION_BORDER_OPACITY,
         depthWrite: false,
@@ -505,23 +478,6 @@ function isValidFormulaFacelets(facelets: string) {
   return /^[UDLRFBX]{54}$/.test(facelets);
 }
 
-function faceletIndex(face: CubeFace, x: number, y: number, z: number) {
-  switch (face) {
-    case "U":
-      return (z + 1) * 3 + (x + 1);
-    case "R":
-      return 9 + (1 - y) * 3 + (1 - z);
-    case "F":
-      return 18 + (1 - y) * 3 + (x + 1);
-    case "D":
-      return 27 + (1 - z) * 3 + (x + 1);
-    case "L":
-      return 36 + (1 - y) * 3 + (z + 1);
-    case "B":
-      return 45 + (1 - y) * 3 + (1 - x);
-  }
-}
-
 function vectorToFace(vector: THREE.Vector3): CubeFace {
   const x = Math.round(vector.x);
   const y = Math.round(vector.y);
@@ -532,22 +488,6 @@ function vectorToFace(vector: THREE.Vector3): CubeFace {
   if (x === -1) return "L";
   if (z === 1) return "F";
   return "B";
-}
-
-function displayPositionToHardware(x: number, y: number, z: number, orientation: CubeOrientation) {
-  const top = COLOR_VECTOR[orientation.top] ?? COLOR_VECTOR[DEFAULT_ORIENTATION.top];
-  const front = COLOR_VECTOR[orientation.front] ?? COLOR_VECTOR[DEFAULT_ORIENTATION.front];
-  const right = new THREE.Vector3().crossVectors(top, front).normalize();
-  return new THREE.Vector3()
-    .addScaledVector(right, x)
-    .addScaledVector(top, y)
-    .addScaledVector(front, z)
-    .round();
-}
-
-function displayFaceToHardware(face: CubeFace, orientation: CubeOrientation) {
-  const normal = FACE_VECTOR[face];
-  return vectorToFace(displayPositionToHardware(normal.x, normal.y, normal.z, orientation));
 }
 
 function selectLayer(cubies: Cubie[], layer: CubeMoveLayer): Cubie[] {
@@ -562,6 +502,22 @@ function selectLayers(cubies: Cubie[], layers: CubeMoveLayer[]): Cubie[] {
   const { axis } = LAYER_AXIS[first];
   const coords = new Set(layers.map((layer) => LAYER_AXIS[layer].coord));
   return cubies.filter((cubie) => coords.has(Math.round(cubie.userData.logicalPos[axis]) as -1 | 0 | 1));
+}
+
+function scaleMoveDuration(durationMs: number, backlog: number) {
+  if (durationMs <= 0 || backlog <= 1) return durationMs;
+  if (backlog >= 12) return Math.max(12, Math.round(durationMs * 0.06));
+  if (backlog >= 8) return Math.max(18, Math.round(durationMs * 0.1));
+  if (backlog >= 5) return Math.max(28, Math.round(durationMs * 0.18));
+  if (backlog >= 3) return Math.max(45, Math.round(durationMs * 0.35));
+  return Math.max(80, Math.round(durationMs * 0.6));
+}
+
+/** Change playback speed without retroactively changing the angle already shown. */
+function advanceCubeMoveProgress(progress: number, elapsedMs: number, durationMs: number, backlog: number) {
+  const scaledDuration = scaleMoveDuration(durationMs, backlog);
+  if (scaledDuration <= 0) return 1;
+  return Math.min(1, progress + Math.max(0, elapsedMs) / scaledDuration);
 }
 
 function easeInOutCubic(t: number) {
@@ -581,8 +537,8 @@ function finiteOrDefault(value: number | undefined, fallback: number) {
 }
 
 function makeOrientationBasis(orientation: CubeOrientation) {
-  const top = COLOR_VECTOR[orientation.top] ?? COLOR_VECTOR[DEFAULT_GYRO_ORIENTATION.top];
-  const front = COLOR_VECTOR[orientation.front] ?? COLOR_VECTOR[DEFAULT_GYRO_ORIENTATION.front];
+  const top = COLOR_VECTOR[orientation.top] ?? COLOR_VECTOR[HARDWARE_ORIENTATION.top];
+  const front = COLOR_VECTOR[orientation.front] ?? COLOR_VECTOR[HARDWARE_ORIENTATION.front];
   const right = new THREE.Vector3().crossVectors(top, front).normalize();
   const matrix = new THREE.Matrix4().makeBasis(right, top, front);
   return new THREE.Quaternion().setFromRotationMatrix(matrix).normalize();
@@ -633,11 +589,7 @@ export function mountSmartCube(
     L: options.faceColors?.L ?? FACE_COLORS.L,
     R: options.faceColors?.R ?? FACE_COLORS.R,
   };
-  const displayOrientation = options.orientation ?? DEFAULT_ORIENTATION;
-  const displayFaceColors = getFaceColors(displayOrientation);
-  const colorByCubeColor = Object.fromEntries(
-    (Object.entries(displayFaceColors) as Array<[CubeFace, CubeColor]>).map(([face, color]) => [color, colors[face]]),
-  ) as Record<CubeColor, string>;
+  const mapping = getOrientationMapping(options.orientation ?? DEFAULT_ORIENTATION);
   const showBackFaceProjection = options.showBackFaceProjection ?? false;
   let transparentFormulaFacelets = options.transparentFormulaFacelets ?? false;
   let backFaceProjectionDistance = Number.isFinite(options.backFaceProjectionDistance)
@@ -650,7 +602,7 @@ export function mountSmartCube(
     ? null
     : Number.isFinite(options.maxFps) && options.maxFps && options.maxFps > 0
     ? options.maxFps
-    : DEFAULT_MAX_FPS;
+    : DEFAULT_RENDER_MAX_FPS;
   const targetFrameMs = maxFps === null ? 0 : 1000 / maxFps;
   const autoRotateDegPerSecond = Number.isFinite(options.autoRotateDegPerSecond)
     ? options.autoRotateDegPerSecond ?? 0
@@ -804,7 +756,7 @@ export function mountSmartCube(
 
   const styleAssets = createCubeStyleAssets(options.cubeStyle ?? DEFAULT_CUBE_STYLE);
 
-  const orientationBasis = makeOrientationBasis(options.orientation ?? DEFAULT_GYRO_ORIENTATION);
+  const orientationBasis = makeOrientationBasis(options.orientation ?? HARDWARE_ORIENTATION);
   const defaultCubeOrientation = cubeRoot.quaternion.clone();
   const targetCubeOrientation = cubeRoot.quaternion.clone();
 
@@ -881,14 +833,16 @@ export function mountSmartCube(
     return radius > 0 && Math.hypot(clientX - rect.left - radius, clientY - rect.top - radius) <= radius;
   }
 
-  const displayFaceByHardwareColor = Object.fromEntries(
-    (Object.entries(displayFaceColors) as Array<[CubeFace, CubeColor]>).map(([face, color]) => [color, face]),
-  ) as Partial<Record<CubeColor, CubeFace>>;
-
-  function colorForHardwareFace(face: CubeFace) {
-    const hardwareColor = HARDWARE_FACE_COLOR[face];
-    const displayFace = displayFaceByHardwareColor[hardwareColor];
-    return displayFace ? colors[displayFace] : COLOR_HEX[hardwareColor];
+  // Update the existing materials without interrupting a turn or resetting the camera.
+  function applyProjectionTheme() {
+    const dark = isNightMode();
+    const outline = dark ? CUBE_RENDER_COLORS.nightProjectionOutline : CUBE_RENDER_COLORS.outline;
+    for (const cubie of projectionCubies) {
+      for (const { projectionSticker, projectionBorder } of cubie.userData.faces) {
+        if (projectionSticker) projectionSticker.material.opacity = dark ? 0.62 : 0.45;
+        projectionBorder?.material.color.set(outline);
+      }
+    }
   }
 
   function rebuildCubies(facelets?: string) {
@@ -907,8 +861,7 @@ export function mountSmartCube(
             z,
             styleAssets,
             colors,
-            displayOrientation,
-            colorByCubeColor,
+            mapping,
             facelets,
             formulaFacelets,
             transparentFormulaFacelets,
@@ -925,6 +878,7 @@ export function mountSmartCube(
         }
       }
     }
+    if (projectionCubies.length) applyProjectionTheme();
     viewportFitDirty = true;
     projectionsDirty = true;
   }
@@ -949,7 +903,7 @@ export function mountSmartCube(
     cubies.forEach((cubie) => {
       cubie.userData.faces.forEach(({ sticker, projectionSticker }) => {
         const color = lowerLayerDimmed && sticker.userData.stickerLowerLayerDimmed
-            ? LOWER_LAYER_DIMMED_STICKER
+            ? CUBE_RENDER_COLORS.dimmedSticker
             : sticker.userData.stickerBaseColor;
         sticker.material.color.set(color);
         projectionSticker?.material.color.set(color);
@@ -967,7 +921,7 @@ export function mountSmartCube(
         const { x, y, z } = cubie.userData.homePos;
         const facelet = nextFormulaFacelets?.[faceletIndex(localFace, x, y, z)];
         const baseFace = toCubeFace(facelet) ?? localFace;
-        const color = facelet === "X" ? OLL_DIMMED_STICKER : colors[baseFace];
+        const color = facelet === "X" ? CUBE_RENDER_COLORS.dimmedSticker : colors[baseFace];
         const transparentFacelet = transparentFormulaFacelets && facelet === "X";
         const material = sticker.material;
         if (material.transparent !== transparentFacelet) {
@@ -994,7 +948,6 @@ export function mountSmartCube(
       const x = Math.round(cubie.userData.logicalPos.x);
       const y = Math.round(cubie.userData.logicalPos.y);
       const z = Math.round(cubie.userData.logicalPos.z);
-      const hardwarePos = displayPositionToHardware(x, y, z, displayOrientation);
 
       cubie.getWorldQuaternion(cubieWorldQuaternion);
       cubieToCubeQuaternion.copy(cubeRootWorldQuaternionInverse).multiply(cubieWorldQuaternion).normalize();
@@ -1002,12 +955,12 @@ export function mountSmartCube(
       cubie.userData.faces.forEach(({ localFace, sticker, projectionSticker }) => {
         stickerNormal.copy(FACE_VECTOR[localFace]).applyQuaternion(cubieToCubeQuaternion).normalize();
         const displayFace = vectorToFace(stickerNormal);
-        const hardwareFace = displayFaceToHardware(displayFace, displayOrientation);
-        const facelet = facelets[faceletIndex(hardwareFace, hardwarePos.x, hardwarePos.y, hardwarePos.z)];
+        const index = faceletIndex(displayFace, x, y, z);
+        const facelet = facelets[mapping.hardwareIndexes[index]];
         const rawFace = toCubeFace(facelet);
         if (!rawFace) return;
 
-        const color = colorForHardwareFace(rawFace);
+        const color = colors[mapping.displayFaces[rawFace]];
         paintSticker(sticker, color, rawFace);
         if (projectionSticker) paintSticker(projectionSticker, color, rawFace);
       });
@@ -1594,6 +1547,10 @@ export function mountSmartCube(
     if (wheelZoomEnabled) surface.addEventListener("wheel", onWheel, { passive: false });
   }
   document.addEventListener("visibilitychange", handleVisibilityChange);
+  const unsubscribeTheme = showBackFaceProjection ? subscribeNightMode(() => {
+    applyProjectionTheme();
+    requestRender();
+  }) : undefined;
   requestRender();
 
   return {
@@ -1733,6 +1690,7 @@ export function mountSmartCube(
     },
     dispose() {
       disposed = true;
+      unsubscribeTheme?.();
       cancelAnimationFrame(frameId);
       if (frameTimeoutId) window.clearTimeout(frameTimeoutId);
       resizeObserver.disconnect();

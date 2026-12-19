@@ -2,32 +2,31 @@
 import { MetricText } from "@/components/ui/metric-text";
 import { phaseMetricDelta } from "@/lib/records/phase-metrics";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { SolveRecordDetails,SOLVE_RECORD_TIP_HEIGHT as TREND_TIP_HEIGHT,SOLVE_RECORD_TIP_WIDTH as TREND_TIP_WIDTH } from "@/components/records/solve-record-details";
+import { SolveRecordDetails, SOLVE_RECORD_TIP_HEIGHT, SOLVE_RECORD_TIP_WIDTH } from "@/components/records/solve-record-details";
 import { LocalDataPage } from "@/components/shell/app-shell";
 import {
-loadAverageTimeSettings,
-type AverageTimeSettings,
+  calculateAverageTime, loadAverageTimeSettings, rollingAverageValues, trimmedMean, type AverageTimeSettings,
 } from "@/lib/records/average-time";
 import {
-getDailyLevelExcludedSolveIndexes,
-getDailyTestDateKey,
-loadDailyLevels,
-loadDailyPracticeSecondsWithPendingSession,
-loadSolveHistory,
-MISSING_HISTORY_VALUE,
-subscribeStatisticsArchiveChange,
-type DailyLevelEntry,
-type DailyPracticeEntry,
-type SolveHistoryEntry
+  getDailyLevelExcludedSolveIndexes,
+  getLocalDateKey,
+  loadDailyLevels,
+  loadDailyPracticeSecondsWithPendingSession,
+  loadSolveHistory,
+  MISSING_HISTORY_VALUE,
+  subscribeStatisticsArchiveChange,
+  type DailyLevelEntry,
+  type DailyPracticeEntry,
+  type SolveHistoryEntry,
 } from "@/lib/records/solve-history";
-import { calculatePhaseTps,calculateTps,formatTps } from "@/lib/records/tps";
+import { calculatePhaseTps, calculateTps, formatTps } from "@/lib/records/tps";
+import { CFOP_PHASE_COLORS, fmtSolveDate, type CfopPhaseKey } from "@/lib/training/practice-model";
 import { fmtShort } from "@/lib/utils/format";
 import Link from "next/link";
 import { localizedPath } from "@/lib/i18n/i18n";
-import { useEffect,useMemo,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 
-type CfopPhaseKey = "cross" | "f2l" | "oll" | "pll";
 type CfopAverageSize = 5 | 20 | 100;
 type TrendMetric = "time" | "moves" | "tps";
 type TrendPhaseFilter = "all" | CfopPhaseKey;
@@ -43,10 +42,10 @@ const DAILY_LEVEL_RANGE_OPTIONS: Array<{ key: DailyLevelRangeFilter; label: stri
 
 const CFOP_AVERAGE_SIZES: CfopAverageSize[] = [5, 20, 100];
 const CFOP_OVERVIEW_PHASES = [
-  { key: "cross", name: "Cross", color: "#F2C744" },
-  { key: "f2l", name: "F2L", color: "#1F6B3A" },
-  { key: "oll", name: "OLL", color: "#1F4FB6" },
-  { key: "pll", name: "PLL", color: "#C9352A" },
+  { key: "cross", name: "Cross" },
+  { key: "f2l", name: "F2L" },
+  { key: "oll", name: "OLL" },
+  { key: "pll", name: "PLL" },
 ] as const;
 const TREND_PHASE_FILTERS: Array<{ key: TrendPhaseFilter; label: string }> = [
   { key: "all", label: "全部" },
@@ -118,33 +117,21 @@ type DailyLevelTip = {
   placement: "above" | "below";
 };
 
-type DailyLevelSummary = {
-  rows: DailyLevelEntry[];
-  today: DailyLevelEntry | null;
-  bestEntry: DailyLevelEntry | null;
-  trend: {
-    entries: DailyLevelEntry[];
-    points: number[];
-    min: number;
-    max: number;
-  };
+const CHART_TIPS = {
+  trend: { selector: ".st-trend", width: SOLVE_RECORD_TIP_WIDTH, height: SOLVE_RECORD_TIP_HEIGHT },
+  daily: { selector: ".dl-chart-column", width: 204, height: 210 },
 };
-
-const TREND_TIP_GAP = 12;
-const TREND_TIP_MARGIN = 14;
-const TREND_INITIAL_SIZE = { width: 800, height: 294 };
+const TIP_GAP = 12;
+const TIP_MARGIN = 14;
+type ChartSize = { width: number; height: number };
 const HEATMAP_TIP_WIDTH = 178;
 const HEATMAP_TIP_MARGIN = 12;
 const HEATMAP_FULL_SECONDS = 60 * 60;
 const HEATMAP_ESTIMATED_SECONDS_PER_SOLVE = 2 * 60;
-const HEATMAP_WEEK_COUNT = 16;
-const DL_TIP_WIDTH = 204;
-const DL_TIP_HEIGHT = 210;
-const DL_TIP_GAP = 12;
-const DL_TIP_MARGIN = 14;
+const HEATMAP_MIN_WEEKS = 16;
+const HEATMAP_TARGET_CELL_SIZE = 18;
 const DL_HOVER_SCROLL_DELAY_MS = 120;
 const TREND_DOMAIN_MIN_POINTS = 40;
-const TREND_DOMAIN_LOWER_QUANTILE = 0;
 const TREND_DOMAIN_UPPER_QUANTILE = 0.99;
 const TREND_RANGE_PADDING_RATIO = 0.01;
 const TREND_MIN_PADDING: Record<TrendMetric, number> = {
@@ -153,37 +140,21 @@ const TREND_MIN_PADDING: Record<TrendMetric, number> = {
   tps: 0.2,
 };
 
-function getTrendTipPosition(point: SVGCircleElement): Pick<TrendCfopTip, "left" | "top" | "arrowLeft" | "placement"> {
+function getChartTipPosition(point: SVGCircleElement, chart: keyof typeof CHART_TIPS): Pick<TrendCfopTip, "left" | "top" | "arrowLeft" | "placement"> {
+  const { selector, width, height } = CHART_TIPS[chart];
   const rect = point.getBoundingClientRect();
   const anchorX = rect.left + rect.width / 2;
   const anchorY = rect.top + rect.height / 2;
-  const chartRight = point.closest(".st-trend")?.getBoundingClientRect().right ?? window.innerWidth;
-  const maxLeft = Math.min(chartRight, window.innerWidth) - TREND_TIP_WIDTH - TREND_TIP_MARGIN;
-  const left = Math.max(TREND_TIP_MARGIN, Math.min(maxLeft, anchorX - TREND_TIP_WIDTH / 2));
-  const arrowLeft = Math.min(TREND_TIP_WIDTH - 22, Math.max(22, anchorX - left));
-  const maxTop = window.innerHeight - TREND_TIP_HEIGHT - TREND_TIP_MARGIN;
-  const placement = anchorY > TREND_TIP_HEIGHT + TREND_TIP_GAP + TREND_TIP_MARGIN ? "above" : "below";
+  const chartRight = point.closest(selector)?.getBoundingClientRect().right ?? window.innerWidth;
+  const maxLeft = Math.min(chartRight, window.innerWidth) - width - TIP_MARGIN;
+  const left = Math.max(TIP_MARGIN, Math.min(maxLeft, anchorX - width / 2));
+  const arrowLeft = Math.min(width - 22, Math.max(22, anchorX - left));
+  const maxTop = window.innerHeight - height - TIP_MARGIN;
+  const placement = anchorY > height + TIP_GAP + TIP_MARGIN ? "above" : "below";
   const idealTop = placement === "above"
-    ? anchorY - TREND_TIP_HEIGHT - TREND_TIP_GAP
-    : anchorY + TREND_TIP_GAP;
-  const top = Math.min(maxTop, Math.max(TREND_TIP_MARGIN, idealTop));
-  return { left, top, arrowLeft, placement };
-}
-
-function getDailyLevelTipPosition(point: SVGCircleElement): Omit<DailyLevelTip, "entry"> {
-  const rect = point.getBoundingClientRect();
-  const anchorX = rect.left + rect.width / 2;
-  const anchorY = rect.top + rect.height / 2;
-  const chartRight = point.closest(".dl-chart-column")?.getBoundingClientRect().right ?? window.innerWidth;
-  const maxLeft = Math.min(chartRight, window.innerWidth) - DL_TIP_WIDTH - DL_TIP_MARGIN;
-  const left = Math.max(DL_TIP_MARGIN, Math.min(maxLeft, anchorX - DL_TIP_WIDTH / 2));
-  const maxTop = window.innerHeight - DL_TIP_HEIGHT - DL_TIP_MARGIN;
-  const placement = anchorY > DL_TIP_HEIGHT + DL_TIP_GAP + DL_TIP_MARGIN ? "above" : "below";
-  const idealTop = placement === "above"
-    ? anchorY - DL_TIP_HEIGHT - DL_TIP_GAP
-    : anchorY + DL_TIP_GAP;
-  const top = Math.min(maxTop, Math.max(DL_TIP_MARGIN, idealTop));
-  const arrowLeft = Math.min(DL_TIP_WIDTH - 22, Math.max(22, anchorX - left));
+    ? anchorY - height - TIP_GAP
+    : anchorY + TIP_GAP;
+  const top = Math.min(maxTop, Math.max(TIP_MARGIN, idealTop));
   return { left, top, arrowLeft, placement };
 }
 
@@ -226,11 +197,6 @@ function fmtMoveCount(moves: number | undefined) {
   return typeof moves === "number" && Number.isFinite(moves) ? `${moves}步` : MISSING_HISTORY_VALUE;
 }
 
-function fmtSolveDate(timestamp: number) {
-  const date = new Date(timestamp);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
 function fmtPracticeMinutes(seconds: number) {
   if (seconds <= 0) return "0 分钟";
   if (seconds < 60) return "< 1 分钟";
@@ -250,14 +216,15 @@ function fmtPracticeDuration(seconds: number) {
   return `${hours}小时${minutes}分钟`;
 }
 
-function averageDailyLevelMoves(entry: DailyLevelEntry) {
-  const excluded = getDailyLevelExcludedSolveIndexes(entry.solves);
-  const includedMoves = entry.solves
-    .filter((_, index) => !excluded.has(index))
-    .map((solve) => solve.moves)
-    .filter((moves): moves is number => typeof moves === "number" && Number.isFinite(moves));
-  if (includedMoves.length === 0) return undefined;
-  return Math.round(includedMoves.reduce((sum, moves) => sum + moves, 0) / includedMoves.length);
+function averageDailyLevelMoves(entry: DailyLevelEntry, excluded: ReadonlySet<number>) {
+  let total = 0;
+  let count = 0;
+  entry.solves.forEach(({ moves }, index) => {
+    if (excluded.has(index) || moves == null || !Number.isFinite(moves)) return;
+    total += moves;
+    count++;
+  });
+  return count ? Math.round(total / count) : undefined;
 }
 
 function trendAxisScale(min: number, max: number, metric: TrendMetric) {
@@ -281,20 +248,8 @@ function trendAxisScale(min: number, max: number, metric: TrendMetric) {
   };
 }
 
-function avgTrim(values: number[]) {
-  return avgTrimByCount(values, 1, 1);
-}
-
-function avgTrimByCount(values: number[], trimBest: number, trimWorst: number) {
-  if (values.length <= trimBest + trimWorst) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const trimmed = sorted.slice(trimBest, sorted.length - trimWorst);
-  return trimmed.reduce((sum, value) => sum + value, 0) / trimmed.length;
-}
-
 function averageOfSolves(values: number[], sampleSize: CfopAverageSize) {
-  const trimCount = Math.ceil(sampleSize / 20);
-  return avgTrimByCount(values, trimCount, trimCount);
+  return trimmedMean(values, Math.ceil(sampleSize / 20));
 }
 
 function formatStableScoreMeta(settings: AverageTimeSettings) {
@@ -307,25 +262,18 @@ function formatStableScoreMeta(settings: AverageTimeSettings) {
   return removed.length > 0 ? `最近 ${settings.sampleSize} 次去掉${removed.join("和")}` : `最近 ${settings.sampleSize} 次去极值平均`;
 }
 
-function quantile(sortedValues: number[], ratio: number) {
-  if (sortedValues.length === 0) return 0;
-  const index = Math.min(sortedValues.length - 1, Math.max(0, Math.round((sortedValues.length - 1) * ratio)));
-  return sortedValues[index];
-}
-
 function trendDomain(points: number[], metric: TrendMetric) {
-  const sorted = [...points].sort((a, b) => a - b);
-  const rawMin = sorted[0];
-  const rawMax = sorted.at(-1) ?? rawMin;
-  const domainMin = points.length >= TREND_DOMAIN_MIN_POINTS
-    ? quantile(sorted, TREND_DOMAIN_LOWER_QUANTILE)
-    : rawMin;
+  // This array is the filtered copy, so sorting it leaves the plotted order intact.
+  points.sort((a, b) => a - b);
+  const domainMin = points[0];
+  const rawMax = points[points.length - 1];
   const domainMax = points.length >= TREND_DOMAIN_MIN_POINTS
-    ? quantile(sorted, TREND_DOMAIN_UPPER_QUANTILE)
+    ? points[Math.round((points.length - 1) * TREND_DOMAIN_UPPER_QUANTILE)]
     : rawMax;
   const range = Math.max(1, domainMax - domainMin);
   const padding = Math.max(range * TREND_RANGE_PADDING_RATIO, TREND_MIN_PADDING[metric]);
   return {
+    best: metric === "tps" ? rawMax : domainMin,
     min: Math.max(0, domainMin - padding),
     max: domainMax + padding,
   };
@@ -445,57 +393,11 @@ function clampStatsInteger(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, Math.trunc(value)));
 }
 
-function normalizedAverageSampleSize(settings: AverageTimeSettings) {
-  return clampStatsInteger(settings.sampleSize, 1, 100);
-}
-
-function normalizedTrimCount(value: number) {
-  return clampStatsInteger(value, 0, 20);
-}
-
-function averageValueForWindow(sample: number[], settings: AverageTimeSettings) {
-  if (sample.length === 0) return null;
-  const window = sample.length > normalizedAverageSampleSize(settings)
-    ? sample.slice(-normalizedAverageSampleSize(settings))
-    : sample;
-
-  if (settings.method === "median") {
-    const sorted = [...window].sort((a, b) => a - b);
-    const middle = Math.floor(sorted.length / 2);
-    return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
-  }
-
-  if (settings.method === "trimmed") {
-    const trimBest = normalizedTrimCount(settings.trimBest);
-    const trimWorst = normalizedTrimCount(settings.trimWorst);
-    if (window.length <= trimBest + trimWorst) return null;
-    const sorted = [...window].sort((a, b) => a - b);
-    const trimmed = sorted.slice(trimBest, sorted.length - trimWorst);
-    if (trimmed.length === 0) return null;
-    return trimmed.reduce((sum, value) => sum + value, 0) / trimmed.length;
-  }
-
-  return window.reduce((sum, value) => sum + value, 0) / window.length;
-}
-
-function rollingAverageValues(points: Array<number | null>, settings: AverageTimeSettings) {
-  const sampleSize = normalizedAverageSampleSize(settings);
-  const sample: number[] = [];
-  return points.map((value) => {
-    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
-    sample.push(value);
-    if (sample.length > sampleSize) sample.shift();
-    return averageValueForWindow(sample, settings);
-  });
-}
-
 function summarizeSolveRecords(history: SolveHistoryEntry[], settings: AverageTimeSettings) {
-  if (history.length === 0) return { pb: null, ao5: null, stableScore: null, ao100: null, count: 0 };
-
   const latest5: number[] = [];
   const latest100: number[] = [];
   const stableSample: number[] = [];
-  const sampleSize = normalizedAverageSampleSize(settings);
+  const { sampleSize } = settings;
   let pb: number | null = null;
 
   for (let index = 0; index < history.length; index++) {
@@ -510,39 +412,51 @@ function summarizeSolveRecords(history: SolveHistoryEntry[], settings: AverageTi
   return {
     pb,
     ao5: history.length >= 5 ? averageOfSolves(latest5, 5) : null,
-    stableScore: history.length >= sampleSize ? averageValueForWindow(stableSample, settings) : null,
+    stableScore: history.length >= sampleSize ? calculateAverageTime(stableSample, settings) : null,
     ao100: history.length >= 100 ? averageOfSolves(latest100, 100) : null,
-    count: history.length,
   };
 }
 
-function summarizeDailyLevels(dailyLevels: DailyLevelEntry[], todayLocalDate: string): DailyLevelSummary {
-  const entries = [...dailyLevels].sort((a, b) => a.completedAt - b.completedAt);
-  const points: number[] = [];
-  let min = 0;
-  let max = 0;
-  let today: DailyLevelEntry | null = null;
-  let bestEntry: DailyLevelEntry | null = null;
+function useChartSize(hasPoints: boolean, initialSize: ChartSize) {
+  const ref = useRef<SVGSVGElement | null>(null);
+  const [size, setSize] = useState(initialSize);
+  useLayoutEffect(() => {
+    const svg = ref.current;
+    if (!hasPoints || !svg) return;
+    const updateChartSize = () => {
+      const { width, height } = svg.getBoundingClientRect();
+      if (width <= 0 || height <= 0) return;
+      setSize((current) => current.width === width && current.height === height ? current : { width, height });
+    };
+    updateChartSize();
+    const observer = new ResizeObserver(updateChartSize);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [hasPoints]);
+  return { ref, size };
+}
 
-  entries.forEach((entry, index) => {
-    points.push(entry.averageMs);
-    if (index === 0) {
-      min = entry.averageMs;
-      max = entry.averageMs;
-    } else {
-      min = Math.min(min, entry.averageMs);
-      max = Math.max(max, entry.averageMs);
-    }
-    if (entry.localDate === todayLocalDate) today = entry;
-    if (!bestEntry || entry.averageMs < bestEntry.averageMs) bestEntry = entry;
-  });
-
-  return {
-    rows: entries.toReversed(),
-    today,
-    bestEntry,
-    trend: { entries, points, min, max },
-  };
+function chartLayout(
+  { width, height }: ChartSize,
+  length: number,
+  axis: ReturnType<typeof trendAxisScale>,
+  metric: TrendMetric,
+  padTop: number,
+) {
+  const yLabels = axis.ticks.map((tick) => fmtTrendAxisValue(tick, metric));
+  const padLeft = Math.max(32, 10 + Math.max(...yLabels.map((label) => label.length)) * 7);
+  const plotRight = width - 12;
+  const plotBottom = height - 20;
+  const plotWidth = Math.max(1, plotRight - padLeft);
+  const plotHeight = plotBottom - padTop;
+  const x = (index: number) => padLeft + plotWidth * (length === 1 ? 0.5 : index / (length - 1));
+  const y = (value: number) => plotBottom - plotHeight * ((value - axis.min) / (axis.max - axis.min));
+  function pointIndex(svg: SVGSVGElement, clientX: number) {
+    const rect = svg.getBoundingClientRect();
+    const svgX = (clientX - rect.left) * width / Math.max(1, rect.width);
+    return Math.min(length - 1, Math.max(0, Math.round((svgX - padLeft) / plotWidth * (length - 1))));
+  }
+  return { axis, yLabels, padLeft, padTop, plotRight, plotBottom, plotWidth, plotHeight, x, y, pointIndex };
 }
 
 export function StatsApp() {
@@ -566,11 +480,7 @@ function StatsContent() {
   const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(loadAverageTimeSettings);
   const [trendCfopTip, setTrendCfopTip] = useState<TrendCfopTip | null>(null);
   const [trendGuideIndex, setTrendGuideIndex] = useState<number | null>(null);
-  const trendSvgRef = useRef<SVGSVGElement | null>(null);
-  const [trendChartSize, setTrendChartSize] = useState(TREND_INITIAL_SIZE);
-  const dailyLevelChartRef = useRef<SVGSVGElement | null>(null);
   const dailyLevelTableRef = useRef<HTMLTableElement | null>(null);
-  const [dailyLevelChartSize, setDailyLevelChartSize] = useState({ width: 720, height: 280 });
   const [selectedDailyLevelId, setSelectedDailyLevelId] = useState<string | null>(null);
   const [openTrendDropdown, setOpenTrendDropdown] = useState<"metric" | "phase" | "range" | "dailyRange" | null>(null);
   const [heatmapTip, setHeatmapTip] = useState<HeatmapTip | null>(null);
@@ -634,8 +544,7 @@ function StatsContent() {
 
   const trend = useMemo(() => {
     const rangeLimit = effectiveTrendRange === "all" ? null : Number(effectiveTrendRange);
-    const rangeHistory = rangeLimit == null ? history : history.slice(0, rangeLimit);
-    const entries = [...rangeHistory].reverse();
+    const entries = history.slice(0, rangeLimit ?? history.length).reverse();
     const points = entries.map((entry) => trendPointValue(entry, trendMetric, trendPhaseFilter));
     const domainPoints = points.filter((point): point is number => typeof point === "number");
     if (domainPoints.length === 0) return { entries, points, min: 0, max: 0, stableScore: [] as Array<number | null>, best: null as number | null };
@@ -643,27 +552,24 @@ function StatsContent() {
       ? { ...averageSettings, trimBest: averageSettings.trimWorst, trimWorst: averageSettings.trimBest }
       : averageSettings;
     const stableScore = rollingAverageValues(points, trendAverageSettings);
-    const best = domainPoints.reduce((currentBest, value) => trendMetric === "tps" ? Math.max(currentBest, value) : Math.min(currentBest, value), domainPoints[0]);
-    const { min, max } = trendDomain(domainPoints, trendMetric);
-    return { entries, points, min, max, stableScore, best };
+    return { entries, points, stableScore, ...trendDomain(domainPoints, trendMetric) };
   }, [averageSettings, effectiveTrendRange, history, trendMetric, trendPhaseFilter]);
   const showTrendPb = trendPhaseFilter === "all";
-  const hasTrendPoints = trend.best != null;
-  const activeTrendPointIndex = trendCfopTip?.pointIndex;
-
-  useEffect(() => {
-    const svg = trendSvgRef.current;
-    if (!svg) return;
-    const updateChartSize = () => {
-      const { width, height } = svg.getBoundingClientRect();
-      if (width <= 0 || height <= 0) return;
-      setTrendChartSize((current) => current.width === width && current.height === height ? current : { width, height });
+  const { ref: trendSvgRef, size: trendChartSize } = useChartSize(trend.best != null, { width: 800, height: 294 });
+  const trendPlot = useMemo(() => {
+    const { points, min, max, best, stableScore } = trend;
+    if (best == null) return null;
+    const axis = trendAxisScale(min, max, trendMetric);
+    const layout = chartLayout(trendChartSize, points.length, axis, trendMetric, 34);
+    const { x, y, plotWidth } = layout;
+    return {
+      ...layout,
+      xTickIndexes: trendTickIndexes(points.length, plotWidth),
+      stableScorePath: createSegmentedMonotoneCubicPath(stableScore, (value, index) => ({ x: x(index), y: y(value) })),
+      pbIndex: showTrendPb && best >= axis.min && best <= axis.max ? points.lastIndexOf(best) : -1,
     };
-    updateChartSize();
-    const observer = new ResizeObserver(updateChartSize);
-    observer.observe(svg);
-    return () => observer.disconnect();
-  }, [hasTrendPoints]);
+  }, [trend, trendChartSize, trendMetric, showTrendPb]);
+  const activeTrendPointIndex = trendCfopTip?.pointIndex;
 
   useEffect(() => {
     if (activeTrendPointIndex == null) return;
@@ -678,7 +584,7 @@ function StatsContent() {
           ...current,
           entry,
           pointKey: `${entry.ts}-${current.pointIndex}`,
-          ...getTrendTipPosition(point),
+          ...getChartTipPosition(point, "trend"),
         };
       });
     }
@@ -689,33 +595,36 @@ function StatsContent() {
       window.removeEventListener("scroll", refreshTrendTipPosition, true);
       window.removeEventListener("resize", refreshTrendTipPosition);
     };
-  }, [activeTrendPointIndex, trend.entries]);
+  }, [activeTrendPointIndex, trend.entries, trendSvgRef]);
 
-  const heatmap = useMemo(() => {
+  const heatmapColsRef = useRef<HTMLDivElement>(null);
+  const [weekCount, setWeekCount] = useState(HEATMAP_MIN_WEEKS);
+  useLayoutEffect(() => {
+    const cols = heatmapColsRef.current;
+    if (!cols) return;
+    const smallScreen = window.matchMedia("(width <= 700px)");
+    const updateWeeks = () => {
+      const gap = parseFloat(getComputedStyle(cols).columnGap);
+      const weeks = Math.round((cols.clientWidth + gap) / (HEATMAP_TARGET_CELL_SIZE + gap));
+      setWeekCount(smallScreen.matches ? HEATMAP_MIN_WEEKS : Math.max(HEATMAP_MIN_WEEKS, weeks));
+    };
+    updateWeeks();
+    const observer = new ResizeObserver(updateWeeks);
+    observer.observe(cols);
+    smallScreen.addEventListener("change", updateWeeks);
+    return () => {
+      observer.disconnect();
+      smallScreen.removeEventListener("change", updateWeeks);
+    };
+  }, []);
+
+  const practiceSummary = useMemo(() => {
     const days = new Map<string, number>();
     const practiceSecondsByDate = new Map(dailyPractice.map((entry) => [entry.localDate, entry.seconds]));
     history.forEach((entry) => {
       const date = new Date(entry.ts);
-      const key = getDailyTestDateKey(date);
+      const key = getLocalDateKey(date);
       days.set(key, (days.get(key) || 0) + 1);
-    });
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const currentWeekStart = new Date(today);
-    currentWeekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-    const grid = Array.from({ length: HEATMAP_WEEK_COUNT }, (_, colIndex) => {
-      const weekStart = new Date(currentWeekStart);
-      weekStart.setDate(currentWeekStart.getDate() - (HEATMAP_WEEK_COUNT - 1 - colIndex) * 7);
-      return Array.from({ length: 7 }, (_, dayIndex) => {
-        const date = new Date(weekStart);
-        date.setDate(weekStart.getDate() + dayIndex);
-        const key = getDailyTestDateKey(date);
-        const isFuture = date > today;
-        const count = isFuture ? 0 : days.get(key) || 0;
-        const practiceSeconds = isFuture ? undefined : practiceSecondsByDate.get(key);
-        const heatSeconds = practiceSeconds ?? count * HEATMAP_ESTIMATED_SECONDS_PER_SOLVE;
-        return { date, count, practiceSeconds: practiceSeconds ?? null, heatSeconds, isFuture };
-      });
     });
     const total = history.length;
     const practiceDates = new Set([...days.keys(), ...practiceSecondsByDate.keys()]);
@@ -723,20 +632,48 @@ function StatsContent() {
       sum + (practiceSecondsByDate.get(key) ?? (days.get(key) || 0) * HEATMAP_ESTIMATED_SECONDS_PER_SOLVE)
     ), 0);
     const activeDays = days.size;
-    const todayPracticeSeconds = practiceSecondsByDate.get(getDailyTestDateKey(today)) ?? 0;
+    return { days, practiceSecondsByDate, activeDays, total, totalPracticeSeconds };
+  }, [dailyPractice, history]);
+
+  const heatmap = useMemo(() => {
+    const { days, practiceSecondsByDate } = practiceSummary;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const currentWeekStart = new Date(today);
+    currentWeekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    const grid = Array.from({ length: weekCount }, (_, colIndex) => {
+      const weekStart = new Date(currentWeekStart);
+      weekStart.setDate(currentWeekStart.getDate() - (weekCount - 1 - colIndex) * 7);
+      return Array.from({ length: 7 }, (_, dayIndex) => {
+        const date = new Date(weekStart);
+        date.setDate(weekStart.getDate() + dayIndex);
+        const key = getLocalDateKey(date);
+        const isFuture = date > today;
+        const count = isFuture ? 0 : days.get(key) || 0;
+        const practiceSeconds = isFuture ? undefined : practiceSecondsByDate.get(key);
+        const heatSeconds = practiceSeconds ?? count * HEATMAP_ESTIMATED_SECONDS_PER_SOLVE;
+        return { date, count, practiceSeconds: practiceSeconds ?? null, heatSeconds, isFuture };
+      });
+    });
+    const todayPracticeSeconds = practiceSecondsByDate.get(getLocalDateKey(today)) ?? 0;
     const monthLabels = grid.map((col, index) => {
       const month = col[0]?.date.getMonth();
       const prevMonth = index > 0 ? grid[index - 1]?.[0]?.date.getMonth() : null;
       if (month == null || (index > 0 && month === prevMonth)) return "";
+      if (index === 0 && grid[1][0].date.getMonth() !== month) return "";
       return t(`${month + 1}月`);
     });
-    return { activeDays, grid, monthLabels, today, todayPracticeSeconds, total, totalPracticeSeconds };
-  }, [dailyPractice, history, t]);
+    return { grid, monthLabels, today, todayPracticeSeconds };
+  }, [practiceSummary, t, weekCount]);
 
   const cfopBreakdown = useMemo(() => {
-    const entries = history
-      .filter((entry) => Number.isFinite(entry.ms) && entry.cfop && Object.values(entry.cfop).some((value) => typeof value === "number"))
-      .slice(0, cfopAverageSize);
+    const entries: SolveHistoryEntry[] = [];
+    for (const entry of history) {
+      if (!Number.isFinite(entry.ms) || !entry.cfop) continue;
+      if (!CFOP_OVERVIEW_PHASES.some(({ key }) => typeof entry.cfop?.[key] === "number")) continue;
+      entries.push(entry);
+      if (entries.length === cfopAverageSize) break;
+    }
     if (entries.length < cfopAverageSize) {
       return {
         average: null,
@@ -745,7 +682,7 @@ function StatsContent() {
         count: entries.length,
       };
     }
-    const phaseTimes = CFOP_OVERVIEW_PHASES.map(({ key }) => avgTrim(
+    const phaseTimes = CFOP_OVERVIEW_PHASES.map(({ key }) => trimmedMean(
       entries.map((entry) => phaseDuration(entry, key)).filter((value): value is number => value != null),
     ));
     const scores = entries.map((entry) => entry.ms);
@@ -782,46 +719,51 @@ function StatsContent() {
   const cfopAverageText = fmtShort(cfopBreakdown.average);
   const cfopOverviewEmpty = !selectedSolve && !cfopDistribution;
 
-  const todayLocalDate = getDailyTestDateKey();
-  const dailyLevelSummary = useMemo(
-    () => summarizeDailyLevels(dailyLevels, todayLocalDate),
-    [dailyLevels, todayLocalDate],
+  const todayLocalDate = getLocalDateKey();
+  const dailyLevelRows = useMemo(
+    () => dailyLevels.toSorted((a, b) => a.completedAt - b.completedAt).reverse(),
+    [dailyLevels],
   );
-  const todayDailyLevel = dailyLevelSummary.today;
-  const dailyLevelRows = dailyLevelSummary.rows;
-  const bestDailyLevel = dailyLevelSummary.bestEntry?.averageMs ?? null;
-  const dailyLevelTrend = useMemo(() => {
-    if (dailyLevelRange === "all") return dailyLevelSummary.trend;
+  const { todayDailyLevel, bestDailyLevel, recentSevenDailyAverage } = useMemo(() => {
+    const recent = dailyLevelRows.slice(0, 7);
+    return {
+      todayDailyLevel: dailyLevelRows.find((entry) => entry.localDate === todayLocalDate),
+      bestDailyLevel: dailyLevelRows.reduce<number | null>((best, { averageMs }) =>
+        best == null ? averageMs : Math.min(best, averageMs), null),
+      recentSevenDailyAverage: recent.length ? recent.reduce((sum, entry) => sum + entry.averageMs, 0) / recent.length : null,
+    };
+  }, [dailyLevelRows, todayLocalDate]);
+  const dailyBoardRows = useMemo(() => {
+    if (dailyLevelRange === "all") return dailyLevelRows;
     const firstDay = new Date(`${todayLocalDate}T00:00:00`);
     firstDay.setDate(firstDay.getDate() - Number(dailyLevelRange) + 1);
-    const firstDate = getDailyTestDateKey(firstDay);
-    return summarizeDailyLevels(
-      dailyLevels.filter((entry) => entry.localDate >= firstDate && entry.localDate <= todayLocalDate),
-      todayLocalDate,
-    ).trend;
-  }, [dailyLevels, dailyLevelRange, dailyLevelSummary, todayLocalDate]);
-  const dailyBoardRows = useMemo(() => dailyLevelTrend.entries.toReversed(), [dailyLevelTrend.entries]);
+    const firstDate = getLocalDateKey(firstDay);
+    return dailyLevelRows.filter((entry) => entry.localDate >= firstDate && entry.localDate <= todayLocalDate);
+  }, [dailyLevelRows, dailyLevelRange, todayLocalDate]);
   const selectedDailyLevel = dailyBoardRows.find((entry) => entry.id === selectedDailyLevelId) ?? dailyBoardRows[0];
   const activeDailyLevelId = dailyLevelTip?.entry.id ?? selectedDailyLevel?.id;
-  const recentSevenDailyAverage = dailyLevelRows.length === 0
-    ? null
-    : dailyLevelRows.slice(0, 7).reduce((sum, entry) => sum + entry.averageMs, 0) / Math.min(7, dailyLevelRows.length);
-  const hasDailyLevelPoints = dailyLevelTrend.points.length > 0;
-  useEffect(() => {
-    if (!hasDailyLevelPoints) return;
-    const svg = dailyLevelChartRef.current;
-    if (!svg) return;
-    const updateChartSize = () => {
-      const { width, height } = svg.getBoundingClientRect();
-      if (width <= 0 || height <= 0) return;
-      setDailyLevelChartSize((current) => current.width === width && current.height === height ? current : { width, height });
+  const dailyEntries = useMemo(() => dailyBoardRows.toReversed(), [dailyBoardRows]);
+  const { ref: dailyLevelChartRef, size: dailyLevelChartSize } = useChartSize(dailyEntries.length > 0, { width: 720, height: 280 });
+  const dailyPlot = useMemo(() => {
+    if (!dailyEntries.length) return null;
+    let min = dailyEntries[0].averageMs;
+    let max = min;
+    for (const { averageMs } of dailyEntries) {
+      min = Math.min(min, averageMs);
+      max = Math.max(max, averageMs);
+    }
+    const padding = Math.max(120, (max - min) * 0.03);
+    const axis = trendAxisScale(Math.max(0, min - padding), max + padding, "time");
+    const layout = chartLayout(dailyLevelChartSize, dailyEntries.length, axis, "time", 10);
+    const { x, y, plotWidth } = layout;
+    return {
+      ...layout,
+      xTickIndexes: sampledTickIndexes(dailyEntries.length, clampStatsInteger(Math.floor(plotWidth / 122) + 1, 2, 6)),
+      spansYears: dailyEntries[0].localDate.slice(0, 4) !== dailyEntries.at(-1)?.localDate.slice(0, 4),
+      linePath: createMonotoneCubicPath(dailyEntries.map(({ averageMs }, index) => ({ x: x(index), y: y(averageMs) }))),
     };
-    updateChartSize();
-    const observer = new ResizeObserver(updateChartSize);
-    observer.observe(svg);
-    return () => observer.disconnect();
-  }, [hasDailyLevelPoints]);
-
+  }, [dailyEntries, dailyLevelChartSize]);
+  const dailyTipExcluded = dailyLevelTip && getDailyLevelExcludedSolveIndexes(dailyLevelTip.entry.solves);
   const dailyLevelTipEntryId = dailyLevelTip?.entry.id;
   const hoveredDailyLevelId = dailyLevelTip?.followTable ? dailyLevelTipEntryId : undefined;
   useEffect(() => {
@@ -843,10 +785,10 @@ function StatsContent() {
       if (event.target === dailyLevelTableRef.current?.tBodies[0]) return;
       setDailyLevelTip((current) => {
         if (!current) return current;
-        const index = dailyLevelTrend.entries.findIndex((entry) => current.entry.id === entry.id);
-        const entry = dailyLevelTrend.entries[index];
+        const index = dailyEntries.findIndex((entry) => current.entry.id === entry.id);
+        const entry = dailyEntries[index];
         const target = dailyLevelChartRef.current?.querySelector<SVGCircleElement>(`[data-point-index="${index}"]`);
-        return entry && target ? { ...current, entry, ...getDailyLevelTipPosition(target) } : null;
+        return entry && target ? { ...current, entry, ...getChartTipPosition(target, "daily") } : null;
       });
     }
 
@@ -856,7 +798,7 @@ function StatsContent() {
       window.removeEventListener("scroll", refreshDailyLevelTipPosition, true);
       window.removeEventListener("resize", refreshDailyLevelTipPosition);
     };
-  }, [dailyLevelTipEntryId, dailyLevelTrend.entries]);
+  }, [dailyLevelTipEntryId, dailyEntries, dailyLevelChartRef]);
 
   useEffect(() => {
     if (!isDailyHistoryOpen) return;
@@ -882,7 +824,7 @@ function StatsContent() {
       pointKey,
       pointNumber: pointIndex + 1,
       pointIndex,
-      ...getTrendTipPosition(target),
+      ...getChartTipPosition(target, "trend"),
     });
   }
 
@@ -892,14 +834,14 @@ function StatsContent() {
   }
 
   function selectDailyChartPoint(index: number) {
-    const entry = dailyLevelTrend.entries[index];
+    const entry = dailyEntries[index];
     if (!entry) return;
     setSelectedDailyLevelId(entry.id);
     revealDailyLevelRow(dailyLevelTableRef.current, dailyBoardRows.length - 1 - index);
   }
 
   function showHeatmapTip(cell: HeatmapCell, event: ReactPointerEvent<HTMLDivElement>) {
-    const dateLabel = `${cell.date.getFullYear()}-${String(cell.date.getMonth() + 1).padStart(2, "0")}-${String(cell.date.getDate()).padStart(2, "0")}`;
+    const dateLabel = getLocalDateKey(cell.date);
     const idealLeft = event.clientX + 12;
     const idealTop = event.clientY + 12;
     setHeatmapTip({
@@ -915,36 +857,19 @@ function StatsContent() {
     const trendPhaseName = TREND_PHASE_FILTER_NAMES[trendPhaseFilter];
     const trendMetricName = trendMetric === "tps" ? "TPS" : trendMetric === "moves" ? t("步数") : t("用时");
     const trendSubjectName = trendPhaseFilter === "all" ? trendMetricName : t(`${trendPhaseName}阶段${trendMetricName}`);
-    if (!hasTrendPoints) return <div className="chart-empty">{trendPhaseFilter === "all" ? (trendMetric === "moves" ? t("暂无步数数据") : t("无数据")) : t(`暂无${trendSubjectName}数据`)}</div>;
+    if (!trendPlot) return <div className="chart-empty">{trendPhaseFilter === "all" ? (trendMetric === "moves" ? t("暂无步数数据") : t("无数据")) : t(`暂无${trendSubjectName}数据`)}</div>;
 
     const { width, height } = trendChartSize;
-    const { entries, points, min, max, stableScore, best } = trend;
-    const axis = trendAxisScale(min, max, trendMetric);
+    const { entries, points, stableScore, best } = trend;
     const axisTitle = trendMetric === "time" ? `${trendMetricName} (s)` : trendMetricName;
-    const yLabels = axis.ticks.map((tick) => fmtTrendAxisValue(tick, trendMetric));
-    const padLeft = Math.max(32, 10 + Math.max(...yLabels.map((label) => label.length)) * 7);
-    const padRight = 12;
-    const padTop = 34;
-    const plotRight = width - padRight;
-    const plotBottom = height - 20;
-    const plotWidth = Math.max(1, plotRight - padLeft);
-    const plotHeight = plotBottom - padTop;
-    const x = (index: number) => padLeft + plotWidth * (points.length === 1 ? 0.5 : index / (points.length - 1));
-    const y = (value: number) => plotBottom - plotHeight * ((value - axis.min) / (axis.max - axis.min));
-    const xTickIndexes = trendTickIndexes(points.length, plotWidth);
-    const stableScorePath = createSegmentedMonotoneCubicPath(stableScore, (value, index) => ({ x: x(index), y: y(value) }));
+    const { axis, yLabels, padLeft, padTop, plotRight, plotBottom, plotWidth, plotHeight,
+      x, y, xTickIndexes, stableScorePath, pbIndex, pointIndex } = trendPlot;
     const guideIndex = trendGuideIndex == null ? -1 : Math.min(points.length - 1, Math.max(0, trendGuideIndex));
     const guideAtRight = x(guideIndex) > width / 2;
-    const pbIndex = showTrendPb && best != null && best >= axis.min && best <= axis.max ? points.lastIndexOf(best) : -1;
     const pbAtRight = x(pbIndex) > width / 2;
 
     function handleTrendPointerMove(event: ReactPointerEvent<SVGSVGElement>) {
-      const rect = event.currentTarget.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const svgX = (event.clientX - rect.left) * width / rect.width;
-      const rawIndex = ((svgX - padLeft) / plotWidth) * (points.length - 1);
-      const index = Math.min(points.length - 1, Math.max(0, Math.round(rawIndex)));
-      setTrendGuideIndex(index);
+      setTrendGuideIndex(pointIndex(event.currentTarget, event.clientX));
       setTrendCfopTip(null);
     }
 
@@ -1061,41 +986,21 @@ function StatsContent() {
   };
 
   const renderDailyLevelChart = () => {
-    const { entries, points, min, max } = dailyLevelTrend;
-    if (points.length === 0) return <div className="chart-empty">{t("暂无每日测试数据")}</div>;
-
+    if (!dailyPlot) return <div className="chart-empty">{t("暂无每日测试数据")}</div>;
+    const entries = dailyEntries;
     const { width, height } = dailyLevelChartSize;
-    const padding = Math.max(120, (max - min) * 0.03);
-    const axis = trendAxisScale(Math.max(0, min - padding), max + padding, "time");
-    const yLabels = axis.ticks.map((tick) => fmtTrendAxisValue(tick, "time"));
-    const padLeft = Math.max(32, 10 + Math.max(...yLabels.map((label) => label.length)) * 7);
-    const padTop = 10;
-    const plotRight = width - 12;
-    const plotBottom = height - 20;
-    const plotWidth = Math.max(1, plotRight - padLeft);
-    const plotHeight = plotBottom - padTop;
-    const x = (index: number) => padLeft + plotWidth * (points.length === 1 ? 0.5 : index / (points.length - 1));
-    const y = (ms: number) => plotBottom - plotHeight * (ms - axis.min) / (axis.max - axis.min);
-    const xTickIndexes = sampledTickIndexes(points.length, clampStatsInteger(Math.floor(plotWidth / 122) + 1, 2, 6));
-    const spansYears = entries[0].localDate.slice(0, 4) !== entries.at(-1)?.localDate.slice(0, 4);
-    const linePath = createMonotoneCubicPath(points.map((ms, index) => ({ x: x(index), y: y(ms) })));
+    const { axis, yLabels, padLeft, padTop, plotRight, plotBottom,
+      x, y, xTickIndexes, linePath, spansYears, pointIndex } = dailyPlot;
     const hoverIndex = dailyLevelTip ? entries.findIndex((entry) => entry.id === dailyLevelTip.entry.id) : -1;
-
-    function dailyPointIndex(svg: SVGSVGElement, clientX: number) {
-      const rect = svg.getBoundingClientRect();
-      const svgX = (clientX - rect.left) * width / Math.max(1, rect.width);
-      const rawIndex = (svgX - padLeft) / plotWidth * (points.length - 1);
-      return Math.min(points.length - 1, Math.max(0, Math.round(rawIndex)));
-    }
 
     function handleDailyPointerMove(event: ReactPointerEvent<SVGSVGElement>) {
       const svg = event.currentTarget;
-      const index = dailyPointIndex(svg, event.clientX);
+      const index = pointIndex(svg, event.clientX);
       const entry = entries[index];
       const followTable = event.pointerType === "mouse" && event.buttons === 0;
       if (entry.id === dailyLevelTipEntryId && followTable === Boolean(dailyLevelTip?.followTable)) return;
       const point = svg.querySelector<SVGCircleElement>(`[data-point-index="${index}"]`);
-      if (point) setDailyLevelTip({ entry, followTable, ...getDailyLevelTipPosition(point) });
+      if (point) setDailyLevelTip({ entry, followTable, ...getChartTipPosition(point, "daily") });
     }
 
     return (
@@ -1124,7 +1029,7 @@ function StatsContent() {
             className="trend-axis-label"
             x={x(index)}
             y={height - 4}
-            textAnchor={points.length === 1 ? "middle" : index === 0 ? "start" : index === points.length - 1 ? "end" : "middle"}
+            textAnchor={entries.length === 1 ? "middle" : index === 0 ? "start" : index === entries.length - 1 ? "end" : "middle"}
           >
             {entries[index].localDate.slice(spansYears ? 2 : 5).replaceAll("-", "/")}
           </text>
@@ -1161,9 +1066,9 @@ function StatsContent() {
                 aria-label={`${entry.localDate} ${fmtShort(entry.averageMs)}`}
                 onClick={(event) => {
                   const svg = event.currentTarget.ownerSVGElement;
-                  if (svg) selectDailyChartPoint(dailyPointIndex(svg, event.clientX));
+                  if (svg) selectDailyChartPoint(pointIndex(svg, event.clientX));
                 }}
-                onFocus={(event) => setDailyLevelTip({ entry, ...getDailyLevelTipPosition(event.currentTarget) })}
+                onFocus={(event) => setDailyLevelTip({ entry, ...getChartTipPosition(event.currentTarget, "daily") })}
                 onBlur={() => setDailyLevelTip(null)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -1380,7 +1285,7 @@ function StatsContent() {
                 </div>
               </div>
             )}
-            {dailyLevelTip && createPortal(
+            {dailyLevelTip && dailyTipExcluded && createPortal(
               <div
                 className={`stats-dl-floating-tip tip-${dailyLevelTip.placement}`}
                 role="tooltip"
@@ -1395,24 +1300,18 @@ function StatsContent() {
                   <em>{t("每日测试")}</em>
                 </div>
                 <div className="dl-tip-solves">
-                  {(() => {
-                    const excluded = getDailyLevelExcludedSolveIndexes(dailyLevelTip.entry.solves);
-                    return dailyLevelTip.entry.solves.map((solve, i) => {
-                      const isExcluded = excluded.has(i);
-                      return (
-                        <div key={i} className={`dl-tip-row${isExcluded ? " excluded" : ""}`}>
-                          <span>{i + 1}</span>
-                          <b>{fmtShort(solve.ms)}</b>
-                          <em><MetricText>{t(fmtMoveCount(solve.moves))}</MetricText></em>
-                        </div>
-                      );
-                    });
-                  })()}
+                  {dailyLevelTip.entry.solves.map((solve, i) => (
+                    <div key={i} className={`dl-tip-row${dailyTipExcluded.has(i) ? " excluded" : ""}`}>
+                      <span>{i + 1}</span>
+                      <b>{fmtShort(solve.ms)}</b>
+                      <em><MetricText>{t(fmtMoveCount(solve.moves))}</MetricText></em>
+                    </div>
+                  ))}
                 </div>
                 <div className="dl-tip-avg">
                   <span>AO5</span>
                   <b>{fmtShort(dailyLevelTip.entry.averageMs)}</b>
-                  <em><MetricText>{t(fmtMoveCount(averageDailyLevelMoves(dailyLevelTip.entry)))}</MetricText></em>
+                  <em><MetricText>{t(fmtMoveCount(averageDailyLevelMoves(dailyLevelTip.entry, dailyTipExcluded)))}</MetricText></em>
                 </div>
               </div>,
               document.body,
@@ -1474,7 +1373,7 @@ function StatsContent() {
                                     ))}
                                   </div>
                                 </td>
-                                <td className="dl-history-moves"><MetricText>{t(fmtMoveCount(averageDailyLevelMoves(entry)))}</MetricText></td>
+                                <td className="dl-history-moves"><MetricText>{t(fmtMoveCount(averageDailyLevelMoves(entry, excluded)))}</MetricText></td>
                               </tr>
                             );
                           })}
@@ -1497,9 +1396,9 @@ function StatsContent() {
                 <div className="ui-section-kicker">ACTIVITY</div>
               </div>
               <div className="st-heat-summary" aria-label={t("全部历史练习摘要")}>
-                <span>{t("活跃天数")}{" "}<b className="metric-value">{heatmap.activeDays}</b></span>
-                <span>{t("练习次数")}{" "}<b className="metric-value">{heatmap.total}</b></span>
-                <span>{t("训练总时长")}{" "}<b><MetricText>{t(fmtPracticeDuration(heatmap.totalPracticeSeconds))}</MetricText></b></span>
+                <span>{t("活跃天数")}{" "}<b className="metric-value">{practiceSummary.activeDays}</b></span>
+                <span>{t("练习次数")}{" "}<b className="metric-value">{practiceSummary.total}</b></span>
+                <span>{t("训练总时长")}{" "}<b><MetricText>{t(fmtPracticeDuration(practiceSummary.totalPracticeSeconds))}</MetricText></b></span>
               </div>
             </div>
             <div className="hm-panel">
@@ -1531,15 +1430,15 @@ function StatsContent() {
                     ))}
                   </div>
                 </div>
-                <div className="hm-grid" role="img" aria-label={t("最近 16 周每天练习热力图")}>
+                <div className="hm-grid" role="img" aria-label={t("最近 {weeks} 周每天练习热力图").replace("{weeks}", String(weekCount))}>
                   <div className="hm-day-labels">
                     {[t("一"), t("二"), t("三"), t("四"), t("五"), t("六"), t("日")].map((day) => (
                       <div key={day} className="hm-dl">{day}</div>
                     ))}
                   </div>
-                  <div className="hm-cols">
-                    {heatmap.grid.map((col, colIndex) => (
-                      <div key={colIndex} className="hm-col">
+                  <div className="hm-cols" ref={heatmapColsRef}>
+                    {heatmap.grid.map((col) => (
+                      <div key={col[0].date.getTime()} className="hm-col">
                         {col.map((cell, dayIndex) => {
                           const intensity = Math.min(1, cell.heatSeconds / HEATMAP_FULL_SECONDS);
                           const level = cell.heatSeconds <= 0 ? 0 : Math.ceil(intensity * 4);
@@ -1730,13 +1629,13 @@ function StatsContent() {
                 <div className="cfop-phases">
                   <strong>{t("CFOP 阶段用时")}</strong>
                   <dl className="cfop-phase-list">
-                    {CFOP_OVERVIEW_PHASES.map(({ key, name, color }, index) => {
+                    {CFOP_OVERVIEW_PHASES.map(({ key, name }, index) => {
                       const ms = cfopPhaseTimes[index];
                       return (
                         <div key={key} className="cfop-phase-row">
                           <dt>{name}</dt>
                           <dd>
-                            <span className="cfop-phase-bar" aria-hidden="true" style={{ width: `${(ms ?? 0) / cfopScale * 100}%`, backgroundColor: color }} />
+                            <span className="cfop-phase-bar" aria-hidden="true" style={{ width: `${(ms ?? 0) / cfopScale * 100}%`, backgroundColor: CFOP_PHASE_COLORS[key] }} />
                             <b>{fmtShort(ms)}</b>
                           </dd>
                         </div>

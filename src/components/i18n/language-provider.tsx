@@ -1,11 +1,11 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { LANGUAGE_TAGS, localizedPath, pathLocale, withoutLocale, type Locale } from "@/lib/i18n/i18n";
 import { messages, type MessageKey } from "@/lib/i18n/i18n-messages";
 import { translateEnglishSource } from "@/lib/i18n/i18n-source-messages";
-import { useScoreFont } from "@/lib/settings/score-font";
+import { syncNightMode, themeInitScript, useNightMode } from "@/lib/settings/theme";
 
 type LanguageContextValue = {
   locale: Locale;
@@ -22,7 +22,8 @@ export function LanguageDocument({ children, untranslatedPaths }: {
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const scoreFont = useScoreFont();
+  const nightMode = useNightMode();
+  useEffect(syncNightMode, []);
   const locale = pathLocale(pathname);
   const path = withoutLocale(pathname);
   const alternateHref = localizedPath(untranslatedPaths.includes(path) ? "/articles" : path, locale === "zh" ? "en" : "zh");
@@ -41,8 +42,9 @@ export function LanguageDocument({ children, untranslatedPaths }: {
   }), [locale, alternateHref, router]);
 
   return (
-    <html lang={LANGUAGE_TAGS[locale]} data-score-font={scoreFont}>
+    <html lang={LANGUAGE_TAGS[locale]} data-theme={nightMode ? "dark" : undefined} suppressHydrationWarning>
       <body suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
       </body>
     </html>

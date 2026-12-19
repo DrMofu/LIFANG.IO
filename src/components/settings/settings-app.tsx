@@ -3,7 +3,7 @@
 import { handleSettingMenuKeyDown, SettingNumber, SettingToggle } from "@/components/ui/setting-controls";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { StableScoreSetting } from "@/components/settings/stable-score-setting";
-import { saveScoreFont, useScoreFont, type ScoreFont } from "@/lib/settings/score-font";
+import { saveNightMode, useNightMode } from "@/lib/settings/theme";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNotification } from "@/components/notifications/notification-provider";
@@ -171,7 +171,7 @@ function SettingsContent() {
   const [hasFormulaData, setHasFormulaData] = useState(() => hasFormulaExportData(readFormulaExportData()));
   const [statisticsArchives, setStatisticsArchives] = useState<StatisticsArchive[]>(loadStatisticsArchives);
   const [activeStatisticsArchive, setActiveStatisticsArchiveState] = useState<StatisticsArchive>(getActiveStatisticsArchive);
-  const scoreFont = useScoreFont();
+  const theme = useNightMode() ? "night" : "classic";
   const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(loadAverageTimeSettings);
   const [inspectionSettings, setInspectionSettings] = useState<PracticeInspectionSettings>(loadPracticeInspectionSettings);
   const [consoleLoggingSettings, setConsoleLoggingSettings] = useState<ConsoleLoggingSettings>(loadConsoleLoggingSettings);
@@ -616,12 +616,6 @@ function SettingsContent() {
     touchLocalUserDataPackageUpdatedAt();
   }
 
-  function updateScoreFont(font: ScoreFont) {
-    if (font === scoreFont) return;
-    if (saveScoreFont(font)) touchLocalUserDataPackageUpdatedAt();
-    else flashStatus("error", t("settings.scoreFontSaveError"));
-  }
-
   function updateInspectionSettings(nextSettings: PracticeInspectionSettings) {
     const normalized = normalizePracticeInspectionSettings(nextSettings);
     setInspectionSettings(normalized);
@@ -818,14 +812,21 @@ function SettingsContent() {
 
             <div className="settings-setting-group">
               <div className="settings-inline-select-row">
-                <div className="settings-setting-title">{t("settings.scoreFont")}</div>
-                <div role="group" className="ui-setting-segments settings-score-font" aria-label={t("settings.scoreFont")}>
-                  {(["inter", "din"] as const).map((font) => (
-                    <button key={font} type="button" aria-pressed={scoreFont === font}
-                      className={`ui-setting-segment${scoreFont === font ? " active" : ""}`}
-                      onClick={() => updateScoreFont(font)}>
-                      {t(`settings.scoreFont.${font}`)}
-                      <span className="metric-value" data-score-font={font} aria-hidden="true">12.38</span>
+                <div className="settings-setting-title">{t("settings.theme.label")}</div>
+                <div role="group" className="ui-setting-segments" aria-label={t("settings.theme.label")}>
+                  {(["classic", "night"] as const).map((choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      aria-pressed={theme === choice}
+                      className={`ui-setting-segment${theme === choice ? " active" : ""}`}
+                      onClick={() => {
+                        if (theme !== choice && !saveNightMode(choice === "night")) {
+                          flashStatus("error", t("settings.theme.saveError"), "theme");
+                        }
+                      }}
+                    >
+                      {t(`settings.theme.${choice}`)}
                     </button>
                   ))}
                 </div>

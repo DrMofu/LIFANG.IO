@@ -41,6 +41,7 @@ export function useFormulaDistributionAnimation(distribution: FormulaTimeDistrib
       return;
     }
     const from = current.current;
+    if (from === target) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let request = 0;
     const start = performance.now();

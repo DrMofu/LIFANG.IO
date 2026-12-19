@@ -76,7 +76,6 @@ const ARCHIVE_SCOPED_STORAGE_KEYS = [
   DAILY_LEVELS_KEY,
   DAILY_PRACTICE_SECONDS_KEY,
   "cube-appearance",
-  "cube-score-font",
   "cube-tps-enabled",
   "cube-style",
   "cube-color-palette",
@@ -132,6 +131,7 @@ type ArrayStorageCache<T> = {
   value: T[];
 };
 
+let archivesCache: { raw: string | null; value: StatisticsArchive[] } | null = null;
 let solveHistoryCache: ArrayStorageCache<SolveHistoryEntry> | null = null;
 let dailyLevelsCache: ArrayStorageCache<DailyLevelEntry> | null = null;
 let dailyPracticeCache: ArrayStorageCache<DailyPracticeEntry> | null = null;
@@ -153,10 +153,6 @@ function readCachedArray<T>(
 
 export function getLocalDateKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-export function getDailyTestDateKey(date = new Date()) {
-  return getLocalDateKey(date);
 }
 
 export function getArchiveScopedStorageKey(baseKey: string, archiveId = getActiveStatisticsArchiveId()) {
@@ -222,27 +218,27 @@ export function loadStatisticsArchives(): StatisticsArchive[] {
   if (typeof window === "undefined") return [DEFAULT_STATISTICS_ARCHIVE];
   try {
     const raw = window.localStorage.getItem(STATISTICS_ARCHIVES_KEY);
-    return normalizeStatisticsArchives(JSON.parse(raw || "null"));
+    if (archivesCache?.raw !== raw) {
+      archivesCache = { raw, value: normalizeStatisticsArchives(JSON.parse(raw || "null")) };
+    }
+    return archivesCache.value;
   } catch {
     return [DEFAULT_STATISTICS_ARCHIVE];
   }
 }
 
-export function getActiveStatisticsArchiveId() {
-  if (typeof window === "undefined") return DEFAULT_STATISTICS_ARCHIVE_ID;
-  const archives = loadStatisticsArchives();
+export function getActiveStatisticsArchive() {
+  if (typeof window === "undefined") return DEFAULT_STATISTICS_ARCHIVE;
   try {
     const activeId = window.localStorage.getItem(ACTIVE_STATISTICS_ARCHIVE_KEY) || DEFAULT_STATISTICS_ARCHIVE_ID;
-    if (archives.some((archive) => archive.id === activeId)) return activeId;
+    return loadStatisticsArchives().find((archive) => archive.id === activeId) ?? DEFAULT_STATISTICS_ARCHIVE;
   } catch {
-    // Fall through to the default archive.
+    return DEFAULT_STATISTICS_ARCHIVE;
   }
-  return DEFAULT_STATISTICS_ARCHIVE_ID;
 }
 
-export function getActiveStatisticsArchive() {
-  const activeId = getActiveStatisticsArchiveId();
-  return loadStatisticsArchives().find((archive) => archive.id === activeId) ?? DEFAULT_STATISTICS_ARCHIVE;
+export function getActiveStatisticsArchiveId() {
+  return getActiveStatisticsArchive().id;
 }
 
 export function setActiveStatisticsArchive(id: string) {
@@ -316,13 +312,12 @@ export function subscribeStatisticsArchiveChange(handler: () => void) {
   if (typeof window === "undefined") return () => {};
 
   const handleStorageChange = (event: StorageEvent) => {
-    if (
-      event.key === STATISTICS_ARCHIVES_KEY ||
-      event.key === ACTIVE_STATISTICS_ARCHIVE_KEY ||
-      ARCHIVE_SCOPED_STORAGE_KEYS.some((key) => event.key === getArchiveScopedStorageKey(key))
-    ) {
+    if (event.key === STATISTICS_ARCHIVES_KEY || event.key === ACTIVE_STATISTICS_ARCHIVE_KEY) {
       handler();
+      return;
     }
+    const archiveId = getActiveStatisticsArchiveId();
+    if (ARCHIVE_SCOPED_STORAGE_KEYS.some((key) => event.key === getArchiveScopedStorageKey(key, archiveId))) handler();
   };
 
   window.addEventListener(STATISTICS_ARCHIVE_CHANGE_EVENT, handler);
@@ -393,22 +388,35 @@ export function normalizeSolveHistoryEntry(entry: SolveHistoryEntry): SolveHisto
   };
 }
 
-export function trimSolveHistory(history: SolveHistoryEntry[]) {
-  return history.map(normalizeSolveHistoryEntry);
+function solveHistoryEntryKey(entry: SolveHistoryEntry) {
+  return `${entry.ts}:${entry.ms}:${entry.mode ?? ""}:${entry.dailyTest?.id ?? ""}:${entry.dailyTest?.index ?? ""}`;
 }
 
-export function prependSolveHistoryEntry(history: SolveHistoryEntry[], entry: SolveHistoryEntry) {
-  return trimSolveHistory([entry, ...history]);
+export function prependSolveHistoryEntry(
+  history: SolveHistoryEntry[],
+  entry: SolveHistoryEntry,
+  stored: SolveHistoryEntry[],
+) {
+  // Another tab can write between the last notification and this solve.
+  const byKey = new Map<string, SolveHistoryEntry>();
+  for (const row of history) byKey.set(solveHistoryEntryKey(row), row);
+  if (stored !== history) {
+    for (const row of stored) byKey.set(solveHistoryEntryKey(row), row);
+  }
+  byKey.delete(solveHistoryEntryKey(entry));
+  const previous = Array.from(byKey.values()).sort((left, right) => right.ts - left.ts);
+  return [normalizeSolveHistoryEntry(entry), ...previous];
 }
 
+// Load, import and prepend normalize incoming rows once. Keep unchanged rows
+// and the array shared with the practice view when committing edits.
 export function saveSolveHistory(history: SolveHistoryEntry[]) {
   if (typeof window === "undefined") return;
   try {
     const storageKey = getArchiveScopedStorageKey(CUBE_HISTORY_KEY);
-    const normalized = trimSolveHistory(history);
-    const raw = JSON.stringify(normalized);
+    const raw = JSON.stringify(history);
     window.localStorage.setItem(storageKey, raw);
-    solveHistoryCache = { storageKey, raw, value: normalized };
+    solveHistoryCache = { storageKey, raw, value: history };
     emitStatisticsArchiveChange();
   } catch {
     // Local storage can be unavailable in private contexts; the in-memory state still works.
@@ -445,23 +453,30 @@ function normalizeDailyLevelSolve(value: unknown): DailyLevelSolve | null {
 }
 
 export function getDailyLevelExcludedSolveIndexes(solves: DailyLevelSolve[]) {
-  if (solves.length < 3) return new Set<number>();
-  const indexed = solves
-    .map((solve, index) => ({ index, ms: solve.ms }))
-    .filter((solve) => Number.isFinite(solve.ms));
-  if (indexed.length < 3) return new Set<number>();
-  const sorted = [...indexed].sort((left, right) => {
-    if (left.ms !== right.ms) return left.ms - right.ms;
-    return left.index - right.index;
-  });
-  return new Set([sorted[0].index, sorted[sorted.length - 1].index]);
+  let fastest = -1;
+  let slowest = -1;
+  let count = 0;
+  for (let index = 0; index < solves.length; index++) {
+    const { ms } = solves[index];
+    if (!Number.isFinite(ms)) continue;
+    // Ties exclude the earliest fastest solve and the latest slowest solve.
+    if (fastest < 0 || ms < solves[fastest].ms) fastest = index;
+    if (slowest < 0 || ms >= solves[slowest].ms) slowest = index;
+    count++;
+  }
+  return new Set(count < 3 ? [] : [fastest, slowest]);
 }
 
 export function calculateDailyLevelAverage(solves: DailyLevelSolve[]) {
   const excluded = getDailyLevelExcludedSolveIndexes(solves);
-  const included = solves.filter((solve, index) => !excluded.has(index) && Number.isFinite(solve.ms));
-  if (included.length === 0) return null;
-  return included.reduce((sum, solve) => sum + solve.ms, 0) / included.length;
+  let total = 0;
+  let count = 0;
+  solves.forEach(({ ms }, index) => {
+    if (excluded.has(index) || !Number.isFinite(ms)) return;
+    total += ms;
+    count++;
+  });
+  return count ? total / count : null;
 }
 
 export function normalizeDailyLevelEntry(value: unknown): DailyLevelEntry | null {
@@ -480,7 +495,6 @@ export function normalizeDailyLevelEntry(value: unknown): DailyLevelEntry | null
   const parsedSolves = solves as DailyLevelSolve[];
   const averageMs = calculateDailyLevelAverage(parsedSolves);
   const fallbackAverageMs = typeof candidate.averageMs === "number" ? candidate.averageMs : null;
-  if (averageMs == null && fallbackAverageMs == null) return null;
   const normalizedAverageMs = averageMs ?? fallbackAverageMs;
   if (normalizedAverageMs == null) return null;
   return {

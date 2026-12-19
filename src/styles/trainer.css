@@ -113,9 +113,9 @@
 }
 
 .trainer-focus-app .timer-controls .trainer-abandon-btn {
-  border-color: rgba(229, 88, 88, 0.28);
+  border-color: var(--abandon-line);
   box-shadow: none;
-  color: #c74343;
+  color: var(--abandon-ink);
 }
 
 .trainer-focus-app .practice-timer {
@@ -155,7 +155,7 @@
 }
 
 .trainer-session-progress-value {
-  color: var(--tech-blue);
+  color: var(--metric-ink);
   font-family: var(--font-data);
   font-weight: var(--data-weight);
   font-variant-numeric: tabular-nums;
@@ -188,7 +188,7 @@
 .trainer-focus-app .trainer-formula-panel .sh-notice {
   flex-wrap: wrap;
   margin-top: 0;
-  color: #d92d20;
+  color: var(--trainer-error);
   font-weight: 700;
 }
 
@@ -246,14 +246,14 @@
 .trainer-focus-app .trainer-recognition-track .algo-tok {
   width: var(--recognition-token-size);
   height: var(--recognition-token-size);
-  border-radius: 10px;
+  border-radius: var(--tech-radius-sm);
   padding: 8px;
   font-size: 28px;
 }
 
 .trainer-focus-app .trainer-recognition-step-index {
   align-self: start;
-  color: #8e9fbb;
+  color: var(--step-index);
   font-size: 14px;
   font-weight: 500;
   line-height: 1;
@@ -264,7 +264,7 @@
   width: min(800px, calc(100vw - 32px));
   max-height: min(850px, calc(100dvh - 32px));
   margin: auto;
-  color: #234578;
+  color: var(--label-strong);
 }
 
 .formula-library-dialog[open] {
@@ -274,7 +274,7 @@
 }
 
 .formula-library-dialog::backdrop {
-  background: rgba(25, 45, 75, .32);
+  background: var(--dialog-backdrop);
   backdrop-filter: blur(5px);
 }
 
@@ -300,7 +300,7 @@
 .formula-library-groups { overflow-y: auto; min-height: 0; padding: 2px; }
 .formula-library-group + .formula-library-group { margin-top: 20px; }
 .formula-library-group-label { margin-bottom: 10px; font-size: 12px; cursor: pointer; }
-.formula-library-group-label span { color: #7589a8; font-size: 12px; }
+.formula-library-group-label span { color: var(--library-label); font-size: 12px; }
 .formula-library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
 
 .formula-library-case {
@@ -309,20 +309,20 @@
   justify-items: center;
   gap: 4px;
   padding: 14px 8px 10px;
-  border: 1px solid #d9e3f2;
+  border: 1px solid var(--library-line);
   border-radius: 14px;
-  background: rgba(255, 255, 255, .8);
+  background: rgb(var(--surface-rgb) / 0.8);
   cursor: pointer;
   font-size: 12px;
 }
 
-.formula-library-case.is-selected { border-color: #6b9cec; background: #edf4ff; }
-.formula-library-case:hover { border-color: #3979de; }
-.formula-library-case:focus-within { outline: 2px solid #3979de; outline-offset: 1px; }
+.formula-library-case.is-selected { border-color: var(--library-selected-line); background: var(--surface-highlight); }
+.formula-library-case:hover { border-color: var(--library-accent); }
+.formula-library-case:focus-within { outline: 2px solid var(--library-accent); outline-offset: 1px; }
 .formula-library-case img,
 .formula-library-case svg { width: 68px; height: 68px; border-radius: 6px; }
 .formula-library-case input { position: absolute; top: 7px; right: 7px; }
-.formula-library-dialog input { accent-color: #3979de; }
+.formula-library-dialog input { accent-color: var(--library-accent); }
 
 @media (width <= 700px) {
   .trainer-focus-app .trainer-timer-controls > :is(.trainer-abandon-btn, .trainer-retry-btn) {
@@ -380,10 +380,10 @@
   min-width: 0;
   min-height: 32px;
   padding: 4px 8px;
-  border: 1px solid #d7e4f8;
-  border-radius: 10px;
-  background: #f4f8ff;
-  color: #254777;
+  border: 1px solid var(--method-line);
+  border-radius: var(--tech-radius-sm);
+  background: var(--tech-bg);
+  color: var(--method-ink);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -392,7 +392,7 @@
 .trainer-method-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trainer-method-trigger svg { flex-shrink: 0; }
 .trainer-method-trigger:disabled { opacity: .55; cursor: default; }
-.trainer-method-trigger:focus-visible, .trainer-method-option:focus-visible { outline: 2px solid #2f6ff2; outline-offset: 2px; }
+.trainer-method-trigger:focus-visible, .trainer-method-option:focus-visible { outline: 2px solid var(--tech-blue); outline-offset: 2px; }
 .trainer-method-layer { position: relative; z-index: 1500; }
 .trainer-method-menu {
   position: fixed;
@@ -400,10 +400,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px;
-  border: 1px solid #dfe8f6;
+  border: 1px solid var(--tech-line);
   border-radius: 12px;
-  background: rgba(255,255,255,.98);
-  box-shadow: 0 16px 38px rgba(36,52,84,.16);
+  background: rgb(var(--surface-rgb) / 0.98);
+  box-shadow: 0 16px 38px var(--menu-shadow);
 }
 .trainer-method-option {
   display: grid;
@@ -414,16 +414,16 @@
   min-height: 56px;
   padding: 7px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--tech-radius-sm);
   background: transparent;
-  color: #253656;
+  color: var(--tech-ink-2);
   text-align: left;
   cursor: pointer;
 }
-.trainer-method-option:hover, .trainer-method-option[aria-selected="true"] { background: #eaf2ff; }
+.trainer-method-option:hover, .trainer-method-option[aria-selected="true"] { background: var(--tech-blue-soft); }
 .trainer-method-image { width: 40px; height: 40px; object-fit: contain; background: transparent; }
 .trainer-method-copy { display: grid; min-width: 0; gap: 4px; }
 .trainer-method-name { font-size: 12px; font-weight: 700; }
-.trainer-method-algo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #7382a0; font: 600 11px var(--font-formula); }
-.trainer-method-check { color: #2f6ff2; font-weight: 700; }
+.trainer-method-algo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tech-muted); font: 600 11px var(--font-formula); }
+.trainer-method-check { color: var(--tech-blue); font-weight: 700; }
 .trainer-method-header .ui-section-title-line { align-self: center; }

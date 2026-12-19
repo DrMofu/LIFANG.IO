@@ -82,6 +82,7 @@ export function TutorialAlgorithmPlayer({
       faceColors,
       orientation,
       maxFps: renderMaxFps,
+      fitToViewport: true,
       showBackFaceProjection: backFaceProjectionEnabled,
       backFaceProjectionDistance: getInitialProjectionDistance(),
       wheelZoomEnabled: false,

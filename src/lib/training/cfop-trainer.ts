@@ -1,13 +1,12 @@
 import { formulaToHardwareMoves,invertMoveNotation } from "@/lib/cube/algorithms";
-import { detectCfopMilestones,detectF2lTargetEdgeSolved,isSolvedFacelets,type F2lTargetSlot } from "@/lib/cube/cube-state";
+import { SOLVED_FACELETS,detectCfopMilestones,detectF2lTargetEdgeSolved,isSolvedFacelets,type F2lTargetSlot } from "@/lib/cube/cube-state";
 import { applyMovesToFacelets } from "@/lib/cube/facelets-pattern";
 import { alignLastLayerAlgorithm,rotateAlgorithmByYOffset,type FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
-import { FORMULAS,type FormulaItem } from "@/lib/formulas/formulas-data";
+import { FORMULAS } from "@/lib/formulas/formulas-data";
 
-export { displayFaceletsToHardwareFacelets } from "@/lib/cube/cube-appearance";
+export { SOLVED_FACELETS };
 
 export type CfopTrainerPhase = "f2l" | "oll" | "pll";
-export type CfopTrainerPhaseShort = "F" | "O" | "P";
 
 export type CfopTrainerScenario = {
   caseId: string;
@@ -18,36 +17,15 @@ export type CfopTrainerScenario = {
   startFacelets: string;
 };
 
-export const SOLVED_FACELETS = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
-
-export const CFOP_TRAINER_PHASES: Array<{
-  key: CfopTrainerPhase;
-  short: CfopTrainerPhaseShort;
-  label: string;
-}> = [
-  { key: "f2l", short: "F", label: "F2L" },
-  { key: "oll", short: "O", label: "OLL" },
-  { key: "pll", short: "P", label: "PLL" },
-];
-
-function firstAlgo(item: FormulaItem) {
-  return item.algos?.[0]?.algo ?? item.algo ?? null;
-}
-
-function randomItem<T>(items: T[]) {
-  return items[Math.floor(Math.random() * items.length)];
-}
-
 export async function createFormulaTrainerScenario(
   phase: CfopTrainerPhase,
   options: { includeRotations?: boolean; selectedCaseIds?: readonly string[]; methodPreferences?: Record<string, string>; rotation?: FormulaRotationOffset; useStandardAlgorithm?: boolean } = {},
 ): Promise<CfopTrainerScenario> {
-  const category = FORMULAS[phase];
-  const algos = category.items
-    .filter((item) => !options.selectedCaseIds || options.selectedCaseIds.includes(item.id))
-    .filter((item) => Boolean(firstAlgo(item)));
+  const selection = options.selectedCaseIds && new Set(options.selectedCaseIds);
+  const algos = FORMULAS[phase].items.filter((item) =>
+    (!selection || selection.has(item.id)) && (item.algos?.[0]?.algo ?? item.algo));
   if (!algos.length) throw new Error("No formulas selected");
-  const item = randomItem(algos);
+  const item = algos[Math.floor(Math.random() * algos.length)];
   const variant = item.algos?.find((v) => v.id === options.methodPreferences?.[item.id]) ?? item.algos?.[0];
   const selectedAlgo = variant?.algo ?? item.algo!;
   const rotation = options.rotation ?? (options.includeRotations ? Math.floor(Math.random() * 4) : 0) as FormulaRotationOffset;
@@ -65,10 +43,6 @@ export async function createFormulaTrainerScenario(
     sourceAlgo,
     startFacelets,
   };
-}
-
-export function formulaTrainerScenarioCount(phase: CfopTrainerPhase, options: { includeRotations?: boolean; selectedCaseIds?: readonly string[] } = {}) {
-  return FORMULAS[phase].items.filter((item) => Boolean(firstAlgo(item)) && (!options.selectedCaseIds || options.selectedCaseIds.includes(item.id))).length * (options.includeRotations ? 4 : 1);
 }
 
 export const F2L_FOCUS_SOLVED_FACELETS = [
@@ -101,14 +75,11 @@ export function phaseComplete(
   facelets: string,
   options: { f2lEdgeOnly?: boolean; f2lRotation?: number } = {},
 ) {
-  const milestones = detectCfopMilestones(facelets);
-  if (phase === "f2l") {
-    return options.f2lEdgeOnly
-      ? detectF2lTargetEdgeSolved(facelets, f2lTargetSlotForRotation(options.f2lRotation ?? 0))
-      : milestones.f2l;
+  if (phase === "pll") return isSolvedFacelets(facelets);
+  if (phase === "f2l" && options.f2lEdgeOnly) {
+    return detectF2lTargetEdgeSolved(facelets, f2lTargetSlotForRotation(options.f2lRotation ?? 0));
   }
-  if (phase === "oll") return milestones.oll;
-  return milestones.pll || isSolvedFacelets(facelets);
+  return detectCfopMilestones(facelets)[phase];
 }
 
 export function canUseFocusModeForPhase(phase: CfopTrainerPhase) {

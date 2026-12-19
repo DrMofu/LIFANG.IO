@@ -27,51 +27,541 @@
 }
 
 :root {
-  --bg: #F5F4EF;
-  --ink: #0E0E0C;
-  --mute: #8A8880;
-  --accent: #C9352A;
-  --green: #1F6B3A;
   --font-ui: Inter, system-ui, sans-serif;
   --font-timer: "LiFang Timer", var(--font-ui);
+  --font-data: var(--font-timer);
   --data-weight: 800;
   --font-formula: "JetBrains Mono", ui-monospace, monospace;
-  --tech-bg: #f4f8ff;
-  --tech-panel: rgba(255, 255, 255, 0.82);
-  --tech-floating-panel: #ffffff;
-  --tech-ink: #101827;
+
+  /* 品牌和选中态。改带 -rgb 的通道值即可同步实色、透明背景、描边和阴影。 */
+  --tech-blue-rgb: 47 111 242;
+  --tech-blue: rgb(var(--tech-blue-rgb));
+  --tech-blue-2: #1f5de0;
+  --timer-ink: var(--tech-blue);
+  --metric-ink: var(--tech-blue);
+  --range-average-ink: var(--tech-blue-2);
+  --primary-fill: var(--tech-blue);
+  --primary-hover: var(--tech-blue-2);
+  --primary-line: var(--primary-fill);
+  --success-fill: var(--tech-green);
+  --learning-fill: var(--tech-orange);
+  --tech-blue-soft-rgb: 234 242 255;
+  --tech-blue-soft: rgb(var(--tech-blue-soft-rgb));
+  --selection-start-rgb: 61 124 255;
+  --selection-end: #205bd8;
+  --selection-gradient: linear-gradient(145deg, rgb(var(--selection-start-rgb)), var(--selection-end));
+  --surface-rgb: 255 255 255;
+  --surface: rgb(var(--surface-rgb));
+  --on-primary-rgb: 255 255 255;
+  --on-primary: rgb(var(--on-primary-rgb));
+  --tech-panel: rgb(var(--surface-rgb) / 0.82);
+  --tech-floating-panel: var(--surface);
+
+  /* 文字、页面与玻璃面板 */
+  --tech-ink-rgb: 16 24 39;
+  --tech-ink: rgb(var(--tech-ink-rgb));
   --tech-ink-2: #253656;
-  --tech-muted: #7382a0;
+  --tech-muted-rgb: 115 130 160;
+  --tech-muted: rgb(var(--tech-muted-rgb));
+  --heading: #19386f;
+  --kicker: #91a2bd;
+  --label-strong: #234578;
+  --label-secondary: #526989;
+  --step-index: #8e9fbb;
+  --speed-label: #607594;
+  --speed-value: #3265b0;
+  --tech-bg: #f4f8ff;
+  --surface-light-rgb: 248 251 255;
+  --surface-light: rgb(var(--surface-light-rgb));
+  --surface-tint-rgb: 247 250 255;
+  --surface-tint: rgb(var(--surface-tint-rgb));
+  --surface-menu: #f5f9ff;
+  --surface-highlight-rgb: 237 244 255;
+  --surface-highlight: rgb(var(--surface-highlight-rgb));
+  --page-glow: rgba(82, 143, 255, 0.14);
+  --page-glow-secondary: rgba(83, 198, 255, 0.1);
+  --grid-rgb: 45 111 242;
+  --page-background:
+    radial-gradient(circle at 26% 8%, var(--page-glow), transparent 34%),
+    radial-gradient(circle at 74% 18%, var(--page-glow-secondary), transparent 30%),
+    linear-gradient(180deg, var(--surface-light) 0%, var(--tech-bg) 100%);
+  --practice-background:
+    radial-gradient(circle at 48% 34%, rgb(var(--surface-rgb) / 0.98) 0 11%, var(--practice-halo) 42%, transparent 69%),
+    radial-gradient(circle at 18% 10%, var(--practice-glow), transparent 32%),
+    linear-gradient(180deg, var(--surface-tint) 0%, var(--practice-bg) 100%);
+  --scrollbar-rgb: 126 145 177;
+  --body-bg: #f5f4ef;
+  --body-ink: #0e0e0c;
+  --inactive: #8a8880;
+
+  /* 线条、阴影与遮罩 */
   --tech-line: #dfe8f6;
   --tech-line-2: #edf3fb;
-  --tech-blue: #2f6ff2;
-  --tech-blue-2: #1f5de0;
-  --tech-blue-soft: #eaf2ff;
-  --tech-green: #22a052;
-  --tech-green-soft: #e6f7ec;
-  --tech-orange: #f4a337;
-  --tech-shadow: 0 18px 48px rgba(45, 78, 128, 0.12);
-  --tech-shadow-soft: 0 8px 24px rgba(45, 78, 128, 0.09);
-  --tech-shadow-panel: 0 3px 8px -4px rgba(45, 78, 128, 0.12);
+  --panel-line-rgb: 222 232 248;
+  --menu-line-rgb: 214 226 244;
+  --button-line-rgb: 224 233 247;
+  --tag-line-rgb: 205 220 242;
+  --divider-rgb: 113 134 171;
+  --swatch-line: #afbed5;
+  --shadow-rgb: 45 78 128;
+  --popover-shadow-rgb: 35 61 105;
+  --menu-shadow: rgba(36, 52, 84, 0.16);
+  --backdrop-rgb: 20 34 62;
+  --mask-rgb: 0 0 0;
+  --dialog-backdrop: rgb(25 45 75 / 0.32);
+  --settings-backdrop: #192d4b52;
+  --tech-shadow: 0 18px 48px rgb(var(--shadow-rgb) / 0.12);
+  --tech-shadow-soft: 0 8px 24px rgb(var(--shadow-rgb) / 0.09);
+  --tech-shadow-panel: 0 3px 8px -4px rgb(var(--shadow-rgb) / 0.12);
+
+  /* 成功、提醒、错误和学习状态 */
+  --tech-green-rgb: 34 160 82;
+  --tech-green: rgb(var(--tech-green-rgb));
+  --success-ink-rgb: 31 107 58;
+  --success-ink: rgb(var(--success-ink-rgb));
+  --success-bg: #f2f9f5;
+  --success-line: #bceccf;
+  --tech-orange-rgb: 244 163 55;
+  --tech-orange: rgb(var(--tech-orange-rgb));
+  --warning-ink: #795b20;
+  --warning-bg: #fffaf0;
+  --warning-line: #ead7a7;
+  --danger-rgb: 201 53 42;
+  --danger: rgb(var(--danger-rgb));
+  --error-ink: #a72c23;
+  --error-bg: #fcf3f2;
+  --incorrect-rgb: 239 85 70;
+  --incorrect: rgb(var(--incorrect-rgb));
+  --incorrect-line: #ffc7bf;
+  --cancel-bg-rgb: 255 246 245;
+  --cancel-hover-rgb: 255 236 233;
+  --learning-ink: #af5800;
+  --learning-bg: #fff3e3;
+  --mastered-ink: #13804a;
+  --mastered-bg: #e7f8ef;
+  --unpracticed-bg: #f5f8fd;
+
+  /* 按钮和设置 */
+  --switch-line: #b6c5dc;
+  --switch-track: #dce5f2;
+  --switch-on: var(--tech-blue);
+  --switch-shadow: #25365626;
+  --switch-knob: var(--surface);
+  --action-hover-line: #a9c4f1;
+  --danger-ink: #b83228;
+  --danger-line: #e8bdb8;
+  --danger-hover-ink: #a82a21;
+  --danger-hover-bg: #fff0ef;
+  --danger-hover-line: #d49c96;
+  --danger-button: #ae4542;
+  --danger-button-hover: #9a3936;
+  --disabled-bg: #f0f4fa;
+  --segmented-bg: #eef4fd;
+  --segmented-ink: #526581;
+  --segmented-disabled-bg: #c3d4ef;
+  --segmented-disabled-ink: #344f79;
+  --preview-edge: #e8f2fd;
+  --author-link: rgba(83, 100, 132, 0.82);
+
+  /* 首页、导航和连接 */
+  --home-tagline: #5d6f91;
+  --home-cube-shadow: rgba(33, 55, 92, 0.2);
+  --topbar-line: rgba(203, 216, 235, 0.78);
+  --topbar-glow: rgba(72, 134, 255, 0.12);
+  --surface-raised-rgb: 247 251 255;
+  --nav-line: rgba(220, 230, 246, 0.9);
+  --disconnected: #98a2b3;
+  --battery-line: rgba(173, 190, 216, 0.92);
+  --connect-backdrop: rgba(22, 40, 70, 0.2);
+  --connect-shadow: rgba(29, 55, 96, 0.28);
+  --connect-close-hover: rgba(222, 234, 252, 0.96);
+  --connect-preview: rgba(232, 241, 255, 0.92);
+  --unsupported-ink: #9a5415;
+  --unsupported-bg: rgba(184, 111, 34, 0.1);
+  --supported-rgb: 22 115 76;
+  --supported: rgb(var(--supported-rgb));
+  --connect-control-line: rgba(196, 213, 238, 0.96);
+  --footer-ink: #9aa8bf;
+  --drawer-shadow: rgba(30, 57, 100, 0.15);
+  --drawer-backdrop: rgba(31, 52, 89, 0.32);
+  --drawer-ink: #243b65;
+  --drawer-icon: #92a6c5;
+  --drawer-active: #e4eeff;
+  --drawer-line: #cfddf5;
+  --language-line: #d4e1fa;
+
+  /* 练习与计时 */
+  --correction-ink: #954300;
+  --correction-bg: #fff5e6;
+  --correction-next: #ffe1b3;
+  --scramble-warning: #c77814;
+  --score-shadow: rgba(33, 45, 76, 0.16);
+  --score-track: #edf2f8;
+  --practice-halo: rgba(233, 242, 255, 0.72);
+  --practice-glow: rgba(89, 147, 255, 0.16);
+  --practice-bg: #eef5ff;
+  --test-progress-ink: #18396f;
+  --test-progress-track: rgba(89, 122, 176, 0.18);
+  --stage-light-rgb: var(--surface-rgb);
+  --stage-halo: rgba(228, 239, 255, 0.44);
+  --timer-status: #6e83a3;
+  --timer-holding: #d58a00;
+  --timer-ready: #138852;
+  --timer-warning: #b66a0a;
+  --tag-active: #164aab;
+  --timeline-label: #647897;
+  --detail-heading: #173567;
+  --subphase-ink: #1c5fd8;
+  --subphase-label: #8292aa;
+  --history-line: rgba(213, 226, 246, 0.62);
+  --history-track: rgba(220, 230, 245, 0.7);
+  --timer-badge: #1d62de;
+  --history-label: #7285a2;
+  --oll-preview: #f5f8ff;
+
+  /* 公式与专项 */
+  --rotation-line: #cdddf5;
+  --keypad-selected: rgba(220, 233, 255, 0.98);
+  --keypad-delete: #d43d31;
+  --keypad-delete-hover: #b92f25;
+  --keypad-disabled-bg: rgba(238, 241, 245, 0.72);
+  --keypad-disabled-ink: #9aa5b5;
+  --filter-track: #c3d2e7;
+  --filter-line: #879dbd;
+  --case-hover: #f0f5ff;
+  --distribution-axis: #b9c9e1;
+  --catalog-backdrop: rgba(24, 43, 75, 0.32);
+  --abandon-line: rgba(229, 88, 88, 0.28);
+  --abandon-ink: #c74343;
+  --trainer-error: #d92d20;
+  --library-label: #7589a8;
+  --library-line: #d9e3f2;
+  --library-accent: #3979de;
+  --library-selected-line: #6b9cec;
+  --method-line: #d7e4f8;
+  --method-ink: #254777;
+
+  /* 统计图表、成绩与热力图 */
+  --trend-dot: #8291a8;
+  --phase-cross: #f2c744;
+  --phase-f2l: #1f6b3a;
+  --phase-oll: #1f4fb6;
+  --phase-pll: #c9352a;
+  --timeline-track: #d6dfef;
+  --table-heading-rgb: 239 245 255;
+  --table-heading: rgb(var(--table-heading-rgb));
+  --excluded-bg: rgba(104, 122, 154, 0.08);
+  --test-average-ink: #5f7baa;
+  --chart-selected-start: #1b2c58;
+  --chart-selected-end: #13254b;
+  --chart-selected-shadow: rgba(22, 38, 77, 0.18);
+  --phase-cell: rgba(224, 233, 249, 0.56);
+  --test-row-hover: rgba(230, 239, 255, 0.58);
+  --history-row-hover: rgba(216, 231, 255, 0.7);
+  --delete-hover-bg: rgba(213, 62, 75, 0.08);
+  --delete-hover-ink: #b9293b;
+  --table-scrollbar: #afbdd4;
+  --test-result-bg: rgba(229, 237, 252, 0.56);
+  --heatmap-line: #e7eef8;
+  --heatmap-line-1: #cfe0ff;
+  --heatmap-1: #dce9ff;
+  --heatmap-line-2: #a9c6ff;
+  --heatmap-2: #aac8ff;
+  --heatmap-3: #6f9cff;
+
+  /* 教程 */
+  --tutorial-cover: #102568;
+  --tutorial-orange-ink: #271404;
+  --toc-active-start: rgba(225, 237, 255, 0.96);
+  --toc-active-end: rgba(236, 245, 255, 0.82);
+  --article-ink: #33415d;
+  --article-line-rgb: 199 214 237;
+  --article-shadow-rgb: 39 72 121;
+  --article-card-rgb: 249 252 255;
+  --article-divider: rgba(205, 219, 239, 0.86);
+  --diagram-bg-rgb: 238 246 255;
+  --diagram-glow-rgb: 90 148 255;
+  --diagram-shadow-rgb: 31 52 90;
+  --diagram-outset: #000;
+  --diagram-control-line-rgb: 205 219 240;
+  --diagram-control-shadow-rgb: 48 76 124;
+  --diagram-surface: rgba(242, 248, 255, 0.9);
+  --pll-filter-line: rgba(181, 202, 230, 0.8);
+  --pll-tag: rgba(220, 230, 244, 0.6);
+  --tutorial-stage-glow: rgba(88, 148, 255, 0.2);
+  --tutorial-stage-bg: rgba(221, 235, 255, 0.74);
+  --tutorial-cube-shadow: rgba(37, 62, 105, 0.18);
+  --tutorial-control-hover: rgba(218, 232, 255, 0.9);
+  --tutorial-cancel: #c83a30;
+  --tutorial-cancel-hover: #a92d25;
+  --tutorial-control-title: #121821;
+  --notation-code: rgba(226, 237, 255, 0.92);
+  --figure-glow: rgba(81, 143, 255, 0.2);
+  --figure-shadow: rgba(34, 55, 92, 0.2);
+  --algorithm-glow: rgba(82, 145, 255, 0.2);
+  --algorithm-shadow: rgba(32, 53, 91, 0.18);
+  --algorithm-done-line: rgba(61, 154, 110, 0.28);
+  --algorithm-done-bg: rgba(229, 247, 237, 0.92);
+  --algorithm-done-ink: #25744d;
+
+  /* 共用布局与控件 */
+  --panel-shadow-gutter: 28px;
+  --ui-control-size: 44px;
+  --ui-control-compact: 36px;
   --tech-radius-lg: 24px;
   --tech-radius-md: 16px;
   --tech-radius-sm: 10px;
+
+  /* 字号与字重 */
   --ui-type-xs: 10px;
   --ui-type-sm: 11px;
   --ui-type-md: 12px;
   --ui-type-lg: 15px;
   --ui-type-xl: 18px;
   --ui-type-2xl: 24px;
-  --ui-type-hero: 40px;
   --ui-weight-support: 600;
   --ui-weight-emphasis: 700;
 }
 
-:root,
-[data-score-font="inter"] {
-  --font-data: var(--font-ui);
-}
+/* 夜间主题 C · 石墨灰。强调文字用浅灰，实心按钮用深灰。 */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: var(--body-bg);
+  --timer-ink: #b9b9ba;
+  --metric-ink: #c4c4c5;
+  --range-average-ink: var(--metric-ink);
+  --tech-blue-rgb: 195 198 203;
+  --tech-blue-2: #d1d3d7;
+  --tech-blue-soft-rgb: 42 42 45;
+  --primary-fill: #4a4c51;
+  --primary-hover: #3c3f43;
+  --primary-line: #787b81;
+  --selection-start-rgb: 85 88 92;
+  --selection-end: var(--primary-hover);
+  --surface-rgb: 39 39 41;
+  --surface-light-rgb: 35 35 37;
+  --surface-tint-rgb: 33 33 35;
+  --surface-menu: #3a3a3c;
+  --surface-highlight-rgb: var(--tech-blue-soft-rgb);
+  --panel-rgb: 29 29 31;
+  --tech-panel: rgb(var(--panel-rgb) / 0.94);
 
-[data-score-font="din"] {
-  --font-data: var(--font-timer);
+  /* 黑色底幕，在魔方周围保留中性灰光。 */
+  --tech-bg: #090909;
+  --body-bg: var(--tech-bg);
+  --body-ink: var(--tech-ink);
+  --page-background: radial-gradient(ellipse at 50% 40%, rgb(var(--panel-rgb)), var(--tech-bg) 78%, #050505);
+  --practice-background: radial-gradient(ellipse at 50% 43%, #2c2d2f, #131314 48%, var(--tech-bg) 90%);
+  --stage-light-rgb: 61 62 65;
+  --stage-halo: rgb(var(--stage-light-rgb) / 0.38);
+  --cube-backlight: radial-gradient(ellipse closest-side, #37393e, transparent);
+  --grid-rgb: var(--tech-blue-rgb);
+  --scrollbar-rgb: 145 147 151;
+  --tech-ink-rgb: 231 233 234;
+  --tech-ink-2: #d3d4d5;
+  --tech-muted-rgb: 177 180 183;
+  --heading: #dee0e2;
+  --label-strong: #c3c8cd;
+  --label-secondary: #bbbdc0;
+  --kicker: #9da3a9;
+  --inactive: var(--tech-muted);
+  --step-index: var(--tech-muted);
+  --speed-label: var(--tech-muted);
+  --speed-value: var(--metric-ink);
+
+  /* 玻璃边缘、分隔线与浮层 */
+  --panel-line-rgb: 64 64 67;
+  --tech-line: rgb(var(--panel-line-rgb));
+  --tech-line-2: #313134;
+  --tag-line-rgb: 82 83 86;
+  --menu-line-rgb: var(--tag-line-rgb);
+  --button-line-rgb: var(--panel-line-rgb);
+  --divider-rgb: var(--tech-muted-rgb);
+  --swatch-line: var(--kicker);
+  --shadow-rgb: 0 0 0;
+  --popover-shadow-rgb: var(--shadow-rgb);
+  --menu-shadow: rgb(0 0 0 / 0.5);
+  --backdrop-rgb: 0 0 0;
+  --dialog-backdrop: rgb(0 0 0 / 0.64);
+  --settings-backdrop: var(--dialog-backdrop);
+  --tech-shadow: 0 18px 48px rgb(0 0 0 / 0.42);
+  --tech-shadow-soft: 0 8px 24px rgb(0 0 0 / 0.28);
+  --tech-shadow-panel: 0 6px 18px -8px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.035);
+
+  /* 练习反馈、学习状态和提醒 */
+  --tech-green-rgb: 101 214 157;
+  --success-fill: #187247;
+  --success-ink-rgb: 135 228 177;
+  --success-bg: #132e24;
+  --success-line: #316b4c;
+  --tech-orange-rgb: 255 190 102;
+  --learning-fill: #915614;
+  --warning-ink: #ffce8a;
+  --warning-bg: #322713;
+  --warning-line: #725125;
+  --danger-rgb: 255 139 134;
+  --error-ink: #ffb0aa;
+  --error-bg: #391e23;
+  --incorrect-rgb: 180 56 57;
+  --incorrect-line: #dc6667;
+  --cancel-bg-rgb: 54 30 36;
+  --cancel-hover-rgb: 78 36 44;
+  --learning-ink: var(--warning-ink);
+  --learning-bg: var(--warning-bg);
+  --mastered-ink: var(--success-ink);
+  --mastered-bg: var(--success-bg);
+  --unpracticed-bg: var(--surface);
+
+  /* 控件、设置、导航和连接 */
+  --switch-line: #65666a;
+  --switch-track: #494a4d;
+  --switch-on: #797c82;
+  --switch-knob: var(--on-primary);
+  --switch-shadow: rgb(0 0 0 / 0.4);
+  --action-hover-line: var(--primary-line);
+  --danger-ink: var(--danger);
+  --danger-line: #783e46;
+  --danger-hover-ink: var(--error-ink);
+  --danger-hover-bg: var(--error-bg);
+  --danger-hover-line: #a95661;
+  --danger-button: #a83240;
+  --danger-button-hover: #bc3a45;
+  --disabled-bg: var(--surface-light);
+  --segmented-bg: #121213;
+  --segmented-ink: #bec0c3;
+  --segmented-disabled-bg: var(--surface-menu);
+  --segmented-disabled-ink: var(--tech-muted);
+  --preview-edge: #101011;
+  --author-link: var(--tech-muted);
+  --home-tagline: var(--tech-muted);
+  --home-cube-shadow: rgb(0 0 0 / 0.36);
+  --topbar-line: #2f3032;
+  --topbar-glow: rgb(var(--tech-blue-rgb) / 0.048);
+  --surface-raised-rgb: 23 23 24;
+  --nav-line: var(--tech-line);
+  --disconnected: #a5a8ad;
+  --battery-line: var(--switch-line);
+  --connect-backdrop: var(--dialog-backdrop);
+  --connect-shadow: var(--menu-shadow);
+  --connect-close-hover: var(--surface-menu);
+  --connect-preview: var(--surface-light);
+  --unsupported-ink: var(--warning-ink);
+  --unsupported-bg: var(--warning-bg);
+  --supported-rgb: var(--success-ink-rgb);
+  --connect-control-line: var(--tech-line);
+  --footer-ink: #90959a;
+  --drawer-shadow: var(--menu-shadow);
+  --drawer-backdrop: var(--dialog-backdrop);
+  --drawer-ink: var(--tech-ink);
+  --drawer-icon: var(--tech-muted);
+  --drawer-active: var(--tech-blue-soft);
+  --drawer-line: var(--tech-line);
+  --language-line: var(--tech-line);
+
+  /* 计时、进度及成绩详情 */
+  --correction-ink: var(--warning-ink);
+  --correction-bg: var(--warning-bg);
+  --correction-next: #58391a;
+  --scramble-warning: var(--tech-orange);
+  --score-shadow: rgb(0 0 0 / 0.4);
+  --score-track: var(--tech-line);
+  --test-progress-ink: var(--heading);
+  --test-progress-track: #48494c;
+  --timer-status: var(--tech-muted);
+  --timer-holding: #ffca6e;
+  --timer-ready: var(--tech-green);
+  --timer-warning: var(--tech-orange);
+  --tag-active: var(--tech-blue-2);
+  --timeline-label: var(--tech-muted);
+  --detail-heading: var(--heading);
+  --subphase-ink: var(--metric-ink);
+  --subphase-label: var(--tech-muted);
+  --history-line: var(--tech-line-2);
+  --history-track: var(--tech-line);
+  --timer-badge: var(--tech-blue);
+  --history-label: var(--tech-muted);
+  --oll-preview: var(--surface-light);
+
+  /* 公式、专项与虚拟键盘 */
+  --rotation-line: var(--tech-line);
+  --keypad-selected: var(--tech-blue-soft);
+  --keypad-delete: var(--danger);
+  --keypad-delete-hover: var(--error-ink);
+  --keypad-disabled-bg: var(--disabled-bg);
+  --keypad-disabled-ink: var(--footer-ink);
+  --filter-track: var(--switch-track);
+  --filter-line: var(--switch-line);
+  --case-hover: var(--surface-highlight);
+  --distribution-axis: var(--switch-line);
+  --catalog-backdrop: var(--dialog-backdrop);
+  --abandon-line: var(--danger-line);
+  --abandon-ink: var(--danger);
+  --trainer-error: var(--danger);
+  --library-label: var(--tech-muted);
+  --library-line: var(--tech-line);
+  --library-accent: var(--tech-blue);
+  --library-selected-line: var(--primary-line);
+  --method-line: var(--tech-line);
+  --method-ink: var(--label-strong);
+
+  /* 趋势图、CFOP 阶段与热力图 */
+  --trend-dot: #b2b4b7;
+  --phase-cross: #e9c55a;
+  --phase-f2l: #60c991;
+  --phase-oll: #74a2ff;
+  --phase-pll: #fb8480;
+  --timeline-track: var(--tech-line);
+  --table-heading-rgb: var(--surface-rgb);
+  --excluded-bg: var(--surface);
+  --test-average-ink: var(--label-secondary);
+  --chart-selected-start: rgb(var(--selection-start-rgb));
+  --chart-selected-end: var(--selection-end);
+  --chart-selected-shadow: var(--menu-shadow);
+  --phase-cell: var(--surface-highlight);
+  --test-row-hover: var(--case-hover);
+  --history-row-hover: var(--case-hover);
+  --delete-hover-bg: var(--error-bg);
+  --delete-hover-ink: var(--danger);
+  --table-scrollbar: var(--switch-line);
+  --test-result-bg: var(--surface-light);
+  --heatmap-line: var(--tech-line);
+  --heatmap-line-1: #57585b;
+  --heatmap-1: #47474a;
+  --heatmap-line-2: #707275;
+  --heatmap-2: #636467;
+  --heatmap-3: #919397;
+
+  /* 教程阅读区与交互图示 */
+  --tutorial-cover: var(--segmented-bg);
+  --tutorial-cover-filter: brightness(0.76);
+  --toc-active-start: var(--tech-blue-soft);
+  --toc-active-end: var(--surface-tint);
+  --article-ink: var(--tech-ink-2);
+  --article-line-rgb: var(--panel-line-rgb);
+  --article-shadow-rgb: var(--shadow-rgb);
+  --article-card-rgb: var(--surface-light-rgb);
+  --article-divider: var(--tech-line);
+  --diagram-bg-rgb: var(--panel-rgb);
+  --diagram-glow-rgb: var(--tech-blue-rgb);
+  --diagram-shadow-rgb: var(--shadow-rgb);
+  --diagram-control-line-rgb: var(--button-line-rgb);
+  --diagram-control-shadow-rgb: var(--shadow-rgb);
+  --diagram-surface: var(--surface);
+  --pll-filter-line: var(--tech-line);
+  --pll-tag: var(--surface-menu);
+  --tutorial-stage-glow: rgb(var(--tech-blue-rgb) / 0.14);
+  --tutorial-stage-bg: var(--segmented-bg);
+  --tutorial-cube-shadow: var(--menu-shadow);
+  --tutorial-control-hover: var(--surface-menu);
+  --tutorial-cancel: var(--danger);
+  --tutorial-cancel-hover: var(--error-ink);
+  --tutorial-control-title: var(--tech-ink);
+  --notation-code: var(--surface-highlight);
+  --figure-glow: var(--tutorial-stage-glow);
+  --figure-shadow: var(--menu-shadow);
+  --algorithm-glow: var(--tutorial-stage-glow);
+  --algorithm-shadow: var(--menu-shadow);
+  --algorithm-done-line: var(--success-line);
+  --algorithm-done-bg: var(--success-bg);
+  --algorithm-done-ink: var(--success-ink);
 }

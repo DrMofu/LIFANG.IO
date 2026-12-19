@@ -72,6 +72,7 @@ export function TutorialCubePlayground() {
       faceColors,
       orientation,
       maxFps: renderMaxFps,
+      fitToViewport: true,
       showBackFaceProjection: backFaceProjectionEnabled,
       backFaceProjectionDistance: getInitialProjectionDistance(),
       defaultDisplayState: CUBE_CAMERA_PRESETS.formulas.displayState,

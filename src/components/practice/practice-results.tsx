@@ -24,7 +24,7 @@ import { createPortal } from "react-dom";
 
 type PracticeHistoryPanelProps = {
   dailyTest: DailyTestRun | null;
-  stats: { best: null; avg5: null; avg20: null; count: number; } | { best: number; avg5: number | null; avg20: number | null; count: number; };
+  stats: { best: number | null; avg5: number | null; stableScore: number | null; count: number };
   stableScoreDescription: string;
   history: SolveHistoryEntry[];
   historyListRef: RefObject<HTMLDivElement | null>;
@@ -71,7 +71,7 @@ export function PracticeHistoryPanel({
         <div className="st"><div className="st-l">AO5</div><div className="st-v">{statTime(stats.avg5)}</div></div>
         <div className="st st-stable-score" tabIndex={0}>
           <div className="st-l">{t("稳定成绩")}</div>
-          <div className="st-v">{statTime(stats.avg20)}</div>
+          <div className="st-v">{statTime(stats.stableScore)}</div>
           <span className="stable-score-popover" role="tooltip">
             {stableScoreDescription}
           </span>

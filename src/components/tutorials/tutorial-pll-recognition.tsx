@@ -192,6 +192,7 @@ function StickerStrip({ code }: { code: string }) {
       {[...code].map((face, index) => (
         <span
           key={index}
+          data-face={face}
           style={{ backgroundColor: TUTORIAL_FACE_COLORS[face as keyof typeof TUTORIAL_FACE_COLORS] }}
           aria-hidden="true"
         >

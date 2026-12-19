@@ -24,7 +24,7 @@ export async function TutorialList({ locale }: { locale: Locale }) {
                       src={tutorial.coverUrl}
                       fill
                       alt={tutorial.title}
-                      loading={index === 0 ? "eager" : "lazy"}
+                      loading={index < 2 ? "eager" : "lazy"}
                       sizes="(width <= 700px) calc(100vw - 28px), (width <= 1240px) calc(50vw - 41px), min(657px, 47vw - 13px)"
                     />
                   </div>

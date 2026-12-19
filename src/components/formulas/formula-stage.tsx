@@ -19,7 +19,7 @@ import { CUBE_CAMERA_PRESETS, matchesDisplayState, type CubeCameraPreset } from 
 import { mountSmartCube,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { formulaPracticeStatsKey,getTodayPracticeCount,usesTopViewFormulaImage,type FormulaStats,type FormulaVariantItem,} from "@/lib/formulas/formula-case-model";
 import type { FormulaLearningStatus as LearningStatus } from "@/lib/formulas/formula-learning-status";
-import { readFocusModeEnabled,readFormulaStats,saveFocusModeEnabled,saveFormulaCompletion } from "@/lib/formulas/formula-preferences";
+import { readFocusModeEnabled,saveFocusModeEnabled,saveFormulaCompletion } from "@/lib/formulas/formula-preferences";
 import { normalizeFormulaRotationOffset,rotateAlgorithmByYOffset,rotateFaceletsByYOffset,type FormulaRotationOffset,} from "@/lib/formulas/formula-rotation";
 import type { AverageTimeSettings } from "@/lib/records/average-time";
 import { fmtShort, fmtTime } from "@/lib/utils/format";
@@ -554,6 +554,7 @@ export function FormulaStage({
       orientation,
       maxFps: renderMaxFps,
       compactGestureRegion: true,
+      fitToViewport: true,
       transparentFormulaFacelets: transparentDisplayRef.current,
       showBackFaceProjection: backFaceProjectionEnabled,
       backFaceProjectionDistance: getInitialProjectionDistance(),
@@ -656,8 +657,7 @@ export function FormulaStage({
         inRoundRef.current = false;
         setPracticeMs(elapsed ?? roundClockRef.current.displayElapsed(performance.now()));
         if (elapsed !== null) {
-          const previousBest = readFormulaStats(displayStatsKey).bestMs;
-          const newStats = saveFormulaCompletion(displayStatsKey, elapsed);
+          const { previousBest, ...newStats } = saveFormulaCompletion(displayStatsKey, elapsed);
           onStatsChange(displayStatsKey, newStats);
           if (typeof previousBest === "number" && elapsed < previousBest) {
             notifyFormulaSuccess(<><span className="metric-value">{fmtShort(elapsed)}</span>{t(" 打破最佳成绩！")}</>);

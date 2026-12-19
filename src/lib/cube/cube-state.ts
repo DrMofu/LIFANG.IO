@@ -1,13 +1,13 @@
 export type CfopMilestones = {
   cross: boolean;
   f2l: boolean;
+  solvedSlots: number;
   oll: boolean;
   pll: boolean;
 };
 
-const SOLVED_FACELETS = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
+export const SOLVED_FACELETS = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
 const FACE_STARTS = [0, 9, 18, 27, 36, 45];
-type F2lSlotCheck = Array<[indexes: number[], centerIndex: number]>;
 export type F2lTargetSlot = "fl" | "fr" | "br" | "bl";
 
 function faceSolved(facelets: string, start: number) {
@@ -47,90 +47,45 @@ function topCrossSolved(facelets: string) {
   );
 }
 
-function bottomF2lSolved(facelets: string) {
-  return (
-    bottomCrossSolved(facelets) &&
-    stickersMatch(facelets, [21, 23, 24, 25, 26], 22) &&
-    stickersMatch(facelets, [12, 14, 15, 16, 17], 13) &&
-    stickersMatch(facelets, [39, 41, 42, 43, 44], 40) &&
-    stickersMatch(facelets, [48, 50, 51, 52, 53], 49)
-  );
-}
-
-function topF2lSolved(facelets: string) {
-  return (
-    topCrossSolved(facelets) &&
-    stickersMatch(facelets, [18, 19, 20, 21, 23], 22) &&
-    stickersMatch(facelets, [9, 10, 11, 12, 14], 13) &&
-    stickersMatch(facelets, [36, 37, 38, 39, 41], 40) &&
-    stickersMatch(facelets, [45, 46, 47, 48, 50], 49)
-  );
-}
-
-function f2lSlotSolved(facelets: string, checks: F2lSlotCheck) {
-  return checks.every(([indexes, centerIndex]) => stickersMatch(facelets, indexes, centerIndex));
-}
+// Each side of a slot has a middle edge, two possible corners, and a face center.
+const F2L_SLOTS = {
+  fl: [{ edge: 21, bottom: 24, top: 18, center: 22 }, { edge: 41, bottom: 44, top: 38, center: 40 }],
+  fr: [{ edge: 23, bottom: 26, top: 20, center: 22 }, { edge: 12, bottom: 15, top: 9, center: 13 }],
+  br: [{ edge: 14, bottom: 17, top: 11, center: 13 }, { edge: 48, bottom: 51, top: 45, center: 49 }],
+  bl: [{ edge: 39, bottom: 42, top: 36, center: 40 }, { edge: 50, bottom: 53, top: 47, center: 49 }],
+};
+const slots = Object.values(F2L_SLOTS);
 
 export function detectF2lTargetEdgeSolved(facelets: string | null, slot: F2lTargetSlot) {
   if (!facelets || facelets.length !== SOLVED_FACELETS.length) return false;
-  const edgeChecks: Record<F2lTargetSlot, F2lSlotCheck> = {
-    fl: [[[21], 22], [[41], 40]],
-    fr: [[[23], 22], [[12], 13]],
-    br: [[[14], 13], [[48], 49]],
-    bl: [[[39], 40], [[50], 49]],
-  };
-  return f2lSlotSolved(facelets, edgeChecks[slot]);
+  return F2L_SLOTS[slot].every(({ edge, center }) => facelets[edge] === facelets[center]);
 }
 
-function bottomF2lSolvedCount(facelets: string) {
-  if (!bottomCrossSolved(facelets)) return 0;
-  const slots: F2lSlotCheck[] = [
-    // FL slot: F-side (mid-left/bottom-left of F) + L-side (mid-right/bottom-right of L)
-    [[[21, 24], 22], [[41, 44], 40]],
-    // FR slot: F-side (mid-right/bottom-right of F) + R-side (mid-left/bottom-left of R)
-    [[[23, 26], 22], [[12, 15], 13]],
-    // BR slot: R-side (mid-right/bottom-right of R) + B-side (mid-left/bottom-left of B,
-    //   i.e. R-adjacent column when B is viewed from behind)
-    [[[14, 17], 13], [[48, 51], 49]],
-    // BL slot: L-side (mid-left/bottom-left of L) + B-side (mid-right/bottom-right of B,
-    //   i.e. L-adjacent column when B is viewed from behind)
-    [[[39, 42], 40], [[50, 53], 49]],
-  ];
-  return slots.filter((slot) => f2lSlotSolved(facelets, slot)).length;
-}
-
-function topF2lSolvedCount(facelets: string) {
-  if (!topCrossSolved(facelets)) return 0;
-  const slots: F2lSlotCheck[] = [
-    // FL slot
-    [[[18, 21], 22], [[38, 41], 40]],
-    // FR slot
-    [[[20, 23], 22], [[9, 12], 13]],
-    // BR slot: R top-right column + B's R-adjacent column (top-left/mid-left from behind view)
-    [[[11, 14], 13], [[45, 48], 49]],
-    // BL slot: L top-left column + B's L-adjacent column (top-right/mid-right from behind view)
-    [[[36, 39], 40], [[47, 50], 49]],
-  ];
-  return slots.filter((slot) => f2lSlotSolved(facelets, slot)).length;
+function solvedSlotCount(facelets: string, side: "top" | "bottom") {
+  let count = 0;
+  for (const slot of slots) {
+    if (slot.every((part) => facelets[part.edge] === facelets[part.center]
+      && facelets[part[side]] === facelets[part.center])) count++;
+  }
+  return count;
 }
 
 export function detectCfopMilestones(facelets: string | null): CfopMilestones {
   if (!facelets || facelets.length !== SOLVED_FACELETS.length) {
-    return { cross: false, f2l: false, oll: false, pll: false };
+    return { cross: false, f2l: false, solvedSlots: 0, oll: false, pll: false };
   }
 
-  const bottomF2l = bottomF2lSolved(facelets);
-  const topF2l = topF2lSolved(facelets);
-  const cross = bottomCrossSolved(facelets) || topCrossSolved(facelets);
-  const f2l = bottomF2l || topF2l;
-
-  const oll = (bottomF2l && faceSolved(facelets, 0)) || (topF2l && faceSolved(facelets, 27));
-  const pll = isSolvedFacelets(facelets);
-
-  return { cross, f2l, oll, pll };
-}
-
-export function detectF2lSolvedSlotCount(facelets: string | null) {
-  if (!facelets || facelets.length !== SOLVED_FACELETS.length) return 0;
-  return Math.max(bottomF2lSolvedCount(facelets), topF2lSolvedCount(facelets));
+  const bottomCross = bottomCrossSolved(facelets);
+  const topCross = topCrossSolved(facelets);
+  const bottomSlots = bottomCross ? solvedSlotCount(facelets, "bottom") : 0;
+  const topSlots = topCross ? solvedSlotCount(facelets, "top") : 0;
+  const solvedSlots = Math.max(bottomSlots, topSlots);
+  const oll = (bottomSlots === 4 && faceSolved(facelets, 0)) || (topSlots === 4 && faceSolved(facelets, 27));
+  return {
+    cross: bottomCross || topCross,
+    f2l: solvedSlots === 4,
+    solvedSlots,
+    oll,
+    pll: oll && isSolvedFacelets(facelets),
+  };
 }

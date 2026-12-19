@@ -1,9 +1,9 @@
 import { MetricText } from "@/components/ui/metric-text";
-import type { SolveTimelineRecord } from "@/lib/training/practice-model";
+import { CFOP_PHASE_COLORS, type SolveTimelineRecord } from "@/lib/training/practice-model";
 import { fmtShort } from "@/lib/utils/format";
 import { useEffect,useId,useRef,useState } from "react";
 
-const PHASE_COLORS = ["#F2C744", "#1F6B3A", "#1F6B3A", "#1F6B3A", "#1F6B3A", "#1F4FB6", "#C9352A"];
+const PHASE_KEYS = ["cross", "f2l", "f2l", "f2l", "f2l", "oll", "pll"] as const;
 const PHASE_NAMES = ["Cross", "F2L 1", "F2L 2", "F2L 3", "F2L 4", "OLL", "PLL"];
 
 const AXIS_HEIGHT = 72;
@@ -86,7 +86,7 @@ export function SolveTimeline({ record, label, moveUnit, placementKey }: {
     const known = previousKnown && end !== null;
     previous = Math.min(total, Math.max(start, end ?? start));
     previousKnown = end !== null;
-    return { start, end: previous, known, name: PHASE_NAMES[index], color: PHASE_COLORS[index] };
+    return { start, end: previous, known, name: PHASE_NAMES[index], color: CFOP_PHASE_COLORS[PHASE_KEYS[index]] };
   });
   const tickMoves = new Map<number, number | null>();
   tickMoves.set(0, 0);
@@ -127,7 +127,7 @@ export function SolveTimeline({ record, label, moveUnit, placementKey }: {
     <div ref={popoverRef} popover="manual" id="current-solve-timeline" className="solve-timeline-popover" role="tooltip" aria-label={label}>
       <svg viewBox={`0 0 ${axisWidth} ${AXIS_HEIGHT}`} role="img" aria-label={label}>
         <defs><clipPath id={clipId}><rect x={AXIS_PADDING} y="32" width={axisLength} height="8" /></clipPath></defs>
-        <rect x={AXIS_PADDING} y="32" width={axisLength} height="8" fill="#d6dfef" />
+        <rect x={AXIS_PADDING} y="32" width={axisLength} height="8" fill="var(--timeline-track)" />
         <g clipPath={`url(#${clipId})`}>
           {segments.filter((segment) => segment.known).map((segment) => (
             <rect key={segment.name} x={x(segment.start)} y="32" width={x(segment.end) - x(segment.start)} height="8" fill={segment.color}>
@@ -140,16 +140,16 @@ export function SolveTimeline({ record, label, moveUnit, placementKey }: {
             key={`boundary-${ms}`}
             className="solve-timeline-boundary-marker"
             d={`M ${x(ms)} 44 v 5`}
-            stroke="#91a2bd"
+            stroke="var(--kicker)"
           >
             <title>{name}</title>
           </path>
         ))}
         {ticks.map((ms) => (
-          <path key={ms} d={`M ${x(ms)} 28 v -5`} stroke="#91a2bd" />
+          <path key={ms} d={`M ${x(ms)} 28 v -5`} stroke="var(--kicker)" />
         ))}
         {record.moves.map((move, index) => (
-          <circle key={index} cx={x(move.elapsedMs)} cy="36" r="3" fill="#19386f" stroke="white" strokeWidth="0.8">
+          <circle key={index} cx={x(move.elapsedMs)} cy="36" r="3" fill="var(--heading)" stroke="var(--surface)" strokeWidth="0.8">
             <title>{`${move.notation} · ${move.elapsedMs} ms`}</title>
           </circle>
         ))}

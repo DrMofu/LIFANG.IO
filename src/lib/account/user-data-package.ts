@@ -23,16 +23,15 @@ import {
   type ConsoleLoggingSettings,
 } from "@/lib/settings/console-logging";
 import { saveAverageTimeSettings, type AverageTimeMethod, type AverageTimeSettings } from "@/lib/records/average-time";
-import { loadScoreFont, normalizeScoreFont, SCORE_FONT_KEY, type ScoreFont } from "@/lib/settings/score-font";
 import { FORMULA_CATALOG, getFormulaVariantKeys } from "@/lib/formulas/formulas-data";
 import {
   getArchiveScopedStorageKey,
   loadDailyPracticeSeconds,
   normalizeDailyLevelEntry,
+  normalizeSolveHistoryEntry,
   saveDailyLevels,
   saveDailyPracticeSeconds,
   saveSolveHistory,
-  trimSolveHistory,
   type CfopPhaseMetrics,
   type DailyLevelEntry,
   type DailyLevelSolve,
@@ -69,7 +68,6 @@ export type FormulaExportData = {
 
 export type PreferencesExportData = {
   appearance: {
-    scoreFont: ScoreFont;
     style: CubeStyle;
     palette: CubeColorPaletteId;
     orientation: CubeOrientation;
@@ -402,7 +400,7 @@ function parseCompactSolveHistoryEntry(value: unknown): SolveHistoryEntry | null
     if (!isMetricTuple(cfopF2lMoves)) return null;
     parsed.cfopF2lMoves = tupleToF2lMetrics(cfopF2lMoves);
   }
-  return parsed;
+  return normalizeSolveHistoryEntry(parsed);
 }
 
 function serializeCompactDailySolve(solve: DailyLevelSolve): CompactDailySolveTuple {
@@ -776,7 +774,6 @@ function parsePreferencesExportData(value: unknown): PreferencesExportData | nul
   }
   return {
     appearance: {
-      scoreFont: normalizeScoreFont(appearance.scoreFont),
       style: normalizeCubeStyle(appearance.style),
       palette: appearance.palette,
       orientation: appearance.orientation,
@@ -794,7 +791,6 @@ function parsePreferencesExportData(value: unknown): PreferencesExportData | nul
 }
 
 export function writePreferencesExportData(preferences: PreferencesExportData) {
-  writeScopedJson(SCORE_FONT_KEY, preferences.appearance.scoreFont);
   writeScopedJson(CUBE_APPEARANCE_KEY, preferences.appearance.orientation);
   writeScopedJson(CUBE_STYLE_KEY, preferences.appearance.style);
   writeScopedJson(CUBE_COLOR_PALETTE_KEY, preferences.appearance.palette);
@@ -833,7 +829,6 @@ export function buildPreferencesExportData(args: {
 }): PreferencesExportData {
   return {
     appearance: {
-      scoreFont: loadScoreFont(),
       style: args.cubeStyle,
       palette: args.colorPaletteId,
       orientation: args.orientation,
@@ -923,14 +918,13 @@ export function parseUserDataImport(parsed: unknown): ParsedUserDataImport | nul
 }
 
 export function applyUserDataImport(imported: ParsedUserDataImport) {
-  const trimmed = trimSolveHistory(imported.history);
-  saveSolveHistory(trimmed);
+  saveSolveHistory(imported.history);
   saveDailyLevels(imported.dailyLevels);
   saveDailyPracticeSeconds(imported.dailyPractice);
   writeFormulaExportData(imported.formulas);
   writePreferencesExportData(imported.preferences);
   return {
-    history: trimmed,
+    history: imported.history,
     dailyLevels: imported.dailyLevels,
     dailyPractice: imported.dailyPractice,
     hasFormulaData: hasFormulaExportData(imported.formulas),

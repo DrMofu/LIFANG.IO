@@ -14,8 +14,8 @@ export class TurnCounter {
     this.pending = null;
   }
 
-  push(notation: string) {
-    const move = parseMoveNotation(notation);
+  push(notation: string | ParsedMove) {
+    const move = typeof notation === "string" ? parseMoveNotation(notation) : notation;
     if (!move) return this.count;
     if ("xyz".includes(move.layer)) {
       this.pending = null;
@@ -49,7 +49,7 @@ export class RollingTps {
     if (!move) return;
     if (this.lastMoveAt !== null && now - this.lastMoveAt >= LIVE_TPS_WINDOW_MS) this.counter.reset();
     const before = this.counter.count;
-    const after = this.counter.push(notation);
+    const after = this.counter.push(move);
     if ("xyz".includes(move.layer)) return;
     this.lastMoveAt = now;
     if (after > before) {
@@ -73,7 +73,7 @@ export class RollingTps {
   }
 
   private prune(now: number) {
-    this.turns = this.turns.filter((turn) => now - turn.at < LIVE_TPS_WINDOW_MS);
+    while (this.turns.length && now - this.turns[0].at >= LIVE_TPS_WINDOW_MS) this.turns.shift();
   }
 }
 
@@ -95,11 +95,4 @@ export function calculatePhaseTps(
 
 export function formatTps(value: number | null) {
   return value === null ? "—" : value.toFixed(1);
-}
-
-export function countStmMoves(moves: readonly string[]) {
-  return moves.filter((move) => {
-    const parsed = parseMoveNotation(move);
-    return parsed && !"xyz".includes(parsed.layer);
-  }).length;
 }

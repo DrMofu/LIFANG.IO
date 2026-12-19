@@ -1,4 +1,5 @@
 "use client";
+import { getLocalDateKey } from "@/lib/records/solve-history";
 import { isFormulaLearningStatus as isLearningStatus,type FormulaLearningStatus as LearningStatus } from "@/lib/formulas/formula-learning-status";
 import { type FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
 import {
@@ -83,13 +84,6 @@ export function getFormulaCasePreviewFacelets(item: FormulaCaseItem) {
   return item.facelets ?? item.variants.find((variant) => variant.facelets)?.facelets;
 }
 
-export function getLocalDayKey(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 export function getTodayPracticeCount(stats: FormulaStats) {
-  return stats.todayKey === getLocalDayKey() ? stats.todayCount ?? 0 : 0;
+  return stats.todayKey === getLocalDateKey() ? stats.todayCount ?? 0 : 0;
 }

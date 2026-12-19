@@ -9,12 +9,6 @@ export type AverageTimeSettings = {
   trimWorst: number;
 };
 
-export type AverageTimeResult = {
-  valueMs: number;
-  usedTimes: number[];
-  label: string;
-};
-
 export const AVERAGE_TIME_SETTINGS_KEY = "average-time-settings";
 export const DEFAULT_AVERAGE_TIME_SETTINGS: AverageTimeSettings = {
   method: "trimmed",
@@ -71,39 +65,57 @@ export function saveAverageTimeSettings(settings: AverageTimeSettings) {
   }
 }
 
-export function calculateAverageTime(times: readonly number[], settings: AverageTimeSettings): AverageTimeResult | null {
-  const normalized = normalizeAverageTimeSettings(settings);
-  const sample = times
-    .filter((time) => Number.isFinite(time) && time > 0)
-    .slice(-normalized.sampleSize);
-  if (sample.length === 0) return null;
-
-  let usedTimes = sample;
-  if (normalized.method === "trimmed") {
-    const removableCount = normalized.trimBest + normalized.trimWorst;
-    if (sample.length <= removableCount) return null;
-    const sorted = sample.toSorted((a, b) => a - b);
-    usedTimes = sorted.slice(normalized.trimBest, sorted.length - normalized.trimWorst);
-    if (usedTimes.length === 0) return null;
-  }
-
-  if (normalized.method === "median") {
-    const sorted = sample.toSorted((a, b) => a - b);
-    const middle = Math.floor(sorted.length / 2);
-    const valueMs = sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
-    return { valueMs, usedTimes: sorted, label: "中位" };
-  }
-
-  const valueMs = usedTimes.reduce((sum, time) => sum + time, 0) / usedTimes.length;
-  return {
-    valueMs,
-    usedTimes,
-    label: normalized.method === "trimmed" ? `AO${normalized.sampleSize}` : `AVG${normalized.sampleSize}`,
-  };
+function mean(values: readonly number[], start = 0, end = values.length) {
+  if (end <= start) return null;
+  let sum = 0;
+  for (let index = start; index < end; index++) sum += values[index];
+  return sum / (end - start);
 }
 
-export function averageSettingsEqual(a: AverageTimeSettings, b: AverageTimeSettings) {
-  return a.method === b.method && a.sampleSize === b.sampleSize && a.trimBest === b.trimBest && a.trimWorst === b.trimWorst;
+// AO5, AO20 and AO100 use symmetric trims, independent of the user's stable score settings.
+export function trimmedMean(values: readonly number[], trim = 1) {
+  if (values.length <= 2 * trim) return null;
+  return mean(values.toSorted((a, b) => a - b), trim, values.length - trim);
+}
+
+// Median and trimmed samples are sorted. Arithmetic samples stay in input order.
+function sampleValue(sample: readonly number[], settings: AverageTimeSettings) {
+  if (!sample.length) return null;
+  if (settings.method === "arithmetic") return mean(sample);
+  if (settings.method === "trimmed") return mean(sample, settings.trimBest, sample.length - settings.trimWorst);
+  const middle = Math.floor(sample.length / 2);
+  return sample.length % 2 === 0 ? (sample[middle - 1] + sample[middle]) / 2 : sample[middle];
+}
+
+export function calculateAverageTime(times: readonly number[], settings: AverageTimeSettings) {
+  const normalized = normalizeAverageTimeSettings(settings);
+  const sample: number[] = [];
+  for (let index = times.length - 1; index >= 0 && sample.length < normalized.sampleSize; index--) {
+    const time = times[index];
+    if (Number.isFinite(time) && time > 0) sample.push(time);
+  }
+  if (normalized.method === "arithmetic") sample.reverse();
+  else sample.sort((a, b) => a - b);
+  return sampleValue(sample, normalized);
+}
+
+export function rollingAverageValues(points: readonly (number | null)[], settings: AverageTimeSettings) {
+  const normalized = normalizeAverageTimeSettings(settings);
+  const window: number[] = [];
+  const sorted: number[] = [];
+  return points.map((value) => {
+    if (value == null || !Number.isFinite(value) || value <= 0) return null;
+    window.push(value);
+    const expired = window.length > normalized.sampleSize ? window.shift() : undefined;
+    if (normalized.method === "arithmetic") return mean(window);
+
+    // Keep one sorted window across the trend. Evict only one copy of a tied value.
+    if (expired !== undefined) sorted.splice(sorted.indexOf(expired), 1);
+    const index = sorted.findIndex((time) => time > value);
+    if (index < 0) sorted.push(value);
+    else sorted.splice(index, 0, value);
+    return sampleValue(sorted, normalized);
+  });
 }
 
 export function describeAverageTimeSettings(settings: AverageTimeSettings) {

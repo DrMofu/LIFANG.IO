@@ -20,12 +20,3 @@ export function fmtShort(ms: number | null) {
   if (ms == null) return "—";
   return `${fmtSeconds(ms)}s`;
 }
-
-export function fmtClock(date = new Date()) {
-  return new Intl.DateTimeFormat("zh-CN", {
-    timeZone: "Asia/Shanghai",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
-}

@@ -1,5 +1,8 @@
+"use client";
+
+import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useClientReady } from "@/lib/browser/client-ready";
-import { COLOR_PALETTES } from "@/lib/cube/cube-appearance";
+import { COLOR_LABEL, COLOR_PALETTES, getFaceColors } from "@/lib/cube/cube-appearance";
 import type { CubeFace } from "@/lib/cube/smart-cube";
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
@@ -37,5 +40,18 @@ export function CubeColorLegend({ faceColors, className, "aria-label": ariaLabel
         </div>
       ))}
     </div>
+  );
+}
+
+export function CubeFaceLabel({ face }: { face: CubeFace }) {
+  const { orientation, faceColors } = useCubeAppearance();
+  const ready = useClientReady();
+  const { t } = useLanguage();
+  const color = getFaceColors(orientation)[face];
+
+  return (
+    <span className="cube-inline-face" role="img" aria-label={ready ? `${face} ${t(COLOR_LABEL[color])}` : face}>
+      <span className="cube-inline-face-swatch" style={{ background: ready ? faceColors[face] : undefined }} aria-hidden="true" />
+    </span>
   );
 }

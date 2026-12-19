@@ -64,7 +64,6 @@ export const COLOR_OPPOSITE: Record<CubeColor, CubeColor> = {
 };
 
 type Vec3 = readonly [number, number, number];
-type FaceletPosition = { face: CubeFace; x: number; y: number; z: number };
 
 const FACE_ORDER: CubeFace[] = ["U", "R", "F", "D", "L", "B"];
 
@@ -90,10 +89,6 @@ function cross(a: Vec3, b: Vec3): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
-function dot(a: Vec3, b: Vec3) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
 function vectorToFace([x, y, z]: Vec3): CubeFace {
   if (y === 1) return "U";
   if (y === -1) return "D";
@@ -103,44 +98,16 @@ function vectorToFace([x, y, z]: Vec3): CubeFace {
   return "B";
 }
 
-function displayPositionToHardware(x: number, y: number, z: number, orientation: CubeOrientation): Vec3 {
-  const top = CANON[orientation.top];
-  const front = CANON[orientation.front];
-  const right = cross(top, front);
-  return [
-    right[0] * x + top[0] * y + front[0] * z,
-    right[1] * x + top[1] * y + front[1] * z,
-    right[2] * x + top[2] * y + front[2] * z,
-  ];
+function faceletPosition(face: CubeFace, row: number, col: number) {
+  if (face === "U") return { x: col - 1, y: 1, z: row - 1 };
+  if (face === "R") return { x: 1, y: 1 - row, z: 1 - col };
+  if (face === "F") return { x: col - 1, y: 1 - row, z: 1 };
+  if (face === "D") return { x: col - 1, y: -1, z: 1 - row };
+  if (face === "L") return { x: -1, y: 1 - row, z: col - 1 };
+  return { x: 1 - col, y: 1 - row, z: -1 };
 }
 
-function hardwarePositionToDisplay(x: number, y: number, z: number, orientation: CubeOrientation): Vec3 {
-  const top = CANON[orientation.top];
-  const front = CANON[orientation.front];
-  const right = cross(top, front);
-  const position: Vec3 = [x, y, z];
-  return [dot(position, right), dot(position, top), dot(position, front)];
-}
-
-function displayFaceToHardware(face: CubeFace, orientation: CubeOrientation) {
-  if (face === "U") return vectorToFace(displayPositionToHardware(0, 1, 0, orientation));
-  if (face === "D") return vectorToFace(displayPositionToHardware(0, -1, 0, orientation));
-  if (face === "R") return vectorToFace(displayPositionToHardware(1, 0, 0, orientation));
-  if (face === "L") return vectorToFace(displayPositionToHardware(-1, 0, 0, orientation));
-  if (face === "F") return vectorToFace(displayPositionToHardware(0, 0, 1, orientation));
-  return vectorToFace(displayPositionToHardware(0, 0, -1, orientation));
-}
-
-function faceletPosition(face: CubeFace, row: number, col: number): FaceletPosition {
-  if (face === "U") return { face, x: col - 1, y: 1, z: row - 1 };
-  if (face === "R") return { face, x: 1, y: 1 - row, z: 1 - col };
-  if (face === "F") return { face, x: col - 1, y: 1 - row, z: 1 };
-  if (face === "D") return { face, x: col - 1, y: -1, z: 1 - row };
-  if (face === "L") return { face, x: -1, y: 1 - row, z: col - 1 };
-  return { face, x: 1 - col, y: 1 - row, z: -1 };
-}
-
-function faceletIndex(face: CubeFace, x: number, y: number, z: number) {
+export function faceletIndex(face: CubeFace, x: number, y: number, z: number) {
   if (face === "U") return (z + 1) * 3 + (x + 1);
   if (face === "R") return 9 + (1 - y) * 3 + (1 - z);
   if (face === "F") return 18 + (1 - y) * 3 + (x + 1);
@@ -149,7 +116,7 @@ function faceletIndex(face: CubeFace, x: number, y: number, z: number) {
   return 45 + (1 - y) * 3 + (1 - x);
 }
 
-export function rightColor(top: CubeColor, front: CubeColor): CubeColor {
+function rightColor(top: CubeColor, front: CubeColor): CubeColor {
   const r = cross(CANON[top], CANON[front]);
   return VEC_TO_COLOR[`${r[0]},${r[1]},${r[2]}`];
 }
@@ -201,75 +168,71 @@ export function getFaceHexColors(
 
 // gan-web-bluetooth emits moves in Kociemba/GAN coordinates:
 // U=white, R=red, F=green, D=yellow, L=orange, B=blue.
-const HARDWARE_ORIENTATION: CubeOrientation = { top: "white", front: "green" };
-const HARDWARE_FACE_COLORS = getFaceColors(HARDWARE_ORIENTATION);
+export const HARDWARE_ORIENTATION: CubeOrientation = { top: "white", front: "green" };
 
-export function mapFaceToOrientation(face: CubeFace, orientation: CubeOrientation): CubeFace {
-  const rawColor = HARDWARE_FACE_COLORS[face];
-  const orientedFaceColors = getFaceColors(orientation);
-  const mapped = (Object.entries(orientedFaceColors) as Array<[CubeFace, CubeColor]>).find(
-    ([, color]) => color === rawColor,
-  );
-  return mapped?.[0] ?? face;
+type OrientationMapping = {
+  hardwareFaces: Readonly<Record<CubeFace, CubeFace>>;
+  displayFaces: Readonly<Record<CubeFace, CubeFace>>;
+  hardwareIndexes: readonly number[];
+};
+
+// The 24 orientations are independent of the palette. Both conversions and the
+// renderer use the same permutation, indexed by the displayed sticker.
+const orientationMappings = new Map<string, OrientationMapping>();
+
+export function getOrientationMapping(orientation: CubeOrientation): OrientationMapping {
+  const key = orientation.top + orientation.front;
+  const cached = orientationMappings.get(key);
+  if (cached) return cached;
+
+  const colors = getFaceColors(orientation);
+  const top = CANON[colors.U];
+  const front = CANON[colors.F];
+  const right = CANON[colors.R];
+  const hardwareFaces = {} as Record<CubeFace, CubeFace>;
+  const displayFaces = {} as Record<CubeFace, CubeFace>;
+  const hardwareIndexes: number[] = [];
+  for (const face of FACE_ORDER) {
+    const hardware = vectorToFace(CANON[colors[face]]);
+    hardwareFaces[face] = hardware;
+    displayFaces[hardware] = face;
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        const { x, y, z } = faceletPosition(face, row, col);
+        hardwareIndexes.push(faceletIndex(
+          hardware,
+          right[0] * x + top[0] * y + front[0] * z,
+          right[1] * x + top[1] * y + front[1] * z,
+          right[2] * x + top[2] * y + front[2] * z,
+        ));
+      }
+    }
+  }
+  const mapping = { hardwareFaces, displayFaces, hardwareIndexes };
+  orientationMappings.set(key, mapping);
+  return mapping;
 }
 
 export function mapMoveToOrientation(move: string, orientation: CubeOrientation): string {
   const face = move[0]?.toUpperCase() as CubeFace;
-  if (!["U", "D", "L", "R", "F", "B"].includes(face)) return move;
-  return `${mapFaceToOrientation(face, orientation)}${move.slice(1)}`;
+  if (!FACE_ORDER.includes(face)) return move;
+  return `${getOrientationMapping(orientation).displayFaces[face]}${move.slice(1)}`;
 }
 
 export function displayFaceletsToHardwareFacelets(facelets: string, orientation: CubeOrientation) {
-  const next = Array.from({ length: facelets.length }, () => "U");
-
-  FACE_ORDER.forEach((displayFace, faceIndex) => {
-    for (let row = 0; row < 3; row += 1) {
-      for (let col = 0; col < 3; col += 1) {
-        const sourceIndex = faceIndex * 9 + row * 3 + col;
-        const sourceFace = facelets[sourceIndex] as CubeFace | undefined;
-        if (!sourceFace || !FACE_ORDER.includes(sourceFace)) continue;
-        const displayPosition = faceletPosition(displayFace, row, col);
-        const [hardwareX, hardwareY, hardwareZ] = displayPositionToHardware(
-          displayPosition.x,
-          displayPosition.y,
-          displayPosition.z,
-          orientation,
-        );
-        const hardwareFace = displayFaceToHardware(displayPosition.face, orientation);
-        const targetIndex = faceletIndex(hardwareFace, hardwareX, hardwareY, hardwareZ);
-        next[targetIndex] = displayFaceToHardware(sourceFace, orientation);
-      }
-    }
-  });
-
+  const { hardwareIndexes, hardwareFaces } = getOrientationMapping(orientation);
+  const next = Array<string>(facelets.length).fill("U");
+  for (let index = 0; index < hardwareIndexes.length; index++) {
+    const face = hardwareFaces[facelets[index] as CubeFace];
+    if (face) next[hardwareIndexes[index]] = face;
+  }
   return next.join("");
 }
 
 export function hardwareFaceletsToDisplayFacelets(facelets: string, orientation: CubeOrientation) {
   if (facelets.length !== 54) return facelets;
-  const next = Array.from({ length: facelets.length }, () => "U");
-
-  FACE_ORDER.forEach((hardwareFace, faceIndex) => {
-    for (let row = 0; row < 3; row += 1) {
-      for (let col = 0; col < 3; col += 1) {
-        const sourceIndex = faceIndex * 9 + row * 3 + col;
-        const sourceFace = facelets[sourceIndex] as CubeFace | undefined;
-        if (!sourceFace || !FACE_ORDER.includes(sourceFace)) continue;
-        const hardwarePosition = faceletPosition(hardwareFace, row, col);
-        const [displayX, displayY, displayZ] = hardwarePositionToDisplay(
-          hardwarePosition.x,
-          hardwarePosition.y,
-          hardwarePosition.z,
-          orientation,
-        );
-        const displayFace = mapFaceToOrientation(hardwarePosition.face, orientation);
-        const targetIndex = faceletIndex(displayFace, displayX, displayY, displayZ);
-        next[targetIndex] = mapFaceToOrientation(sourceFace, orientation);
-      }
-    }
-  });
-
-  return next.join("");
+  const { hardwareIndexes, displayFaces } = getOrientationMapping(orientation);
+  return hardwareIndexes.map((index) => displayFaces[facelets[index] as CubeFace] ?? "U").join("");
 }
 
 export const CUBE_APPEARANCE_KEY = "cube-appearance";

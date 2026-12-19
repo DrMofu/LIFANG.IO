@@ -514,11 +514,11 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
 
   const prunePendingMovesAtOrBefore = useCallback((serial: number) => {
     const normalizedSerial = normalizeCubeSerial(serial);
-    pendingMoveBySerialRef.current.forEach((move, moveSerial) => {
+    for (const moveSerial of pendingMoveBySerialRef.current.keys()) {
       if (isCubeSerialAtOrBefore(normalizedSerial, moveSerial)) {
         pendingMoveBySerialRef.current.delete(moveSerial);
       }
-    });
+    }
   }, []);
 
   const drainLocalFaceletsMoves = useCallback(async () => {

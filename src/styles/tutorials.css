@@ -79,15 +79,15 @@
   padding: 16px 8px;
   border: 1px solid var(--tech-line);
   border-radius: var(--tech-radius-md);
-  background: rgba(255, 255, 255, 0.64);
-  box-shadow: 0 10px 22px rgba(45, 78, 128, 0.06);
+  background: rgb(var(--surface-rgb) / 0.64);
+  box-shadow: 0 10px 22px rgb(var(--shadow-rgb) / 0.06);
   text-decoration: none;
 }
 
 .tutorial-solve-flow a:hover,
 .tutorial-solve-flow a:focus-visible {
   border-color: var(--tech-blue);
-  outline: 2px solid rgba(47, 111, 242, 0.15);
+  outline: 2px solid rgb(var(--tech-blue-rgb) / 0.15);
   outline-offset: 2px;
 }
 
@@ -172,13 +172,13 @@
 
 .tutorial-card-link:hover .tutorial-card,
 .tutorial-card-link:focus-visible .tutorial-card {
-  border-color: rgba(47, 111, 242, 0.42);
+  border-color: rgb(var(--tech-blue-rgb) / 0.42);
   transform: translateY(-4px);
 }
 
 .tutorial-card-link:focus-visible {
   border-radius: var(--tech-radius-lg);
-  outline: 3px solid rgba(47, 111, 242, 0.22);
+  outline: 3px solid rgb(var(--tech-blue-rgb) / 0.22);
   outline-offset: 4px;
 }
 
@@ -186,7 +186,7 @@
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: #102568;
+  background: var(--tutorial-cover);
 }
 
 .tutorial-card-cover img {
@@ -194,6 +194,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  filter: var(--tutorial-cover-filter, none);
 }
 
 .tutorial-card-copy {
@@ -270,7 +271,7 @@
 .tutorial-toc a {
   position: relative;
   display: block;
-  border-radius: 10px;
+  border-radius: var(--tech-radius-sm);
   padding: 8px 10px 8px 22px;
   color: var(--tech-muted);
   font-size: 13px;
@@ -287,7 +288,7 @@
   width: 4px;
   height: 4px;
   border-radius: 999px;
-  background: rgba(126, 145, 177, 0.55);
+  background: rgb(var(--scrollbar-rgb) / 0.55);
   content: "";
   transform: translateY(-50%);
   transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
@@ -301,18 +302,18 @@
 }
 
 .tutorial-toc a:focus-visible {
-  box-shadow: inset 0 0 0 2px rgba(47, 111, 242, 0.25);
+  box-shadow: inset 0 0 0 2px rgb(var(--tech-blue-rgb) / 0.25);
 }
 
 .tutorial-toc a.is-active {
-  background: linear-gradient(145deg, rgba(225, 237, 255, 0.96), rgba(236, 245, 255, 0.82));
+  background: linear-gradient(145deg, var(--toc-active-start), var(--toc-active-end));
   color: var(--tech-blue);
   font-weight: 600;
 }
 
 .tutorial-toc a.is-active::before {
   background: var(--tech-blue);
-  box-shadow: 0 0 0 4px rgba(47, 111, 242, 0.12);
+  box-shadow: 0 0 0 4px rgb(var(--tech-blue-rgb) / 0.12);
   transform: translateY(-50%) scale(1.1);
 }
 
@@ -357,7 +358,7 @@
 }
 
 .tutorial-markdown {
-  color: #33415d;
+  color: var(--article-ink);
   font-size: 17px;
   font-weight: 400;
   line-height: 1.92;
@@ -365,6 +366,11 @@
 
 .tutorial-markdown > :first-child {
   margin-top: 30px;
+}
+
+.tutorial-markdown p a {
+  color: var(--tech-blue);
+  text-underline-offset: 0.15em;
 }
 
 .tutorial-markdown h2 {
@@ -418,7 +424,7 @@
 }
 
 .tutorial-markdown code {
-  border: 1px solid rgba(199, 214, 237, 0.9);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.9);
   border-radius: 7px;
   background: var(--tech-blue-soft);
   padding: 0.12em 0.42em;
@@ -429,9 +435,9 @@
 }
 
 .tutorial-markdown blockquote {
-  border-left: 4px solid rgba(47, 111, 242, 0.58);
+  border-left: 4px solid rgb(var(--tech-blue-rgb) / 0.58);
   border-radius: 0 12px 12px 0;
-  background: rgba(234, 242, 255, 0.7);
+  background: rgb(var(--tech-blue-soft-rgb) / 0.7);
   padding: 13px 18px;
   color: var(--tech-ink-2);
 }
@@ -461,7 +467,7 @@
 }
 
 .tutorial-markdown th {
-  background: rgba(234, 242, 255, 0.76);
+  background: rgb(var(--tech-blue-soft-rgb) / 0.76);
   color: var(--tech-ink-2);
   font-weight: 600;
 }
@@ -487,10 +493,10 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  border: 1px solid rgba(199, 214, 237, 0.94);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.94);
   border-radius: 17px;
-  background: rgba(249, 252, 255, 0.92);
-  box-shadow: 0 12px 28px rgba(39, 72, 121, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  background: rgb(var(--article-card-rgb) / 0.92);
+  box-shadow: 0 12px 28px rgb(var(--article-shadow-rgb) / 0.08), inset 0 1px 0 rgb(var(--surface-rgb) / 0.94);
 }
 
 .tutorial-pll-feature-card {
@@ -501,7 +507,7 @@
 
 .tutorial-pll-feature-card > .tutorial-pll-cube {
   align-self: stretch;
-  border-right: 1px solid rgba(205, 219, 239, 0.86);
+  border-right: 1px solid var(--article-divider);
 }
 
 .tutorial-pll-feature-card figcaption {
@@ -532,7 +538,7 @@
   min-height: 166px;
   place-items: center;
   padding: 16px 18px;
-  background: radial-gradient(ellipse at center, rgba(90, 148, 255, 0.12), transparent 70%);
+  background: radial-gradient(ellipse at center, rgb(var(--diagram-glow-rgb) / 0.12), transparent 70%);
 }
 
 .tutorial-pll-cube-image {
@@ -540,7 +546,7 @@
   width: 100%;
   max-width: 190px;
   height: auto;
-  filter: drop-shadow(0 10px 9px rgba(31, 52, 90, 0.16));
+  filter: drop-shadow(0 10px 9px rgb(var(--diagram-shadow-rgb) / 0.16));
 }
 
 .tutorial-pll-scenario-grid {
@@ -573,16 +579,16 @@
 
 .tutorial-pll-cube.is-compact .tutorial-pll-cube-image {
   max-width: 145px;
-  filter: drop-shadow(0 6px 6px rgba(31, 52, 90, 0.14));
+  filter: drop-shadow(0 6px 6px rgb(var(--diagram-shadow-rgb) / 0.14));
 }
 
 .tutorial-pll-filters,
 .tutorial-pll-empty {
   padding: 20px;
-  border: 1px solid rgba(199, 214, 237, 0.94);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.94);
   border-radius: 17px;
-  background: rgba(249, 252, 255, 0.72);
-  box-shadow: 0 12px 28px rgba(39, 72, 121, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  background: rgb(var(--article-card-rgb) / 0.72);
+  box-shadow: 0 12px 28px rgb(var(--article-shadow-rgb) / 0.06), inset 0 1px 0 rgb(var(--surface-rgb) / 0.94);
   backdrop-filter: blur(14px);
 }
 
@@ -595,11 +601,11 @@
 
 .tutorial-pll-catalog button,
 .tutorial-pll-filter-option {
-  min-height: 36px;
+  min-height: var(--ui-control-compact);
   padding: 7px 12px;
-  border: 1px solid rgba(181, 202, 230, 0.8);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--pll-filter-line);
+  border-radius: var(--tech-radius-sm);
+  background: rgb(var(--surface-rgb) / 0.7);
   color: var(--tech-ink);
   font: inherit;
   font-size: 13px;
@@ -613,8 +619,8 @@
 
 .tutorial-pll-filter-option:has(input:checked) {
   border-color: var(--tech-blue);
-  background: var(--tech-blue);
-  color: white;
+  background: var(--primary-fill);
+  color: var(--on-primary);
 }
 
 .tutorial-pll-catalog button:focus-visible,
@@ -683,11 +689,16 @@
   height: 26px;
   place-items: center;
   border-radius: 4px;
-  color: #fff;
+  color: var(--on-primary);
   font-family: var(--font-formula);
   font-size: 12px;
   font-weight: 600;
-  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+  text-shadow: 0 1px 3px var(--diagram-outset), 0 0 2px var(--diagram-outset);
+}
+
+.tutorial-pll-strip > [data-face="R"] {
+  color: var(--tutorial-orange-ink);
+  text-shadow: none;
 }
 
 .tutorial-pll-strip > span:nth-child(3) {
@@ -709,14 +720,14 @@
   margin: 0;
   padding: 3px 6px;
   border-radius: 6px;
-  background: rgba(220, 230, 244, 0.6);
+  background: var(--pll-tag);
   color: var(--tech-muted);
   font-size: 11px;
   line-height: 1.5;
 }
 
 .tutorial-pll-catalog .tutorial-pll-scenario-tags > li[data-selected="true"] {
-  background: rgba(47, 111, 242, 0.12);
+  background: rgb(var(--tech-blue-rgb) / 0.12);
   color: var(--tech-blue);
 }
 
@@ -726,10 +737,10 @@
   min-height: 470px;
   margin: 24px 0 34px;
   overflow: hidden;
-  border: 1px solid rgba(199, 214, 237, 0.96);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.96);
   border-radius: 20px;
-  background: rgba(247, 251, 255, 0.92);
-  box-shadow: 0 20px 48px rgba(39, 72, 121, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  background: rgb(var(--surface-raised-rgb) / 0.92);
+  box-shadow: 0 20px 48px rgb(var(--article-shadow-rgb) / 0.12), inset 0 1px 0 rgb(var(--surface-rgb) / 0.92);
 }
 
 .tutorial-cube-stage {
@@ -737,10 +748,10 @@
   min-width: 0;
   min-height: 470px;
   overflow: hidden;
-  border-right: 1px solid rgba(199, 214, 237, 0.9);
+  border-right: 1px solid rgb(var(--article-line-rgb) / 0.9);
   background:
-    radial-gradient(circle at 50% 44%, rgba(88, 148, 255, 0.2), transparent 34%),
-    linear-gradient(145deg, rgba(238, 246, 255, 0.96), rgba(221, 235, 255, 0.74));
+    radial-gradient(circle at 50% 44%, var(--tutorial-stage-glow), transparent 34%),
+    linear-gradient(145deg, rgb(var(--diagram-bg-rgb) / 0.96), var(--tutorial-stage-bg));
   touch-action: none;
 }
 
@@ -748,23 +759,34 @@
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(47, 111, 242, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(47, 111, 242, 0.055) 1px, transparent 1px);
+    linear-gradient(to right, rgb(var(--tech-blue-rgb) / 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--tech-blue-rgb) / 0.055) 1px, transparent 1px);
   background-size: 36px 36px;
   content: "";
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent 88%);
+  mask-image: linear-gradient(to bottom, rgb(var(--mask-rgb) / 0.72), transparent 88%);
   pointer-events: none;
 }
 
-.tutorial-cube-mount {
+.tutorial-cube-stage,
+.tutorial-algorithm-visual {
+  container-type: inline-size;
+}
+
+.tutorial-cube-mount,
+.tutorial-algorithm-mount {
   position: absolute;
   inset: 0;
+  max-height: 125cqi;
+  margin-block: auto;
+}
+
+.tutorial-cube-mount {
   z-index: 1;
 }
 
 .tutorial-cube-mount canvas {
   display: block;
-  filter: drop-shadow(0 26px 22px rgba(37, 62, 105, 0.18));
+  filter: drop-shadow(0 26px 22px var(--tutorial-cube-shadow));
 }
 
 .tutorial-cube-stage-actions {
@@ -773,10 +795,10 @@
   z-index: 2;
   display: flex;
   align-items: center;
-  border: 1px solid rgba(205, 219, 240, 0.9);
+  border: 1px solid rgb(var(--diagram-control-line-rgb) / 0.9);
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 10px 28px rgba(48, 76, 124, 0.1);
+  background: rgb(var(--surface-rgb) / 0.84);
+  box-shadow: 0 10px 28px rgb(var(--diagram-control-shadow-rgb) / 0.1);
   backdrop-filter: blur(14px);
 }
 
@@ -789,7 +811,7 @@
 .tutorial-cube-stage-actions button {
   flex: 0 0 auto;
   min-height: 30px;
-  border: 1px solid rgba(47, 111, 242, 0.2);
+  border: 1px solid rgb(var(--tech-blue-rgb) / 0.2);
   border-radius: 9px;
   background: var(--tech-blue-soft);
   padding: 0 10px;
@@ -800,24 +822,24 @@
 }
 
 .tutorial-cube-stage-actions button:hover {
-  border-color: rgba(47, 111, 242, 0.38);
-  background: rgba(218, 232, 255, 0.9);
+  border-color: rgb(var(--tech-blue-rgb) / 0.38);
+  background: var(--tutorial-control-hover);
 }
 
 .tutorial-cube-stage-actions .is-cancel {
-  border-color: rgba(239, 85, 70, 0.24);
-  background: rgba(255, 246, 245, 0.9);
-  color: #c83a30;
+  border-color: rgb(var(--incorrect-rgb) / 0.24);
+  background: rgb(var(--cancel-bg-rgb) / 0.9);
+  color: var(--tutorial-cancel);
 }
 
 .tutorial-cube-stage-actions .is-cancel:hover {
-  border-color: rgba(239, 85, 70, 0.4);
-  background: rgba(255, 236, 233, 0.96);
-  color: #a92d25;
+  border-color: rgb(var(--incorrect-rgb) / 0.4);
+  background: rgb(var(--cancel-hover-rgb) / 0.96);
+  color: var(--tutorial-cancel-hover);
 }
 
 .tutorial-cube-stage-actions button:focus-visible {
-  outline: 3px solid rgba(47, 111, 242, 0.18);
+  outline: 3px solid rgb(var(--tech-blue-rgb) / 0.18);
   outline-offset: 2px;
 }
 
@@ -832,7 +854,7 @@
 
 .tutorial-cube-controls-title {
   margin: 0;
-  color: #121821;
+  color: var(--tutorial-control-title);
   font-size: 22px;
   font-weight: 700;
   line-height: 1.25;
@@ -841,10 +863,10 @@
 
 .tutorial-cube-controls-status {
   align-self: center;
-  border: 1px solid rgba(205, 219, 240, 0.9);
+  border: 1px solid rgb(var(--diagram-control-line-rgb) / 0.9);
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 10px 28px rgba(48, 76, 124, 0.08);
+  background: rgb(var(--surface-rgb) / 0.84);
+  box-shadow: 0 10px 28px rgb(var(--diagram-control-shadow-rgb) / 0.08);
   padding: 9px 12px;
   color: var(--tech-muted);
   font-size: 11px;
@@ -867,22 +889,22 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  border: 1px solid rgba(199, 214, 237, 0.94);
-  border-radius: 16px;
-  background: rgba(249, 252, 255, 0.92);
-  box-shadow: 0 12px 28px rgba(39, 72, 121, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.94);
+  border-radius: var(--tech-radius-md);
+  background: rgb(var(--article-card-rgb) / 0.92);
+  box-shadow: 0 12px 28px rgb(var(--article-shadow-rgb) / 0.08), inset 0 1px 0 rgb(var(--surface-rgb) / 0.94);
 }
 
 .tutorial-notation-visual {
   position: relative;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  border-bottom: 1px solid rgba(205, 219, 239, 0.86);
+  border-bottom: 1px solid var(--article-divider);
   background:
-    radial-gradient(circle at 50% 46%, rgba(90, 148, 255, 0.15), transparent 42%),
-    linear-gradient(to right, rgba(47, 111, 242, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(47, 111, 242, 0.045) 1px, transparent 1px),
-    rgba(242, 248, 255, 0.9);
+    radial-gradient(circle at 50% 46%, rgb(var(--diagram-glow-rgb) / 0.15), transparent 42%),
+    linear-gradient(to right, rgb(var(--tech-blue-rgb) / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--tech-blue-rgb) / 0.045) 1px, transparent 1px),
+    var(--diagram-surface);
   background-size: auto, 22px 22px, 22px 22px, auto;
 }
 
@@ -899,7 +921,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 12px 10px rgba(31, 52, 90, 0.14));
+  filter: drop-shadow(0 12px 10px rgb(var(--diagram-shadow-rgb) / 0.14));
 }
 
 .tutorial-static-cube-mount.is-hidden {
@@ -934,9 +956,9 @@
   align-items: center;
   justify-content: center;
   margin: 0;
-  border-color: rgba(47, 111, 242, 0.24);
-  border-radius: 10px;
-  background: rgba(226, 237, 255, 0.92);
+  border-color: rgb(var(--tech-blue-rgb) / 0.24);
+  border-radius: var(--tech-radius-sm);
+  background: var(--notation-code);
   padding: 5px 8px;
   font-size: 15px;
   line-height: 1;
@@ -970,18 +992,18 @@
 .tutorial-cube-sequence {
   margin: 24px 0;
   padding: clamp(12px, 2vw, 24px);
-  border: 1px solid rgba(199, 214, 237, 0.94);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.94);
   border-radius: 18px;
-  background: linear-gradient(135deg, rgba(238, 246, 255, 0.96), rgba(248, 251, 255, 0.9));
+  background: linear-gradient(135deg, rgb(var(--diagram-bg-rgb) / 0.96), rgb(var(--surface-light-rgb) / 0.9));
 }
 
 .tutorial-cube-sequence-scroll {
   overflow-x: auto;
-  border-radius: 10px;
+  border-radius: var(--tech-radius-sm);
 }
 
 .tutorial-cube-sequence-scroll:focus-visible {
-  outline: 2px solid var(--tech-accent, #2f6ff2);
+  outline: 2px solid var(--tech-blue);
   outline-offset: 3px;
 }
 
@@ -1027,7 +1049,7 @@
   height: 20px;
   overflow: visible;
   fill: none;
-  stroke: var(--tech-accent, #2f6ff2);
+  stroke: var(--tech-blue);
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1048,12 +1070,12 @@
   gap: 26px;
   margin: 24px 0 34px;
   overflow: hidden;
-  border: 1px solid rgba(199, 214, 237, 0.94);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.94);
   border-radius: 18px;
   background:
-    radial-gradient(circle at 14% 28%, rgba(81, 143, 255, 0.2), transparent 28%),
-    linear-gradient(135deg, rgba(238, 246, 255, 0.96), rgba(248, 251, 255, 0.9));
-  box-shadow: 0 16px 38px rgba(39, 72, 121, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+    radial-gradient(circle at 14% 28%, var(--figure-glow), transparent 28%),
+    linear-gradient(135deg, rgb(var(--diagram-bg-rgb) / 0.96), rgb(var(--surface-light-rgb) / 0.9));
+  box-shadow: 0 16px 38px rgb(var(--article-shadow-rgb) / 0.1), inset 0 1px 0 rgb(var(--surface-rgb) / 0.94);
   padding: 20px 26px 20px 20px;
 }
 
@@ -1065,15 +1087,15 @@
   overflow: hidden;
   border-radius: 14px;
   background:
-    linear-gradient(to right, rgba(47, 111, 242, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(47, 111, 242, 0.05) 1px, transparent 1px),
-    rgba(255, 255, 255, 0.46);
+    linear-gradient(to right, rgb(var(--tech-blue-rgb) / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--tech-blue-rgb) / 0.05) 1px, transparent 1px),
+    rgb(var(--surface-rgb) / 0.46);
   background-size: 24px 24px;
 }
 
 .tutorial-stage-cube-render {
   min-height: 150px;
-  filter: drop-shadow(0 16px 12px rgba(34, 55, 92, 0.2));
+  filter: drop-shadow(0 16px 12px var(--figure-shadow));
 }
 
 .tutorial-stage-figure figcaption {
@@ -1115,22 +1137,22 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  border: 1px solid rgba(199, 214, 237, 0.94);
-  border-radius: 16px;
-  background: rgba(249, 252, 255, 0.92);
-  box-shadow: 0 12px 28px rgba(39, 72, 121, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.94);
+  border-radius: var(--tech-radius-md);
+  background: rgb(var(--article-card-rgb) / 0.92);
+  box-shadow: 0 12px 28px rgb(var(--article-shadow-rgb) / 0.08), inset 0 1px 0 rgb(var(--surface-rgb) / 0.94);
 }
 
 .tutorial-stage-card-visual {
   position: relative;
   min-height: 190px;
   overflow: hidden;
-  border-bottom: 1px solid rgba(205, 219, 239, 0.86);
+  border-bottom: 1px solid var(--article-divider);
   background:
-    radial-gradient(circle at 50% 46%, rgba(90, 148, 255, 0.14), transparent 42%),
-    linear-gradient(to right, rgba(47, 111, 242, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(47, 111, 242, 0.045) 1px, transparent 1px),
-    rgba(242, 248, 255, 0.9);
+    radial-gradient(circle at 50% 46%, rgb(var(--diagram-glow-rgb) / 0.14), transparent 42%),
+    linear-gradient(to right, rgb(var(--tech-blue-rgb) / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--tech-blue-rgb) / 0.045) 1px, transparent 1px),
+    var(--diagram-surface);
   background-size: auto, 22px 22px, 22px 22px, auto;
 }
 
@@ -1162,34 +1184,29 @@
   min-height: 390px;
   margin: 24px 0 34px;
   overflow: hidden;
-  border: 1px solid rgba(199, 214, 237, 0.96);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.96);
   border-radius: 20px;
-  background: rgba(248, 251, 255, 0.92);
-  box-shadow: 0 18px 44px rgba(39, 72, 121, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  background: rgb(var(--surface-light-rgb) / 0.92);
+  box-shadow: 0 18px 44px rgb(var(--article-shadow-rgb) / 0.11), inset 0 1px 0 rgb(var(--surface-rgb) / 0.96);
 }
 
 .tutorial-algorithm-visual {
   position: relative;
   min-height: 390px;
   overflow: hidden;
-  border-right: 1px solid rgba(199, 214, 237, 0.9);
+  border-right: 1px solid rgb(var(--article-line-rgb) / 0.9);
   background:
-    radial-gradient(circle at 50% 45%, rgba(82, 145, 255, 0.2), transparent 38%),
-    linear-gradient(to right, rgba(47, 111, 242, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(47, 111, 242, 0.045) 1px, transparent 1px),
-    rgba(238, 246, 255, 0.9);
+    radial-gradient(circle at 50% 45%, var(--algorithm-glow), transparent 38%),
+    linear-gradient(to right, rgb(var(--tech-blue-rgb) / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--tech-blue-rgb) / 0.045) 1px, transparent 1px),
+    rgb(var(--diagram-bg-rgb) / 0.9);
   background-size: auto, 30px 30px, 30px 30px, auto;
   touch-action: none;
 }
 
-.tutorial-algorithm-mount {
-  position: absolute;
-  inset: 0;
-}
-
 .tutorial-algorithm-mount canvas {
   display: block;
-  filter: drop-shadow(0 23px 18px rgba(32, 53, 91, 0.18));
+  filter: drop-shadow(0 23px 18px var(--algorithm-shadow));
 }
 
 .tutorial-algorithm-loading {
@@ -1207,10 +1224,10 @@
   right: 14px;
   bottom: 14px;
   min-height: 32px;
-  border: 1px solid rgba(205, 219, 240, 0.92);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.84);
-  box-shadow: 0 9px 24px rgba(48, 76, 124, 0.1);
+  border: 1px solid rgb(var(--diagram-control-line-rgb) / 0.92);
+  border-radius: var(--tech-radius-sm);
+  background: rgb(var(--surface-rgb) / 0.84);
+  box-shadow: 0 9px 24px rgb(var(--diagram-control-shadow-rgb) / 0.1);
   padding: 0 11px;
   color: var(--tech-blue);
   font-size: 11px;
@@ -1254,9 +1271,9 @@
 .tutorial-algorithm-tokens button {
   min-width: 42px;
   min-height: 42px;
-  border: 1px solid rgba(199, 214, 237, 0.95);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.95);
+  border-radius: var(--tech-radius-sm);
+  background: rgb(var(--surface-rgb) / 0.82);
   color: var(--tech-ink-2);
   font-size: 14px;
   cursor: pointer;
@@ -1265,20 +1282,20 @@
 
 .tutorial-algorithm-tokens button:hover:not(:disabled) {
   transform: translateY(-1px);
-  border-color: rgba(47, 111, 242, 0.38);
+  border-color: rgb(var(--tech-blue-rgb) / 0.38);
 }
 
 .tutorial-algorithm-tokens button.is-current {
-  border-color: rgba(47, 111, 242, 0.65);
-  background: var(--tech-blue);
-  box-shadow: 0 7px 16px rgba(47, 111, 242, 0.2);
-  color: #fff;
+  border-color: rgb(var(--tech-blue-rgb) / 0.65);
+  background: var(--primary-fill);
+  box-shadow: 0 7px 16px rgb(var(--tech-blue-rgb) / 0.2);
+  color: var(--on-primary);
 }
 
 .tutorial-algorithm-tokens button.is-complete {
-  border-color: rgba(61, 154, 110, 0.28);
-  background: rgba(229, 247, 237, 0.92);
-  color: #25744d;
+  border-color: var(--algorithm-done-line);
+  background: var(--algorithm-done-bg);
+  color: var(--algorithm-done-ink);
 }
 
 .tutorial-algorithm-status {
@@ -1296,9 +1313,9 @@
 
 .tutorial-algorithm-actions button {
   min-height: 38px;
-  border: 1px solid rgba(199, 214, 237, 0.95);
+  border: 1px solid rgb(var(--article-line-rgb) / 0.95);
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgb(var(--surface-rgb) / 0.88);
   padding: 0 14px;
   color: var(--tech-ink-2);
   font-size: 12px;
@@ -1308,8 +1325,8 @@
 
 .tutorial-algorithm-actions button.is-primary {
   border-color: var(--tech-blue);
-  background: var(--tech-blue);
-  color: #fff;
+  background: var(--primary-fill);
+  color: var(--on-primary);
 }
 
 .tutorial-algorithm-player button:disabled {
@@ -1318,7 +1335,7 @@
 }
 
 .tutorial-algorithm-player button:focus-visible {
-  outline: 3px solid rgba(47, 111, 242, 0.2);
+  outline: 3px solid rgb(var(--tech-blue-rgb) / 0.2);
   outline-offset: 2px;
 }
 
@@ -1390,7 +1407,7 @@
 
   .tutorial-cube-stage {
     border-right: 0;
-    border-bottom: 1px solid rgba(199, 214, 237, 0.9);
+    border-bottom: 1px solid rgb(var(--article-line-rgb) / 0.9);
   }
 
   .tutorial-notation-gallery {
@@ -1407,7 +1424,7 @@
 
   .tutorial-algorithm-visual {
     border-right: 0;
-    border-bottom: 1px solid rgba(199, 214, 237, 0.9);
+    border-bottom: 1px solid rgb(var(--article-line-rgb) / 0.9);
   }
 }
 
@@ -1464,7 +1481,7 @@
 
   .tutorial-pll-feature-card > .tutorial-pll-cube {
     border-right: 0;
-    border-bottom: 1px solid rgba(205, 219, 239, 0.86);
+    border-bottom: 1px solid var(--article-divider);
   }
 
   .tutorial-pll-cube {
@@ -1478,7 +1495,7 @@
   .tutorial-cube-widget {
     margin-right: -5px;
     margin-left: -5px;
-    border-radius: 16px;
+    border-radius: var(--tech-radius-md);
   }
 
   .tutorial-cube-stage {
@@ -1493,6 +1510,10 @@
   .tutorial-cube-widget .formula-keypad-group {
     grid-template-columns: 46px minmax(0, 1fr);
     gap: 6px;
+  }
+
+  .tutorial-cube-widget:lang(en) .formula-keypad-label {
+    letter-spacing: normal;
   }
 
   .tutorial-cube-widget .formula-keypad-grid {
@@ -1566,7 +1587,7 @@
   .tutorial-algorithm-player {
     margin-right: -5px;
     margin-left: -5px;
-    border-radius: 16px;
+    border-radius: var(--tech-radius-md);
   }
 
   .tutorial-algorithm-visual {

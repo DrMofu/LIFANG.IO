@@ -1,10 +1,10 @@
 "use client";
-import { type FormulaStats,type FormulaViewKey,type LearningStatusFilter,type OllShapeFilter,getLocalDayKey,isLearningStatusFilter,isOllShapeFilter,} from "@/lib/formulas/formula-case-model";
+import { type FormulaStats, type FormulaViewKey, type LearningStatusFilter, type OllShapeFilter, isLearningStatusFilter, isOllShapeFilter } from "@/lib/formulas/formula-case-model";
 import { FORMULA_LEARNING_STATUS_KEY } from "@/lib/formulas/formula-learning-status";
 import { AVERAGE_TIME_SETTINGS_KEY } from "@/lib/records/average-time";
 import { FORMULA_STATS_LIMIT } from "@/lib/formulas/formula-time-distribution";
 import { FORMULA_CATALOG, FORMULAS, formulaVariantKey } from "@/lib/formulas/formulas-data";
-import { ACTIVE_STATISTICS_ARCHIVE_KEY, DEFAULT_STATISTICS_ARCHIVE_ID, getArchiveScopedStorageKey } from "@/lib/records/solve-history";
+import { ACTIVE_STATISTICS_ARCHIVE_KEY, DEFAULT_STATISTICS_ARCHIVE_ID, getArchiveScopedStorageKey, getLocalDateKey } from "@/lib/records/solve-history";
 
 const FAV_KEY = "formula-favs";
 
@@ -53,11 +53,9 @@ function isFormulaStats(value: unknown): value is FormulaStats {
 }
 
 function normalizeFormulaStats(stats: FormulaStats): FormulaStats {
-  const validIndexes = stats.times.map((time, index) => Number.isFinite(time) && time > 0 ? index : -1).filter((index) => index >= 0).slice(-FORMULA_STATS_LIMIT);
-  const times = validIndexes.map((index) => stats.times[index]);
+  const times = stats.times.filter((time) => Number.isFinite(time) && time > 0).slice(-FORMULA_STATS_LIMIT);
   const storedBest = typeof stats.bestMs === "number" && Number.isFinite(stats.bestMs) && stats.bestMs > 0 ? stats.bestMs : null;
-  const visibleBest = times.length > 0 ? Math.min(...times) : null;
-  const bestMs = storedBest ?? visibleBest ?? undefined;
+  const bestMs = storedBest ?? (times.length ? Math.min(...times) : undefined);
   return {
     count: stats.count,
     todayKey: stats.todayKey,
@@ -128,21 +126,14 @@ export function readAllFormulaStats(): Record<string, FormulaStats> {
   }
 }
 
-export function readFormulaStats(id: string): FormulaStats {
-  if (typeof window === "undefined") return { count: 0, times: [] };
+export function saveFormulaCompletion(id: string, ms: number): FormulaStats & { previousBest?: number } {
+  const todayKey = getLocalDateKey();
+  let previousBest: number | undefined;
   try {
-    const all = JSON.parse(window.localStorage.getItem(getArchiveScopedStorageKey(STATS_KEY)) || "{}") as Record<string, FormulaStats>;
-    const s = all[id];
-    if (isFormulaStats(s)) return normalizeFormulaStats(s);
-  } catch { }
-  return { count: 0, times: [] };
-}
-
-export function saveFormulaCompletion(id: string, ms: number): FormulaStats {
-  try {
-    const all = JSON.parse(window.localStorage.getItem(getArchiveScopedStorageKey(STATS_KEY)) || "{}") as Record<string, FormulaStats>;
+    const storageKey = getArchiveScopedStorageKey(STATS_KEY);
+    const all = JSON.parse(window.localStorage.getItem(storageKey) || "{}") as Record<string, FormulaStats>;
     const prev = isFormulaStats(all[id]) ? normalizeFormulaStats(all[id]) : { count: 0, times: [] };
-    const todayKey = getLocalDayKey();
+    previousBest = prev.bestMs;
     const next: FormulaStats = {
       count: prev.count + 1,
       times: [...prev.times, ms].slice(-FORMULA_STATS_LIMIT),
@@ -151,10 +142,10 @@ export function saveFormulaCompletion(id: string, ms: number): FormulaStats {
       todayCount: prev.todayKey === todayKey ? (prev.todayCount ?? 0) + 1 : 1,
     };
     all[id] = next;
-    window.localStorage.setItem(getArchiveScopedStorageKey(STATS_KEY), JSON.stringify(all));
-    return next;
+    window.localStorage.setItem(storageKey, JSON.stringify(all));
+    return { ...next, previousBest };
   } catch {
-    return { count: 1, times: [ms], todayKey: getLocalDayKey(), todayCount: 1 };
+    return { count: 1, times: [ms], todayKey, todayCount: 1, previousBest };
   }
 }
 
