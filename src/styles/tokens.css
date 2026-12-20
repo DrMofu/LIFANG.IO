@@ -171,8 +171,6 @@
   --topbar-glow: rgba(72, 134, 255, 0.12);
   --surface-raised-rgb: 247 251 255;
   --nav-line: rgba(220, 230, 246, 0.9);
-  --battery-line: rgba(173, 190, 216, 0.92);
-  --battery-on-fill: var(--on-primary);
   --connect-backdrop: rgba(22, 40, 70, 0.2);
   --connect-shadow: rgba(29, 55, 96, 0.28);
   --connect-close-hover: rgba(222, 234, 252, 0.96);
@@ -440,8 +438,6 @@
   --topbar-glow: rgb(var(--tech-blue-rgb) / 0.048);
   --surface-raised-rgb: 23 23 24;
   --nav-line: var(--tech-line);
-  --battery-line: var(--graphite-line);
-  --battery-on-fill: var(--success-bg);
   --connect-backdrop: var(--dialog-backdrop);
   --connect-shadow: var(--menu-shadow);
   --connect-close-hover: var(--surface-menu);

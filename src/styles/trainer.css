@@ -314,7 +314,7 @@
 @media (hover: hover) {
   .formula-library-case:hover { border-color: var(--library-accent); }
 }
-.formula-library-case:focus-within { outline: 2px solid var(--library-accent); outline-offset: 1px; }
+.formula-library-case:has(input:focus-visible) { outline: 2px solid var(--library-accent); outline-offset: 1px; }
 .formula-library-case img,
 .formula-library-case svg { width: 68px; height: 68px; border-radius: 6px; }
 .formula-library-case input { position: absolute; top: 7px; right: 7px; }

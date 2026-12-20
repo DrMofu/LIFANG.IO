@@ -199,8 +199,14 @@
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 
-.settings-color-trigger:hover,
-.settings-palette-trigger:hover,
+@media (hover: hover) and (pointer: fine) {
+  .settings-color-trigger:hover,
+  .settings-palette-trigger:hover {
+    border-color: rgb(var(--tech-blue-rgb) / 0.34);
+    background: var(--surface);
+  }
+}
+
 .settings-palette-trigger[aria-expanded="true"] {
   border-color: rgb(var(--tech-blue-rgb) / 0.34);
   background: var(--surface);
@@ -367,7 +373,13 @@
   cursor: pointer;
 }
 
-.settings-color-option:hover:not(:disabled),
+@media (hover: hover) and (pointer: fine) {
+  .settings-color-option:hover:not(:disabled) {
+    background: var(--tech-blue-soft);
+    color: var(--tech-blue);
+  }
+}
+
 .settings-color-option.selected {
   background: var(--tech-blue-soft);
   color: var(--tech-blue);
@@ -656,9 +668,11 @@
   text-decoration: none;
 }
 
-.settings-footer-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .settings-footer-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .settings-footer-link:focus-visible {

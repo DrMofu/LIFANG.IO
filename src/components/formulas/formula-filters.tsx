@@ -52,7 +52,7 @@ export function FormulaFilters({ page, onChange, showStatus, onShowStatusChange 
   return (
     <div className="fm-filters" ref={wrap}>
       <button type="button" className={`fm-tool${active ? " has-filters" : ""}`} aria-expanded={open}
-        title={t("formulaCatalog.filter")} aria-label={t("formulaCatalog.filter")} onClick={() => setOpen(!open)}>
+        data-tooltip={t("formulaCatalog.filter")} aria-label={t("formulaCatalog.filter")} onClick={() => setOpen(!open)}>
         <SlidersHorizontal size={19} aria-hidden />
       </button>
       {open && (

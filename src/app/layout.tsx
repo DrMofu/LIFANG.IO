@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { TooltipLayer } from "@/components/ui/tooltip-layer";
 import { ButtonFocusManager } from "@/components/shell/button-focus-manager";
 import { CubeAppearanceProvider } from "@/components/cube/cube-appearance-provider";
 import { CubeConnectionProvider } from "@/components/connection/cube-connection-provider";
@@ -24,6 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <LanguageDocument untranslatedPaths={untranslatedPaths}>
       <ButtonFocusManager />
+      <TooltipLayer />
       <NotificationProvider>
         <SystemNotificationProvider>
           <AuthProvider>

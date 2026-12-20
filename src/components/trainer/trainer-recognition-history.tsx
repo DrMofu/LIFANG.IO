@@ -24,7 +24,7 @@ export function TrainerRecognitionHistory({ history, isSmallScreen, onDelete }: 
       const barWidth = responseMs === 0 ? 100 : fastest / responseMs * 100;
       const counts = `${t("正确")} ${entry.correct} / ${t("错误")} ${entry.wrong}`;
       return (
-        <div className="hist-row" key={entry.id} title={counts}>
+        <div className="hist-row" key={entry.id} data-tooltip={counts}>
           <span className="hr-i">#{history.length - index}</span>
           <span className="hr-track" aria-hidden="true">{barWidth > 0 && <span className="hr-bar" style={{ width: `${barWidth}%` }} />}</span>
           <span className="hr-t" aria-label={t("平均反应")}>{fmtShort(responseMs)}</span>

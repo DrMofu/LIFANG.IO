@@ -191,7 +191,7 @@ export function FormulaCatalog({
             setShowStatus(visible);
             saveCatalogStatusVisible(visible);
           }} />
-        <button type="button" className="fm-tool" aria-label={viewLabel} title={viewLabel}
+        <button type="button" className="fm-tool" aria-label={viewLabel} data-tooltip={viewLabel}
           onClick={() => { hover.close(); onToggleView(); }}>
           {listView ? <LayoutGrid size={19} aria-hidden /> : <List size={20} aria-hidden />}
         </button>

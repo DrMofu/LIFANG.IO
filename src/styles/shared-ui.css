@@ -432,7 +432,14 @@ html[lang="en"] .ui-section-kicker {
   min-height: var(--ui-control-size);
 }
 
-.system-notice-close:hover,
+@media (hover: hover) and (pointer: fine) {
+  .system-notice-close:hover {
+    border-color: rgb(var(--tech-blue-rgb) / 0.42);
+    background: var(--tech-blue-soft);
+    color: var(--tech-blue);
+  }
+}
+
 .system-notice-close:focus-visible {
   border-color: rgb(var(--tech-blue-rgb) / 0.42);
   background: var(--tech-blue-soft);
@@ -601,7 +608,12 @@ html[lang="en"] .ui-section-kicker {
   text-underline-offset: 3px;
 }
 
-.system-notice-development-note a:hover,
+@media (hover: hover) and (pointer: fine) {
+  .system-notice-development-note a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
 .system-notice-development-note a:focus-visible {
   text-decoration-color: currentColor;
   outline: none;
@@ -776,4 +788,52 @@ html[lang="en"] .ui-section-kicker {
   color: var(--speed-value);
   text-align: right;
   white-space: nowrap;
+}
+
+.ui-tooltip {
+  position: fixed;
+  inset: auto;
+  z-index: 10000;
+  margin: 0;
+  width: max-content;
+  max-width: min(280px, 100vw - 16px);
+  padding: 7px 11px;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  border: 1px solid var(--tech-line);
+  border-radius: var(--tech-radius-sm);
+  background: rgb(var(--surface-rgb) / 0.94);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 4px 16px rgb(var(--popover-shadow-rgb) / 0.14);
+  color: var(--heading);
+  font: 600 13px/1.45 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-tooltip::after {
+  content: "";
+  position: absolute;
+  left: clamp(12px, var(--tip-anchor), 100% - 12px);
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: var(--surface);
+  border: solid var(--tech-line);
+  border-width: 0 1px 1px 0;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.ui-tooltip[data-side="bottom"]::after {
+  top: -5px;
+  bottom: auto;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+.ui-tooltip > span {
+  display: block;
+  margin-top: 2px;
+  color: var(--label-secondary);
+  font-size: 12px;
+  font-weight: 500;
 }

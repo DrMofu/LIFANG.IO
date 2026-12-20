@@ -1186,7 +1186,7 @@ recognitionSequenceVisible ? (
                     type="button"
                     onClick={retryTrainerRound}
                     disabled={!connected || connecting}
-                    title={trainerError ?? undefined}
+                    data-tooltip={trainerError ?? undefined}
                   >
                     <span>{t("重试本局")}</span>
                   </button>

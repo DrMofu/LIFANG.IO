@@ -1607,7 +1607,7 @@ function StatsContent() {
                           key={index}
                           className="cfop-range-point"
                           style={{ left: `${position}%` }}
-                          title={fmtShort(ms)}
+                          data-tooltip={fmtShort(ms)}
                         />
                       ))}
                       {cfopAveragePosition != null && (

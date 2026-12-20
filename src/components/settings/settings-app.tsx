@@ -898,7 +898,7 @@ function SettingsContent() {
               <>
                 <div className="settings-cloud-account">
                   <span>{t("当前账号")}</span>
-                  <b title={userEmail}>{userEmail}</b>
+                  <b data-tooltip={userEmail}>{userEmail}</b>
                 </div>
                 <div className="settings-cloud-metrics">
                   <div>

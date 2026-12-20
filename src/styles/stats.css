@@ -247,7 +247,14 @@
   transform: translateY(-2px) rotate(45deg);
 }
 
-.trend-dropdown-trigger:hover,
+@media (hover: hover) and (pointer: fine) {
+  .trend-dropdown-trigger:hover {
+    background: rgb(var(--surface-rgb) / 0.92);
+    box-shadow: 0 5px 14px rgb(var(--tech-blue-rgb) / 0.1);
+    color: var(--tech-blue);
+  }
+}
+
 .trend-dropdown.open .trend-dropdown-trigger {
   background: rgb(var(--surface-rgb) / 0.92);
   box-shadow: 0 5px 14px rgb(var(--tech-blue-rgb) / 0.1);
@@ -319,7 +326,13 @@
   cursor: pointer;
 }
 
-.trend-dropdown-item:hover,
+@media (hover: hover) and (pointer: fine) {
+  .trend-dropdown-item:hover {
+    background: var(--tech-blue-soft);
+    color: var(--tech-blue);
+  }
+}
+
 .trend-dropdown-item:focus-visible {
   background: var(--tech-blue-soft);
   color: var(--tech-blue);
@@ -798,9 +811,11 @@
   cursor: pointer;
 }
 
-.cfop-average-btn:hover {
-  background: var(--tech-blue-soft);
-  color: var(--tech-blue);
+@media (hover: hover) and (pointer: fine) {
+  .cfop-average-btn:hover {
+    background: var(--tech-blue-soft);
+    color: var(--tech-blue);
+  }
 }
 
 .cfop-average-btn.active {
@@ -1148,7 +1163,13 @@
   line-height: 1;
 }
 
-.dl-history-close:hover,
+@media (hover: hover) and (pointer: fine) {
+  .dl-history-close:hover {
+    border-color: rgb(var(--tech-blue-rgb) / 0.42);
+    color: var(--tech-blue);
+  }
+}
+
 .dl-history-close:focus-visible {
   border-color: rgb(var(--tech-blue-rgb) / 0.42);
   color: var(--tech-blue);
@@ -1200,8 +1221,10 @@
   border-top: 1px solid rgb(var(--divider-rgb) / 0.12);
 }
 
-.dl-history-table tbody tr:hover {
-  background: var(--test-row-hover);
+@media (hover: hover) and (pointer: fine) {
+  .dl-history-table tbody tr:hover {
+    background: var(--test-row-hover);
+  }
 }
 
 .solve-history-dialog {
@@ -1280,8 +1303,13 @@
   background: rgb(var(--tech-blue-soft-rgb) / 0.52);
 }
 
-.solve-history-table tbody tr:hover,
-.solve-history-table tbody tr:focus-within {
+@media (hover: hover) and (pointer: fine) {
+  .solve-history-table tbody tr:hover {
+    background: var(--history-row-hover);
+  }
+}
+
+.solve-history-table tbody tr:has(:focus-visible) {
   background: var(--history-row-hover);
 }
 
@@ -1356,7 +1384,13 @@
   cursor: pointer;
 }
 
-.solve-history-delete:hover,
+@media (hover: hover) and (pointer: fine) {
+  .solve-history-delete:hover {
+    background: var(--delete-hover-bg);
+    color: var(--delete-hover-ink);
+  }
+}
+
 .solve-history-delete:focus-visible {
   background: var(--delete-hover-bg);
   color: var(--delete-hover-ink);
@@ -1565,8 +1599,10 @@
   text-align: right;
 }
 
-.dl-score-table tbody tr:hover {
-  background: var(--tech-line-2);
+@media (hover: hover) and (pointer: fine) {
+  .dl-score-table tbody tr:hover {
+    background: var(--tech-line-2);
+  }
 }
 
 .dl-score-table tbody tr.active {

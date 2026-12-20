@@ -1677,6 +1677,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const dailyPanel = (
     <PracticeDailyTestPanel
       isSmallScreen={isSmallScreen}
+      dailyLevels={dailyLevels}
       dailyTest={dailyTest}
       showYesterdayMakeupTest={showYesterdayMakeupTest}
       startDailyLevelTest={startDailyLevelTest}

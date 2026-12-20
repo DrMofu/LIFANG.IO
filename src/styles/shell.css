@@ -128,9 +128,11 @@
   stroke-width: 2;
 }
 
-.navitem:hover {
-  background: var(--tech-blue-soft);
-  color: var(--tech-blue);
+@media (hover: hover) and (pointer: fine) {
+  .navitem:hover {
+    background: var(--tech-blue-soft);
+    color: var(--tech-blue);
+  }
 }
 
 .navitem.active {
@@ -200,7 +202,13 @@
   white-space: nowrap;
 }
 
-.nav-dropdown-item:hover,
+@media (hover: hover) and (pointer: fine) {
+  .nav-dropdown-item:hover {
+    background: var(--tech-blue-soft);
+    color: var(--tech-blue);
+  }
+}
+
 .nav-dropdown-item:focus-visible {
   background: var(--tech-blue-soft);
   color: var(--tech-blue);
@@ -246,9 +254,11 @@
   cursor: pointer;
 }
 
-.ghost-link:hover {
-  border-color: rgb(var(--tech-blue-rgb) / 0.32);
-  color: var(--tech-blue);
+@media (hover: hover) and (pointer: fine) {
+  .ghost-link:hover {
+    border-color: rgb(var(--tech-blue-rgb) / 0.32);
+    color: var(--tech-blue);
+  }
 }
 
 .ghost-link.language-toggle {
@@ -263,70 +273,18 @@
   outline-offset: 2px;
 }
 
-@media (hover: none) {
-  /* Touch browsers can retain :hover after a tap, even after focus is released. */
-  .ghost-link.language-toggle:hover:not(:active):not(:focus-visible) {
-    border-color: rgb(var(--button-line-rgb) / 0.92);
-    color: var(--tech-ink-2);
-  }
-}
-
 .ghost-link:disabled {
   cursor: default;
   opacity: 0.6;
 }
 
 .top-battery {
-  position: relative;
-  display: inline-grid;
-  width: 52px;
-  height: 24px;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid var(--battery-line);
-  border-radius: 5px;
-  background: var(--surface);
-  color: var(--tech-ink-2);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  overflow: visible;
-}
-
-.top-battery::after {
-  position: absolute;
-  top: 6px;
-  right: -4px;
-  width: 3px;
-  height: 10px;
-  border-radius: 0 2px 2px 0;
-  background: var(--battery-line);
-  content: "";
-}
-
-.top-battery-fill {
-  position: absolute;
-  inset: 2px auto 2px 2px;
-  width: var(--battery-level);
-  max-width: calc(100% - 4px);
-  border-radius: 3px;
-  background: var(--tech-green);
-}
-
-.top-battery-text {
-  position: relative;
-  z-index: 1;
-  color: var(--tech-ink);
-  font-weight: 700;
-}
-
-.top-battery-text-invert {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  clip-path: inset(2px calc(100% - var(--battery-level)) 2px 2px);
-  color: var(--battery-on-fill);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 .top-connect-action {
@@ -345,24 +303,37 @@
   text-overflow: ellipsis;
 }
 
-.top-connect-tooltip {
+.top-connect-tooltip.ui-info-panel {
+  --detail-bg: rgb(var(--panel-rgb, var(--surface-rgb)) / 0.98);
   position: fixed;
-  top: 16px;
-  left: 16px;
   z-index: 120;
-  width: min(520px, calc(100vw - 32px));
-  border: 1px solid rgb(var(--menu-line-rgb) / 0.96);
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 18% 0%, rgb(var(--selection-start-rgb) / 0.12), transparent 42%),
-    var(--surface);
-  box-shadow: 0 24px 60px rgb(var(--popover-shadow-rgb) / 0.18), inset 0 1px 0 rgb(var(--surface-rgb) / 0.86);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: 360px;
+  height: 450px;
+  padding-bottom: 6px;
   color: var(--tech-ink);
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 13px;
-  text-align: left;
+  background: var(--detail-bg);
+  box-shadow: 0 10px 32px rgb(var(--popover-shadow-rgb) / 0.14);
+}
+
+.top-connect-tooltip[data-placement]::before {
+  content: "";
+  position: absolute;
+  left: clamp(28px, var(--anchor-x), 100% - 28px);
+  top: 0;
+  width: 12px;
+  height: 12px;
+  background: var(--detail-bg);
+  border: inherit;
+  border-width: 1px 0 0 1px;
+  transform: translate(-50%, -55%) rotate(45deg);
+}
+
+.top-connect-tooltip[data-placement="above"]::before {
+  top: 100%;
+  transform: translate(-50%, -45%) rotate(225deg);
 }
 
 .top-connect-prompt::backdrop {
@@ -407,7 +378,14 @@
   border: 0;
 }
 
-.top-connect-prompt .system-notice-close:is(:hover, :focus-visible) {
+@media (hover: hover) and (pointer: fine) {
+  .top-connect-prompt .system-notice-close:hover {
+    color: var(--tech-blue);
+    background: var(--connect-close-hover);
+  }
+}
+
+.top-connect-prompt .system-notice-close:focus-visible {
   color: var(--tech-blue);
   background: var(--connect-close-hover);
 }
@@ -492,7 +470,14 @@
 
 .pairing-brand select { padding-right: 40px; cursor: pointer; }
 .pairing-brand select:disabled { cursor: wait; opacity: 1; -webkit-text-fill-color: currentColor; }
-.pairing-brand select:is(:hover:enabled, :focus-visible) {
+@media (hover: hover) and (pointer: fine) {
+  .pairing-brand select:hover:enabled {
+    border-color: rgb(var(--tech-blue-rgb) / 0.62);
+    box-shadow: 0 0 0 3px rgb(var(--tech-blue-rgb) / 0.1);
+  }
+}
+
+.pairing-brand select:focus-visible {
   border-color: rgb(var(--tech-blue-rgb) / 0.62);
   box-shadow: 0 0 0 3px rgb(var(--tech-blue-rgb) / 0.1);
   outline: none;
@@ -557,142 +542,115 @@
 .pairing-actions .app-notice-spinner,
 .pairing-actions a:not(.ui-setting-action) { color: var(--tech-blue); }
 
-.top-connect-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.top-connect-section {
+.top-connect-heading {
   display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 7px;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 6px 16px;
+  font-size: 16px;
+  color: var(--heading);
 }
 
-.top-connect-title {
-  margin-bottom: 1px;
-  border-bottom: 1px solid var(--tech-line);
-  color: var(--tech-muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  padding: 0 2px 8px;
-  text-transform: uppercase;
+.top-connect-heading .nav-icon {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.6;
+  flex: none;
 }
 
-.top-info-row,
-.top-vector-row {
-  min-width: 0;
-  border-radius: var(--tech-radius-sm);
-  padding: 4px 6px;
+.top-connect-heading strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.top-connect-heading .top-battery {
+  margin-left: auto;
+  font-size: 14px;
+}
+
+.top-connect-tooltip .ui-setting-segments,
+.top-connect-tooltip .ui-setting-segments > button {
+  border-radius: 999px;
+}
+
+.top-connect-tooltip .ui-setting-segments > button {
+  flex: 1;
+  font-size: 13px;
+}
+
+.top-connect-body {
+  margin-block: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--label-secondary);
+  font-size: 13px;
+}
+
+.top-connect-body > div + div {
+  border-top: 1px solid var(--tech-line);
+  margin-top: 6px;
+  padding-top: 6px;
 }
 
 .top-info-row {
   display: grid;
-  grid-template-columns: 108px minmax(0, 1fr);
+  grid-template-columns: clamp(36%, 100% - 144px, 49%) minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  font-size: 10px;
-}
-
-.top-connect-section .top-info-row:nth-of-type(odd),
-.top-connect-section .top-vector-row:nth-of-type(odd) {
-  background: rgb(var(--tech-blue-soft-rgb) / 0.56);
-}
-
-.top-info-row span,
-.top-vector-label,
-.top-vector-cell span {
-  color: var(--tech-muted);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.top-info-row b,
-.top-vector-empty,
-.top-vector-cell b {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--tech-ink);
-  font-size: 11px;
-  font-weight: 600;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.top-info-row[data-label="MAC"] {
-  grid-template-columns: 44px minmax(0, 1fr);
-}
-
-.top-info-row[data-label="MAC"] b {
-  overflow: visible;
-  line-height: 1.25;
+  gap: 8px;
+  min-height: 32px;
+  padding: 3px 8px;
   overflow-wrap: anywhere;
-  text-overflow: clip;
-  white-space: normal;
 }
 
-.top-vector-label {
-  margin-bottom: 5px;
+.top-info-row b {
+  color: var(--tech-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .top-vector-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  padding-inline: 8px;
+  column-gap: 16px;
 }
 
-.top-vector-cell {
+.top-vector-grid > span {
+  grid-column: 1 / -1;
+  line-height: 24px;
+}
+
+.top-vector-grid .top-info-row {
+  grid-template-columns: 16px 1fr;
+  min-height: 26px;
+  padding: 2px 0;
+  font-size: var(--ui-type-md);
+}
+
+.top-connect-disconnect {
   display: flex;
-  min-width: 0;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ui-control-size);
+  padding: 4px 0 0;
   border: 0;
-  border-radius: var(--tech-radius-sm);
-  background: rgb(var(--surface-rgb) / 0.68);
-  padding: 5px 7px;
-}
-
-.top-vector-cell span {
-  flex: 0 0 auto;
-}
-
-.top-vector-empty {
-  text-align: right;
-}
-
-.top-connect-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-  padding-top: 8px;
-}
-
-.top-connect-actions button {
-  min-height: 30px;
-  border: 1px solid var(--tech-line);
-  border-radius: 999px;
-  background: var(--surface);
-  padding: 0 13px;
-  color: var(--tech-ink-2);
-  font: inherit;
-  font-size: 12px;
+  border-top: 1px solid var(--tech-line);
+  background: transparent;
+  color: var(--label-secondary);
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.top-connect-actions button:hover,
-.top-connect-actions button:focus-visible {
-  border-color: rgb(var(--tech-blue-rgb) / 0.32);
-  color: var(--tech-blue);
-  outline: none;
+@media (hover: hover) and (pointer: fine) {
+  .top-connect-disconnect:hover {
+    color: var(--danger);
+  }
 }
 
-.top-connect-actions .danger {
-  border-color: rgb(var(--danger-rgb) / 0.24);
-  background: rgb(var(--danger-rgb) / 0.08);
+.top-connect-disconnect:focus-visible {
   color: var(--danger);
 }
 
@@ -1040,16 +998,12 @@
     font-size: 12px;
   }
 
+  .topbar .top-connect-action .nav-icon {
+    display: none;
+  }
+
   .mobile-nav-trigger {
     display: inline-flex;
-  }
-
-  .top-connect-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .top-connect-tooltip {
-    width: min(420px, calc(100vw - 28px));
   }
 
   .pairing-visual { height: clamp(64px, 14dvh, 92px); }

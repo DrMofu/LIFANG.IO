@@ -130,9 +130,7 @@ export function SolveTimeline({ record, label, moveUnit, placementKey }: {
         <rect x={AXIS_PADDING} y="32" width={axisLength} height="8" fill="var(--timeline-track)" />
         <g clipPath={`url(#${clipId})`}>
           {segments.filter((segment) => segment.known).map((segment) => (
-            <rect key={segment.name} x={x(segment.start)} y="32" width={x(segment.end) - x(segment.start)} height="8" fill={segment.color}>
-              <title>{`${segment.name}: ${fmtShort(segment.start)} – ${fmtShort(segment.end)}`}</title>
-            </rect>
+            <rect key={segment.name} x={x(segment.start)} y="32" width={x(segment.end) - x(segment.start)} height="8" fill={segment.color} data-tooltip={`${segment.name}: ${fmtShort(segment.start)} – ${fmtShort(segment.end)}`} />
           ))}
         </g>
         {Array.from(boundaries, ([ms, name]) => (
@@ -141,17 +139,14 @@ export function SolveTimeline({ record, label, moveUnit, placementKey }: {
             className="solve-timeline-boundary-marker"
             d={`M ${x(ms)} 44 v 5`}
             stroke="var(--kicker)"
-          >
-            <title>{name}</title>
-          </path>
+            data-tooltip={name}
+          />
         ))}
         {ticks.map((ms) => (
           <path key={ms} d={`M ${x(ms)} 28 v -5`} stroke="var(--kicker)" />
         ))}
         {record.moves.map((move, index) => (
-          <circle key={index} cx={x(move.elapsedMs)} cy="36" r="3" fill="var(--heading)" stroke="var(--surface)" strokeWidth="0.8">
-            <title>{`${move.notation} · ${move.elapsedMs} ms`}</title>
-          </circle>
+          <circle key={index} cx={x(move.elapsedMs)} cy="36" r="3" fill="var(--heading)" stroke="var(--surface)" strokeWidth="0.8" data-tooltip={`${move.notation} · ${move.elapsedMs} ms`} />
         ))}
         {labelTicks.map((ms) => (
           <text key={`moves-${ms}`} x={x(ms)} y="14" textAnchor="middle" dominantBaseline="middle">

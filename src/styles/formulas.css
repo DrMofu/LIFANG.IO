@@ -915,6 +915,13 @@
   fill: transparent;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .lf-tech-app .fm-chart-bin-target:hover {
+    fill: var(--tech-blue);
+    fill-opacity: 0.08;
+  }
+}
+
 .lf-tech-app .fm-chart-rug {
   stroke: var(--tech-blue);
   stroke-opacity: 0.4;

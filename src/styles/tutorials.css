@@ -84,7 +84,14 @@
   text-decoration: none;
 }
 
-.tutorial-solve-flow a:hover,
+@media (hover: hover) and (pointer: fine) {
+  .tutorial-solve-flow a:hover {
+    border-color: var(--tech-blue);
+    outline: 2px solid rgb(var(--tech-blue-rgb) / 0.15);
+    outline-offset: 2px;
+  }
+}
+
 .tutorial-solve-flow a:focus-visible {
   border-color: var(--tech-blue);
   outline: 2px solid rgb(var(--tech-blue-rgb) / 0.15);
@@ -170,7 +177,13 @@
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
-.tutorial-card-link:hover .tutorial-card,
+@media (hover: hover) and (pointer: fine) {
+  .tutorial-card-link:hover .tutorial-card {
+    border-color: rgb(var(--tech-blue-rgb) / 0.42);
+    transform: translateY(-4px);
+  }
+}
+
 .tutorial-card-link:focus-visible .tutorial-card {
   border-color: rgb(var(--tech-blue-rgb) / 0.42);
   transform: translateY(-4px);
@@ -293,7 +306,13 @@
   transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
-.tutorial-toc a:hover,
+@media (hover: hover) and (pointer: fine) {
+  .tutorial-toc a:hover {
+    background: var(--tech-blue-soft);
+    color: var(--tech-blue);
+  }
+}
+
 .tutorial-toc a:focus-visible {
   background: var(--tech-blue-soft);
   color: var(--tech-blue);
@@ -327,7 +346,14 @@
   text-decoration: none;
 }
 
-.tutorial-back-link:hover,
+@media (hover: hover) and (pointer: fine) {
+  .tutorial-back-link:hover {
+    color: var(--tech-blue-2);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
 .tutorial-back-link:focus-visible {
   color: var(--tech-blue-2);
   text-decoration: underline;
@@ -611,9 +637,11 @@
   cursor: pointer;
 }
 
-.tutorial-pll-catalog button:hover:not(:disabled),
-.tutorial-pll-filter-option:hover {
-  border-color: var(--tech-blue);
+@media (hover: hover) and (pointer: fine) {
+  .tutorial-pll-catalog button:hover:not(:disabled),
+  .tutorial-pll-filter-option:hover {
+    border-color: var(--tech-blue);
+  }
 }
 
 .tutorial-pll-filter-option:has(input:checked) {
@@ -820,9 +848,11 @@
   cursor: pointer;
 }
 
-.tutorial-cube-stage-actions button:hover {
-  border-color: rgb(var(--tech-blue-rgb) / 0.38);
-  background: var(--tutorial-control-hover);
+@media (hover: hover) and (pointer: fine) {
+  .tutorial-cube-stage-actions button:hover {
+    border-color: rgb(var(--tech-blue-rgb) / 0.38);
+    background: var(--tutorial-control-hover);
+  }
 }
 
 .tutorial-cube-stage-actions .is-cancel {
@@ -831,10 +861,12 @@
   color: var(--tutorial-cancel);
 }
 
-.tutorial-cube-stage-actions .is-cancel:hover {
-  border-color: rgb(var(--incorrect-rgb) / 0.4);
-  background: rgb(var(--cancel-hover-rgb) / 0.96);
-  color: var(--tutorial-cancel-hover);
+@media (hover: hover) and (pointer: fine) {
+  .tutorial-cube-stage-actions .is-cancel:hover {
+    border-color: rgb(var(--incorrect-rgb) / 0.4);
+    background: rgb(var(--cancel-hover-rgb) / 0.96);
+    color: var(--tutorial-cancel-hover);
+  }
 }
 
 .tutorial-cube-stage-actions button:focus-visible {
@@ -1279,9 +1311,11 @@
   transition: border-color 150ms ease, background 150ms ease, color 150ms ease, transform 150ms ease;
 }
 
-.tutorial-algorithm-tokens button:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: rgb(var(--tech-blue-rgb) / 0.38);
+@media (hover: hover) and (pointer: fine) {
+  .tutorial-algorithm-tokens button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: rgb(var(--tech-blue-rgb) / 0.38);
+  }
 }
 
 .tutorial-algorithm-tokens button.is-current {

@@ -183,7 +183,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
     <div className="fm-stats-dashboard">
       {recentHeader}
       <section ref={chartRef} className={`fm-distribution${latestIsBest ? " is-best" : ""}`} aria-label={t("用时分布")}>
-        <svg className="fm-distribution-chart" viewBox={`0 0 ${width} ${chartHeight}`} role="img" aria-label={`${t("用时分布")}，${latestLabel}${showCurve ? `，${rangeLabel}` : ""}`}>
+        <svg className="fm-distribution-chart" data-tooltip-bounds="" viewBox={`0 0 ${width} ${chartHeight}`} role="img" aria-label={`${t("用时分布")}，${latestLabel}${showCurve ? `，${rangeLabel}` : ""}`}>
           <desc>{t(showCurve ? "横轴为用时，曲线表示成绩集中程度，竖线表示上次成绩。中位数左侧的曲线区域加深。" : "横轴为用时，圆点表示每次成绩，竖线表示上次成绩。")}</desc>
           <defs>
             <linearGradient id={`${chartId}-fill`} x1="0" y1="0" x2="0" y2="1">
@@ -203,9 +203,11 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
             <path className="fm-chart-line" d={curve} />
           </>}
           {bins.map((bin) => (
-            <rect className="fm-chart-bin-target" key={bin.startMs} x={x(bin.startMs)} y={top} width={x(bin.endMs) - x(bin.startMs)} height={bottom - top}>
-              <title>{`${(bin.startMs / 1000).toFixed(2)}–${(bin.endMs / 1000).toFixed(2)} s: ${bin.count}/${samples.length} (${Number((bin.count / samples.length * 100).toFixed(1))}%)`}</title>
-            </rect>
+            <rect className="fm-chart-bin-target" key={bin.startMs} x={x(bin.startMs)} y={top}
+              width={x(bin.endMs) - x(bin.startMs)} height={bottom - top}
+              data-tooltip={`${(bin.startMs / 1000).toFixed(2)} – ${(bin.endMs / 1000).toFixed(2)} s`}
+              data-tooltip-detail={`${bin.count} / ${samples.length}  ·  ${Number((bin.count / samples.length * 100).toFixed(1))}%`}
+            />
           ))}
           <line className="fm-chart-axis" x1={LEFT} x2={right} y1={bottom} y2={bottom} />
           {samples.length < 15 && samples.map((time, index) => showCurve ? (

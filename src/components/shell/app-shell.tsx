@@ -1,12 +1,13 @@
 "use client";
 
-import { type CSSProperties, type FocusEvent, type ReactNode, type SetStateAction, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type FocusEvent, type ReactNode, type SetStateAction, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Unlink } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { localizedPath, withoutLocale } from "@/lib/i18n/i18n";
-import { useCubeConnection, useCubeTelemetry, useCubeFacelets } from "@/components/connection/cube-connection-provider";
+import { type ConnectionInfo, useCubeConnection, useCubeTelemetry, useCubeFacelets } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { ConnectionDialog } from "@/components/connection/connection-dialog";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
@@ -447,7 +448,7 @@ export function LanguageToggleButton() {
       prefetch={withoutLocale(alternateHref).startsWith("/formulas/") ? false : null}
       className="ghost-link language-toggle"
       aria-label={t("nav.switchLanguage")}
-      title={t("nav.switchLanguage")}
+      data-tooltip={t("nav.switchLanguage")}
     >
       {/* Bootstrap Icons Translate (MIT); see THIRD_PARTY_NOTICES.md. */}
       <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -482,13 +483,9 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
     requestBattery,
   } = useCubeConnection();
   const [tooltipVisible, setTooltipVisible] = useState(false);
-  const telemetry = useCubeTelemetry(tooltipVisible);
-  const facelets = useCubeFacelets(tooltipVisible);
   const actionRef = useRef<HTMLDivElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const [tooltipPosition, setTooltipPosition] = useState({ left: 16, top: 16, maxHeight: "calc(100dvh - 32px)", maxWidth: "calc(100vw - 32px)" });
-  const quaternionParts = parseTelemetryParts(telemetry.quaternion, ["x", "y", "z", "w"]);
-
   const connected = connectionState === "connected";
   const connecting = connectionState === "connecting";
   const label = connected
@@ -530,10 +527,17 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
         maxHeight: `${Math.max(0, maxHeight)}px`,
         maxWidth: `${Math.max(0, viewportWidth - margin * 2)}px`,
       };
+      if (!tooltipAnchorSelector) {
+        tooltip.dataset.placement = placeBelow ? "below" : "above";
+        tooltip.style.setProperty("--anchor-x", `${anchor.left + anchor.width / 2 - next.left}px`);
+      }
       setTooltipPosition((previous) => previous.left === next.left && previous.top === next.top && previous.maxHeight === next.maxHeight && previous.maxWidth === next.maxWidth ? previous : next);
     };
 
     updatePosition();
+    if (action.querySelector("button:focus-visible")) {
+      tooltip.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
     const observer = new ResizeObserver(updatePosition);
     observer.observe(anchorElement);
     observer.observe(tooltip);
@@ -606,6 +610,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
           aria-controls={tooltipOpen ? "top-connect-detail" : undefined}
           aria-expanded={tooltipOpen}
         >
+          <NavIcon name="cube" />
           <span className="top-connect-label">{label}</span>
           <BatteryIndicator level={connectionInfo.batteryLevel} />
         </button>
@@ -615,7 +620,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
           type="button"
           onClick={() => void connectRealCube(selectedCubeBrand)}
           disabled={connecting}
-          title={showStatus && !connecting ? t("连接智能魔方") : undefined}
+          data-tooltip={showStatus && !connecting ? t("连接智能魔方") : undefined}
           aria-haspopup="dialog"
           aria-expanded={connectionPromptVisible}
           aria-controls={connectionPromptVisible ? "top-connect-prompt" : undefined}
@@ -626,49 +631,29 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
       {connectionPromptVisible && <ConnectionDialog />}
       {tooltipOpen && createPortal(<div
         ref={tooltipRef}
-        className="top-connect-tooltip"
+        className="top-connect-tooltip ui-info-panel"
         id="top-connect-detail"
         role="dialog"
         aria-label={t("connection.device")}
         style={tooltipPosition}
       >
-        <div className="top-connect-grid">
-          <div className="top-connect-section">
-            <div className="top-connect-title">{t("connection.device")}</div>
-            <TopInfoRow label={t("connection.field.name")} value={connectionInfo.deviceName} />
-            <TopInfoRow label={t("connection.field.mac")} value={connectionInfo.deviceMAC} />
-            <TopInfoRow label={t("connection.field.battery")} value={connectionInfo.batteryLevel == null ? "—" : `${connectionInfo.batteryLevel}%`} />
-            <TopInfoRow label={t("connection.field.protocol")} value={connectionInfo.protocol} />
-            <TopInfoRow label={t("connection.field.hardware")} value={connectionInfo.hardwareName} />
-            <TopInfoRow label={t("connection.field.hardwareVersion")} value={connectionInfo.hardwareVersion} />
-            <TopInfoRow label={t("connection.field.softwareVersion")} value={connectionInfo.softwareVersion} />
-            <TopInfoRow label={t("connection.field.productDate")} value={connectionInfo.productDate} />
-            <TopInfoRow label={t("connection.field.gyro")} value={connectionInfo.gyroSupported} />
-            <TopInfoRow label={t("connection.field.facelets")} value={facelets ? "READY" : "—"} />
-          </div>
-          <div className="top-connect-section">
-            <div className="top-connect-title">{t("connection.telemetry")}</div>
-            <TopInfoRow label={t("connection.field.lastMove")} value={telemetry.lastMove} valueClassName="formula-notation" />
-            <TopInfoRow label={t("connection.field.updated")} value={telemetry.updatedAt} />
-            <TopInfoRow label={t("connection.field.clockSkew")} value={telemetry.clockSkew} />
-            <TopVectorGrid label={t("connection.field.quaternion")} parts={quaternionParts} fallback={telemetry.quaternion} />
-            <TopInfoRow label={t("connection.field.angularVelocity")} value={telemetry.angularVelocity} />
-            {connected && (
-              <div className="top-connect-actions">
-                <button
-                  type="button"
-                  className="danger"
-                  onClick={() => {
-                    setTooltipVisible(false);
-                    void disconnectCube();
-                  }}
-                >
-                  {t("connection.disconnect")}
-                </button>
-              </div>
-            )}
-          </div>
+        <div className="top-connect-heading">
+          <NavIcon name="cube" />
+          <strong data-tooltip={connectionInfo.deviceName}>{connectionInfo.deviceName}</strong>
+          <BatteryIndicator level={connectionInfo.batteryLevel} />
         </div>
+        <ConnectionDetails info={connectionInfo} />
+        <button
+          type="button"
+          className="top-connect-disconnect"
+          onClick={() => {
+            setTooltipVisible(false);
+            void disconnectCube();
+          }}
+        >
+          <Unlink size={16} aria-hidden="true" />
+          {t("connection.disconnect")}
+        </button>
       </div>, document.body)}
     </div>
   );
@@ -677,14 +662,14 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
 function BatteryIndicator({ level }: { level: number | null }) {
   const { t } = useLanguage();
   const percent = level == null ? null : Math.max(0, Math.min(100, Math.round(level)));
-  const style = { "--battery-level": `${percent ?? 0}%` } as CSSProperties;
-  const label = percent == null ? "--" : `${percent}%`;
-
   return (
-    <span className="top-battery" style={style} aria-label={percent == null ? t("connection.batteryUnknown") : `Battery ${percent}%`}>
-      <span className="top-battery-fill" aria-hidden="true"></span>
-      <span className="top-battery-text">{label}</span>
-      <span className="top-battery-text top-battery-text-invert" aria-hidden="true">{label}</span>
+    <span className="top-battery" role="img" aria-label={percent == null ? t("connection.batteryUnknown") : `${t("connection.field.battery")} ${percent}%`}>
+      <svg width="24" height="14" viewBox="0 0 24 14" aria-hidden="true" fill="currentColor">
+        <rect x="0.8" y="1" width="20" height="12" rx="3" stroke="currentColor" strokeWidth="1.5" fill="none" />
+        <rect x="3" y="3.3" width={(percent ?? 0) * 0.156} height="7.4" rx="1" />
+        <rect x="22.2" y="5" width="1.8" height="4" rx="0.9" />
+      </svg>
+      {percent == null ? "—" : `${percent}%`}
     </span>
   );
 }
@@ -743,48 +728,88 @@ export function NavIcon({ name }: { name: string }) {
   );
 }
 
-function parseTelemetryParts(value: string, keys: string[]) {
-  const parts = new Map(value.split(",").map((part) => {
-    const [key, ...rest] = part.trim().split(":");
-    return [key, rest.join(":").trim()];
-  }));
-  return keys.map((key) => ({ key, value: parts.get(key) || "—" }));
+function ConnectionDetails({ info }: { info: ConnectionInfo }) {
+  const { t } = useLanguage();
+  const [section, setSection] = useState<"device" | "telemetry">("device");
+  return (
+    <>
+      <div className="ui-setting-segments" role="group" aria-label={info.deviceName}>
+        {(["device", "telemetry"] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className={section === key ? "active" : ""}
+            aria-pressed={section === key}
+            onClick={() => setSection(key)}
+          >{t(`connection.${key}`)}</button>
+        ))}
+      </div>
+      <div key={section} className="top-connect-body">
+        {section === "device" ? <DeviceDetails info={info} /> : <TelemetryDetails />}
+      </div>
+    </>
+  );
 }
 
-function TopVectorGrid({
-  label,
-  parts,
-  fallback,
-}: {
-  label: string;
-  parts: Array<{ key: string; value: string }>;
-  fallback: string;
-}) {
-  const hasValue = parts.some((part) => part.value !== "—");
+function DeviceDetails({ info }: { info: ConnectionInfo }) {
+  const { t } = useLanguage();
+  const facelets = useCubeFacelets();
+  const gyro = info.gyroSupported === "YES" ? t("connection.supported")
+    : info.gyroSupported === "NO" ? t("connection.unsupported") : "—";
   return (
-    <div className="top-vector-row">
-      <div className="top-vector-label">{label}</div>
-      {hasValue ? (
-        <div className="top-vector-grid" title={fallback}>
-          {parts.map((part) => (
-            <div key={part.key} className="top-vector-cell">
-              <span>{part.key}</span>
-              <b>{part.value}</b>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="top-vector-empty">—</div>
-      )}
+    <>
+      <div>
+        <TopInfoRow label={t("connection.field.facelets")} value={facelets ? t("connection.ready") : "—"} />
+        <TopInfoRow label={t("connection.field.gyro")} value={gyro} />
+      </div>
+      <div>
+        <TopInfoRow label={t("connection.field.mac")} value={info.deviceMAC} />
+        <TopInfoRow label={t("connection.field.protocol")} value={info.protocol} />
+        <TopInfoRow label={t("connection.field.hardware")} value={info.hardwareName} />
+        <TopInfoRow label={t("connection.field.hardwareVersion")} value={info.hardwareVersion} />
+        <TopInfoRow label={t("connection.field.softwareVersion")} value={info.softwareVersion} />
+        <TopInfoRow label={t("connection.field.productDate")} value={info.productDate} />
+      </div>
+    </>
+  );
+}
+
+function TelemetryDetails() {
+  const { t } = useLanguage();
+  const telemetry = useCubeTelemetry();
+  return (
+    <>
+      <div>
+        <TopInfoRow label={t("connection.field.lastMove")} value={telemetry.lastMove} valueClassName="formula-notation" />
+        <TopInfoRow label={t("connection.field.updated")} value={telemetry.updatedAt} />
+        <TopInfoRow label={t("connection.field.clockSkew")} value={telemetry.clockSkew} />
+      </div>
+      <TopVectorGrid label={t("connection.field.quaternion")} axes="xyzw" value={telemetry.quaternion} />
+      <TopVectorGrid label={t("connection.field.angularVelocity")} axes="xyz" value={telemetry.angularVelocity} />
+    </>
+  );
+}
+
+function TopVectorGrid({ label, axes, value }: { label: string; axes: string; value: string }) {
+  const parts = new Map(value.split(",").map((part) => {
+    const [key, number] = part.trim().split(":");
+    return [key, number?.trim()];
+  }));
+  return (
+    <div className="top-vector-grid">
+      <span>{label}</span>
+      {Array.from(axes, (axis) => (
+        <TopInfoRow key={axis} label={axis.toUpperCase()} value={parts.get(axis) || "—"} />
+      ))}
     </div>
   );
 }
 
 function TopInfoRow({ label, value, valueClassName }: { label: string; value: string; valueClassName?: string }) {
   return (
-    <div className="top-info-row" data-label={label}>
+    <div className="top-info-row">
       <span>{label}</span>
-      <b title={value} className={valueClassName}>{value}</b>
+      <b className={valueClassName}>{value || "—"}</b>
     </div>
   );
 }

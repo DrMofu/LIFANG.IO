@@ -351,8 +351,8 @@ export function FormulaCubeImage({
       viewBox={displayMode === "last-layer" ? "0 0 100 66" : "0 0 100 92"}
       role={title ? "img" : "presentation"}
       aria-label={title}
+      data-tooltip={title}
     >
-      {title && <title>{title}</title>}
       <path d={cubeOutline(sideRows, cubeCornerRadius(cubeStyle))} fill={bodyColor}
         stroke={cubeStyle === "ivory" ? CUBE_RENDER_COLORS.ivorySeam : bodyColor} strokeWidth="0.5" />
       {visibleFacelets.map((facelet) => (

@@ -82,7 +82,7 @@ export function FormulaStatusSelect({ status, onChange }: {
       }}>
       <button type="button" popoverTarget={id} ref={trigger}
         className={`formula-hero-tag formula-status-select status-${status}`}
-        aria-haspopup="menu" aria-expanded={open} title={t("切换学习状态")}>
+        aria-haspopup="menu" aria-expanded={open} data-tooltip={t("切换学习状态")}>
         <FormulaLearningTag status={status} />
         <ChevronDown size={14} aria-hidden />
       </button>

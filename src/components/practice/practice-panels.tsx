@@ -1,4 +1,6 @@
 "use client";
+import { memo } from "react";
+import { Check } from "lucide-react";
 import { PracticeSettingsCard } from "@/components/practice/practice-settings-card";
 import { MetricText } from "@/components/ui/metric-text";
 import type { ConnectionState } from "@/components/connection/cube-connection-provider";
@@ -8,8 +10,7 @@ import { SettingChoice,SettingToggle } from "@/components/ui/setting-controls";
 import { type CubeFace } from "@/lib/cube/smart-cube";
 import { FORMULA_LEARNING_STATUSES,getFormulaLearningStatus,type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
-import type { DailyLevelSolve } from "@/lib/records/solve-history";
-import { type DailyLevelEntry } from "@/lib/records/solve-history";
+import { getLocalDateKey, type DailyLevelEntry, type DailyLevelSolve } from "@/lib/records/solve-history";
 import { calculateTps,formatTps } from "@/lib/records/tps";
 import { DAILY_TEST_TARGET,type DailyTestRun,type SmartSolveStatus } from "@/lib/training/practice-model";
 import { type PracticeMode,type TimingMode } from "@/lib/training/practice-preferences";
@@ -107,8 +108,46 @@ export function PracticeSettingsPanel({
   );
 }
 
+const DailyTestWeek = memo(function DailyTestWeek({ today, levels, onShowDailyResult }: {
+  today: string;
+  levels: DailyLevelEntry[];
+  onShowDailyResult(entry: DailyLevelEntry): void;
+}) {
+  const { locale, t } = useLanguage();
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const anchor = new Date(`${today}T12:00:00`);
+  return (
+    <div className="dt-week">
+      {Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(anchor);
+        date.setDate(anchor.getDate() - 6 + index);
+        const key = getLocalDateKey(date);
+        const entry = levels.find((level) => level.localDate === key);
+        const day = (
+          <time key={key} dateTime={key} aria-current={key === today ? "date" : undefined}
+            aria-label={`${key} ${t(entry ? "dailyTest.completed" : "dailyTest.incomplete")}`}>
+            {weekday.format(date)}
+            <span>{date.getDate()}{entry && <Check size={12} strokeWidth={3} aria-hidden />}</span>
+          </time>
+        );
+        if (!entry) return day;
+        return (
+          <button key={key} type="button" aria-haspopup="dialog"
+            aria-label={`${key} ${t("dailyResult.title")} ${fmtShort(entry.averageMs)}`}
+            onClick={() => onShowDailyResult(entry)}
+            onKeyDown={(event) => { if (event.key === " ") event.stopPropagation(); }}
+            onKeyUp={(event) => { if (event.key === " ") event.stopPropagation(); }}>
+            {day}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
 type PracticeDailyTestPanelProps = {
   isSmallScreen: boolean;
+  dailyLevels: DailyLevelEntry[];
   dailyTest: DailyTestRun | null;
   showYesterdayMakeupTest: boolean;
   startDailyLevelTest: (localDate: string) => void;
@@ -123,6 +162,7 @@ type PracticeDailyTestPanelProps = {
 
 export function PracticeDailyTestPanel({
   isSmallScreen,
+  dailyLevels,
   dailyTest,
   showYesterdayMakeupTest,
   startDailyLevelTest,
@@ -147,6 +187,7 @@ export function PracticeDailyTestPanel({
           {displayDate}
         </div>
       </div>
+      {isSmallScreen && !dailyTest && <DailyTestWeek today={todayLocalDate} levels={dailyLevels} onShowDailyResult={onShowDailyResult} />}
       {!dailyTest ? (
         <div className="dt-actions">
           {showYesterdayMakeupTest && (

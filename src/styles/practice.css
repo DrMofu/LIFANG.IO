@@ -79,7 +79,13 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
-.daily-result-actions button:enabled:is(:hover, :active, :focus-visible) {
+@media (hover: hover) and (pointer: fine) {
+  .daily-result-actions button:enabled:hover {
+    color: var(--tech-ink);
+  }
+}
+
+.daily-result-actions button:enabled:is(:active, :focus-visible) {
   color: var(--tech-ink);
 }
 .daily-result-actions button:focus-visible {
@@ -377,7 +383,12 @@
   font-size: 12px;
   cursor: pointer;
 }
-.lf-practice-app .hist-more-btn:hover,
+@media (hover: hover) and (pointer: fine) {
+  .lf-practice-app .hist-more-btn:hover {
+    color: var(--tech-blue);
+  }
+}
+
 .lf-practice-app .hist-more-btn:focus-visible {
   color: var(--tech-blue);
 }
@@ -385,7 +396,13 @@
   color: var(--tech-blue);
   font-weight: 700;
 }
-.practice-stats .hist-more-btn:is(:hover, :focus-visible) {
+@media (hover: hover) and (pointer: fine) {
+  .practice-stats .hist-more-btn:hover {
+    background: var(--tech-blue-soft);
+  }
+}
+
+.practice-stats .hist-more-btn:focus-visible {
   background: var(--tech-blue-soft);
 }
 .practice-stats .st-l {
@@ -415,7 +432,13 @@
 .lf-practice-app .st-stable-score:focus-visible {
   z-index: 4;
 }
-.st-stable-score:is(:hover, :focus-visible) .st-l {
+@media (hover: hover) and (pointer: fine) {
+  .st-stable-score:hover .st-l {
+    color: var(--tech-blue);
+  }
+}
+
+.st-stable-score:focus-visible .st-l {
   color: var(--tech-blue);
 }
 .lf-practice-app .stable-score-popover {
@@ -650,6 +673,73 @@
   font-weight: 500;
 }
 
+.dt-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  padding-block: 0 4px;
+}
+
+.dt-week button {
+  padding: 0;
+  border: 0;
+  border-radius: var(--tech-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.dt-week time {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: var(--label-secondary);
+  font-size: var(--ui-type-sm);
+}
+
+.dt-week span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-week time[aria-current] span {
+  box-shadow: inset 0 0 0 1.5px var(--tech-blue);
+  color: var(--tech-blue);
+}
+
+.dt-week button span {
+  background: var(--tech-blue-soft);
+  color: var(--tech-blue);
+}
+
+.dt-week svg {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  background: var(--primary-fill);
+  color: var(--on-primary);
+  border-radius: 50%;
+  padding: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dt-week button:hover span {
+    background: var(--primary-fill);
+    color: var(--on-primary);
+  }
+
+  .practice-settings-toggle:hover .practice-card-title,
+  .dt-cancel:hover {
+    color: var(--tech-blue);
+  }
+}
+
 .dt-actions {
   display: grid;
   grid-auto-flow: column;
@@ -697,10 +787,6 @@
   background: transparent;
   padding: 0;
   cursor: pointer;
-}
-
-.dt-cancel:hover {
-  color: var(--tech-blue);
 }
 
 .daily-test-card button:focus-visible {
@@ -807,7 +893,7 @@
   text-align: left;
 }
 
-.practice-settings-toggle:is(:hover, :focus-visible) .practice-card-title,
+.practice-settings-toggle:focus-visible .practice-card-title,
 .practice-settings-toggle svg { color: var(--tech-blue); }
 
 .practice-settings-toggle[aria-expanded="false"] { grid-template-rows: auto 1fr; }
@@ -1160,6 +1246,14 @@
 }
 
 @media (width > 700px) {
+  .practice-score-panel.ui-info-panel:not(.trainer-results-panel) {
+    padding-bottom: 8px;
+  }
+
+  .practice-score-panel:not(.trainer-results-panel) > .solve-phase-grid {
+    padding-top: 8px;
+  }
+
   .practice-focus-app.manual-timer-mode .practice-stage {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
@@ -1328,7 +1422,13 @@
   transform: rotate(45deg);
 }
 
-.solve-phase-card:is([aria-current], [aria-describedby]:hover, :focus-visible) > span {
+@media (hover: hover) and (pointer: fine) {
+  .solve-phase-card[aria-describedby]:hover > span {
+    color: var(--tech-blue);
+  }
+}
+
+.solve-phase-card:is([aria-current], :focus-visible) > span {
   color: var(--tech-blue);
 }
 
@@ -1927,14 +2027,22 @@
   .practice-focus-app .practice-mobile-slide,
   .practice-focus-app .practice-mobile-slide > .ui-info-panel { height: 100%; }
 
-  .practice-focus-app .practice-mobile-panels .daily-test-card {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+  .practice-mobile-panels .practice-score-panel.ui-info-panel {
+    padding-bottom: 6px;
+  }
+
+  .practice-mobile-panels .practice-score-panel .solve-phase-grid {
+    padding-top: 10px;
+  }
+
+  .practice-mobile-panels .daily-test-card {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .practice-focus-app .daily-test-card .practice-card-head {
-    margin-bottom: 16px;
+    margin-bottom: 0;
   }
 
   .dt-actions > .practice-btn,
@@ -1944,6 +2052,7 @@
   }
 
   .dt-status {
+    align-self: center;
     grid-template-columns: 1fr auto;
     padding-inline: 0;
   }
@@ -1985,12 +2094,17 @@
   .daily-solve-details::after { display: none; }
 
   .practice-mobile-panels .practice-stats {
+    --stat-gutter: clamp(7px, 10vw - 25px, 22px);
     display: grid;
     height: 100%;
-    grid-template-columns: minmax(96px, 0.8fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(96px, 0.84fr) minmax(0, 1.16fr);
     grid-template-rows: auto minmax(0, 1fr);
-    gap: 4px 8px;
+    gap: 6px var(--stat-gutter);
     opacity: 1;
+  }
+
+  .practice-mobile-panels .practice-stats:lang(en) {
+    grid-template-columns: minmax(84px, 0.74fr) minmax(0, 1.26fr);
   }
 
   .practice-mobile-panels .stats .practice-card-head {
@@ -2019,28 +2133,28 @@
 
   .practice-focus-app .practice-mobile-panels .st-v {
     margin: 0;
-    font-size: 16px;
+    font-size: clamp(14px, 5.8cqi, 16px);
     line-height: 1.15;
   }
 
   .practice-mobile-panels .practice-summary-history {
     min-height: 0;
     margin: 0;
-    border: 0;
-    padding: 0;
+    border-top: 0;
+    border-left: 1px solid var(--tech-line);
+    padding: 0 0 0 var(--stat-gutter);
   }
 
   .practice-focus-app .practice-mobile-panels .hist-list {
-    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+    grid-template-columns: max-content minmax(12px, 1fr) minmax(min-content, max-content) max-content;
     grid-template-rows: repeat(4, minmax(0, 1fr));
     height: 100%;
-    column-gap: 3px;
+    column-gap: clamp(4px, 6cqi - 10px, 14px);
     row-gap: 4px;
   }
 
   .practice-mobile-panels .hist-row {
     min-height: 0;
-    column-gap: 3px;
     padding-block: 4px;
   }
 
@@ -2065,6 +2179,16 @@
 
   .practice-mobile-panels .practice-stats .hr-m.source-timer {
     padding: 3px 4px;
+  }
+
+  .practice-mobile-panels .practice-stats:lang(en) .hr-m:not(.source-timer) {
+    white-space: normal;
+    text-align: center;
+    font-size: var(--ui-type-xs);
+  }
+
+  .practice-mobile-panels .practice-stats:lang(en) .hr-m .metric-value {
+    font-size: var(--ui-type-md);
   }
 
   .practice-mobile-panels .hist-more-btn {

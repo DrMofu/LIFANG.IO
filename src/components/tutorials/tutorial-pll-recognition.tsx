@@ -244,7 +244,7 @@ function CaseCatalog() {
                   <label
                     className="tutorial-pll-filter-option"
                     key={tag.id}
-                    title={tag.description ? t(tag.description) : undefined}
+                    data-tooltip={tag.description ? t(tag.description) : undefined}
                   >
                     <input
                       type={multiple ? "checkbox" : "radio"}
@@ -281,7 +281,7 @@ function CaseCatalog() {
                 <StickerStrip code={scenario.code} />
                 <ul className="tutorial-pll-scenario-tags" aria-label={locale === "en" ? `All tags for ${scenario.code}` : `${scenario.code} 的全部标签`}>
                   {scenario.tags.map((id) => (
-                    <li key={id} title={t(TAGS_BY_ID.get(id)?.description ?? "")} data-selected={selectedTags.includes(id)}>
+                    <li key={id} data-tooltip={t(TAGS_BY_ID.get(id)?.description ?? "")} data-selected={selectedTags.includes(id)}>
                       {t(TAGS_BY_ID.get(id)?.label ?? "")}
                     </li>
                   ))}
