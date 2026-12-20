@@ -16,6 +16,7 @@
   width: min(362px, 100vw - 24px, max(228px, (100dvh - 66px - 2 * var(--action-padding)) * 0.75));
   max-height: calc(100dvh - 16px);
   padding: 0;
+  outline: none;
   overflow-x: hidden;
   background: rgb(var(--panel-rgb, var(--surface-rgb)));
 }
@@ -49,6 +50,7 @@
 .daily-result-actions {
   position: sticky;
   bottom: 0;
+  container: daily-actions / inline-size;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: var(--action-padding) 6px;
@@ -56,7 +58,6 @@
 }
 .daily-result-actions button {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 5px;
@@ -66,8 +67,13 @@
   background: transparent;
   color: rgb(var(--tech-ink-rgb) / 0.69);
   font: 500 12px/1.4 var(--font-ui);
-  white-space: nowrap;
   cursor: pointer;
+}
+/* Keep at least 96px per inline action, even when height limits the poster width. */
+@container daily-actions (inline-size < 288px) {
+  .daily-result-actions button {
+    flex-direction: column;
+  }
 }
 .daily-result-actions button:disabled {
   opacity: 0.45;
@@ -77,9 +83,9 @@
   color: var(--tech-ink);
 }
 .daily-result-actions button:focus-visible {
-  outline: none;
-  text-decoration: underline 2px;
-  text-underline-offset: 3px;
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+  border-radius: var(--tech-radius-sm);
 }
 .practice-left,
 .practice-right,
@@ -591,7 +597,7 @@
     display: none;
   }
 
-  .practice-focus-app:is(.daily-test-focused, .manual-timer-focused) :is(.practice-info, .practice-left, .practice-right) {
+  .practice-focus-app.manual-timer-focused :is(.practice-info, .practice-left, .practice-right) {
     overflow: clip;
   }
 }
@@ -626,15 +632,9 @@
   padding: 4px 6px 14px;
 }
 
-.practice-focus-app .dt-records {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
 .practice-focus-app .daily-test-card .practice-card-head {
   align-items: baseline;
-  margin-bottom: 5px;
+  margin-bottom: 10px;
   padding: 0 4px;
 }
 
@@ -642,87 +642,119 @@
   align-self: baseline;
 }
 
-.practice-focus-app .dt-date {
-  color: var(--tech-muted);
-  font-size: var(--ui-type-xs);
+.dt-date,
+.dt-cancel {
+  color: var(--label-secondary);
+  font-size: var(--ui-type-sm);
   font-weight: 500;
-  outline: none;
 }
 
-.practice-focus-app .dt-progress-copy {
+.dt-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.dt-actions .practice-btn {
+  padding-inline: 6px;
+}
+
+.dt-status {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px clamp(14px, 1.5vw, 28px);
+  padding-inline: 4px;
+}
+
+.dt-count {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin: 4px 4px 8px;
-  color: var(--test-progress-ink);
-  font-family: var(--font-data);
-  font-weight: var(--data-weight);
+  gap: 5px;
+  color: var(--label-secondary);
+  font: var(--data-weight) var(--ui-type-lg)/1 var(--font-data);
   font-variant-numeric: tabular-nums;
 }
 
-.practice-focus-app .dt-progress-copy strong {
-  font-size: 32px;
+.dt-count strong {
+  color: var(--test-progress-ink);
   font-weight: inherit;
-  line-height: 1;
+  font-size: 26px;
 }
 
-.practice-focus-app .dt-progress-copy span {
-  font-size: 18px;
-}
-
-.practice-focus-app .dt-progress {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
-  margin: 0 4px 7px;
-}
-
-.practice-focus-app .dt-step {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 3px;
-  overflow: hidden;
+.dt-cancel {
+  min-height: var(--ui-control-compact);
   border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.dt-cancel:hover {
+  color: var(--tech-blue);
+}
+
+.daily-test-card button:focus-visible {
+  outline: 2px solid var(--tech-blue);
+  outline-offset: 2px;
+}
+
+.dt-progress {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(6px, 0.65vw, 14px);
+}
+
+.dt-step::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 4px;
   border-radius: 999px;
   background: var(--test-progress-track);
-  color: var(--tech-muted);
-  font-size: var(--ui-type-sm);
-  font-weight: var(--ui-weight-support);
 }
 
-.practice-focus-app .dt-step.done {
+.dt-step.done::after {
   background: var(--tech-blue);
-  color: var(--metric-ink);
 }
 
-.practice-focus-app .dt-step.done .dt-step-time {
-  font-family: var(--font-data);
-  font-weight: var(--data-weight);
-  font-variant-numeric: tabular-nums;
-}
-
-.practice-focus-app .dt-step-time {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.practice-focus-app .dt-actions {
-  gap: 8px;
+.dt-records {
   display: grid;
-  margin-top: 0;
+  grid-template-columns: auto 1fr 1.25fr 1.65fr;
+  margin: 6px 0 0;
+  padding: 0 4px;
+  list-style: none;
 }
 
-.practice-focus-app .dt-actions-split {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.dt-records li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  column-gap: 8px;
+  padding-block: 9px;
 }
 
-.practice-focus-app .dt-actions-split .practice-btn {
-  min-width: 0;
-  padding-inline: 8px;
+.dt-records li + li {
+  border-top: 1px solid var(--history-line);
+}
+
+.practice-focus-app .dt-records .hr-m {
+  color: var(--label-secondary);
+  font-size: var(--ui-type-sm);
+}
+
+.dt-records .hr-m .metric-value {
+  margin-right: 3px;
+  color: var(--metric-ink);
+  font-size: 14px;
+}
+
+.practice-focus-app .dt-records .hr-t {
+  grid-column: -2;
+  font-size: 16px;
 }
 
 .practice-focus-app:not(.trainer-focus-app) :is(.dt-actions, .timer-controls) > .practice-btn,
@@ -1845,46 +1877,53 @@
     padding-block: 8px;
   }
 
-  .practice-focus-app .practice-mobile-panels .daily-test-card {
-    display: flex;
-    height: 100%;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-
   .practice-focus-app .practice-mobile-panels { height: 204px; }
   .practice-focus-app .practice-mobile-slide,
   .practice-focus-app .practice-mobile-slide > .ui-info-panel { height: 100%; }
 
-  .practice-focus-app .practice-mobile-panels .dt-progress { margin: 0 4px 4px; }
-  .practice-focus-app .practice-mobile-panels .dt-step {
-    min-height: 44px;
-    border: 0;
-    border-radius: 0;
-    padding: 0 0 9px;
-    overflow: visible;
-    align-items: end;
-    background: transparent;
+  .practice-focus-app .practice-mobile-panels .daily-test-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
-  .practice-mobile-panels .dt-step::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    height: 3px;
-    border-radius: 999px;
-    background: var(--test-progress-track);
+
+  .practice-focus-app .daily-test-card .practice-card-head {
+    margin-bottom: 16px;
   }
-  .practice-mobile-panels .dt-step.done::after { background: var(--tech-blue); }
-  .practice-mobile-panels button.dt-step { cursor: pointer; }
-  .practice-mobile-panels button.dt-step:focus-visible { outline: 2px solid var(--tech-blue); outline-offset: 2px; border-radius: 6px; }
-  .practice-mobile-panels .dt-step.done .dt-step-time {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
+
+  .practice-focus-app:not(.trainer-focus-app) .dt-actions > .practice-btn,
+  .dt-cancel {
+    min-height: var(--ui-control-size);
     font-size: var(--ui-type-md);
-    white-space: nowrap;
   }
+
+  .dt-status {
+    grid-template-columns: 1fr auto;
+    padding-inline: 0;
+  }
+
+  .dt-progress {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    container-type: inline-size;
+  }
+
+  .dt-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-height: var(--ui-control-size);
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--metric-ink);
+    font: var(--data-weight) clamp(10px, 4.4cqi, 14px)/1.3 var(--font-data);
+    font-variant-numeric: tabular-nums;
+  }
+
+  button.dt-step { cursor: pointer; }
 
   .stats-cfop-floating-tip.daily-solve-details {
     position: static;

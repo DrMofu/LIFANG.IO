@@ -46,7 +46,7 @@ import { DAILY_TEST_TARGET,F2L_SUBPHASES,toHistoryCfopMetrics,toHistoryF2lSubpha
 import { PRACTICE_CUBE_CAMERA_PRESET,isDefaultDisplayState,loadPracticeDisplayState,loadPracticeFormulaRecognitionEnabled,loadPracticeUiPreferences,savePracticeDisplayState,savePracticeFormulaRecognitionEnabled,savePracticeUiPreferences,type PracticeMode,type TimingMode,} from "@/lib/training/practice-preferences";
 import { initialProgress, nextScrambleMove } from "@/lib/training/scramble-guide";
 import { startScrambleSession } from "@/lib/training/scramble-session";
-import { fmtShort,fmtTime } from "@/lib/utils/format";
+import { fmtTime } from "@/lib/utils/format";
 import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent } from "react";
 
 const SCRAMBLE_MOVES: CubeFace[] = ["U", "D", "L", "R", "F", "B"];
@@ -1617,8 +1617,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     [dailyLevels, yesterdayLocalDate],
   );
   const dailyTestProgress = dailyTest?.solves.length ?? 0;
-  const dailyTestDisplayDate = dailyTest?.localDate ?? todayLocalDate;
-  const dailyTestDisplaySolves = dailyTest?.solves ?? todayDailyLevel?.solves ?? [];
   const smartSolveVisible = smartSolveStatus === "active" || smartSolveStatus === "done";
   const smartSolveBusy = smartSolveStatus === "loading" || smartSolveStatus === "active";
   const canInterruptScrambleAttempt = practiceMode === "scramble" && (phase === "scrambling" || phase === "inspect");
@@ -1628,9 +1626,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const canSwitchTimingMode = !dailyTest && !smartSolveBusy && phase !== "solving" && manualTimerArmState === "idle";
   const manualScrambleVisible = isManualTimer && practiceMode === "scramble";
   const canStartDailyTestSession = (isManualTimer || isConnected) && !dailyTest && !smartSolveBusy && (canStartDailyTestFromScramble || canStartDailyTestFromFree);
-  const canStartTodayDailyTest = !todayDailyLevel && canStartDailyTestSession;
   const showYesterdayMakeupTest = !todayDailyLevel && !yesterdayDailyLevel;
-  const canStartYesterdayMakeupTest = showYesterdayMakeupTest && canStartDailyTestSession;
   const manualTimerPhaseLabel = manualFallbackNotice && phase === "solving"
     ? t(showKeyboardHints ? "连接已断开 · 按空格或点击界面结束并仅保存总用时" : "连接已断开 · 点击界面结束并仅保存总用时")
     : phase === "solving"
@@ -1648,7 +1644,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
   const stableScoreDescription = t(describeAverageTimeSettings(averageSettings));
 
-  const dailyTestAverageLabel = todayDailyLevel ? fmtShort(todayDailyLevel.averageMs) : null;
   const recognitionPanel = !isManualTimer && formulaRecognitionEnabled ? (
 <PracticeRecognitionPanel
     dailyTest={dailyTest}
@@ -1681,25 +1676,21 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   );
   const dailyPanel = (
     <PracticeDailyTestPanel
-    isSmallScreen={isSmallScreen}
-    dailyTestDisplayDate={dailyTestDisplayDate}
-    dailyTestDisplaySolves={dailyTestDisplaySolves}
-    dailyTest={dailyTest}
-    showYesterdayMakeupTest={showYesterdayMakeupTest}
-    startDailyLevelTest={startDailyLevelTest}
-    yesterdayLocalDate={yesterdayLocalDate}
-    canStartYesterdayMakeupTest={canStartYesterdayMakeupTest}
-    todayLocalDate={todayLocalDate}
-    canStartTodayDailyTest={canStartTodayDailyTest}
-    todayDailyLevel={todayDailyLevel}
-    onShowDailyResult={(entry) => setDailyTestResult(entry)}
-    onShowSolve={(solve, index) => setDailySolveDetails({
-      entry: history.find((entry) => entry.ts === solve.ts && entry.dailyTest?.id === (dailyTest?.id ?? todayDailyLevel?.id)) ?? solve,
-      index,
-    })}
-    dailyTestAverageLabel={dailyTestAverageLabel}
-    cancelCurrentAttempt={cancelCurrentAttempt}
-  />
+      isSmallScreen={isSmallScreen}
+      dailyTest={dailyTest}
+      showYesterdayMakeupTest={showYesterdayMakeupTest}
+      startDailyLevelTest={startDailyLevelTest}
+      yesterdayLocalDate={yesterdayLocalDate}
+      todayLocalDate={todayLocalDate}
+      canStartDailyTestSession={canStartDailyTestSession}
+      todayDailyLevel={todayDailyLevel}
+      onShowDailyResult={setDailyTestResult}
+      onShowSolve={(solve, index) => setDailySolveDetails({
+        entry: history.find((entry) => entry.ts === solve.ts && entry.dailyTest?.id === dailyTest?.id) ?? solve,
+        index,
+      })}
+      cancelCurrentAttempt={cancelCurrentAttempt}
+    />
   );
   const statsPanel = (
     <PracticeHistoryPanel

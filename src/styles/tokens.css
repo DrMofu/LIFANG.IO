@@ -201,7 +201,7 @@
   --practice-glow: rgba(89, 147, 255, 0.16);
   --practice-bg: #eef5ff;
   --test-progress-ink: #18396f;
-  --test-progress-track: rgba(89, 122, 176, 0.18);
+  --test-progress-track: rgba(89, 122, 176, 0.46);
   --stage-light-rgb: var(--surface-rgb);
   --stage-halo: rgba(228, 239, 255, 0.44);
   --timer-status: #6e83a3;

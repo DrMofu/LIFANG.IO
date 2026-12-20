@@ -21,7 +21,6 @@ export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResu
   const nightMode = useNightMode();
   const { orientation, faceColors, cubeStyle } = useCubeAppearance();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cubeRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -33,15 +32,19 @@ export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResu
 
   useEffect(() => {
     const dialog = dialogRef.current;
+    if (!dialog) return;
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
-    dialog?.showModal();
-    closeRef.current?.focus({ preventScroll: true });
+    dialog.showModal();
+    // Focus the result itself so reopening after Escape doesn't select an action.
+    dialog.focus({ preventScroll: true });
     document.body.style.overflow = "hidden";
     return () => {
-      dialog?.close();
+      dialog.close();
       document.body.style.overflow = previousOverflow;
-      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
     };
   }, []);
 
@@ -131,7 +134,7 @@ export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResu
         <button type="button" disabled={status !== "ready"} onClick={saveImage}>
           <Download size={18} aria-hidden="true" />{t("dailyResult.save")}
         </button>
-        <button ref={closeRef} type="button" onClick={onClose}>
+        <button type="button" onClick={onClose}>
           <X size={18} aria-hidden="true" />{t("关闭")}
         </button>
       </div>

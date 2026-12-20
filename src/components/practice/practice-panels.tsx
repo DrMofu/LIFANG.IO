@@ -109,40 +109,33 @@ export function PracticeSettingsPanel({
 
 type PracticeDailyTestPanelProps = {
   isSmallScreen: boolean;
-  dailyTestDisplayDate: string;
-  dailyTestDisplaySolves: DailyLevelSolve[];
   dailyTest: DailyTestRun | null;
   showYesterdayMakeupTest: boolean;
-  startDailyLevelTest: (localDate?: string) => void;
+  startDailyLevelTest: (localDate: string) => void;
   yesterdayLocalDate: string;
-  canStartYesterdayMakeupTest: boolean;
   todayLocalDate: string;
-  canStartTodayDailyTest: boolean;
+  canStartDailyTestSession: boolean;
   todayDailyLevel: DailyLevelEntry | null;
   onShowDailyResult(entry: DailyLevelEntry): void;
   onShowSolve(solve: DailyLevelSolve, index: number): void;
-  dailyTestAverageLabel: string | null;
   cancelCurrentAttempt: () => void;
 };
 
 export function PracticeDailyTestPanel({
   isSmallScreen,
-  dailyTestDisplayDate,
-  dailyTestDisplaySolves,
   dailyTest,
   showYesterdayMakeupTest,
   startDailyLevelTest,
   yesterdayLocalDate,
-  canStartYesterdayMakeupTest,
   todayLocalDate,
-  canStartTodayDailyTest,
+  canStartDailyTestSession,
   todayDailyLevel,
   onShowDailyResult,
   onShowSolve,
-  dailyTestAverageLabel,
-  cancelCurrentAttempt, }: PracticeDailyTestPanelProps) {
+  cancelCurrentAttempt,
+}: PracticeDailyTestPanelProps) {
   const { t } = useLanguage();
-  const fastestSolve = Math.min(...dailyTestDisplaySolves.map((solve) => solve.ms));
+  const displayDate = dailyTest?.localDate ?? todayLocalDate;
   return (
     <div className={`practice-card daily-test-card${isSmallScreen ? " ui-info-panel" : ""}`}>
       <div className="practice-card-head">
@@ -150,77 +143,71 @@ export function PracticeDailyTestPanel({
           <div className="practice-card-title">{t("每日测试")}</div>
           <span className="practice-kicker" aria-hidden="true">DAILY TEST</span>
         </div>
-        <div className="dt-date" tabIndex={0} aria-label={t(`${dailyTestDisplayDate}，每日 00:00 更新`)}>
-          {dailyTestDisplayDate}
+        <div className="dt-date" tabIndex={0} aria-label={t(`${displayDate}，每日 00:00 更新`)}>
+          {displayDate}
         </div>
       </div>
-      <div className="dt-progress-copy">
-        <strong>{dailyTestDisplaySolves.length}</strong>
-        <span>/ {DAILY_TEST_TARGET}</span>
-      </div>
-      <div className="dt-progress" aria-label={t("每日五次测试进度")}>
-        {Array.from({ length: DAILY_TEST_TARGET }, (_, index) => {
-          const solve = dailyTestDisplaySolves[index];
-          if (isSmallScreen && solve) return (
-            <button key={index} type="button" className="dt-step done" aria-label={`${t("单次成绩")} #${index + 1}，${fmtShort(solve.ms)}`}
-              aria-haspopup="dialog" onClick={() => onShowSolve(solve, index)}>
-              <span className="dt-step-time">{fmtShort(solve.ms)}</span>
-            </button>
-          );
-          return (
-            <span key={index} className={`dt-step${solve ? " done" : ""}`}>
-              <span className="dt-step-time">{solve ? fmtShort(solve.ms) : t("待测")}</span>
-            </span>
-          );
-        })}
-      </div>
-      <div className={`dt-actions${!dailyTest && showYesterdayMakeupTest ? " dt-actions-split" : ""}`}>
-        {!dailyTest && (
-          showYesterdayMakeupTest ? (
-            <>
-              <button
-                className="practice-btn practice-btn-ghost"
-                onClick={() => startDailyLevelTest(yesterdayLocalDate)}
-                disabled={!canStartYesterdayMakeupTest}
-              >{t("补测昨日成绩")}</button>
-              <button
-                className="practice-btn practice-btn-primary"
-                onClick={() => startDailyLevelTest(todayLocalDate)}
-                disabled={!canStartTodayDailyTest}
-              >{t("开始今日测试")}</button>
-            </>
-          ) : (
+      {!dailyTest ? (
+        <div className="dt-actions">
+          {showYesterdayMakeupTest && (
             <button
-              className="practice-btn practice-btn-primary"
-              onClick={() => todayDailyLevel ? onShowDailyResult(todayDailyLevel) : startDailyLevelTest(todayLocalDate)}
-              disabled={!todayDailyLevel && !canStartTodayDailyTest}
-            >
-              {todayDailyLevel && dailyTestAverageLabel
-                ? <span><MetricText>{t(`今日平均用时 ${dailyTestAverageLabel}`)}</MetricText></span>
-                : t("开始今日测试")}
-            </button>
-          )
-        )}
-        {dailyTest && (
-          <button className="practice-btn practice-btn-ghost" onClick={cancelCurrentAttempt}>{t("取消测试")}</button>
-        )}
-      </div>
-      {!isSmallScreen && dailyTest && dailyTestDisplaySolves.length > 0 && (
-        <ol className="hist-list dt-records" aria-label={t("每日测试")} aria-live="polite">
-          {dailyTestDisplaySolves.toReversed().map((solve, index) => (
-            <li key={`${solve.ts}-${dailyTestDisplaySolves.length - index}`} className="hist-row">
-              <span className="hr-i">#{dailyTestDisplaySolves.length - index}</span>
-              <span className="hr-track" aria-hidden="true">
-                <span className="hr-bar" style={{ width: `${fastestSolve > 0 ? Math.max(12, fastestSolve / solve.ms * 100) : 0}%` }} />
-              </span>
-              <span className={`hr-m${solve.source === "timer" ? " source-timer" : ""}`}>
-                {solve.source === "timer" ? t("计时") : <MetricText>{solve.moves == null ? "—" : t(`${solve.moves}步`)}</MetricText>}
-              </span>
-              {solve.source !== "timer" && <span className="hr-tps">{formatTps(calculateTps(solve.moves, solve.ms))} <small>TPS</small></span>}
-              <span className="hr-t">{fmtShort(solve.ms)}</span>
-            </li>
-          ))}
-        </ol>
+              type="button"
+              className="practice-btn practice-btn-ghost"
+              onClick={() => startDailyLevelTest(yesterdayLocalDate)}
+              disabled={!canStartDailyTestSession}
+            >{t("补测昨日成绩")}</button>
+          )}
+          <button
+            type="button"
+            className="practice-btn practice-btn-primary"
+            onClick={() => todayDailyLevel ? onShowDailyResult(todayDailyLevel) : startDailyLevelTest(todayLocalDate)}
+            disabled={!todayDailyLevel && !canStartDailyTestSession}
+            aria-haspopup={todayDailyLevel ? "dialog" : undefined}
+          >
+            {todayDailyLevel
+              ? <span><MetricText>{t(`今日平均用时 ${fmtShort(todayDailyLevel.averageMs)}`)}</MetricText></span>
+              : t("开始今日测试")}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="dt-status">
+            <div className="dt-count" role="progressbar" aria-label={t("每日五次测试进度")}
+              aria-valuemin={0} aria-valuemax={DAILY_TEST_TARGET} aria-valuenow={dailyTest.solves.length}>
+              <strong>{dailyTest.solves.length}</strong> / {DAILY_TEST_TARGET}
+            </div>
+            <div className="dt-progress">
+              {Array.from({ length: DAILY_TEST_TARGET }, (_, index) => {
+                const solve = dailyTest.solves[index];
+                if (isSmallScreen && solve) return (
+                  <button key={index} type="button" className="dt-step done"
+                    aria-label={`${t("单次成绩")} #${index + 1}，${fmtShort(solve.ms)}`}
+                    aria-haspopup="dialog" onClick={() => onShowSolve(solve, index)}>
+                    {fmtShort(solve.ms)}
+                  </button>
+                );
+                return <span key={index} className={`dt-step${solve ? " done" : ""}`} aria-hidden="true" />;
+              })}
+            </div>
+            <button type="button" className="dt-cancel" onClick={cancelCurrentAttempt}>{t("取消测试")}</button>
+          </div>
+          {!isSmallScreen && dailyTest.solves.length > 0 && (
+            <ol className="dt-records" aria-label={t("每日测试")} aria-live="polite">
+              {dailyTest.solves.toReversed().map((solve, index) => (
+                <li key={solve.ts}>
+                  <span className="hr-i">#{dailyTest.solves.length - index}</span>
+                  {solve.source !== "timer" && (
+                    <>
+                      <span className="hr-m"><MetricText>{solve.moves == null ? "—" : t(`${solve.moves}步`)}</MetricText></span>
+                      <span className="hr-tps">{formatTps(calculateTps(solve.moves, solve.ms))} <small>TPS</small></span>
+                    </>
+                  )}
+                  <span className="hr-t">{fmtShort(solve.ms)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
       )}
     </div>
   );
