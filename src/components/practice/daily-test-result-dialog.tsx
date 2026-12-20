@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Download, RotateCcw, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { mountSmartCube, type SmartCubeApi } from "@/lib/cube/smart-cube";
+import type { DailyLevelEntry } from "@/lib/records/solve-history";
+import { useNightMode } from "@/lib/settings/theme";
 import { fmtShort } from "@/lib/utils/format";
-import { getDailyLevelExcludedSolveIndexes, type DailyLevelEntry } from "@/lib/records/solve-history";
+import { drawDailyTestPoster, loadPosterAssets } from "./daily-test-poster";
 
 type DailyTestResultDialogProps = {
   entry: DailyLevelEntry;
@@ -13,16 +18,25 @@ type DailyTestResultDialogProps = {
 
 export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResultDialogProps) {
   const { t } = useLanguage();
+  const nightMode = useNightMode();
+  const { orientation, faceColors, cubeStyle } = useCubeAppearance();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const continueRef = useRef<HTMLButtonElement>(null);
-  const excluded = getDailyLevelExcludedSolveIndexes(entry.solves);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cubeRef = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const title = t("每日测试");
+  const summary = [
+    entry.localDate, `${t("dailyResult.average")} Ao5 ${fmtShort(entry.averageMs)}`,
+    t("dailyResult.details"), ...entry.solves.map(({ ms }) => fmtShort(ms)),
+  ].join(" · ");
 
   useEffect(() => {
     const dialog = dialogRef.current;
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     dialog?.showModal();
-    continueRef.current?.focus();
+    closeRef.current?.focus({ preventScroll: true });
     document.body.style.overflow = "hidden";
     return () => {
       dialog?.close();
@@ -31,11 +45,61 @@ export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResu
     };
   }, []);
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = cubeRef.current;
+    if (!canvas || !container) return;
+    let cancelled = false;
+    let api: SmartCubeApi | undefined;
+    function release() {
+      api?.dispose();
+      api = undefined;
+    }
+
+    void loadPosterAssets().then((logo) => {
+      if (cancelled) return;
+      api = mountSmartCube(container, {
+        orientation, faceColors, cubeStyle,
+        interactionLocked: true,
+        wheelZoomEnabled: false,
+        pinchZoomEnabled: false,
+        maxFps: null,
+        defaultDisplayState: { cameraDistance: 5.7, cameraLatitude: 32, cameraLongitude: 44 },
+        onFirstRender(frame) {
+          // Copy the WebGL frame before the browser clears its drawing buffer.
+          try {
+            drawDailyTestPoster(canvas, entry, title, nightMode, logo, frame);
+            setStatus("ready");
+          } catch {
+            setStatus("error");
+          } finally {
+            queueMicrotask(release);
+          }
+        },
+      });
+    }).catch(() => {
+      if (!cancelled) setStatus("error");
+    });
+    return () => {
+      cancelled = true;
+      release();
+    };
+  }, [entry, title, nightMode, orientation, faceColors, cubeStyle]);
+
+  function saveImage() {
+    const canvas = canvasRef.current;
+    if (!canvas || status !== "ready") return;
+    const link = document.createElement("a");
+    link.download = `LiFang-daily-${entry.localDate}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
+
   return (
     <dialog
       ref={dialogRef}
-      className="daily-result-dialog ui-info-panel"
-      aria-labelledby="daily-result-title"
+      className="daily-result-dialog daily-poster-dialog ui-info-panel"
+      aria-label={t("dailyResult.title")}
       onCancel={onClose}
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -46,25 +110,31 @@ export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResu
         ) onClose();
       }}
     >
-      <header className="ui-section-head daily-result-head">
-        <div className="ui-section-title-line"><h2 id="daily-result-title" className="ui-section-title">{t("dailyResult.title")}</h2><span className="ui-section-kicker" aria-hidden="true">DAILY TEST</span></div>
-        <div className="daily-result-actions">
-          <button type="button" className="ui-setting-action" disabled={!onRetry} onClick={onRetry}>{t("dailyResult.retry")}</button>
-          <time dateTime={entry.localDate}>{entry.localDate}</time>
+      <div ref={cubeRef} className="daily-poster-cube" aria-hidden="true" />
+      <canvas ref={canvasRef} width={1080} height={1440} role="img" aria-label={summary} hidden={status !== "ready"} />
+      {status !== "ready" && (
+        <div className="daily-poster-fallback" aria-busy={status === "loading"}>
+          <span>{title} · Ao5</span>
+          <strong>{fmtShort(entry.averageMs)}</strong>
+          {status === "error" && (
+            <>
+              <span>{entry.solves.map(({ ms }) => fmtShort(ms)).join(" · ")}</span>
+              <span role="alert">{t("dailyResult.unavailable")}</span>
+            </>
+          )}
         </div>
-      </header>
-      <div className="daily-result-score">
-        <span>{t("dailyResult.average")} <span className="daily-result-ao5">Ao5</span></span>
-        <strong>{(entry.averageMs / 1000).toFixed(2)}<small>s</small></strong>
+      )}
+      <div className="daily-result-actions">
+        <button type="button" disabled={!onRetry} onClick={onRetry}>
+          <RotateCcw size={18} aria-hidden="true" />{t("dailyResult.retry")}
+        </button>
+        <button type="button" disabled={status !== "ready"} onClick={saveImage}>
+          <Download size={18} aria-hidden="true" />{t("dailyResult.save")}
+        </button>
+        <button ref={closeRef} type="button" onClick={onClose}>
+          <X size={18} aria-hidden="true" />{t("关闭")}
+        </button>
       </div>
-      <ol className="daily-result-solves" aria-label={t("dailyResult.details")}>
-        {entry.solves.map((solve, index) => (
-          <li key={index} className={excluded.has(index) ? "is-excluded" : undefined}>
-            {excluded.has(index) ? <s>{fmtShort(solve.ms)}</s> : fmtShort(solve.ms)}
-          </li>
-        ))}
-      </ol>
-      <button ref={continueRef} type="button" className="practice-btn practice-btn-primary" onClick={onClose}>{t("dailyResult.continue")}</button>
     </dialog>
   );
 }

@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowUpRight, Copy, Mail } from "lucide-react";
+import settings from "@/settings.json";
+import { useSettingsPopover } from "./use-settings-popover";
 import { handleSettingMenuKeyDown, SettingNumber, SettingToggle } from "@/components/ui/setting-controls";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { StableScoreSetting } from "@/components/settings/stable-score-setting";
@@ -1104,26 +1107,73 @@ function SettingsContent() {
             )}
             <button
               type="button"
-              className={`ui-setting-action ui-setting-action-subtle settings-debug-toggle${showDebugSettings ? " active" : ""}`}
+              className="settings-footer-link settings-debug-toggle"
               aria-expanded={showDebugSettings}
               onClick={() => setShowDebugSettings((isVisible) => !isVisible)}
             >
-              Debug
+              {t(showDebugSettings ? "关闭 Debug 窗口" : "开启 Debug 窗口")}
             </button>
-            <a
-              className="settings-author-link"
-              href="https://mwhitelab.com/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("作者：皌白")}
-            </a>
+            <div className="settings-footer-links">
+              <FeedbackMenu />
+              <a
+                className="settings-footer-link"
+                href="https://mwhitelab.com/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("作者：皌白")}
+              </a>
+            </div>
           </div>
         </div>
       </main>
 
       {settingsDialog}
     </>
+  );
+}
+
+const FEEDBACK_EMAIL = "mwhite@mwhitelab.com";
+
+function FeedbackMenu() {
+  const { t } = useLanguage();
+  const { notify } = useNotification();
+  const { open, setOpen, trigger, panel } = useSettingsPopover(190);
+  const subject = encodeURIComponent(`LiFang.io ${settings.version} ${t("问题反馈")}`);
+
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(FEEDBACK_EMAIL);
+      panel.current?.hidePopover();
+      notify("success", t("反馈邮箱已复制"));
+    } catch {
+      notify("error", t("复制失败，请重试"));
+    }
+  }
+
+  return (
+    <div onBlur={(event) => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) panel.current?.hidePopover();
+    }}>
+      <button type="button" ref={trigger} className="settings-footer-link"
+        popoverTarget="settings-feedback" aria-expanded={open}>
+        {t("问题反馈")}
+      </button>
+      <div id="settings-feedback" ref={panel} popover="auto" className="settings-color-menu"
+        onBeforeToggle={(event) => setOpen(event.newState === "open")}>
+        <a className="settings-color-option" href="https://github.com/DrMofu/LIFANG.IO/issues/new"
+          target="_blank" rel="noreferrer" onClick={() => panel.current?.hidePopover()}>
+          GitHub Issues <ArrowUpRight size={16} aria-hidden />
+        </a>
+        <a className="settings-color-option" href={`mailto:${FEEDBACK_EMAIL}?subject=${subject}`}
+          onClick={() => panel.current?.hidePopover()}>
+          {t("邮件反馈")} <Mail size={16} aria-hidden />
+        </a>
+        <button type="button" className="settings-color-option" onClick={copyEmail}>
+          {t("复制反馈邮箱")} <Copy size={16} aria-hidden />
+        </button>
+      </div>
+    </div>
   );
 }
 

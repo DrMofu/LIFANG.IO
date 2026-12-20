@@ -350,6 +350,7 @@
 }
 
 .settings-color-option {
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -389,7 +390,7 @@
   color: var(--tech-blue-2);
 }
 
-.appearance-select .settings-color-option:focus-visible {
+.settings-color-option:focus-visible {
   outline: 2px solid var(--tech-blue);
   outline-offset: -2px;
 }
@@ -605,11 +606,6 @@
     color: var(--tech-blue);
   }
 }
-.ui-setting-action-subtle.active {
-  border-color: rgb(var(--tech-blue-rgb) / 0.24);
-  background: rgb(var(--tech-blue-soft-rgb) / 0.68);
-  color: var(--tech-blue);
-}
 
 .settings-debug-block {
   display: flex;
@@ -622,28 +618,52 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: -4px;
+  gap: 8px 12px;
 }
 
-.settings-author-link {
+/* Leave room for the Next.js development indicator when scrolled to the bottom. */
+:root:has(nextjs-portal) .settings-debug-row {
+  margin-bottom: 32px;
+}
+
+.settings-footer-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline-start: auto;
+}
+
+.settings-footer-links > a::before {
+  content: "";
+  width: 1px;
+  height: 12px;
+  margin-inline-end: 12px;
+  background: rgb(var(--panel-line-rgb));
+}
+
+.settings-footer-link {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   color: var(--author-link);
   font-size: 12px;
   font-weight: var(--ui-weight-support);
   line-height: 32px;
   text-decoration: none;
-  transition: color 0.16s ease;
 }
 
-.settings-author-link:hover {
-  color: var(--tech-blue);
+.settings-footer-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.settings-author-link:focus-visible {
+.settings-footer-link:focus-visible {
   border-radius: 6px;
   box-shadow: 0 0 0 3px rgb(var(--tech-blue-rgb) / 0.12);
-  color: var(--tech-blue);
   outline: none;
 }
 

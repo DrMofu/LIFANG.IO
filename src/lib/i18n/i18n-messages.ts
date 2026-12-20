@@ -29,7 +29,8 @@ export const messages = {
     "dailyResult.average": "平均用时",
     "dailyResult.details": "五次测试成绩",
     "dailyResult.retry": "重新练习",
-    "dailyResult.continue": "继续练习",
+    "dailyResult.save": "保存图片",
+    "dailyResult.unavailable": "成绩图片生成失败，请重新打开成绩。",
 
     "freePractice.shuffle": "随意打乱魔方",
     "freePractice.start": "转动开始计时",
@@ -212,7 +213,8 @@ export const messages = {
     "dailyResult.average": "Average time",
     "dailyResult.details": "Five test results",
     "dailyResult.retry": "Retry",
-    "dailyResult.continue": "Continue practicing",
+    "dailyResult.save": "Save image",
+    "dailyResult.unavailable": "Could not create the image. Reopen your results to try again.",
 
     "freePractice.shuffle": "Scramble freely",
     "freePractice.start": "Turn to start",

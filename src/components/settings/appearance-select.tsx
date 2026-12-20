@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
+import { useSettingsPopover } from "./use-settings-popover";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useClientReady } from "@/lib/browser/client-ready";
 
@@ -32,36 +33,8 @@ export function AppearanceSelect<T extends string>({ id, selected, options, onSe
 }) {
   const { locale } = useLanguage();
   const ready = useClientReady();
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const { open, setOpen, trigger, panel } = useSettingsPopover(locale === "en" ? 256 : 208);
   const current = options.find((option) => option.value === selected)!;
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const button = trigger.current!;
-    const menu = panel.current!;
-    function position() {
-      const rect = button.getBoundingClientRect();
-      const width = Math.min(window.innerWidth - 24, Math.max(rect.width, locale === "en" ? 256 : 208));
-      menu.style.width = `${width}px`;
-      const below = window.innerHeight - rect.bottom;
-      const above = below < menu.scrollHeight + 20 && rect.top > below;
-      Object.assign(menu.style, {
-        left: `${Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12))}px`,
-        top: above ? "auto" : `${rect.bottom + 8}px`,
-        bottom: above ? `${window.innerHeight - rect.top + 8}px` : "auto",
-        maxHeight: `${Math.max(44, (above ? rect.top : below) - 20)}px`,
-      });
-    }
-    position();
-    window.addEventListener("resize", position);
-    document.addEventListener("scroll", position, true);
-    return () => {
-      window.removeEventListener("resize", position);
-      document.removeEventListener("scroll", position, true);
-    };
-  }, [open, locale]);
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     const { key } = event;

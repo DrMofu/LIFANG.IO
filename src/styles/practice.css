@@ -10,78 +10,76 @@
   background: rgb(var(--backdrop-rgb) / 0.28);
   backdrop-filter: blur(8px);
 }
-.daily-result-head {
-  align-items: baseline;
-  row-gap: 4px;
-  margin: 0;
+.app .daily-poster-dialog.ui-info-panel {
+  --action-padding: clamp(5px, 8dvh - 28px, 16px);
+  /* Reserve room for the controls before fitting the 3:4 poster. */
+  width: min(362px, 100vw - 24px, max(228px, (100dvh - 66px - 2 * var(--action-padding)) * 0.75));
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  overflow-x: hidden;
+  background: rgb(var(--panel-rgb, var(--surface-rgb)));
 }
-.daily-result-head .ui-section-title-line {
-  align-self: baseline;
+.daily-poster-dialog > canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
 }
-.daily-result-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-inline-start: auto;
-  white-space: nowrap;
+.daily-poster-cube {
+  position: fixed;
+  top: 0;
+  left: -600px;
+  width: 540px;
+  height: 540px;
+  visibility: hidden;
+  pointer-events: none;
 }
-.daily-result-actions .ui-setting-action {
-  padding-inline: 8px;
-}
-.daily-result-head time {
-  color: var(--tech-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-.daily-result-score {
+.daily-poster-fallback {
   display: grid;
-  gap: 8px;
-  padding: 28px 0;
+  place-content: center;
+  gap: 12px;
+  aspect-ratio: 3 / 4;
+  padding: 16px;
   text-align: center;
   font-size: 13px;
   color: var(--tech-ink-2);
 }
-.daily-result-ao5 {
-  margin-left: 6px;
-  color: var(--tech-muted);
+.daily-poster-fallback strong {
+  font: var(--data-weight) 48px/1.1 var(--font-data);
 }
-.daily-result-score > strong {
-  color: var(--timer-ink);
-  font-family: var(--font-data);
-  font-size: clamp(36px, 10vw, 56px);
-  font-weight: var(--data-weight);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-  letter-spacing: -0.04em;
-  overflow-wrap: anywhere;
+.daily-result-actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: var(--action-padding) 6px;
+  background: inherit;
 }
-.daily-result-score small {
-  margin-left: 6px;
-  font-size: 20px;
-  letter-spacing: 0;
-}
-.daily-result-solves {
+.daily-result-actions button {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-  padding: 4px 0;
-  overflow-x: auto;
-  list-style: none;
-  font-family: var(--font-data);
-  font-size: 14px;
-  font-weight: var(--data-weight);
-  font-variant-numeric: tabular-nums;
-}
-.daily-result-solves li {
-  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(var(--tech-ink-rgb) / 0.69);
+  font: 500 12px/1.4 var(--font-ui);
   white-space: nowrap;
+  cursor: pointer;
 }
-.daily-result-solves .is-excluded {
-  color: var(--tech-muted);
+.daily-result-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
-.daily-result-dialog > .practice-btn {
-  margin-top: 24px;
+.daily-result-actions button:enabled:is(:hover, :active, :focus-visible) {
+  color: var(--tech-ink);
+}
+.daily-result-actions button:focus-visible {
+  outline: none;
+  text-decoration: underline 2px;
+  text-underline-offset: 3px;
 }
 .practice-left,
 .practice-right,

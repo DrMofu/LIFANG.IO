@@ -368,6 +368,12 @@ export const englishSourceMessages: Record<string, string> = {
   "读取云端数据失败，请检查 Supabase 表和 RLS 配置。": "Could not read cloud data. Check the Supabase table and RLS configuration.",
   "验证码已发送，请查看邮箱。若未在收件箱中找到验证码，请检查垃圾邮件。":
     "Verification code sent. Check your email. If it is not in your inbox, check your spam folder.",
+  "问题反馈": "Feedback",
+  "邮件反馈": "Send email",
+  "复制反馈邮箱": "Copy email address",
+  "反馈邮箱已复制": "Email address copied",
+  "开启 Debug 窗口": "Open debug panel",
+  "关闭 Debug 窗口": "Close debug panel",
   "作者：皌白": "Author: M. White",
   "请稍后重试。": "Try again later.",
   "已登录，可以同步云端数据。": "Signed in. Cloud sync is available.",
