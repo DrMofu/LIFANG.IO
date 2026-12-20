@@ -1037,7 +1037,6 @@
   padding-bottom: 8px;
 }
 
-.st-daily-title-block,
 .dl-head-controls,
 .dl-head-actions,
 .dl-head-summary {
@@ -1045,10 +1044,6 @@
   min-width: 0;
   flex-wrap: wrap;
   align-items: center;
-}
-
-.st-daily-title-block {
-  gap: 8px 10px;
 }
 
 .dl-head-controls {
@@ -1090,31 +1085,8 @@
   font-size: 13px;
 }
 
-.dl-today-result {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-}
-
-.dl-today-result > span {
-  color: var(--tech-muted);
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
-  white-space: nowrap;
-}
-
-.dl-today-result b {
-  margin: 0;
-  overflow: hidden;
+.dl-head-metric[data-today] .st-record-value {
   color: var(--metric-ink);
-  font-family: var(--font-data);
-  font-size: var(--ui-type-2xl);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--data-weight);
-  line-height: 1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .dl-start-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
@@ -2005,14 +1977,26 @@
     justify-content: space-between;
   }
 
-  .dl-head-metric .st-record-value {
-    font-size: 20px;
+  .dl-head-summary {
+    flex: 1 1 auto;
+    align-items: flex-end;
+    gap: 6px;
   }
 
-  .dl-today-result {
-    border-radius: 12px;
-    background: var(--test-result-bg);
-    padding: 11px 14px;
+  .dl-head-metric {
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .dl-head-metric .st-record-label {
+    text-align: center;
+    white-space: normal;
+  }
+
+  .dl-head-metric .st-record-value {
+    font-size: 20px;
   }
 
   .dl-history-backdrop {

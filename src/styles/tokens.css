@@ -260,7 +260,6 @@
   --delete-hover-bg: rgba(213, 62, 75, 0.08);
   --delete-hover-ink: #b9293b;
   --table-scrollbar: #afbdd4;
-  --test-result-bg: rgba(229, 237, 252, 0.56);
   --heatmap-line: #e7eef8;
   --heatmap-line-1: #cfe0ff;
   --heatmap-1: #dce9ff;
@@ -523,7 +522,6 @@
   --delete-hover-bg: var(--error-bg);
   --delete-hover-ink: var(--danger);
   --table-scrollbar: var(--graphite-line);
-  --test-result-bg: var(--surface-light);
   --heatmap-line: var(--tech-line);
   --heatmap-line-1: #57585b;
   --heatmap-1: #47474a;

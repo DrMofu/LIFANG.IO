@@ -1182,25 +1182,18 @@ function StatsContent() {
             onMouseLeave={() => setDailyLevelTip(null)}
           >
             <div className="ui-section-head st-daily-level-head">
-              <div className="st-daily-title-block">
-                <div className="ui-section-title-line">
-                  <div className="ui-section-title">{t("每日能力水平")}</div>
-                  <div className="ui-section-kicker">DAILY LEVEL</div>
-                </div>
-                {todayDailyLevel && (
-                  <div className="dl-today-result">
-                    <span>{t("今日成绩")}</span>
-                    <b>{fmtStatsTime(todayDailyLevel.averageMs)}</b>
-                  </div>
-                )}
+              <div className="ui-section-title-line">
+                <div className="ui-section-title">{t("每日能力水平")}</div>
+                <div className="ui-section-kicker">DAILY LEVEL</div>
               </div>
               <div className="dl-head-controls">
                 <dl className="dl-head-summary">
                   {[
+                    ...(todayDailyLevel ? [{ label: "今日成绩", value: todayDailyLevel.averageMs, today: true }] : []),
                     { label: "近 7 次平均", value: recentSevenDailyAverage },
                     { label: "历史最佳", value: bestDailyLevel },
-                  ].map(({ label, value }) => (
-                    <div key={label} className="dl-head-metric">
+                  ].map(({ label, value, today }) => (
+                    <div key={label} className="dl-head-metric" data-today={today}>
                       <dt className="st-record-label">{t(label)}</dt>
                       <dd className="st-record-value">
                         {fmtStatsTime(value)}

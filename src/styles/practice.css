@@ -175,7 +175,7 @@
   gap: var(--algorithm-step-gap);
 }
 
-:is(.stage-timer-stack, .practice-mobile-scramble) > .scramble-stage-hint {
+.lf-practice-app .scramble-stage-hint {
   display: flex;
   flex-direction: column;
 }
@@ -187,13 +187,13 @@
   text-align: center;
   text-wrap: balance;
   line-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 :is(.stage-timer-stack, .practice-mobile-scramble) > .scramble-stage-hint .sh-grid {
   width: 100%;
   max-width: 672px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .lf-practice-app .scramble-stage-hint .algo-tok {
@@ -597,7 +597,8 @@
     display: none;
   }
 
-  .practice-focus-app.manual-timer-focused :is(.practice-info, .practice-left, .practice-right) {
+  .practice-focus-app.manual-timer-focused :is(.practice-info, .practice-left, .practice-right),
+  .practice-focus-app.daily-test-focused .practice-right {
     overflow: clip;
   }
 }
@@ -656,8 +657,15 @@
   gap: 6px;
 }
 
-.dt-actions .practice-btn {
+.dt-actions > .practice-btn {
   padding-inline: 6px;
+  min-height: var(--ui-control-compact);
+  border-radius: 999px;
+}
+
+.dt-actions .metric-value {
+  font-size: var(--ui-type-lg);
+  margin-inline-start: 3px;
 }
 
 .dt-status {
@@ -741,14 +749,19 @@
   border-top: 1px solid var(--history-line);
 }
 
-.practice-focus-app .dt-records .hr-m {
+.practice-focus-app .dt-records .hr-m,
+.dt-records .hr-tps small {
   color: var(--label-secondary);
   font-size: var(--ui-type-sm);
 }
 
+.dt-records .hr-m .metric-value,
+.dt-records .hr-tps {
+  color: var(--tech-ink-2);
+}
+
 .dt-records .hr-m .metric-value {
   margin-right: 3px;
-  color: var(--metric-ink);
   font-size: 14px;
 }
 
@@ -757,7 +770,7 @@
   font-size: 16px;
 }
 
-.practice-focus-app:not(.trainer-focus-app) :is(.dt-actions, .timer-controls) > .practice-btn,
+.practice-focus-app:not(.trainer-focus-app) .timer-controls > .practice-btn,
 .timer-controls > .practice-btn-primary,
 .trainer-focus-app .timer-controls > .trainer-abandon-btn {
   min-height: var(--ui-control-compact);
@@ -1138,13 +1151,48 @@
 }
 
 .practice-focus-app .stage-bottom-stack {
-  gap: 10px;
-  display: grid;
-  position: absolute;
-  right: 0;
-  bottom: 12px;
-  left: 0;
+  grid-row: 2;
   z-index: 9;
+}
+
+.stage-bottom-stack .scramble-stage-hint {
+  max-height: inherit;
+}
+
+@media (width > 700px) {
+  .practice-focus-app.manual-timer-mode .practice-stage {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    container-type: size;
+  }
+
+  .practice-focus-app .stage-bottom-stack {
+    max-height: 50cqh;
+    margin-bottom: 12px;
+  }
+
+  /* Leave room for the scramble until the timer takes over the full stage. */
+  .practice-focus-app:not(.manual-timer-focused) .manual-timer-stage.with-scramble {
+    position: relative;
+    inset: auto;
+    container-type: size;
+  }
+
+  .with-scramble .manual-timer-surface {
+    padding-block: 0;
+  }
+
+  .practice-focus-app:not(.manual-timer-focused) .with-scramble .manual-timer-content {
+    transform: none;
+  }
+
+  .practice-focus-app .with-scramble .manual-timer-value {
+    --time-size: min(calc(var(--manual-timer-font-size) * var(--manual-timer-scale)), 62cqh);
+  }
+
+  .practice-focus-app .with-scramble .manual-timer-status {
+    margin-top: min(24px, 6cqh);
+  }
 }
 
 .practice-score-panel {
@@ -1786,13 +1834,11 @@
   }
 
   .practice-focus-app .stage-bottom-stack {
-    position: relative;
-    inset: auto;
-    grid-column: 1 / -1;
-    grid-row: 2;
     max-height: min(30dvh, 40cqh);
-    overflow: auto;
-    overscroll-behavior: contain;
+  }
+
+  .stage-bottom-stack .sh-head-scramble {
+    margin-bottom: 4px;
   }
 
   .practice-focus-app .practice-right {
@@ -1891,7 +1937,7 @@
     margin-bottom: 16px;
   }
 
-  .practice-focus-app:not(.trainer-focus-app) .dt-actions > .practice-btn,
+  .dt-actions > .practice-btn,
   .dt-cancel {
     min-height: var(--ui-control-size);
     font-size: var(--ui-type-md);
