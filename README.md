@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  智能魔方的在线练习与成绩分析工具
+  魔方的在线练习与成绩分析平台
 </p>
 
 <p align="center">
@@ -25,28 +25,23 @@
 
 ![练习界面](./public/practice.jpg)
 
-## 系统支持
-
-| 系统 | 支持状态 | 推荐浏览器 | 说明 |
-| --- | --- | --- | --- |
-| Windows 10 / 11 | ✅ 支持 | Chrome、Edge | - |
-| macOS | ✅ 支持 | Chrome、Edge | - |
-| ChromeOS | ✅ 支持 | Chrome | - |
-| Android 6.0 及以上 | ✅ 支持 | Chrome | - |
-| iOS / iPadOS | ✅ 支持 | Bluefy | iPhone、iPad 需使用 Bluefy 浏览器连接智能魔方 |
-| Linux | ⚠️ 实验性支持 | Chrome、Chromium | 可能需要在浏览器中启用实验性 Web Platform 功能 |
-
 ## 功能
 
 - 连接智能魔方，实时显示魔方状态
 - 魔方复原计时与各阶段数据统计
 - CFOP 公式浏览与练习
 - CFOP 专项阶段练习
-- 电脑、平板、手机 多端访问
+- 支持电脑、平板、手机 多端访问
 
 > [!NOTE]
-> 当前仅支持 GAN 智能魔方。电脑和安卓设备建议使用 Chrome 浏览器；iPhone、iPad 需使用 Bluefy 浏览器。
+> 当前仅支持 GAN 智能魔方。如有其他魔方需求请在GitHub中创建新Issue。
+> iPhone, iPad用户请使用Bluefy浏览器。
 
 ## 致谢
 
-感谢 [afedotov/gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) 提供 GAN 智能魔方的 Web Bluetooth 支持。
+本项目不是个人单打独斗的作品，而是站在巨人的肩膀上继续发展。
+
+项目的构建参考了如下优秀的开源项目
+
+- 感谢 [Gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) 提供 GAN 智能魔方的 Web Bluetooth 支持。
+- 感谢 [Yubi GUI](https://github.com/ms3bf/yubi-gui) 提供指法数据和实现思路。

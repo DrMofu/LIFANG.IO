@@ -1,7 +1,7 @@
 import { calculateTps } from "@/lib/records/tps";
 import type { CfopTrainerPhase } from "@/lib/training/cfop-trainer";
 
-export type TrainerState = "idle" | "loading" | "observe" | "solving" | "cancelled" | "ended" | "done" | "error";
+export type TrainerState = "idle" | "countdown" | "loading" | "observe" | "solving" | "cancelled" | "ended" | "done" | "error";
 export type FormulaHintStepStatus = "pending" | "partial" | "correct";
 export type TrainerSpecialty = CfopTrainerPhase | "turn-recognition";
 

@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  Online practice and performance analysis for smart cubes
+  Practice cubing online and analyze your solves
 </p>
 
 <p align="center">
@@ -25,28 +25,23 @@
 
 ![Practice interface](./public/practice.jpg)
 
-## System support
-
-| System | Support status | Recommended browser | Notes |
-| --- | --- | --- | --- |
-| Windows 10 / 11 | ✅ Supported | Chrome, Edge | - |
-| macOS | ✅ Supported | Chrome, Edge | - |
-| ChromeOS | ✅ Supported | Chrome | - |
-| Android 6.0 and later | ✅ Supported | Chrome | - |
-| iOS / iPadOS | ✅ Supported | Bluefy | iPhone and iPad require the Bluefy browser to connect to smart cubes |
-| Linux | ⚠️ Experimental support | Chrome, Chromium | Experimental Web Platform features may need to be enabled in the browser |
-
 ## Features
 
-- Connect to smart cubes and view their state in real time
+- Connect your smart cube and see its state in real time
 - Time your solves and track statistics for each solving stage
 - Browse and practice CFOP algorithms
 - Practice individual CFOP stages
-- Access from desktop computers, tablets, and phones
+- Practice on a computer, tablet, or phone
 
 > [!NOTE]
-> Currently, only GAN smart cubes are supported. Chrome is recommended on desktop and Android devices. iPhone and iPad require the Bluefy browser.
+> Only GAN smart cubes are currently supported. To request support for another cube, open an issue on GitHub.
+> On iPhone and iPad, use the Bluefy browser.
 
 ## Acknowledgements
 
-Thanks to [afedotov/gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) for providing Web Bluetooth support for GAN smart cubes.
+Thanks to the work of many contributors, LiFang.io stands on the shoulders of giants.
+
+The following open-source projects helped shape LiFang.io.
+
+- Thanks to [Gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) for providing Web Bluetooth support for GAN smart cubes.
+- Thanks to [Yubi GUI](https://github.com/ms3bf/yubi-gui) for providing finger trick data and implementation ideas.

@@ -69,6 +69,8 @@ export type ConnectionInfo = {
 };
 
 export type Telemetry = {
+  connectedAt: number;
+  moveCount: number;
   clockSkew: string;
   quaternion: string;
   angularVelocity: string;
@@ -154,6 +156,8 @@ const EMPTY_INFO: ConnectionInfo = {
 };
 
 const EMPTY_TELEMETRY: Telemetry = {
+  connectedAt: 0,
+  moveCount: 0,
   clockSkew: "—",
   quaternion: "—",
   angularVelocity: "—",
@@ -775,6 +779,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
         protocol: conn.brand.protocol,
         error: null,
       });
+      setTelemetry({ ...EMPTY_TELEMETRY, connectedAt: Date.now() });
       setConnectionState("connected");
       hideConnectionPrompt();
 
@@ -791,6 +796,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
           const mappedMove = mapMoveToOrientation(event.move, orientationRef.current);
           setTelemetry((prev) => ({
             ...prev,
+            moveCount: prev.moveCount + 1,
             clockSkew: skew,
             lastMove: mappedMove,
             updatedAt: formatTimestamp(),

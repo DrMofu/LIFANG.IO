@@ -5,12 +5,8 @@ import type { ScrambleProgress } from "@/lib/training/scramble-guide";
 import { useLayoutEffect, useRef } from "react";
 
 type PracticeScramblePanelProps = {
-  mode: "guided";
+  mode: "guided" | "solve";
   progress: ScrambleProgress;
-} | {
-  mode: "solve";
-  progress: ScrambleProgress;
-  done: boolean;
 } | {
   mode: "manual";
   moves: string[];
@@ -30,7 +26,7 @@ export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
   const remaining = props.mode === "manual" ? props.moves : props.progress.remaining;
   const partialMove = progress?.status === "partial" && !corrections.length ? progress.originalDoubleMove : undefined;
   const total = completed.length + remaining.length;
-  const finished = props.mode === "solve" && (props.done || progress?.status === "confirming");
+  const confirming = props.mode === "solve" && progress?.status === "confirming";
 
   useLayoutEffect(() => {
     const container = grid.current;
@@ -64,7 +60,7 @@ export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
               </div>}
               <button className="sh-cancel" onClick={props.onChange} disabled={props.changeDisabled} aria-label={t("更换打乱公式")}>{t("换一条")}</button>
             </>
-          ) : !remaining.length && !corrections.length && !finished ? (
+          ) : !remaining.length && !corrections.length && !confirming ? (
             <span className="sh-counter">{t("状态同步")}</span>
           ) : total > 0 && (
             <div className="sh-counter metric-value">
@@ -89,11 +85,6 @@ export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
             active={!!progress && !corrections.length && index === 0} />
         ))}
       </div>
-      {finished && (
-        <div className="sh-notice">
-          {props.done ? t("智能求解完成，真实魔方已复原。") : t("正在确认魔方是否复原…")}
-        </div>
-      )}
     </div>
   );
 }

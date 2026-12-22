@@ -27,6 +27,7 @@ import { expandMoveNotation, parseMoveNotation } from "@/lib/cube/algorithms";
 import { getFaceHexColors,hardwareFaceletsToDisplayFacelets,loadPracticeGyroDisabled,savePracticeGyroDisabled } from "@/lib/cube/cube-appearance";
 import { detectCfopMilestones,isSolvedFacelets,type CfopMilestones } from "@/lib/cube/cube-state";
 import { getInitialCubeVisualState } from "@/lib/cube/cube-visual-state";
+import { isFreeScrambleReady } from "@/lib/cube/free-scramble";
 import { solveFacelets } from "@/lib/cube/cubing-solver";
 import { PendingMoveQueue } from "@/lib/cube/pending-move-queue";
 import { mountSmartCube,type CubeFace,type CubeQuaternion,type SmartCubeApi } from "@/lib/cube/smart-cube";
@@ -279,7 +280,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   } = useCubeConnection();
   const freePracticeActive = practiceMode === "free" && timingMode === "smart-cube"
     && connectionState === "connected" && smartSolveStatus === "idle";
-  const freeClock = useMemo(() => createFreePracticeClock(setFreeDisplay, requestFacelets), [requestFacelets]);
+  const freeClock = useMemo(() => createFreePracticeClock(setFreeDisplay, requestFacelets, isFreeScrambleReady), [requestFacelets]);
   const clearFreeTimers = freeClock.reset;
   const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const formulaTopViewFaceColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
@@ -868,7 +869,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         return;
       }
 
-      if (smartSolveStatusRef.current === "loading" || smartSolveStatusRef.current === "done") {
+      if (smartSolveStatusRef.current === "loading") {
         queueVisualMove(parsed.notation);
         requestFaceletsThrottled();
         return;
@@ -957,7 +958,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       if (smartSolveStatusRef.current !== "idle") return;
 
       if (practiceModeRef.current === "free" && phaseRef.current === "idle" && isConnectedRef.current) {
-        freeClock.sync(isSolvedFacelets(nextFacelets));
+        freeClock.sync(isSolvedFacelets(nextFacelets) ? null : nextFacelets);
       }
 
       if (phaseRef.current !== "solving") return;
@@ -1127,7 +1128,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   useEffect(() => {
     if (!freePracticeActive || phase !== "idle") return;
     const current = getFacelets();
-    if (current) freeClock.sync(isSolvedFacelets(current));
+    if (current) freeClock.sync(isSolvedFacelets(current) ? null : current);
     void requestFacelets();
     return freeClock.reset;
   }, [freePracticeActive, freeClock, getFacelets, phase, requestFacelets]);
@@ -1332,11 +1333,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         if (next.corrections.length === 1 || next.status === "correction") requestFaceletsThrottled();
       },
       requestConfirmation: mode === "solve" ? () => { void requestFacelets(); } : undefined,
-      finish(finalProgress) {
+      finish() {
         if (mode === "solve") {
-          setProgress(finalProgress);
-          smartSolveStatusRef.current = "done";
-          setSmartSolveStatus("done");
+          completeSmartSolve();
           return;
         }
         setInspectMs(inspectionDurationMs ?? 0);
@@ -1357,6 +1356,11 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     cubeApiRef.current?.setHintMove(null);
   }
 
+  function completeSmartSolve() {
+    cancelSmartSolve();
+    notify("success", t("魔方已复原"), "smart-solve");
+  }
+
   async function beginSmartSolve() {
     if (!isConnected) {
       notify("warning", t("请先连接智能魔方，再使用智能求解。"), "smart-solve");
@@ -1372,7 +1376,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     try {
       const faceletsPromise = waitForSmartSolveFacelets();
       await requestFacelets();
-      let latestFacelets = (await faceletsPromise) ?? faceletsRef.current;
+      const confirmedFacelets = await faceletsPromise;
+      let latestFacelets = confirmedFacelets ?? faceletsRef.current;
 
       while (smartSolveRunRef.current === run && smartSolveStatusRef.current === "loading") {
         if (!latestFacelets) {
@@ -1381,7 +1386,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         }
 
         const start = hardwareFaceletsToDisplayFacelets(latestFacelets, orientation);
-        const steps = isSolvedFacelets(start) ? [] : await solveFacelets(start);
+        const solved = isSolvedFacelets(start);
+        const steps = solved ? [] : await solveFacelets(start);
         if (smartSolveRunRef.current !== run || smartSolveStatusRef.current !== "loading") return;
         // The cube may have moved while the solver was running.
         if (faceletsRef.current && faceletsRef.current !== latestFacelets) {
@@ -1391,6 +1397,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
         syncVisualFacelets(latestFacelets);
         hasRealtimeMovesRef.current = false;
+        if (solved && latestFacelets === confirmedFacelets) {
+          completeSmartSolve();
+          return;
+        }
         smartSolveStatusRef.current = "active";
         setSmartSolveStatus("active");
         setProgress(initialProgress(steps));
@@ -1617,7 +1627,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     [dailyLevels, yesterdayLocalDate],
   );
   const dailyTestProgress = dailyTest?.solves.length ?? 0;
-  const smartSolveVisible = smartSolveStatus === "active" || smartSolveStatus === "done";
+  const smartSolveVisible = smartSolveStatus === "active";
   const smartSolveBusy = smartSolveStatus === "loading" || smartSolveStatus === "active";
   const canInterruptScrambleAttempt = practiceMode === "scramble" && (phase === "scrambling" || phase === "inspect");
   const canStartDailyTestFromScramble = practiceMode === "scramble" && (phase === "idle" || phase === "done" || canInterruptScrambleAttempt);
@@ -1726,7 +1736,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   />
   );
   const guidePanel = isManualTimer ? null : smartSolveVisible ? (
-    <PracticeScramblePanel mode="solve" progress={progress} done={smartSolveStatus === "done"} />
+    <PracticeScramblePanel mode="solve" progress={progress} />
   ) : phase === "scrambling" ? (
     <PracticeScramblePanel mode="guided" progress={progress} />
   ) : null;
@@ -1858,7 +1868,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
                   )}
                   {smartSolveVisible && (
                     <button className="practice-btn practice-btn-primary" onClick={cancelSmartSolve} aria-label={t("关闭智能求解")}>
-                      <span>{smartSolveStatus === "active" ? t("取消") : t("关闭")}</span>
+                      <span>{t("取消")}</span>
                     </button>
                   )}
                   {phase === "scrambling" && (

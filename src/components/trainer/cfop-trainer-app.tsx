@@ -6,6 +6,7 @@ import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { TurnSpeed } from "@/components/cube/turn-speed";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useGyroPowerNotice } from "@/components/notifications/gyro-power-notice";
+import { useInspectionAudio } from "@/components/practice/use-inspection-audio";
 import { PracticeMobileDialog,PracticeMobilePanels,PracticeSettingsButton } from "@/components/practice/practice-mobile-panels";
 import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
 import { LocalDataPage } from "@/components/shell/app-shell";
@@ -69,6 +70,7 @@ function CfopTrainerClient() {
   const cubeMountRef = useRef<HTMLDivElement | null>(null);
   const cubeApiRef = useRef<SmartCubeApi | null>(null);
   const stateRef = useRef<TrainerState>("idle");
+  const { playInspectionBeep, cancelInspectionAudio } = useInspectionAudio(stateRef, "countdown");
   const [selectedPhase, setSelectedPhase] = useState<TrainerSpecialty>(readStoredTrainerPhase);
   const selectedPhaseRef = useRef(selectedPhase);
   const scenarioRotationRef = useRef(0);
@@ -113,6 +115,7 @@ function CfopTrainerClient() {
   const [solveTime] = useState(() => createSnapshotStore(0));
   const setObserveMs = observeTime.setSnapshot;
   const setSolveMs = solveTime.setSnapshot;
+  const [recognitionCountdown, setRecognitionCountdown] = useState(3);
   const [timerKind, setTimerKind] = useState<"observe" | "solve">("solve");
   const [sessionResults, setSessionResults] = useState<TrainerRoundResult[]>([]);
   const [selectedCaseIds, setSelectedCaseIds] = useState(() => ({
@@ -155,6 +158,7 @@ function CfopTrainerClient() {
   const [recognitionCorrect, setRecognitionCorrect] = useState(0);
   const [recognitionWrong, setRecognitionWrong] = useState(0);
   const [recognitionAverageResponseMs, setRecognitionAverageResponseMs] = useState<number | null>(null);
+  const [recognitionAverageTps, setRecognitionAverageTps] = useState<string>();
   const [recognitionHistory, setRecognitionHistory] = useState(loadTurnRecognitionHistory);
 
   const { connectionState, connectRealCube, getFacelets, getVisualState, getLatestGyro, subscribeMove, subscribeGyro, subscribeFacelets } = useCubeConnection();
@@ -600,7 +604,6 @@ function CfopTrainerClient() {
 
   const endTraining = useCallback(() => {
     if (!sessionInProgress) return;
-    saveRecognitionResult();
     runIdRef.current += 1;
     clearAutoNextTimer();
     flushVisualPendingMove();
@@ -609,7 +612,7 @@ function CfopTrainerClient() {
     if (stateRef.current === "solving") setSolveMs(Math.max(0, now - solveStartRef.current));
     updateTrainerState("ended");
     setSessionInProgress(false);
-  }, [clearAutoNextTimer, flushVisualPendingMove, saveRecognitionResult, sessionInProgress, setObserveMs, setSolveMs, updateTrainerState]);
+  }, [clearAutoNextTimer, flushVisualPendingMove, sessionInProgress, setObserveMs, setSolveMs, updateTrainerState]);
 
   const finishRun = useCallback((facelets: string) => {
     completeRound({
@@ -734,7 +737,9 @@ function CfopTrainerClient() {
     setRecognitionExpectedMove(moves[nextIndex] ?? null);
     if (nextAttemptCount >= sessionRoundLimit) {
       saveRecognitionResult();
-      setSolveMs(Math.max(0, now - solveStartRef.current));
+      const durationMs = Math.max(0, now - solveStartRef.current);
+      setSolveMs(durationMs);
+      setRecognitionAverageTps(formatTps(calculateTps(turnCounterRef.current.count, durationMs)));
       updateTrainerState("done");
       setSessionInProgress(false);
     }
@@ -745,6 +750,7 @@ function CfopTrainerClient() {
     const expected = recognitionExpectedMoveRef.current;
     if (!expected) return;
 
+    turnCounterRef.current.push(move);
     const actual = normalizeMoveCoordinate(normalizeMove(move), recognitionCoordinateRef.current);
     const pendingMoves = [...recognitionPendingMovesRef.current, actual];
     recognitionPendingMovesRef.current = pendingMoves;
@@ -818,14 +824,26 @@ function CfopTrainerClient() {
     void beginTrainerRound(runIdRef.current);
   }, [beginTrainerRound, discardVisualPendingMoves, connected, sessionInProgress]);
 
-  const beginRecognitionTraining = useCallback(() => {
-    const now = performance.now();
-    solveStartRef.current = now;
-    setSolveMs(0);
-    setTimerKind("solve");
-    updateTrainerState("solving");
-    prepareRecognitionSequence();
-  }, [prepareRecognitionSequence, setSolveMs, updateTrainerState]);
+  useEffect(() => {
+    if (!connected || state === "ended" || state === "cancelled") {
+      cancelInspectionAudio();
+      return;
+    }
+    if (state !== "countdown") return;
+    const timer = window.setTimeout(() => {
+      if (stateRef.current !== "countdown") return;
+      if (recognitionCountdown > 1) {
+        setRecognitionCountdown(recognitionCountdown - 1);
+        playInspectionBeep("soft");
+        return;
+      }
+      playInspectionBeep("bright");
+      prepareRecognitionSequence();
+      solveStartRef.current = recognitionPromptStartRef.current;
+      updateTrainerState("solving");
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [cancelInspectionAudio, connected, playInspectionBeep, prepareRecognitionSequence, recognitionCountdown, state, updateTrainerState]);
 
   const startTraining = useCallback(async () => {
     if (sessionInProgress) {
@@ -839,11 +857,13 @@ function CfopTrainerClient() {
     resetRun();
     setSessionInProgress(true);
     if (selectedPhaseRef.current === "turn-recognition") {
-      beginRecognitionTraining();
+      setRecognitionCountdown(3);
+      updateTrainerState("countdown");
+      playInspectionBeep("soft");
       return;
     }
     await beginTrainerRound(runIdRef.current);
-  }, [beginRecognitionTraining, beginTrainerRound, endTraining, connectRealCube, connected, resetRun, sessionInProgress]);
+  }, [beginTrainerRound, endTraining, connectRealCube, connected, playInspectionBeep, resetRun, sessionInProgress, updateTrainerState]);
 
   useEffect(() => {
     if (!autoNextPending) return;
@@ -905,6 +925,7 @@ function CfopTrainerClient() {
     (move: string) => {
       const parsed = parseMoveNotation(move);
       if (!parsed) return;
+      if (!"xyz".includes(parsed.layer)) setRecognitionAverageTps(undefined);
       const actual = parsed.notation;
       if (selectedPhaseRef.current === "turn-recognition") {
         queueVisualMove(actual);
@@ -1159,13 +1180,19 @@ recognitionSequenceVisible ? (
             <div className={`stage-timer-stack${isRecognitionSpecialty && !isSmallScreen ? " trainer-recognition-timer-stack" : ""}`}>
               {!isSmallScreen && recognitionPanel}
               <div className={`timer practice-timer timer-${state}`}>
-                <div className="trainer-session-progress" aria-live="polite">
-                  <span className="trainer-session-progress-label">{t("本组进度")}</span>
-                  <span className="trainer-session-progress-value">{sessionProgress}</span>
-                  {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF <span className="metric-value">{sessionDnfCount}</span></span>}
-                </div>
-                <LiveTime store={timerKind === "observe" ? observeTime : solveTime} />
-                <TurnSpeed />
+                {state === "countdown" ? (
+                  <div className="t-display" aria-live="polite">{recognitionCountdown}</div>
+                ) : (
+                  <>
+                    <div className="trainer-session-progress" aria-live="polite">
+                      <span className="trainer-session-progress-label">{t("本组进度")}</span>
+                      <span className="trainer-session-progress-value">{sessionProgress}</span>
+                      {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF <span className="metric-value">{sessionDnfCount}</span></span>}
+                    </div>
+                    <LiveTime store={timerKind === "observe" ? observeTime : solveTime} />
+                    <TurnSpeed average={isRecognitionSpecialty ? recognitionAverageTps : undefined} />
+                  </>
+                )}
               </div>
 
               <div className="timer-controls trainer-timer-controls">

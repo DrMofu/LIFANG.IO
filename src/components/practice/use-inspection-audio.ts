@@ -1,5 +1,4 @@
 "use client";
-import type { Phase } from "@/lib/training/practice-model";
 import { useCallback,useEffect,useRef,type RefObject } from "react";
 
 const INSPECTION_AUDIO_CUE_SECONDS = [5, 4, 3, 2, 1] as const;
@@ -9,7 +8,7 @@ type InspectionAudioVoice = {
   oscillators: OscillatorNode[];
 };
 
-export function useInspectionAudio(phaseRef: RefObject<Phase>) {
+export function useInspectionAudio(phaseRef: RefObject<string>, activePhase: "inspect" | "countdown" = "inspect") {
   const mountedRef = useRef(true);
   const inspectionAudioContextRef = useRef<AudioContext | null>(null);
 
@@ -78,13 +77,13 @@ export function useInspectionAudio(phaseRef: RefObject<Phase>) {
 
   const playInspectionBeep = useCallback(
     function playBeep(variant: "soft" | "bright") {
-      if (!mountedRef.current || phaseRef.current !== "inspect") return;
+      if (!mountedRef.current || phaseRef.current !== activePhase) return;
       const context = getInspectionAudioContext();
       if (!context) return;
 
       if (context.state === "suspended") {
         void context.resume().then(() => {
-          if (mountedRef.current && inspectionAudioContextRef.current === context && phaseRef.current === "inspect") playBeep(variant);
+          if (mountedRef.current && inspectionAudioContextRef.current === context && phaseRef.current === activePhase) playBeep(variant);
         }).catch(() => {
           // Audio is optional; ignore blocked playback.
         });
@@ -120,7 +119,7 @@ export function useInspectionAudio(phaseRef: RefObject<Phase>) {
         oscillator.stop(stopAt);
       });
     },
-    [forgetInspectionVoice, getInspectionAudioContext, phaseRef],
+    [forgetInspectionVoice, getInspectionAudioContext, phaseRef, activePhase],
   );
 
   const scheduleInspectionAudio = useCallback(
@@ -133,13 +132,13 @@ export function useInspectionAudio(phaseRef: RefObject<Phase>) {
         if (delay <= 0) return [];
         const timeout = setTimeout(() => {
           inspectionAudioTimersRef.current = inspectionAudioTimersRef.current.filter((timer) => timer !== timeout);
-          if (phaseRef.current !== "inspect") return;
+          if (phaseRef.current !== activePhase) return;
           playInspectionBeep("soft");
         }, delay);
         return [timeout];
       });
     },
-    [cancelInspectionAudio, playInspectionBeep, warmInspectionAudio, phaseRef],
+    [cancelInspectionAudio, playInspectionBeep, warmInspectionAudio, phaseRef, activePhase],
   );
 
   useEffect(() => {

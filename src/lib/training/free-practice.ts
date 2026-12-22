@@ -8,18 +8,23 @@ export type FreePracticeDisplay = "shuffle" | "armed" | number;
 export function createFreePracticeClock(
   display: (value: FreePracticeDisplay) => void,
   requestFacelets: () => void,
+  isReady: (facelets: string) => Promise<boolean>,
 ) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let armed = false;
+  let snapshot: string | null = null;
+  let revision = 0;
 
   function reset() {
     if (timer !== null) clearTimeout(timer);
     timer = null;
+    snapshot = null;
+    revision++;
     armed = false;
     display("shuffle");
   }
 
-  function startCountdown() {
+  function startCountdown(facelets: string) {
     const deadline = performance.now() + STILL_MS + COUNTDOWN_SECONDS * 1000;
     function tick() {
       const left = deadline - performance.now();
@@ -35,21 +40,33 @@ export function createFreePracticeClock(
       // Refresh during the last second so confirmation doesn't add a sixth count.
       if (seconds === 1) requestFacelets();
     }
-    timer = setTimeout(tick, STILL_MS);
+    const version = revision;
+    timer = setTimeout(async () => {
+      timer = null;
+      let ready: boolean;
+      try {
+        ready = await isReady(facelets);
+      } catch {
+        // Wait for a valid cube state before allowing a timed solve.
+        return;
+      }
+      if (version === revision && ready) tick();
+    }, STILL_MS);
   }
 
   return {
     reset,
-    sync(solved: boolean) {
-      if (solved) reset();
-      // Repeated snapshots are not new turns.
-      else if (timer === null && !armed) startCountdown();
+    sync(facelets: string | null) {
+      // Ignore duplicate local/remote snapshots, including rejected scrambles.
+      if (snapshot === facelets) return;
+      if (snapshot !== null) reset();
+      snapshot = facelets;
+      if (facelets !== null) startCountdown(facelets);
     },
     turn() {
       const startSolve = armed;
-      const scrambling = timer !== null;
       reset();
-      if (scrambling) startCountdown();
+      // Only the post-turn snapshot can start a new stillness window.
       return startSolve;
     },
   };

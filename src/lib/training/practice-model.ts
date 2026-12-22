@@ -72,7 +72,7 @@ export type Phase = "idle" | "scrambling" | "inspect" | "solving" | "done";
 
 export type ManualTimerArmState = "idle" | "holding" | "ready";
 
-export type SmartSolveStatus = "idle" | "loading" | "active" | "done";
+export type SmartSolveStatus = "idle" | "loading" | "active";
 
 export type DailyTestRun = {
   id: string;

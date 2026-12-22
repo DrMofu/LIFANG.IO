@@ -232,11 +232,6 @@
   font-size: 12px;
   line-height: 18px;
 }
-.lf-practice-app .scramble-stage-hint .sh-notice {
-  flex: none;
-  justify-content: center;
-  text-align: center;
-}
 .lf-practice-app .sh-notice.error {
   color: var(--scramble-warning);
 }

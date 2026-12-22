@@ -7,7 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { localizedPath, withoutLocale } from "@/lib/i18n/i18n";
-import { type ConnectionInfo, useCubeConnection, useCubeTelemetry, useCubeFacelets } from "@/components/connection/cube-connection-provider";
+import { type ConnectionInfo, useCubeConnection, useCubeTelemetry } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { ConnectionDialog } from "@/components/connection/connection-dialog";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
@@ -610,7 +610,6 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
           aria-controls={tooltipOpen ? "top-connect-detail" : undefined}
           aria-expanded={tooltipOpen}
         >
-          <NavIcon name="cube" />
           <span className="top-connect-label">{label}</span>
           <BatteryIndicator level={connectionInfo.batteryLevel} />
         </button>
@@ -662,14 +661,15 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
 function BatteryIndicator({ level }: { level: number | null }) {
   const { t } = useLanguage();
   const percent = level == null ? null : Math.max(0, Math.min(100, Math.round(level)));
+  const status = percent == null ? "unknown" : percent <= 10 ? "critical" : percent <= 30 ? "low" : "normal";
   return (
-    <span className="top-battery" role="img" aria-label={percent == null ? t("connection.batteryUnknown") : `${t("connection.field.battery")} ${percent}%`}>
-      <svg width="24" height="14" viewBox="0 0 24 14" aria-hidden="true" fill="currentColor">
-        <rect x="0.8" y="1" width="20" height="12" rx="3" stroke="currentColor" strokeWidth="1.5" fill="none" />
-        <rect x="3" y="3.3" width={(percent ?? 0) * 0.156} height="7.4" rx="1" />
-        <rect x="22.2" y="5" width="1.8" height="4" rx="0.9" />
+    <span className="top-battery" data-status={status} role="img" aria-label={percent == null ? t("connection.batteryUnknown") : `${t("connection.field.battery")} ${percent}%`}>
+      <svg width="40" height="20" viewBox="0 0 40 20" aria-hidden="true" fill="currentColor">
+        <rect x="0.75" y="0.75" width="35.5" height="18.5" rx="5" stroke="currentColor" strokeWidth="1.5" fill="none" />
+        <rect x="2" y="2" width={(percent ?? 0) * 0.33} height="16" rx="3" opacity="0.15" />
+        <rect x="38" y="7" width="2" height="6" rx="1" />
+        <text x="18.5" y="14" textAnchor="middle">{percent == null ? "—" : `${percent}%`}</text>
       </svg>
-      {percent == null ? "—" : `${percent}%`}
     </span>
   );
 }
@@ -751,17 +751,30 @@ function ConnectionDetails({ info }: { info: ConnectionInfo }) {
   );
 }
 
+function ConnectionActivity() {
+  const { t } = useLanguage();
+  const { connectedAt, moveCount } = useCubeTelemetry();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - connectedAt) / 1000));
+  const duration = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(part => String(part).padStart(2, "0")).join(":");
+  return (
+    <div>
+      <TopInfoRow label={t("connection.field.duration")} value={duration} />
+      <TopInfoRow label={t("connection.field.turns")} value={moveCount.toLocaleString()} />
+    </div>
+  );
+}
+
 function DeviceDetails({ info }: { info: ConnectionInfo }) {
   const { t } = useLanguage();
-  const facelets = useCubeFacelets();
-  const gyro = info.gyroSupported === "YES" ? t("connection.supported")
-    : info.gyroSupported === "NO" ? t("connection.unsupported") : "—";
   return (
     <>
-      <div>
-        <TopInfoRow label={t("connection.field.facelets")} value={facelets ? t("connection.ready") : "—"} />
-        <TopInfoRow label={t("connection.field.gyro")} value={gyro} />
-      </div>
+      <ConnectionActivity />
       <div>
         <TopInfoRow label={t("connection.field.mac")} value={info.deviceMAC} />
         <TopInfoRow label={t("connection.field.protocol")} value={info.protocol} />
