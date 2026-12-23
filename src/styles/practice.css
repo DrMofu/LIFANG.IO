@@ -1076,6 +1076,14 @@
 
 .practice-focus-app .manual-timer-status {
   margin-top: 24px;
+}
+
+.free-solved-prompt {
+  place-self: center;
+}
+
+.practice-focus-app .manual-timer-status,
+.free-solved-prompt {
   color: var(--timer-status);
   font-size: 13px;
   font-weight: 600;
@@ -1170,12 +1178,20 @@
   letter-spacing: normal;
 }
 
+.free-prompt[data-state="continue"] {
+  font-size: 0.28em;
+}
+
 .free-prompt:lang(en) {
   font-size: 0.26em;
 }
 
+.free-prompt[data-state="stop"] {
+  font-size: 0.22em;
+}
+
 @media (width > 700px) {
-  .timer-free + .timer-controls:empty {
+  .timer-free + .timer-controls {
     min-height: var(--ui-control-compact);
   }
 }

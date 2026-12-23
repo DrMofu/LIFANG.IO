@@ -1819,12 +1819,14 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
               <div className="stage-timer-stack">
                 {!isSmallScreen && guidePanel ? guidePanel : !smartSolveVisible && (
                   <div className={`timer practice-timer timer-${phase}${freePracticeActive ? " timer-free" : ""}`}>
-                    {freePracticeActive && phase === "idle" ? (
+                    {freePracticeActive && phase === "idle" && freeDisplay !== "solved" ? (
                       <div className="t-display free-readout" role="status" aria-atomic="true">
                         {typeof freeDisplay === "number" ? (
                           <>{freeDisplay}<span className="t-unit">s</span></>
                         ) : (
-                          <span className="free-prompt">{t(freeDisplay === "armed" ? "freePractice.start" : "freePractice.shuffle")}</span>
+                          <span className="free-prompt" data-state={freeDisplay}>
+                            {t(freeDisplay === "armed" ? "freePractice.start" : `freePractice.${freeDisplay}`)}
+                          </span>
                         )}
                       </div>
                     ) : (phase === "idle" || phase === "scrambling") && <div className="t-display">{fmtTime(0)}</div>}
@@ -1849,6 +1851,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
                 )}
 
                 <div className="timer-controls">
+                  {freePracticeActive && (phase === "done" || (phase === "idle" && freeDisplay === "solved")) && (
+                    <span className="free-solved-prompt" role="status">{t("freePractice.solved")}</span>
+                  )}
                   {!isConnected && phase !== "solving" && phase !== "scrambling" && (
                     <button className="practice-btn practice-btn-primary" onClick={startConnection} disabled={connectionState === "connecting" || smartSolveBusy}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -165,7 +165,6 @@
   --author-link: rgba(83, 100, 132, 0.82);
 
   /* 首页、导航和连接 */
-  --home-tagline: #5d6f91;
   --home-cube-shadow: rgba(33, 55, 92, 0.2);
   --topbar-line: rgba(203, 216, 235, 0.78);
   --topbar-glow: rgba(72, 134, 255, 0.12);
@@ -174,10 +173,6 @@
   --connect-backdrop: rgba(22, 40, 70, 0.2);
   --connect-shadow: rgba(29, 55, 96, 0.28);
   --connect-close-hover: rgba(222, 234, 252, 0.96);
-  --unsupported-ink: #9a5415;
-  --unsupported-bg: rgba(184, 111, 34, 0.1);
-  --supported-rgb: 22 115 76;
-  --supported: rgb(var(--supported-rgb));
   --connect-control-line: rgba(196, 213, 238, 0.96);
   --footer-ink: #9aa8bf;
   --drawer-shadow: rgba(30, 57, 100, 0.15);
@@ -432,7 +427,6 @@
   --segmented-disabled-ink: var(--tech-muted);
   --preview-edge: #101011;
   --author-link: var(--tech-muted);
-  --home-tagline: var(--tech-muted);
   --home-cube-shadow: rgb(0 0 0 / 0.36);
   --topbar-line: #2f3032;
   --topbar-glow: rgb(var(--tech-blue-rgb) / 0.048);
@@ -441,9 +435,6 @@
   --connect-backdrop: var(--dialog-backdrop);
   --connect-shadow: var(--menu-shadow);
   --connect-close-hover: var(--surface-menu);
-  --unsupported-ink: var(--warning-ink);
-  --unsupported-bg: var(--warning-bg);
-  --supported-rgb: var(--success-ink-rgb);
   --connect-control-line: var(--tech-line);
   --footer-ink: #90959a;
   --drawer-shadow: var(--menu-shadow);

@@ -355,7 +355,7 @@
   gap: 8px;
 }
 .trainer-method-header .sh-actions { display: contents; }
-.trainer-method-header .ui-section-title-line { min-width: 0; overflow: hidden; white-space: nowrap; }
+.trainer-method-header .ui-section-title-line { align-self: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .trainer-method-trigger {
   display: inline-flex;
   align-items: center;
@@ -416,4 +416,3 @@
 .trainer-method-name { font-size: 12px; font-weight: 700; }
 .trainer-method-algo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tech-muted); font: 600 11px var(--font-formula); }
 .trainer-method-check { color: var(--tech-blue); font-weight: 700; }
-.trainer-method-header .ui-section-title-line { align-self: center; }

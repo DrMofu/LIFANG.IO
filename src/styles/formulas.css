@@ -558,9 +558,6 @@
 }
 .lf-tech-app .formula-mode-switch button.active {
   color: var(--tech-blue);
-}
-
-.lf-tech-app .formula-mode-switch button.active {
   border-bottom-color: currentColor;
 }
 

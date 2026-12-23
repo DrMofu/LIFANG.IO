@@ -35,9 +35,6 @@
   border-radius: var(--tech-radius-lg);
   background: var(--tech-panel);
   backdrop-filter: blur(18px);
-}
-
-.st-records {
   position: relative;
   z-index: 1;
   box-shadow: none;
@@ -210,7 +207,7 @@
   display: inline-flex;
 }
 
-.trend-dropdown::after {
+.trend-dropdown.open::after {
   position: absolute;
   top: 100%;
   left: 0;
@@ -301,9 +298,27 @@
   transform: translateX(-50%) rotate(45deg);
 }
 
-.trend-dropdown.open .trend-dropdown-menu,
-.trend-dropdown:hover .trend-dropdown-menu,
-.trend-dropdown:focus-within .trend-dropdown-menu {
+.st-main > section:has(.trend-dropdown.open) {
+  z-index: 4;
+}
+
+.trend-dropdown[data-above]::after {
+  top: auto;
+  bottom: 100%;
+}
+
+.trend-dropdown[data-above] .trend-dropdown-menu {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+
+.trend-dropdown[data-above] .trend-dropdown-menu::before {
+  top: auto;
+  bottom: -7px;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+.trend-dropdown.open .trend-dropdown-menu {
   opacity: 1;
   pointer-events: auto;
   transform: translate(-50%, 0);

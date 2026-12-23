@@ -13,6 +13,7 @@ import { SystemNotificationProvider } from "@/components/notifications/system-no
 import { SITE_URL } from "@/lib/seo";
 import { getUntranslatedTutorialPaths } from "@/lib/tutorials/tutorials";
 import { ScreenWakeLockProvider } from "@/components/shell/screen-wake-lock";
+import { SiteVisitors } from "@/components/shell/site-visitors";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -32,7 +33,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <CubeAppearanceProvider>
               <CubeConnectionProvider>
                 <ScrollbarVisibilityProvider />
-                <ScreenWakeLockProvider>{children}</ScreenWakeLockProvider>
+                <SiteVisitors>
+                  <ScreenWakeLockProvider>{children}</ScreenWakeLockProvider>
+                </SiteVisitors>
               </CubeConnectionProvider>
             </CubeAppearanceProvider>
           </AuthProvider>

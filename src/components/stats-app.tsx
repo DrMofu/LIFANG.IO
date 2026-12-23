@@ -483,6 +483,7 @@ function StatsContent() {
   const [trendGuideIndex, setTrendGuideIndex] = useState<number | null>(null);
   const dailyLevelTableRef = useRef<HTMLTableElement | null>(null);
   const [selectedDailyLevelId, setSelectedDailyLevelId] = useState<string | null>(null);
+  const trendMenuRef = useRef<HTMLDivElement>(null);
   const [openTrendDropdown, setOpenTrendDropdown] = useState<"metric" | "phase" | "range" | "dailyRange" | null>(null);
   const [heatmapTip, setHeatmapTip] = useState<HeatmapTip | null>(null);
   const [dailyLevelTip, setDailyLevelTip] = useState<DailyLevelTip | null>(null);
@@ -518,15 +519,32 @@ function StatsContent() {
     };
   }, [trendCfopTip]);
 
-  useEffect(() => {
-    if (!openTrendDropdown) return;
+  useLayoutEffect(() => {
+    const menu = trendMenuRef.current;
+    const dropdown = menu?.parentElement;
+    if (!openTrendDropdown || !menu || !dropdown) return;
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpenTrendDropdown(null);
-    }
+    const positionMenu = () => {
+      const { top, bottom } = dropdown.getBoundingClientRect();
+      const below = window.innerHeight - bottom;
+      dropdown.toggleAttribute("data-above", below < menu.offsetHeight + 18 && top > below);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (menu.contains(document.activeElement)) dropdown.querySelector("button")?.focus();
+      setOpenTrendDropdown(null);
+    };
 
+    positionMenu();
+    window.addEventListener("resize", positionMenu);
+    window.addEventListener("scroll", positionMenu, true);
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("resize", positionMenu);
+      window.removeEventListener("scroll", positionMenu, true);
+      window.removeEventListener("keydown", handleKeyDown);
+      dropdown.removeAttribute("data-above");
+    };
   }, [openTrendDropdown]);
 
   const records = useMemo(() => summarizeSolveRecords(history, averageSettings), [averageSettings, history]);
@@ -1128,7 +1146,7 @@ function StatsContent() {
           <span>{t(activeOption.label)}</span>
           <i aria-hidden="true"></i>
         </button>
-        <div className="trend-dropdown-menu" role="menu" aria-label={label}>
+        <div ref={open ? trendMenuRef : null} className="trend-dropdown-menu" role="menu" aria-label={label} inert={!open}>
           {options.map((option) => (
             <button
               key={option.key}

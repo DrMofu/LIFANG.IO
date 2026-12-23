@@ -1,6 +1,5 @@
-* { box-sizing: border-box; }
-
 * {
+  box-sizing: border-box;
   scrollbar-color: transparent transparent;
   scrollbar-width: thin;
 }

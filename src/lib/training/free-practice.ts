@@ -1,7 +1,8 @@
+const PROMPT_AFTER_MS = 3000;
 const STILL_MS = 1000;
 const COUNTDOWN_SECONDS = 5;
 
-export type FreePracticeDisplay = "shuffle" | "armed" | number;
+export type FreePracticeDisplay = "shuffle" | "stop" | "continue" | "solved" | "armed" | number;
 
 // A real turn can arrive before React renders the latest countdown value.
 // Keep the decision to start the solve synchronous with the move event.
@@ -12,20 +13,34 @@ export function createFreePracticeClock(
 ) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let armed = false;
-  let snapshot: string | null = null;
+  // undefined waits for a snapshot, null represents a confirmed solved cube.
+  let snapshot: string | null | undefined;
   let revision = 0;
 
-  function reset() {
+  let promptTimer: ReturnType<typeof setTimeout> | null = null;
+  let nextCheckAt: number | null = null;
+  let showStop = false;
+
+  function cancelPending() {
+    if (promptTimer !== null) clearTimeout(promptTimer);
+    promptTimer = null;
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    snapshot = null;
+    snapshot = undefined;
     revision++;
     armed = false;
+  }
+
+  function reset() {
+    cancelPending();
+    nextCheckAt = null;
+    showStop = false;
     display("shuffle");
   }
 
   function startCountdown(facelets: string) {
-    const deadline = performance.now() + STILL_MS + COUNTDOWN_SECONDS * 1000;
+    const stillAt = performance.now() + STILL_MS;
+    const deadline = stillAt + COUNTDOWN_SECONDS * 1000;
     function tick() {
       const left = deadline - performance.now();
       if (left <= 0) {
@@ -41,16 +56,27 @@ export function createFreePracticeClock(
       if (seconds === 1) requestFacelets();
     }
     const version = revision;
+    // Share the result if the last turn is also the one we sampled.
+    let check: Promise<boolean | undefined> | undefined;
+    const ready = () => check ??= isReady(facelets).catch(() => undefined);
+    if (nextCheckAt !== null && nextCheckAt < stillAt) {
+      promptTimer = setTimeout(async () => {
+        promptTimer = null;
+        nextCheckAt = performance.now() + STILL_MS;
+        const enough = await ready();
+        if (version !== revision || nextCheckAt === null) return;
+        showStop = enough === true;
+        display(showStop ? "stop" : "shuffle");
+      }, Math.max(0, nextCheckAt - performance.now()));
+    }
     timer = setTimeout(async () => {
       timer = null;
-      let ready: boolean;
-      try {
-        ready = await isReady(facelets);
-      } catch {
-        // Wait for a valid cube state before allowing a timed solve.
-        return;
-      }
-      if (version === revision && ready) tick();
+      nextCheckAt = null;
+      showStop = false;
+      const enough = await ready();
+      if (version !== revision || enough === undefined) return;
+      if (enough) tick();
+      else display("continue");
     }, STILL_MS);
   }
 
@@ -59,14 +85,24 @@ export function createFreePracticeClock(
     sync(facelets: string | null) {
       // Ignore duplicate local/remote snapshots, including rejected scrambles.
       if (snapshot === facelets) return;
-      if (snapshot !== null) reset();
+      if (facelets === null) {
+        reset();
+        snapshot = null;
+        display("solved");
+        return;
+      }
+      if (snapshot !== undefined) {
+        cancelPending();
+        if (!showStop) display("shuffle");
+      }
       snapshot = facelets;
-      if (facelets !== null) startCountdown(facelets);
+      startCountdown(facelets);
     },
     turn() {
       const startSolve = armed;
-      reset();
-      // Only the post-turn snapshot can start a new stillness window.
+      cancelPending();
+      if (!startSolve) nextCheckAt ??= performance.now() + PROMPT_AFTER_MS;
+      if (!showStop) display("shuffle");
       return startSolve;
     },
   };

@@ -6,28 +6,35 @@ function stateKey({ patternData: { EDGES, CORNERS } }: KPattern) {
   return String.fromCharCode(...EDGES.pieces, ...EDGES.orientation, ...CORNERS.pieces, ...CORNERS.orientation);
 }
 
-function buildTwoTurnIndex(puzzle: KPuzzle) {
+function buildThreeTurnIndex(puzzle: KPuzzle) {
   const solved = puzzle.defaultPattern();
   const turns = [...FACELET_ORDER].flatMap(face =>
     ["", "'", "2"].map(suffix => puzzle.moveToTransformation(face + suffix)),
   );
   const paths = new Map([[stateKey(solved), puzzle.identityTransformation()]]);
-  for (const first of turns) {
-    paths.set(stateKey(first.toKPattern()), first);
-    for (const second of turns) {
-      const pair = first.applyTransformation(second);
-      paths.set(stateKey(pair.toKPattern()), pair);
+  let frontier = [...paths.values()];
+  for (let depth = 0; depth < 3; depth++) {
+    const next = [];
+    for (const path of frontier) {
+      for (const turn of turns) {
+        const candidate = path.applyTransformation(turn);
+        const key = stateKey(candidate.toKPattern());
+        if (paths.has(key)) continue;
+        paths.set(key, candidate);
+        next.push(candidate);
+      }
     }
+    frontier = next;
   }
   return paths;
 }
 
-let twoTurns: ReturnType<typeof buildTwoTurnIndex> | undefined;
+let threeTurns: ReturnType<typeof buildThreeTurnIndex> | undefined;
 
 export async function isFreeScrambleReady(facelets: string) {
   const current = await faceletsToPattern(facelets);
-  const index = twoTurns ??= buildTwoTurnIndex(current.kpuzzle);
-  // A solution of at most four moves exists iff the two radius-two sets intersect.
+  const index = threeTurns ??= buildThreeTurnIndex(current.kpuzzle);
+  // A solution of at most six moves exists iff the two radius-three sets intersect.
   for (const path of index.values()) {
     if (index.has(stateKey(current.applyTransformation(path)))) return false;
   }

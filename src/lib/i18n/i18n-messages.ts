@@ -35,6 +35,9 @@ export const messages = {
     "dailyResult.unavailable": "成绩图片生成失败，请重新打开成绩。",
 
     "freePractice.shuffle": "随意打乱魔方",
+    "freePractice.continue": "请继续打乱魔方",
+    "freePractice.stop": "停止打乱以准备复原",
+    "freePractice.solved": "打乱魔方以继续",
     "freePractice.start": "转动开始计时",
 
     "brand.name": "立方",
@@ -63,6 +66,8 @@ export const messages = {
     "settings.language.aria": "界面语言",
     "settings.display.title": "魔方显示",
     "settings.other.title": "通用设置",
+    "settings.visitors.today": "今日访客",
+    "settings.visitors.total": "累计人次",
     "settings.theme.label": "色彩主题",
     "settings.theme.classic": "经典",
     "settings.theme.night": "夜间",
@@ -226,6 +231,9 @@ export const messages = {
     "dailyResult.unavailable": "Could not create the image. Reopen your results to try again.",
 
     "freePractice.shuffle": "Scramble freely",
+    "freePractice.continue": "Keep scrambling",
+    "freePractice.stop": "Stop scrambling",
+    "freePractice.solved": "Scramble to continue",
     "freePractice.start": "Turn to start",
 
     "brand.name": "LIFANG.IO",
@@ -254,6 +262,8 @@ export const messages = {
     "settings.language.aria": "Interface language",
     "settings.display.title": "Cube display",
     "settings.other.title": "General settings",
+    "settings.visitors.today": "Visitors today",
+    "settings.visitors.total": "Total visitor-days",
     "settings.theme.label": "Color theme",
     "settings.theme.classic": "Classic",
     "settings.theme.night": "Night",

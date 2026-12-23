@@ -12,6 +12,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import { useNotification } from "@/components/notifications/notification-provider";
 import { useAuth } from "@/components/auth/auth-provider";
 import { LocalDataPage } from "@/components/shell/app-shell";
+import { SettingsVisitorCounts } from "@/components/shell/site-visitors";
 import { PaletteSelectField } from "@/components/settings/palette-select-field";
 import { ColorSelectField } from "@/components/settings/color-select-field";
 import { CubeColorLegend } from "@/components/cube/cube-color-legend";
@@ -1113,16 +1114,19 @@ function SettingsContent() {
             >
               {t(showDebugSettings ? "关闭 Debug 窗口" : "开启 Debug 窗口")}
             </button>
-            <div className="settings-footer-links">
-              <FeedbackMenu />
-              <a
-                className="settings-footer-link"
-                href="https://mwhitelab.com/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t("作者：皌白")}
-              </a>
+            <div className="settings-footer">
+              <SettingsVisitorCounts />
+              <div className="settings-footer-links">
+                <FeedbackMenu />
+                <a
+                  className="settings-footer-link"
+                  href="https://mwhitelab.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t("作者：皌白")}
+                </a>
+              </div>
             </div>
           </div>
         </div>
