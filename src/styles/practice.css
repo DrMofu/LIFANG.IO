@@ -811,7 +811,8 @@
 
 .dt-records {
   display: grid;
-  grid-template-columns: auto 1fr 1.25fr 1.65fr;
+  grid-template-columns: repeat(4, max-content);
+  justify-content: space-between;
   margin: 6px 0 0;
   padding: 0 4px;
   list-style: none;
@@ -822,7 +823,6 @@
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: baseline;
-  column-gap: 8px;
   padding-block: 9px;
 }
 
@@ -830,9 +830,19 @@
   border-top: 1px solid var(--history-line);
 }
 
+.dt-records .hr-i {
+  justify-self: start;
+}
+
+.dt-records li :is(.hr-m, .hr-tps) {
+  justify-self: center;
+}
+
 .practice-focus-app .dt-records .hr-m,
-.dt-records .hr-tps small {
+.dt-records :is(.hr-tps, .hr-t) small {
   color: var(--label-secondary);
+  font-family: var(--font-ui);
+  font-weight: 500;
   font-size: var(--ui-type-sm);
 }
 
@@ -841,9 +851,12 @@
   color: var(--tech-ink-2);
 }
 
+.practice-focus-app .dt-records :is(.hr-m .metric-value, .hr-tps, .hr-t) {
+  font-size: 16px;
+}
+
 .dt-records .hr-m .metric-value {
   margin-right: 3px;
-  font-size: 14px;
 }
 
 .practice-focus-app .dt-records .hr-t {

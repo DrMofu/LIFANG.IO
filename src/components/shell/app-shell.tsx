@@ -147,7 +147,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
 
   const closePracticeMenuOnBlur = (event: FocusEvent<HTMLDivElement>) => {
     const nextTarget = event.relatedTarget;
-    if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
+    if (!nextTarget || event.currentTarget.contains(nextTarget)) return;
     setPracticeMenuOpen(false);
   };
 
@@ -167,9 +167,15 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
         <div
           ref={practiceGroupRef}
           className={`navgroup${practiceMenuOpen ? " open" : ""}`}
-          onPointerEnter={() => setPracticeMenuOpen(true)}
-          onPointerLeave={() => setPracticeMenuOpen(false)}
-          onFocus={() => setPracticeMenuOpen(true)}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse") setPracticeMenuOpen(true);
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") setPracticeMenuOpen(false);
+          }}
+          onFocus={(event) => {
+            if (event.target.matches(":focus-visible")) setPracticeMenuOpen(true);
+          }}
           onBlur={closePracticeMenuOnBlur}
         >
           <Link
@@ -179,7 +185,14 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
             aria-current={practiceGroupActive ? "page" : undefined}
             aria-haspopup="menu"
             aria-expanded={practiceMenuOpen}
-            onClick={() => setPracticeMenuOpen(false)}
+            onClick={(event) => {
+              if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch") {
+                event.preventDefault();
+                setPracticeMenuOpen((open) => !open);
+                return;
+              }
+              setPracticeMenuOpen(false);
+            }}
           >
             <NavIcon name={activePracticeItem.icon} />
             <span>{t(activePracticeItem.labelKey)}</span>

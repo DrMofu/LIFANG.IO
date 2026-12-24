@@ -14,7 +14,7 @@ import { getLocalDateKey, type DailyLevelEntry, type DailyLevelSolve } from "@/l
 import { calculateTps,formatTps } from "@/lib/records/tps";
 import { DAILY_TEST_TARGET,type DailyTestRun,type SmartSolveStatus } from "@/lib/training/practice-model";
 import { type PracticeMode,type TimingMode } from "@/lib/training/practice-preferences";
-import { fmtShort } from "@/lib/utils/format";
+import { fmtSeconds, fmtShort } from "@/lib/utils/format";
 
 type PracticeSettingsPanelProps = {
   isSmallScreen: boolean;
@@ -243,7 +243,7 @@ export function PracticeDailyTestPanel({
                       <span className="hr-tps">{formatTps(calculateTps(solve.moves, solve.ms))} <small>TPS</small></span>
                     </>
                   )}
-                  <span className="hr-t">{fmtShort(solve.ms)}</span>
+                  <span className="hr-t">{fmtSeconds(solve.ms)}<small>s</small></span>
                 </li>
               ))}
             </ol>

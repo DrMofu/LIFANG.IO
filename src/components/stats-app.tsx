@@ -529,6 +529,9 @@ function StatsContent() {
       const below = window.innerHeight - bottom;
       dropdown.toggleAttribute("data-above", below < menu.offsetHeight + 18 && top > below);
     };
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !dropdown.contains(event.target)) setOpenTrendDropdown(null);
+    };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (menu.contains(document.activeElement)) dropdown.querySelector("button")?.focus();
@@ -536,10 +539,12 @@ function StatsContent() {
     };
 
     positionMenu();
+    document.addEventListener("pointerdown", dismissOutside, true);
     window.addEventListener("resize", positionMenu);
     window.addEventListener("scroll", positionMenu, true);
     window.addEventListener("keydown", handleKeyDown);
     return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
       window.removeEventListener("resize", positionMenu);
       window.removeEventListener("scroll", positionMenu, true);
       window.removeEventListener("keydown", handleKeyDown);
@@ -1126,12 +1131,19 @@ function StatsContent() {
     return (
       <div
         className={`trend-dropdown${open ? " open" : ""}`}
-        onPointerEnter={() => setOpenTrendDropdown(id)}
-        onPointerLeave={() => setOpenTrendDropdown((current) => (current === id ? null : current))}
-        onFocus={() => setOpenTrendDropdown(id)}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") setOpenTrendDropdown(id);
+        }}
+        onPointerLeave={(event) => {
+          // Touch also fires pointerleave on release, before the option's click.
+          if (event.pointerType === "mouse") setOpenTrendDropdown((current) => (current === id ? null : current));
+        }}
+        onFocus={(event) => {
+          if (event.target.matches(":focus-visible")) setOpenTrendDropdown(id);
+        }}
         onBlur={(event) => {
           const nextTarget = event.relatedTarget;
-          if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
+          if (!nextTarget || event.currentTarget.contains(nextTarget)) return;
           setOpenTrendDropdown((current) => (current === id ? null : current));
         }}
       >
@@ -1141,7 +1153,10 @@ function StatsContent() {
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={label}
-          onClick={() => setOpenTrendDropdown(id)}
+          onClick={(event) => {
+            const touch = "pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch";
+            setOpenTrendDropdown(touch && open ? null : id);
+          }}
         >
           <span>{t(activeOption.label)}</span>
           <i aria-hidden="true"></i>

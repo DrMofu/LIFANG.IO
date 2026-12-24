@@ -409,6 +409,8 @@
 }
 
 .lf-tech-app .formula-stage-timer-stack {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
   pointer-events: none;
 }
 
@@ -416,34 +418,30 @@
   .lf-tech-app .formula-stage-timer-stack { bottom: 40px; }
 }
 
-.formula-timer-controls {
-  --timer-button-width: 216px;
+.stage-timer-stack > .formula-timer-controls {
   --icon-size: var(--ui-control-compact);
-  position: relative;
-  /* Leave two icon slots on each side even while reset is hidden. */
-  max-width: calc(100cqi - 4 * (var(--icon-size) + 8px));
+  --control-gap: min(2cqi, 8px);
+  width: 100%;
+  grid-template-columns: 1fr minmax(0, 216px) 1fr;
+  gap: var(--control-gap);
   pointer-events: auto;
 }
 
 .formula-timer-controls .practice-btn { padding-inline: 0; }
 .formula-timer-controls .practice-btn:focus-visible { outline: 2px solid var(--tech-blue); outline-offset: 3px; }
 
-.formula-icon-button { position: relative; }
-
-.formula-timer-controls > :not(.practice-btn) {
-  position: absolute;
-  top: 0;
-  height: 100%;
-}
-
-.formula-playback-controls {
+.formula-playback-controls,
+.formula-display-controls {
   display: flex;
-  gap: 8px;
-  right: calc(100% + 8px);
+  min-width: max-content;
+  gap: var(--control-gap);
 }
 
-.formula-timer-controls > :is(.formula-icon-button, .formula-rotation-controls) {
-  left: calc(100% + 8px);
+.formula-playback-controls { justify-content: flex-end; }
+
+/* Keep the practice button centered unless the rotation pair needs an extra slot. */
+.formula-timer-controls:not(:has(.formula-rotation-controls)) > div {
+  min-width: calc(2 * var(--icon-size) + var(--control-gap));
 }
 
 .formula-timer-controls :is(.formula-icon-button, .formula-rotation-controls) {
@@ -453,6 +451,7 @@
 }
 
 .fm-stage .formula-icon-button {
+  position: relative;
   display: grid;
   width: var(--icon-size);
   min-height: 0;
@@ -481,7 +480,7 @@
 }
 
 .formula-playback-controls .formula-icon-button:not(:last-child)::after { left: 0; }
-.formula-rotation-controls .formula-icon-button:last-child::after { right: -8px; }
+.formula-display-controls > .formula-icon-button:last-child::after { right: 0; }
 
 .formula-timer-controls .formula-icon-button[aria-pressed="true"] {
   border-color: var(--tech-blue);
@@ -527,44 +526,6 @@
   min-width: 0;
   flex: 0 0 auto;
   overflow: visible;
-}
-
-.lf-tech-app .formula-mode-switch {
-  position: absolute;
-  z-index: 7;
-  top: 14px;
-  left: 50%;
-  display: flex;
-  gap: 24px;
-  transform: translateX(-50%);
-}
-
-.lf-tech-app .formula-mode-switch button {
-  min-height: 32px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 4px 8px;
-  background: transparent;
-  color: var(--tech-muted);
-  font: inherit;
-  font-size: 14px;
-  font-weight: var(--ui-weight-support);
-  cursor: pointer;
-  transition: color 0.16s ease, border-color 0.16s ease;
-}
-
-@media (hover: hover) {
-  .lf-tech-app .formula-mode-switch button:hover { color: var(--tech-blue); }
-}
-.lf-tech-app .formula-mode-switch button.active {
-  color: var(--tech-blue);
-  border-bottom-color: currentColor;
-}
-
-.lf-tech-app .formula-mode-switch button:focus-visible {
-  outline: 2px solid var(--tech-blue);
-  outline-offset: 3px;
-  border-radius: 3px;
 }
 
 .lf-tech-app .formula-average-tag {
@@ -749,12 +710,8 @@
 
 .lf-tech-app .formula-research-empty {
   display: grid;
-  height: 46px;
-  min-height: 46px;
   flex: 0 0 46px;
   place-items: center;
-  border: 1px dashed rgb(var(--tech-blue-rgb) / 0.28);
-  border-radius: var(--tech-radius-sm);
   color: var(--tech-muted);
   font-size: var(--ui-type-md);
   font-weight: var(--ui-weight-support);
@@ -1125,14 +1082,10 @@
     padding: 3px 6px;
     font-size: var(--ui-type-sm);
   }
-
-  html[lang="en"] .lf-tech-app .formula-mode-switch {
-    gap: 12px;
-  }
 }
 
 @media (width <= 700px) {
-  .formula-timer-controls { --icon-size: var(--ui-control-size); }
+  .stage-timer-stack > .formula-timer-controls { --icon-size: var(--ui-control-size); }
 
   .lf-tech-app .fm-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1146,10 +1099,6 @@
   .lf-tech-app .fm-side {
     --formula-shadow-space: 0px;
     overflow: visible;
-  }
-
-  .lf-tech-app .formula-mode-switch {
-    display: none;
   }
 
   .lf-tech-app .fm-stage {
@@ -1199,7 +1148,7 @@
       0
       clamp(94px, calc(100cqh - 150px), 126px);
   }
-  .lf-tech-app .formula-stage-timer-stack { bottom: 0; width: 100%; }
+  .lf-tech-app .formula-stage-timer-stack { bottom: 0; }
   .lf-tech-app .practice-timer { --time-size: min(19vw, clamp(44px, 100cqh - 200px, 80px)); }
 
   .lf-tech-app .fm-side:has(.practice-mobile-panels) {
@@ -1221,6 +1170,8 @@
     scroll-padding-block: 8px;
   }
   .lf-tech-app .practice-mobile-slide .algo-row { flex-shrink: 0; }
+  .lf-tech-app .practice-mobile-slide :is(.formula-keypad, .formula-keypad-grid) { row-gap: 4px; }
+  .lf-tech-app .practice-mobile-slide .formula-keypad { overflow-y: auto; }
   .lf-tech-app .practice-mobile-slide .fm-stats-dashboard:has(.fm-distribution) {
     container-type: size;
     gap: 0;

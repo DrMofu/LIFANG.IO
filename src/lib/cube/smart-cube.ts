@@ -810,31 +810,34 @@ export function mountSmartCube(
     gestureRegion.className = "cube-gesture-region";
     gestureRegion.setAttribute("aria-hidden", "true");
     Object.assign(gestureRegion.style, {
-      position: "absolute", touchAction: "none",
-      transform: "translate(-50%, -50%)", borderRadius: "50%",
+      position: "absolute", inset: "0", touchAction: "none",
+      clipPath: "circle(0px)",
     });
     container.appendChild(gestureRegion);
   }
   renderer.domElement.style.touchAction = gestureRegion ? "pan-y pinch-zoom" : "none";
 
-  function updateGestureRegion() {
-    if (!gestureRegion) return;
-    const width = container.clientWidth;
-    const height = container.clientHeight;
-    const size = Math.min(width * 0.5, height * 0.5, 640);
-    gestureCenter.setFromMatrixPosition(cubeRoot.matrixWorld).project(camera);
-    const x = THREE.MathUtils.clamp((gestureCenter.x + 1) * width / 2, size / 2, width - size / 2);
-    const y = THREE.MathUtils.clamp((1 - gestureCenter.y) * height / 2, size / 2, height - size / 2);
-    Object.assign(gestureRegion.style, {
-      left: `${x}px`, top: `${y}px`, width: `${size}px`, height: `${size}px`,
-    });
+  // The bounding sphere covers every orientation, including live gyro movement.
+  const cubeRadius = Math.sqrt(3) * (1 + styleAssets.spec.offset);
+  function sphereExtent(offset: number, depth: number, focalLength: number) {
+    const denominator = depth * depth - cubeRadius * cubeRadius;
+    return focalLength * (offset * depth + cubeRadius * Math.sqrt(denominator + offset * offset)) / denominator;
   }
 
-  function isInsideGestureRegion(clientX: number, clientY: number) {
-    if (!gestureRegion) return true;
-    const rect = gestureRegion.getBoundingClientRect();
-    const radius = rect.width / 2;
-    return radius > 0 && Math.hypot(clientX - rect.left - radius, clientY - rect.top - radius) <= radius;
+  function updateGestureRegion() {
+    if (!gestureRegion) return;
+    const { width, height } = viewport;
+    gestureCenter.setFromMatrixPosition(cubeRoot.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+    const depth = -gestureCenter.z;
+    const offset = Math.hypot(gestureCenter.x, gestureCenter.y);
+    const focalLength = height * camera.projectionMatrix.elements[5] / 2;
+    const radius = sphereExtent(offset, depth, focalLength) - focalLength * offset / depth;
+    const padding = clamp(radius * 0.1, 12, 24);
+    gestureCenter.applyMatrix4(camera.projectionMatrix);
+    const x = (gestureCenter.x + 1) * width / 2;
+    const y = (1 - gestureCenter.y) * height / 2;
+    // Browser hit testing and touch-action must use the same boundary.
+    gestureRegion.style.clipPath = `circle(${radius + padding}px at ${x}px ${y}px)`;
   }
 
   // Update the existing materials without interrupting a turn or resetting the camera.
@@ -1158,16 +1161,12 @@ export function mountSmartCube(
     const horizontal = Math.hypot(x, z);
     const tilt = THREE.MathUtils.degToRad(CAMERA_LATITUDE_LIMIT);
     const vertical = horizontal * Math.sin(tilt);
-    const radius = Math.sqrt(3) * (1 + stickerOffset);
     const depth = cameraDistance * CAMERA_ORBIT_RADIUS_SCALE - horizontal - Math.abs(y) * Math.sin(tilt);
-    const denominator = depth * depth - radius * radius;
-    function sphereExtent(offset: number) {
-      return focalLength * (offset * depth + radius * Math.sqrt(denominator + offset * offset)) / denominator;
-    }
+    const extent = (offset: number) => sphereExtent(offset, depth, focalLength);
     const limitY = height / 2 - padding;
-    halfWidth = Math.max(halfWidth, sphereExtent(horizontal));
-    top = Math.max(top, sphereExtent(Math.max(y, y * Math.cos(tilt)) + vertical));
-    bottom = Math.max(bottom, sphereExtent(Math.max(-y, -y * Math.cos(tilt)) + vertical));
+    halfWidth = Math.max(halfWidth, extent(horizontal));
+    top = Math.max(top, extent(Math.max(y, y * Math.cos(tilt)) + vertical));
+    bottom = Math.max(bottom, extent(Math.max(-y, -y * Math.cos(tilt)) + vertical));
     const zoom = Math.min(1, (width / 2 - padding) / halfWidth, 2 * limitY / (top + bottom));
     // Preserve the resting lower edge relative to the timer whenever possible.
     const targetY = clamp(restingBottom * (1 - zoom), top * zoom - limitY, limitY - bottom * zoom);
@@ -1397,7 +1396,7 @@ export function mountSmartCube(
   function onPointerDown(event: PointerEvent) {
     if (interactionLocked) return;
     if (event.button !== 0) return;
-    if (event.pointerType !== "mouse" && !isInsideGestureRegion(event.clientX, event.clientY)) return;
+    if (event.pointerType !== "mouse" && gestureRegion && event.currentTarget !== gestureRegion) return;
     pointerPositions.set(event.pointerId, { x: event.clientX, y: event.clientY });
     renderer.domElement.setPointerCapture(event.pointerId);
 
@@ -1465,7 +1464,7 @@ export function mountSmartCube(
   }
 
   function onWheel(event: WheelEvent) {
-    if (interactionLocked || !isInsideGestureRegion(event.clientX, event.clientY)) return;
+    if (interactionLocked || (gestureRegion && event.currentTarget !== gestureRegion)) return;
     event.preventDefault();
     const nextDistance = cameraDistance * (1 + event.deltaY * CAMERA_ZOOM_SPEED);
     if (applyCameraDistance(nextDistance)) onDisplayOrientationChange?.();

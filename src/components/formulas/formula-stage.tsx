@@ -465,13 +465,6 @@ export function FormulaStage({
     setPreviewStartState();
   }
 
-  const exitMobileResearch = useEffectEvent(() => {
-    if (researchModeRef.current) exitResearchMode();
-  });
-  useEffect(() => {
-    if (smallScreen) exitMobileResearch();
-  }, [smallScreen]);
-
   function toggleResearchMode() {
     if (researchModeRef.current) {
       exitResearchMode();
@@ -881,28 +874,6 @@ export function FormulaStage({
     <>
       <div className="fm-stage">
         {chooseFormulaButton}
-        <div className="formula-mode-switch" role="group" aria-label={t("公式模式")}>
-          <button
-            type="button"
-            className={!researchMode ? "active" : ""}
-            aria-pressed={!researchMode}
-            onClick={() => {
-              if (researchMode) exitResearchMode();
-            }}
-          >
-            {t("练习")}
-          </button>
-          <button
-            type="button"
-            className={researchMode ? "active" : ""}
-            aria-pressed={researchMode}
-            onClick={() => {
-              if (!researchMode) enterResearchMode();
-            }}
-          >
-            {t("研究")}
-          </button>
-        </div>
         <div className="cube-mount" ref={cubeMountRef}></div>
         <div className="stage-timer-stack formula-stage-timer-stack">
           {!researchMode && (
@@ -933,33 +904,39 @@ export function FormulaStage({
             >
               {t(practiceActive ? "结束练习" : connectionState === "connecting" ? "连接中" : "开始练习")}
             </button>
-            {canUseTransparentDisplay && (
-              <FormulaIconButton label={t("透明显示")} shortcut="T" pressed={transparentDisplay} onClick={toggleTransparentDisplay}>
-                <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" />
-              </FormulaIconButton>
-            )}
-            {canRotateF2lVariant && !researchMode && (
-              <div className="formula-rotation-controls">
-                <FormulaIconButton label={t("顺时针旋转")} shortcut="ArrowLeft" onClick={rotateFormulaClockwise}>
-                  {rotationArrow}
+            <div className="formula-display-controls">
+              {canUseTransparentDisplay && (
+                <FormulaIconButton label={t("透明显示")} shortcut="T" pressed={transparentDisplay} onClick={toggleTransparentDisplay}>
+                  <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" />
                 </FormulaIconButton>
-                <FormulaIconButton label={t("逆时针旋转")} shortcut="ArrowRight" onClick={rotateFormulaCounterClockwise}>
-                  <g transform="translate(24 0) scale(-1 1)">{rotationArrow}</g>
+              )}
+              {canRotateF2lVariant && !researchMode && (
+                <div className="formula-rotation-controls">
+                  <FormulaIconButton label={t("顺时针旋转")} shortcut="ArrowLeft" onClick={rotateFormulaClockwise}>
+                    {rotationArrow}
+                  </FormulaIconButton>
+                  <FormulaIconButton label={t("逆时针旋转")} shortcut="ArrowRight" onClick={rotateFormulaCounterClockwise}>
+                    <g transform="translate(24 0) scale(-1 1)">{rotationArrow}</g>
+                  </FormulaIconButton>
+                </div>
+              )}
+              {canUseFocusMode && (
+                <FormulaIconButton label={t("专注模式")} shortcut="H" pressed={lowerLayerHidden} onClick={toggleLowerLayerHidden}>
+                  <path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4" strokeWidth="2.3" />
+                  <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
                 </FormulaIconButton>
-              </div>
-            )}
-            {canUseFocusMode && (
-              <FormulaIconButton label={t("专注模式")} shortcut="H" pressed={lowerLayerHidden} onClick={toggleLowerLayerHidden}>
-                <path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4" strokeWidth="2.3" />
-                <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+              )}
+              <FormulaIconButton label={t("研究模式")} shortcut="Q" pressed={researchMode} onClick={toggleResearchMode}>
+                <path d="M8 2h8M10 2v7L3 19a2 2 0 0 0 1.7 3h14.6a2 2 0 0 0 1.7-3L14 9V2" />
+                <path d="M6 15c4-2.5 8 2.5 12 0" />
               </FormulaIconButton>
-            )}
+            </div>
           </div>
         </div>
       </div>
       <div className={`fm-side${researchMode ? " is-research" : ""}`}>
-        {smallScreen && !researchMode ? (
-          <PracticeMobilePanels panels={[formulaPanel, secondaryPanel]} />
+        {smallScreen ? (
+          <PracticeMobilePanels key={researchMode ? "research" : "practice"} panels={[formulaPanel, secondaryPanel]} />
         ) : (
           <>
             {formulaPanel}
