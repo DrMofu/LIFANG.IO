@@ -4,22 +4,51 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
+import Image from "next/image";
+import { ChevronDown, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { withoutLocale } from "@/lib/i18n/i18n";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { BluefyNoticeDialog, useBluefyNotice } from "@/components/connection/bluefy-notice-dialog";
 import { useClientReady } from "@/lib/browser/client-ready";
 import settings from "@/settings.json";
 
 const SYSTEM_NOTICE_DISMISSED_VERSION_KEY = "lifang-system-notice-dismissed-version";
-const DEFAULT_CHANGELOG_ENTRY_COUNT = 2;
+
+// Allow manual previews until the app version matches the cover.
+const NOTICE = {
+  version: "v0.3.0",
+  illustration: FingertrickArtwork,
+  zh: {
+    title: "3D 指法",
+    accent: "演示上线",
+    description: "在公式页打开「指法」，\n跟着高亮的手指逐步练习。",
+  },
+  en: {
+    title: "See every",
+    accent: "fingertrick",
+    description: "Turn on Fingertricks in the algorithm library to see each move in 3D.",
+  },
+} as const;
+const noticePublished = settings.version === NOTICE.version;
+
+function FingertrickArtwork() {
+  const { locale } = useLanguage();
+  const alt = locale === "zh" ? "H Perm 指法演示，右手食指拨动魔方顶层" : "H Perm with the right index finger turning the top layer";
+  return (
+    <>
+      <Image src="/notices/0.3.0.webp" alt={alt} width={820} height={640} loading="eager" unoptimized />
+      <figcaption className="notice-finger-label" aria-hidden="true">
+        <b>U</b>{locale === "zh" ? "右手食指" : "Right index"}
+      </figcaption>
+    </>
+  );
+}
 
 type SystemNotificationContextValue = {
   openSystemNotification(): void;
@@ -27,7 +56,7 @@ type SystemNotificationContextValue = {
 
 const SystemNotificationContext = createContext<SystemNotificationContextValue | null>(null);
 
-const CHANGELOG_ENTRIES = [
+const PAST_RELEASES = [
   {
     version: "v0.2.2",
     changes: [
@@ -144,24 +173,24 @@ const CHANGELOG_ENTRIES = [
 ] as const;
 
 export function SystemNotificationProvider({ children }: { children: ReactNode }) {
-  const bluefyNotice = useBluefyNotice();
   const pathname = withoutLocale(usePathname());
   const clientReady = useClientReady();
   const [manualOpen, setManualOpen] = useState(false);
   const [dismissedLocally, setDismissedLocally] = useState(false);
-  let versionDismissed = false;
-  if (clientReady && !dismissedLocally) {
+  let shouldAnnounce = noticePublished && clientReady && !dismissedLocally;
+  if (shouldAnnounce) {
     try {
-      versionDismissed = window.localStorage.getItem(SYSTEM_NOTICE_DISMISSED_VERSION_KEY) === settings.version;
+      shouldAnnounce = window.localStorage.getItem(SYSTEM_NOTICE_DISMISSED_VERSION_KEY) !== settings.version;
     } catch {
-      versionDismissed = false;
+      // Show once per session if storage is unavailable.
     }
   }
-  const open = pathname !== "/" && (manualOpen || (clientReady && !dismissedLocally && !versionDismissed));
+  const open = pathname !== "/" && (manualOpen || shouldAnnounce);
 
   const openSystemNotification = useCallback(() => setManualOpen(true), []);
   const closeSystemNotification = useCallback(() => {
     setManualOpen(false);
+    if (!noticePublished) return;
     setDismissedLocally(true);
     try {
       window.localStorage.setItem(SYSTEM_NOTICE_DISMISSED_VERSION_KEY, settings.version);
@@ -174,8 +203,7 @@ export function SystemNotificationProvider({ children }: { children: ReactNode }
   return (
     <SystemNotificationContext.Provider value={value}>
       {children}
-      <SystemNotificationDialog open={open && !bluefyNotice.open} onClose={closeSystemNotification} />
-      <BluefyNoticeDialog open={bluefyNotice.open} onClose={bluefyNotice.close} />
+      {open && <SystemNotificationDialog onClose={closeSystemNotification} />}
     </SystemNotificationContext.Provider>
   );
 }
@@ -186,139 +214,107 @@ export function useSystemNotification() {
   return context;
 }
 
-type SystemNotificationDialogProps = {
-  open: boolean;
-  onClose(): void;
-};
-
-export function SystemNotificationDialog({ open, onClose }: SystemNotificationDialogProps) {
+function SystemNotificationDialog({ onClose }: { onClose(): void }) {
   const { locale, setLocale, t } = useLanguage();
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const [showAllChangelogEntries, setShowAllChangelogEntries] = useState(false);
-  const visibleChangelogEntries = showAllChangelogEntries
-    ? CHANGELOG_ENTRIES
-    : CHANGELOG_ENTRIES.slice(0, DEFAULT_CHANGELOG_ENTRY_COUNT);
-  const handleClose = useCallback(() => {
-    setShowAllChangelogEntries(false);
-    onClose();
-  }, [onClose]);
+  const copy = NOTICE[locale];
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    const previousActiveElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") handleClose();
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
+    dialog.showModal();
     return () => {
+      dialog.close();
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-      previousActiveElement?.focus();
     };
-  }, [handleClose, open]);
+  }, []);
 
-  if (!open) return null;
+  useLayoutEffect(() => {
+    if (expanded) moreRef.current?.scrollIntoView({ block: "start" });
+    else dialogRef.current?.scrollTo(0, 0);
+  }, [expanded]);
 
-  return createPortal(
-    <div className="system-notice-backdrop" onMouseDown={handleClose}>
-      <section
-        className="system-notice-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="system-notice-title"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <header className="system-notice-head">
-          <div>
-            <h2 id="system-notice-title" className="ui-section-title">{t("系统通知")}</h2>
-            <div
-              className="ui-setting-segments system-notice-language"
-              role="group"
-              aria-label={t("settings.language.aria")}
-            >
-              {(["zh", "en"] as const).map((language) => (
-                <button
-                  key={language}
-                  type="button"
-                  className={locale === language ? "active" : undefined}
-                  lang={language === "zh" ? "zh-CN" : "en"}
-                  aria-pressed={locale === language}
-                  onClick={() => setLocale(language)}
-                >
-                  {t(`settings.language.${language}`)}
-                </button>
-              ))}
-            </div>
-          </div>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            className="system-notice-close"
-            aria-label={t("关闭系统通知")}
-            onClick={handleClose}
-          >
-            ×
-          </button>
-        </header>
-
-        <div className="system-notice-body">
-          <section className="system-notice-changelog" aria-labelledby="system-notice-changelog-title">
-            <div className="system-notice-section-head">
-              <div>
-                <span>CHANGE LOG</span>
-                <h3 id="system-notice-changelog-title">Change log</h3>
-              </div>
-              <b>{settings.version}</b>
-            </div>
-
-            <div className="system-notice-timeline" id="system-notice-changelog-entries">
-              {visibleChangelogEntries.map((entry) => (
-                <article key={entry.version} className="system-notice-release">
-                  <div className="system-notice-release-meta">
-                    <strong>{t(entry.version)}</strong>
-                  </div>
-                  <ul>
-                    {entry.changes.map((change) => <li key={change}>{t(change)}</li>)}
-                  </ul>
-                </article>
-              ))}
-            </div>
-
-            {CHANGELOG_ENTRIES.length > DEFAULT_CHANGELOG_ENTRY_COUNT && (
-              <button
-                type="button"
-            className="ui-setting-action system-notice-more"
-                aria-controls="system-notice-changelog-entries"
-                aria-expanded={showAllChangelogEntries}
-                onClick={() => setShowAllChangelogEntries((current) => !current)}
-              >
-                {t(showAllChangelogEntries ? "收起" : "查看更多")}
-                <svg aria-hidden="true" viewBox="0 0 16 16">
-                  <path d="m4 6 4 4 4-4" />
-                </svg>
-              </button>
-            )}
-          </section>
-
-          <aside className="system-notice-development-note">
-            <span>{t("开发期声明")}</span>
-            <p>{t("本项目仍处于开发周期，版本更新时可能存在数据结构变动以及旧数据不兼容的问题，敬请谅解。")}</p>
-            <p>
-              {t("如有任何需求或问题，请前往")}{" "}
-              <a href="https://github.com/DrMofu/lifang" target="_blank" rel="noreferrer">
-                DrMofu/lifang
-              </a>{" "}
-              {t("提交 Issue。")}
-            </p>
-          </aside>
+  return (
+    <dialog
+      ref={dialogRef}
+      className="system-notice-dialog"
+      aria-label={t("系统通知")}
+      onCancel={onClose}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <header className="system-notice-head">
+        <div className="system-notice-brand">
+          <Image src="/li-fang-logo.png" alt="" width={234} height={238} sizes="32px" />
+          <strong>{locale === "zh" ? "立方" : "LiFang"}</strong>
+          <span>{NOTICE.version}</span>
         </div>
+        <div className="system-notice-language" role="group" aria-label={t("settings.language.aria")}>
+          {(["zh", "en"] as const).map(language => (
+            <button
+              key={language}
+              type="button"
+              lang={language === "zh" ? "zh-CN" : "en"}
+              aria-label={t(`settings.language.${language}`)}
+              aria-pressed={locale === language}
+              onClick={() => setLocale(language)}
+            >
+              {language === "zh" ? "中文" : "EN"}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="system-notice-close" aria-label={t("关闭系统通知")} autoFocus onClick={onClose}>
+          <X size={22} aria-hidden />
+        </button>
+      </header>
+      <section className="system-notice-cover">
+        <h2>{copy.title}<span>{copy.accent}</span></h2>
+        <figure className="system-notice-art">
+          <NOTICE.illustration />
+        </figure>
+        <p className="system-notice-copy">{copy.description}</p>
+        <button
+          type="button"
+          ref={moreRef}
+          className="system-notice-more"
+          aria-controls="system-notice-history"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {t(expanded ? "收起" : "查看更多")}
+          <ChevronDown size={18} aria-hidden />
+        </button>
       </section>
-    </div>,
-    document.body,
+      <div id="system-notice-history" hidden={!expanded}>
+        {expanded && <ReleaseHistory />}
+      </div>
+    </dialog>
+  );
+}
+
+function ReleaseHistory() {
+  const { t } = useLanguage();
+  return (
+    <>
+      {PAST_RELEASES.map(entry => (
+        <article key={entry.version} className="system-notice-release">
+          <strong>{entry.version}</strong>
+          <ul>
+            {entry.changes.map(change => <li key={change}>{t(change)}</li>)}
+          </ul>
+        </article>
+      ))}
+      <aside className="system-notice-development-note">
+        <span>{t("开发期声明")}</span>
+        <p>{t("本项目仍处于开发周期，版本更新时可能存在数据结构变动以及旧数据不兼容的问题，敬请谅解。")}</p>
+        <p>
+          {t("如有任何需求或问题，请前往")}{" "}
+          <a href="https://github.com/DrMofu/lifang" target="_blank" rel="noreferrer">DrMofu/lifang</a>{" "}
+          {t("提交 Issue。")}
+        </p>
+      </aside>
+    </>
   );
 }

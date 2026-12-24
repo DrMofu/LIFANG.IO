@@ -63,6 +63,7 @@ function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; 
   const [learning, setLearning] = useState(() => prerender ? {} : readFormulaLearningStatuses());
   const [averageSettings] = useState(() => prerender ? DEFAULT_AVERAGE_TIME_SETTINGS : loadAverageTimeSettings());
   const [catalogRevision, setCatalogRevision] = useState(0);
+  const [fingerMode, setFingerMode] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const subscribeLayout = useCallback((onChange: () => void) => {
     const query = window.matchMedia(MOBILE_FORMULA_QUERY);
@@ -188,6 +189,8 @@ function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; 
         <FormulaStage
           key={active.key}
           {...panelProps}
+          fingerMode={fingerMode}
+          onFingerModeChange={setFingerMode}
           compactLayout={compact}
           shouldSolveToReset={active.sourceCat !== "triggers"}
           stats={stats}

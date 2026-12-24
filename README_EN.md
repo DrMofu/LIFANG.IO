@@ -39,8 +39,6 @@
 
 ## Acknowledgements
 
-Thanks to the work of many contributors, LiFang.io stands on the shoulders of giants.
-
 The following open-source projects helped shape LiFang.io.
 
 - Thanks to [Gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) for providing Web Bluetooth support for GAN smart cubes.

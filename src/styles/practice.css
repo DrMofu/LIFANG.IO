@@ -250,107 +250,78 @@
   min-width: 18px;
   height: 18px;
 }
-.lf-practice-app .formula-recognition-panel {
+.formula-recognition-summary,
+.formula-recognition-name {
   display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.lf-practice-app .formula-recognition-panel > .practice-card-head {
-  flex: 0 0 auto;
-  margin-bottom: 12px;
-}
-.lf-practice-app .formula-recognition-result {
-  display: grid;
-  gap: 12px;
-}
-.lf-practice-app .formula-recognition-summary {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  min-height: 76px;
+  gap: 8px;
 }
-.lf-practice-app .formula-recognition-image {
-  display: block;
-  width: 76px;
-  height: 76px;
-  border: 1px solid var(--tech-line);
-  border-radius: 14px;
-  background: var(--surface);
-  object-fit: cover;
+.formula-recognition-summary {
+  margin-bottom: 10px;
 }
-.lf-practice-app .formula-recognition-info {
-  display: grid;
-  min-width: 0;
-  gap: 10px;
+.formula-recognition-image {
+  width: 80px;
+  height: 80px;
+  /* 顶视图画布四周约有 10% 透明留白。 */
+  margin: -7px 0 -7px -6px;
 }
-.lf-practice-app .formula-recognition-name {
-  min-width: 0;
+.formula-recognition-name {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  color: var(--tech-blue);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
 }
-.lf-practice-app .formula-recognition-name strong {
-  display: block;
-  overflow: hidden;
+.formula-recognition-name strong {
   color: var(--tech-ink);
   font-size: 18px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.lf-practice-app .formula-recognition-meta {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 9px;
-}
-.lf-practice-app .formula-recognition-meta span {
-  flex: 0 0 auto;
-  border-radius: 7px;
-  background: var(--tech-blue-soft);
-  padding: 4px 7px;
-  color: var(--tech-blue);
-  letter-spacing: 0.08em;
-}
-.lf-practice-app .formula-recognition-count {
-  color: var(--tech-muted);
-}
-.lf-practice-app .formula-recognition-list {
+.formula-recognition-row {
   display: grid;
-  gap: 8px;
+  gap: 4px;
   border-top: 1px solid var(--tech-line);
-  padding-top: 12px;
+  padding-top: 10px;
 }
-.lf-practice-app .formula-recognition-formula-row {
-  border: 1px solid rgb(var(--panel-line-rgb) / 0.92);
-  border-radius: 11px;
-  padding: 9px 10px;
+.formula-recognition-row + .formula-recognition-row {
+  margin-top: 10px;
 }
-.lf-practice-app .formula-recognition-formula-name {
+.formula-recognition-method {
   display: flex;
-  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: var(--tech-muted);
+  color: var(--heading);
+  font-size: 13px;
 }
-.lf-practice-app .formula-recognition-formula-name > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lf-practice-app .formula-recognition-algorithm {
-  margin-top: 3px;
-  color: var(--tech-ink-2);
-  font-family: var(--font-formula);
+.formula-recognition-row .formula-notation {
+  color: var(--tech-ink);
+  font-size: 14px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
 }
-.lf-practice-app .formula-recognition-empty {
+.formula-recognition-group {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--tech-blue);
+  vertical-align: top;
+}
+.formula-recognition-group > span {
+  color: var(--tech-ink);
+}
+.formula-recognition-empty {
   display: grid;
   place-items: center;
+  min-height: 78px;
   padding: 12px;
   color: var(--tech-muted);
+  font-size: 12px;
+  font-weight: 600;
   text-align: center;
+}
+.formula-recognition-empty.disconnected {
+  min-height: 0;
+  padding: 0;
 }
 .practice-focus-app .stats {
   position: relative;
@@ -960,48 +931,6 @@
 
 .practice-stats {
   container-type: inline-size;
-}
-
-.practice-focus-app .formula-recognition-summary {
-  border-radius: 14px;
-  background: var(--surface);
-}
-
-.practice-focus-app .formula-recognition-image {
-  box-shadow: none;
-}
-
-.practice-focus-app .formula-recognition-formula-row {
-  background: var(--surface);
-}
-
-.practice-focus-app .formula-recognition-list {
-  max-height: none;
-  overflow-y: visible;
-}
-
-.practice-focus-app .formula-recognition-meta span,
-.practice-focus-app .formula-recognition-count,
-.practice-focus-app .formula-recognition-formula-name {
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.practice-focus-app .formula-recognition-algorithm {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.practice-focus-app .formula-recognition-empty {
-  min-height: 78px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.practice-focus-app .formula-recognition-empty.disconnected {
-  display: block;
-  min-height: 0;
-  padding: 0;
 }
 
 .practice-focus-app .practice-center {

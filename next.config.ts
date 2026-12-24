@@ -1,4 +1,18 @@
 import type { NextConfig } from "next";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+// Only versioned production requests can be reused across releases.
+function fingertrickAsset(name: string) {
+  const bytes = readFileSync(join(__dirname, "public", "fingertricks", name));
+  const version = createHash("sha256").update(bytes).digest("hex").slice(0, 24);
+  return { name, version, url: `${name}?v=${version}` };
+}
+
+const motion = fingertrickAsset("classic-v2.bin.gz");
+const glove = fingertrickAsset("glove-v2.bin.gz");
+const production = process.env.NODE_ENV === "production";
 
 // Keep the original titles as permanent aliases even when the article is renamed.
 const legacyArticles = [
@@ -8,6 +22,18 @@ const legacyArticles = [
 ];
 
 const nextConfig: NextConfig = {
+  env: {
+    FINGERTRICK_MOTION: production ? motion.url : motion.name,
+    FINGERTRICK_GLOVE: production ? glove.url : glove.name,
+  },
+  async headers() {
+    if (!production) return [];
+    return [motion, glove].map(({ name, version }) => ({
+      source: `/fingertricks/${name}`,
+      has: [{ type: "query" as const, key: "v", value: version }],
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    }));
+  },
   turbopack: {},
   images: {
     localPatterns: [

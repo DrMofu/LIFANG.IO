@@ -19,6 +19,7 @@
     "cubing": "^0.51.0",
     "gan-web-bluetooth": "file:packages/gan-web-bluetooth",
     "lucide-react": "^0.546.0",
+    "meshoptimizer": "1.1.1",
     "next": "^16.2.4",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",

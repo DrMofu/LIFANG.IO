@@ -5,10 +5,11 @@ import { PracticeSettingsCard } from "@/components/practice/practice-settings-ca
 import { MetricText } from "@/components/ui/metric-text";
 import type { ConnectionState } from "@/components/connection/cube-connection-provider";
 import { FormulaTopViewImage } from "@/components/cube/formula-cube-image";
+import { FormulaLearningTag } from "@/components/formulas/formula-learning-tag";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { SettingChoice,SettingToggle } from "@/components/ui/setting-controls";
 import { type CubeFace } from "@/lib/cube/smart-cube";
-import { FORMULA_LEARNING_STATUSES,getFormulaLearningStatus,type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
+import { getFormulaLearningStatus, type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
 import { getLocalDateKey, type DailyLevelEntry, type DailyLevelSolve } from "@/lib/records/solve-history";
 import { calculateTps,formatTps } from "@/lib/records/tps";
@@ -273,7 +274,7 @@ export function PracticeRecognitionPanel({ dailyTest, recognizedFormula, formula
         </div>
       </div>
       {recognizedFormula ? (
-        <div className="formula-recognition-result">
+        <>
           <div className="formula-recognition-summary">
             <FormulaTopViewImage
               facelets={recognizedFormula.facelets}
@@ -281,38 +282,32 @@ export function PracticeRecognitionPanel({ dailyTest, recognizedFormula, formula
               arrows={recognizedFormula.arrows}
               className="formula-recognition-image"
               title={t(recognizedFormula.name)}
+              transparentBackground
             />
-            <div className="formula-recognition-info">
-              <div className="formula-recognition-name">
-                <strong>{t(recognizedFormula.name)}</strong>
-              </div>
-              <div className="formula-recognition-meta">
-                <span>{recognizedFormula.phase.toUpperCase()}</span>
-                <div className="formula-recognition-count">
-                  {recognizedFormula.formulas.length} {t("个公式")}
-                </div>
-              </div>
+            <div className="formula-recognition-name">
+              <strong>{t(recognizedFormula.name)}</strong>
+              <span>{recognizedFormula.phase.toUpperCase()}</span>
             </div>
           </div>
-          <div className="formula-recognition-list">
-            {recognizedFormula.formulas.map((formula) => {
-              const status = getFormulaLearningStatus(
-                formulaLearningStatuses,
-                `${recognizedFormula.id}:${formula.id}`,
-              );
-              const statusLabel = FORMULA_LEARNING_STATUSES.find((item) => item.key === status)?.shortLabel ?? "未学习";
-              return (
-                <div className="formula-recognition-formula-row" key={formula.id}>
-                  <div className="formula-recognition-formula-name">
-                    <span>{t(formula.name)}</span>
-                    <span className={`formula-status-badge status-${status}`}>{t(statusLabel)}</span>
-                  </div>
-                  <div className="formula-recognition-algorithm">{formula.algorithm}</div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+          {recognizedFormula.formulas.map((formula) => (
+            <div className="formula-recognition-row" key={formula.id}>
+              <div className="formula-recognition-method">
+                <strong>{t(formula.name)}</strong>
+                <FormulaLearningTag status={getFormulaLearningStatus(
+                  formulaLearningStatuses,
+                  `${recognizedFormula.id}:${formula.id}`,
+                )} />
+              </div>
+              <div className="formula-notation">
+                {formula.algorithm.split(/\(([^()]+)\)/).map((part, index) => (
+                  index % 2 === 0 ? part : (
+                    <span key={index} className="formula-recognition-group">(<span>{part}</span>)</span>
+                  )
+                ))}
+              </div>
+            </div>
+          ))}
+        </>
       ) : (
         <div className={`formula-recognition-empty${connectionState === "connected" ? "" : " disconnected"}`}>
           {connectionState === "connected" ? t("等待 OLL 或 PLL 状态") : t("连接智能魔方后开始识别")}

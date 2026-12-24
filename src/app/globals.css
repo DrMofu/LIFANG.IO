@@ -27,8 +27,7 @@
 .app .ui-info-panel,
 .fm-library-dialog .ui-info-panel,
 .tutorial-card,
-.tutorial-article-surface,
-.system-notice-dialog {
+.tutorial-article-surface {
   border: 1px solid rgb(var(--panel-line-rgb) / 0.92);
   border-radius: var(--tech-radius-lg);
   background: var(--tech-panel);

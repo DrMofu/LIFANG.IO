@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { localizedPath, withoutLocale } from "@/lib/i18n/i18n";
 import { type ConnectionInfo, useCubeConnection, useCubeTelemetry } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { useSystemNotification } from "@/components/notifications/system-notification-dialog";
 import { ConnectionDialog } from "@/components/connection/connection-dialog";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
 import { useClientReady } from "@/lib/browser/client-ready";
@@ -55,6 +56,7 @@ export function LocalDataPage({ className, children, fallback }: { className: st
 
 export function AppTopbar({ showCompactConnection = true }: { showCompactConnection?: boolean }) {
   const { t, locale } = useLanguage();
+  const { openSystemNotification } = useSystemNotification();
   const pathname = withoutLocale(usePathname());
   const clientReady = useClientReady();
   const [practiceMenuState, setPracticeMenuState] = useState({ pathname, open: false });
@@ -70,7 +72,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
   }, [pathname]);
   const practiceGroupRef = useRef<HTMLDivElement | null>(null);
   const mobilePracticeGroupRef = useRef<HTMLDivElement | null>(null);
-  const brandTitleRef = useRef<HTMLSpanElement | null>(null);
+  const brandRef = useRef<HTMLDivElement | null>(null);
   const topRightRef = useRef<HTMLDivElement | null>(null);
   const topbarRef = useRef<HTMLElement | null>(null);
   const inlineNavRef = useRef<HTMLElement | null>(null);
@@ -83,7 +85,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
   useLayoutEffect(() => {
     const topbar = topbarRef.current;
     const nav = inlineNavRef.current;
-    const brand = brandTitleRef.current?.closest(".brand-link");
+    const brand = brandRef.current;
     const controls = topRightRef.current;
     if (!topbar || !nav || !brand || !controls) return;
     const measure = () => {
@@ -153,15 +155,23 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
 
   return (
     <header ref={topbarRef} className="topbar" data-navigation-collapsed={navigationCollapsed}>
-      <div className="brand">
+      <div className="brand" ref={brandRef}>
         <Link href={localizedPath("/", locale)} className="brand-link" aria-label={t("nav.home")}>
           <BrandMark />
           <div className="brand-name">
-            <span ref={brandTitleRef}>{t("brand.name")}</span>
+            <span>{t("brand.name")}</span>
             {locale === "zh" && <span className="brand-domain">LIFANG.IO</span>}
-            <small className="brand-version">{settings.version}</small>
           </div>
         </Link>
+        <button
+          type="button"
+          className="brand-version"
+          aria-label={`${settings.version} ${t("打开系统通知")}`}
+          aria-haspopup="dialog"
+          onClick={openSystemNotification}
+        >
+          {settings.version}
+        </button>
       </div>
       <nav className="topnav topnav-desktop" aria-label={t("nav.main")}>
         <div
@@ -274,7 +284,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
         })}
       </nav>
       <div ref={topRightRef} className="topright">
-        {showCompactConnection && <CompactConnectButton showStatus />}
+        {showCompactConnection && <CompactConnectButton shortLabel />}
         <LanguageToggleButton />
         <MobileNavigation compactNavigation={navigationCollapsed} />
       </div>
@@ -484,7 +494,7 @@ export function BrandMark() {
   );
 }
 
-export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false }: { tooltipAnchorSelector?: string; showStatus?: boolean }) {
+export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false }: { tooltipAnchorSelector?: string; shortLabel?: boolean }) {
   const { t } = useLanguage();
   const {
     connectionState,
@@ -505,7 +515,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
     ? connectionInfo.deviceName
     : connecting
       ? t("connection.connecting")
-      : showStatus ? t("connection.disconnected") : t("连接智能魔方");
+      : shortLabel ? t("connection.connect") : t("连接智能魔方");
   const tooltipOpen = connected && tooltipVisible;
 
   useLayoutEffect(() => {
@@ -632,7 +642,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, showStatus = false
           type="button"
           onClick={() => void connectRealCube(selectedCubeBrand)}
           disabled={connecting}
-          data-tooltip={showStatus && !connecting ? t("连接智能魔方") : undefined}
+          data-tooltip={shortLabel && !connecting ? t("连接智能魔方") : undefined}
           aria-haspopup="dialog"
           aria-expanded={connectionPromptVisible}
           aria-controls={connectionPromptVisible ? "top-connect-prompt" : undefined}

@@ -25,6 +25,8 @@ import type { AverageTimeSettings } from "@/lib/records/average-time";
 import { fmtShort, fmtTime } from "@/lib/utils/format";
 import { FormulaPracticeClock } from "@/lib/formulas/formula-practice-clock";
 import Image from "next/image";
+import { Hand } from "lucide-react";
+import { FingertrickStage } from "@/components/formulas/fingertrick-stage";
 import { useEffect,useEffectEvent,useMemo,useRef,useState,useSyncExternalStore,type ReactElement,type ReactNode } from "react";
 
 const SMALL_FORMULA_QUERY = "(width <= 700px)";
@@ -88,6 +90,8 @@ const rotationArrow = <path d="M20 10a8 8 0 1 1-8-6h3m-3-3 3 3-3 3" />;
 export function FormulaStage({
   active,
   compactLayout,
+  fingerMode,
+  onFingerModeChange,
   methods,
   onMethodChange,
   favorite,
@@ -103,6 +107,8 @@ export function FormulaStage({
 }: {
   active: FormulaVariantItem;
   compactLayout: boolean;
+  fingerMode: boolean;
+  onFingerModeChange(enabled: boolean): void;
   methods: FormulaVariantItem[];
   onMethodChange(method: FormulaVariantItem): void;
   favorite: boolean;
@@ -143,7 +149,7 @@ export function FormulaStage({
   const practiceTimerRef = useRef<number | null>(null);
   const playTimerRefs = useRef<number[]>([]);
   const [rotationOffset, setRotationOffset] = useState<FormulaRotationOffset>(0);
-  const canRotateF2lVariant = active.sourceCat === "f2l";
+  const canRotateF2lVariant = active.sourceCat === "f2l" && !fingerMode;
   const displayAlgo = useMemo(
     () => rotateAlgorithmByYOffset(active.algo, canRotateF2lVariant ? rotationOffset : 0),
     [active.algo, canRotateF2lVariant, rotationOffset],
@@ -193,11 +199,7 @@ export function FormulaStage({
     });
   }, [smallScreen, researchMode, practiceActive, practiceIndex, playbackActive, playbackStatus]);
 
-  const {
-    connectionState,
-    connectRealCube,
-    subscribeMove,
-  } = useCubeConnection();
+  const { connectionState, subscribeMove } = useCubeConnection();
   const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const formulaTopViewFaceColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
 
@@ -394,23 +396,17 @@ export function FormulaStage({
     setPreviewStartState();
   }
 
-  async function togglePractice() {
-    if (practiceActiveRef.current) {
-      endPractice();
-      return;
+  function togglePractice() {
+    if (practiceActiveRef.current) endPractice();
+    else if (connected) beginPractice();
+  }
+
+  function toggleFingering() {
+    if (!fingerMode) {
+      stopPlayback();
+      if (practiceActiveRef.current) resetPractice();
     }
-    if (!connected) {
-      if (playingRef.current) {
-        stopPlayback();
-        setPreviewStartState();
-      }
-      const cube = cubeApiRef.current;
-      const playRun = playRunRef.current;
-      if (!(await connectRealCube())) return;
-      // A move, formula switch or playback may have taken over during pairing.
-      if (practiceActiveRef.current || cubeApiRef.current !== cube || playRunRef.current !== playRun) return;
-    }
-    beginPractice();
+    onFingerModeChange(!fingerMode);
   }
 
   function resetDisplayOrientation() {
@@ -499,6 +495,7 @@ export function FormulaStage({
       if (key !== "q" && key !== "p" && key !== "r" && key !== "h" && key !== "t" && event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
       if (isFormulaTextEntryTarget(event.target)) return;
+      if (fingerMode && key !== "h") return;
       if (key === "h" && !canUseFocusMode) return;
       if (key === "t" && !canUseTransparentDisplay) return;
       if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && (!canRotateF2lVariant || researchModeRef.current)) return;
@@ -538,6 +535,7 @@ export function FormulaStage({
   const getInitialProjectionDistance = useEffectEvent(() => backFaceProjectionDistance);
 
   useEffect(() => {
+    if (fingerMode) return;
     if (!cubeMountRef.current) return;
     setViewResetEnabled(false);
     const { displayState, distanceRange, sceneOffset }: CubeCameraPreset = compactLayout ? CUBE_CAMERA_PRESETS.practice : CUBE_CAMERA_PRESETS.formulas;
@@ -575,7 +573,7 @@ export function FormulaStage({
       api.dispose();
       if (cubeApiRef.current === api) cubeApiRef.current = null;
     };
-  }, [cubeStyle, algoMoves, backFaceProjectionEnabled, canUseFocusMode, compactLayout, displayFacelets, faceColors, orientation, renderMaxFps, setupMoves, shouldSolveToReset]);
+  }, [fingerMode, cubeStyle, algoMoves, backFaceProjectionEnabled, canUseFocusMode, compactLayout, displayFacelets, faceColors, orientation, renderMaxFps, setupMoves, shouldSolveToReset]);
 
   useEffect(() => {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
@@ -717,7 +715,7 @@ export function FormulaStage({
     }
   }
 
-  useEffect(() => subscribeMove(handlePracticeMoveEffect), [subscribeMove]);
+  useEffect(() => fingerMode ? undefined : subscribeMove(handlePracticeMoveEffect), [fingerMode, subscribeMove]);
 
   useEffect(() => {
     const cube = cubeApiRef.current;
@@ -781,55 +779,101 @@ export function FormulaStage({
     >{t("切换公式")}</button>
   );
 
-  const formulaPanel = (
-    <FormulaPanel active={active} methods={methods} onMethodChange={onMethodChange}
-      rotationOffset={rotationOffset} learningStatus={learningStatus} onLearningStatusChange={onLearningStatusChange}
-      favorite={favorite} onToggleFavorite={onToggleFavorite}
-      image={
-        usesTopViewFormulaImage(active.sourceCat) && displayFacelets ? (
-          <FormulaTopViewImage
-            facelets={displayFacelets}
-            faceColors={formulaTopViewFaceColors}
-            arrows={active.caseArrows}
-          />
-        ) : active.caseImage ? (
-          <Image src={active.caseImage} alt="" width={96} height={96} />
-        ) : displayFacelets ? (
-          <FormulaCubeImage
-            facelets={displayFacelets}
-            faceColors={faceColors}
-          />
-        ) : (
-          <span>{t(active.triggerGroup ?? active.caseName)}</span>
-        )
-      }
-    >
-      {researchMode ? (
-        <div className="algo-display" aria-label={t("研究模式转动记录")}>
-          {researchMoves.length > 0 ? (
-            <div className="algo-row">
-              {researchMoves.map((move, index) => (
-                <AlgorithmStepToken
-                  key={`${move}-${index}`}
-                  move={move}
-                  index={index}
-                />
-              ))}
-            </div>
+  function formulaPanel(fingerIndex?: number, onPlayStep?: (index: number) => void) {
+    return (
+      <FormulaPanel active={active} methods={methods} onMethodChange={onMethodChange}
+        rotationOffset={fingerMode ? 0 : rotationOffset} learningStatus={learningStatus} onLearningStatusChange={onLearningStatusChange}
+        favorite={favorite} onToggleFavorite={onToggleFavorite}
+        image={
+          usesTopViewFormulaImage(active.sourceCat) && displayFacelets ? (
+            <FormulaTopViewImage
+              facelets={displayFacelets}
+              faceColors={formulaTopViewFaceColors}
+              arrows={active.caseArrows}
+            />
+          ) : active.caseImage ? (
+            <Image src={active.caseImage} alt="" width={96} height={96} />
+          ) : displayFacelets ? (
+            <FormulaCubeImage
+              facelets={displayFacelets}
+              faceColors={faceColors}
+            />
           ) : (
-            <div className="formula-research-empty">{t("转动魔方开始记录")}</div>
-          )}
-        </div>
-      ) : (
-        <FormulaSteps algo={displayAlgo} scrollRef={algorithmScrollRef} showTriggers={active.sourceCat !== "triggers"}
-          status={playbackActive ? playbackStatus : practiceStatus}
-          activeIndex={!playbackActive && practiceActive ? practiceIndex : undefined} />
-      )}
-      {researchMode && (
-        <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={() => void copyResearchMoves()} disabled={researchMoves.length === 0}>{t("复制记录")}</button>
-      )}
-    </FormulaPanel>
+            <span>{t(active.triggerGroup ?? active.caseName)}</span>
+          )
+        }
+      >
+        {researchMode ? (
+          <div className="algo-display" aria-label={t("研究模式转动记录")}>
+            {researchMoves.length > 0 ? (
+              <div className="algo-row">
+                {researchMoves.map((move, index) => (
+                  <AlgorithmStepToken
+                    key={`${move}-${index}`}
+                    move={move}
+                    index={index}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="formula-research-empty">{t("转动魔方开始记录")}</div>
+            )}
+          </div>
+        ) : (
+          <FormulaSteps algo={displayAlgo} scrollRef={algorithmScrollRef} showTriggers={active.sourceCat !== "triggers"}
+            onPlayStep={onPlayStep} status={playbackActive ? playbackStatus : practiceStatus}
+            activeIndex={fingerIndex ?? (!playbackActive && practiceActive ? practiceIndex : undefined)} />
+        )}
+        {researchMode && (
+          <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={() => void copyResearchMoves()} disabled={researchMoves.length === 0}>{t("复制记录")}</button>
+        )}
+      </FormulaPanel>
+    );
+  }
+  function viewResetButton(onClick: () => void) {
+    return (
+      <FormulaIconButton label={t("视角归位")} shortcut="R" onClick={onClick}>
+        <path d="M21 6a10 10 0 1 0 0 12M21 2.5V6h-3.5" />
+        <path d="m12 6.5 5 2.75v5.5l-5 2.75-5-2.75v-5.5zM7 9.25 12 12l5-2.75M12 12v5.5" strokeWidth="1.5" />
+      </FormulaIconButton>
+    );
+  }
+
+  const focusButton = canUseFocusMode && (
+    <FormulaIconButton label={t("专注模式")} shortcut="H" pressed={lowerLayerHidden} onClick={toggleLowerLayerHidden}>
+      <path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4" strokeWidth="2.3" />
+      <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+    </FormulaIconButton>
   );
+  const topControls = <>
+    {chooseFormulaButton}
+    {!researchMode && (
+      <label className="ui-setting-row ui-toggle-row finger-switch">
+        <Hand size={18} aria-hidden />
+        {t("指法")}
+        <span className="formula-hero-tag finger-beta">{t("测试")}</span>
+        <input type="checkbox" role="switch" className="ui-setting-switch" checked={fingerMode}
+          disabled={practiceActive || connectionState === "connecting"} onChange={toggleFingering} />
+      </label>
+    )}
+  </>;
+
+  if (fingerMode) {
+    return <FingertrickStage active={active} moves={algoMoves} focus={canUseFocusMode && lowerLayerHidden}
+      smallScreen={smallScreen} topControls={topControls} viewResetButton={viewResetButton}
+      focusButton={focusButton} formulaPanel={formulaPanel} />;
+  }
+
+  const practiceButton = connected && (
+    <button
+      className="practice-btn practice-btn-primary"
+      onClick={togglePractice}
+      type="button"
+    >
+      {t(practiceActive ? "结束练习" : "开始练习")}
+    </button>
+  );
+
   const secondaryPanel = (
         <div className={`fm-side-bottom practice-card ui-info-panel${researchMode ? "" : " fm-side-bottom-stats"}`}>
           {researchMode ? (
@@ -872,11 +916,11 @@ export function FormulaStage({
 
   return (
     <>
-      <div className="fm-stage">
-        {chooseFormulaButton}
+      <div className={connected ? "fm-stage" : "fm-stage is-preview"}>
+        {topControls}
         <div className="cube-mount" ref={cubeMountRef}></div>
         <div className="stage-timer-stack formula-stage-timer-stack">
-          {!researchMode && (
+          {connected && !researchMode && (
             <div className={`timer practice-timer${practiceTiming ? " timer-solving" : ""}`} aria-label={t("实时计时")}>
               <LiveTime store={practiceTime} format={fmtLiveSeconds} />
               <TurnSpeed />
@@ -884,26 +928,14 @@ export function FormulaStage({
           )}
           <div className="timer-controls formula-timer-controls" role="group" aria-label={t("公式显示控制")}>
             <div className="formula-playback-controls">
-              {viewResetEnabled && (
-                <FormulaIconButton label={t("视角归位")} shortcut="R" onClick={resetDisplayOrientation}>
-                  <path d="M21 6a10 10 0 1 0 0 12M21 2.5V6h-3.5" />
-                  <path d="m12 6.5 5 2.75v5.5l-5 2.75-5-2.75v-5.5zM7 9.25 12 12l5-2.75M12 12v5.5" strokeWidth="1.5" />
-                </FormulaIconButton>
-              )}
+              {viewResetEnabled && viewResetButton(resetDisplayOrientation)}
               <FormulaIconButton label={t(playbackActive ? "停止播放" : "播放公式")} shortcut="P" onClick={togglePlayback}>
                 {playbackActive
                   ? <rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none" />
                   : <path d="M6 5a1.5 1.5 0 0 1 2.25-1.3l12 7a1.5 1.5 0 0 1 0 2.6l-12 7A1.5 1.5 0 0 1 6 19Z" fill="currentColor" stroke="none" />}
               </FormulaIconButton>
             </div>
-            <button
-              className="practice-btn practice-btn-primary"
-              onClick={togglePractice}
-              disabled={connectionState === "connecting"}
-              type="button"
-            >
-              {t(practiceActive ? "结束练习" : connectionState === "connecting" ? "连接中" : "开始练习")}
-            </button>
+            {practiceButton}
             <div className="formula-display-controls">
               {canUseTransparentDisplay && (
                 <FormulaIconButton label={t("透明显示")} shortcut="T" pressed={transparentDisplay} onClick={toggleTransparentDisplay}>
@@ -920,12 +952,7 @@ export function FormulaStage({
                   </FormulaIconButton>
                 </div>
               )}
-              {canUseFocusMode && (
-                <FormulaIconButton label={t("专注模式")} shortcut="H" pressed={lowerLayerHidden} onClick={toggleLowerLayerHidden}>
-                  <path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4" strokeWidth="2.3" />
-                  <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
-                </FormulaIconButton>
-              )}
+              {focusButton}
               <FormulaIconButton label={t("研究模式")} shortcut="Q" pressed={researchMode} onClick={toggleResearchMode}>
                 <path d="M8 2h8M10 2v7L3 19a2 2 0 0 0 1.7 3h14.6a2 2 0 0 0 1.7-3L14 9V2" />
                 <path d="M6 15c4-2.5 8 2.5 12 0" />
@@ -936,10 +963,10 @@ export function FormulaStage({
       </div>
       <div className={`fm-side${researchMode ? " is-research" : ""}`}>
         {smallScreen ? (
-          <PracticeMobilePanels key={researchMode ? "research" : "practice"} panels={[formulaPanel, secondaryPanel]} />
+          <PracticeMobilePanels key={researchMode ? "research" : "practice"} panels={[formulaPanel(), secondaryPanel]} />
         ) : (
           <>
-            {formulaPanel}
+            {formulaPanel()}
             {secondaryPanel}
           </>
         )}

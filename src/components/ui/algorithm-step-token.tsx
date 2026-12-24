@@ -9,6 +9,7 @@ type AlgorithmStepTokenProps = {
   active?: boolean;
   showIndex?: boolean;
   className?: string;
+  onPlayStep?(index: number): void;
 };
 
 export function AlgorithmStepToken({
@@ -18,20 +19,25 @@ export function AlgorithmStepToken({
   active = false,
   showIndex = true,
   className,
+  onPlayStep,
 }: AlgorithmStepTokenProps) {
+  const classes = [
+    "algo-tok",
+    status === "partial" ? "partial" : "",
+    status === "correct" ? "done" : "",
+    status === "wrong" ? "wrong" : "",
+    active ? "next" : "",
+    className,
+  ].filter(Boolean).join(" ");
+  const content = <>
+    {showIndex && <span className="algo-tok-index">{index + 1}</span>}
+    <MoveToken move={move} />
+  </>;
+  if (!onPlayStep) return <span className={classes}>{content}</span>;
   return (
-    <span
-      className={[
-        "algo-tok",
-        status === "partial" ? "partial" : "",
-        status === "correct" ? "done" : "",
-        status === "wrong" ? "wrong" : "",
-        active ? "next" : "",
-        className,
-      ].filter(Boolean).join(" ")}
-    >
-      {showIndex ? <span className="algo-tok-index">{index + 1}</span> : null}
-      <MoveToken move={move} />
-    </span>
+    <button type="button" className={classes} aria-current={active ? "step" : undefined}
+      aria-label={`${index + 1}. ${move}`} onClick={() => onPlayStep(index)}>
+      {content}
+    </button>
   );
 }

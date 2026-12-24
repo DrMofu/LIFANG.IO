@@ -46,12 +46,13 @@ export function FormulaPanel({
   );
 }
 
-export function FormulaSteps({ algo, showTriggers, scrollRef, status, activeIndex }: {
+export function FormulaSteps({ algo, showTriggers, scrollRef, status, activeIndex, onPlayStep }: {
   algo: string;
   showTriggers: boolean;
   scrollRef?: Ref<HTMLDivElement>;
   status?: AlgorithmStepStatus[];
   activeIndex?: number;
+  onPlayStep?(index: number): void;
 }) {
   const { t } = useLanguage();
   const rows = useMemo(() => groupAlgorithmRows(algo), [algo]);
@@ -60,7 +61,7 @@ export function FormulaSteps({ algo, showTriggers, scrollRef, status, activeInde
       {rows.map((row, rowIndex) => (
         <div key={rowIndex} className="algo-row">
           {row.moves.map(({ move, index }) => (
-            <AlgorithmStepToken key={index} move={move} index={index} status={status?.[index]} active={index === activeIndex} />
+            <AlgorithmStepToken key={index} move={move} index={index} status={status?.[index]} active={index === activeIndex} onPlayStep={onPlayStep} />
           ))}
           {showTriggers && (row.triggerName || row.structureNotation) && (
             <span className="algo-trigger-name">

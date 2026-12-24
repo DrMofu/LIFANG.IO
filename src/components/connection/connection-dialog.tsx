@@ -9,9 +9,9 @@ import { useLanguage } from "@/components/i18n/language-provider";
 import { detectClientEnvironment, type ClientEnvironment } from "@/lib/connection/client-environment";
 import { classifyCubeConnectionError, isSmartCubeBrandId } from "@/lib/connection/smart-cube-connection";
 import { getFaceHexColors, HARDWARE_ORIENTATION } from "@/lib/cube/cube-appearance";
-import { BLUEFY_URL } from "./bluefy-notice-dialog";
 import { useCubeConnection } from "./cube-connection-provider";
 
+const BLUEFY_URL = "https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055";
 const StaticCube = dynamic(() => import("@/components/tutorials/tutorial-static-cube").then((m) => m.TutorialStaticCube));
 
 function PairingCube() {

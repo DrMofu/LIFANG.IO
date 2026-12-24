@@ -1,0 +1,106 @@
+import { MathUtils } from "three";
+import { assetLoader } from "../assets";
+import type { FingertrickClip, HandPose, PlaybackFrame, PlaybackProvider, PlaybackRequest, Transform } from "../playback";
+import { curveProgress, sectionSampler, type Section } from "./clip";
+import { beatSampler, buildBeats, laneProgram, laneSampler, laneTime, transferTime } from "./lanes";
+import { openMotionPack, type MotionPack, type Route } from "./pack";
+import { preparationWindows, sampleParts, seconds, splitTurn } from "./preparation";
+
+const loadPack = assetLoader(process.env.FINGERTRICK_MOTION ?? "classic-v2.bin.gz", bytes => openMotionPack(new Uint8Array(bytes)));
+
+export const loadClassic: PlaybackProvider = async request => {
+  const pack = await loadPack(request.signal);
+  request.signal?.throwIfAborted();
+  return createClip(pack, request);
+};
+
+function lights(step: Route["steps"][number], progress: number, time: number, baseRate: number) {
+  const light: NonNullable<PlaybackFrame["light"]> = { L: {}, R: {} };
+  const strength = MathUtils.smoothstep(Math.min(time - step.contact, step.end - time), 0, .11 / baseRate);
+  const mix = step.relay ? MathUtils.smoothstep(progress, .45, .55) : 0;
+  for (const [side, digit] of step.light) light[side][digit] = strength * (1 - mix);
+  for (const [side, digit] of step.relay ?? []) {
+    light[side][digit] = (light[side][digit] ?? 0) + strength * mix;
+  }
+  return light;
+}
+
+// Section samplers reuse their workspaces and share fixed bind channels.
+// A consumer can retain or edit a sampled frame without affecting later seeks.
+function copyTransform({ position, quaternion, scale }: Transform): Transform {
+  return { position: position.slice(), quaternion: quaternion.slice(), scale: scale.slice() };
+}
+
+function snapshot({ wrist, joints }: HandPose): HandPose {
+  const bones: HandPose["joints"] = {};
+  for (const name in joints) bones[name] = copyTransform(joints[name]);
+  return { wrist: copyTransform(wrist), joints: bones };
+}
+
+function frame(index: number, progress: number, pose: PlaybackFrame["hands"], light?: PlaybackFrame["light"]): PlaybackFrame {
+  return { stepIndex: index, turnProgress: progress, hands: { L: snapshot(pose.L), R: snapshot(pose.R) }, light };
+}
+
+export function createClip(pack: MotionPack, { method, moves, take = 0 }: PlaybackRequest): FingertrickClip {
+  const route = pack.methods[method]?.[take];
+  if (!route || moves.length !== route.steps.length || route.steps.some((s, i) => s.notation !== moves[i])) {
+    throw Error("No matching fingering for " + method);
+  }
+  const { steps } = route;
+  const turns = steps.map((step, i) => {
+    const clip = pack.clips[step.clip];
+    const sections = clip.sections.slice();
+    const incoming = pack.joins[route.joins[i - 1]], outgoing = pack.joins[route.joins[i]];
+    if (incoming) sections[0] = incoming.entry;
+    if (outgoing) sections[sections.length - 1] = outgoing.exit;
+    return splitTurn({ ...clip, sections });
+  });
+  const breaks = steps.map(s => s.newRow || !!s.grips.length);
+  const windows = preparationWindows(route, turns, route.preparation);
+  const beats = buildBeats(turns, windows, breaks);
+  const program = laneProgram(beats, breaks, route.lanes ?? []);
+  const recovery = turns.at(-1)!.after.concat(route.close === undefined ? [] : pack.clips[route.close].sections);
+  const sample = sectionSampler();
+  const read = beatSampler(beats, sample), mix = laneSampler(beats, program);
+  const free = (parts: Section[], phase: number) => sampleParts(parts, seconds(parts) * phase, sample);
+  const duration = steps.at(-1)!.end;
+
+  function approach(i: number, time: number) {
+    const { grips, start, contact } = steps[i];
+    const release = turns[i - 1]?.after ?? [];
+    if (grips.length && time < grips[0].start && release.length) {
+      return free(release, (time - start) / (grips[0].start - start));
+    }
+    for (const grip of grips) {
+      if (time < grip.end) return free(pack.clips[grip.clip].sections, (time - grip.start) / (grip.end - grip.start));
+    }
+    const span = contact - (grips.at(-1)?.end ?? start);
+    const phase = 1 - (contact - time) / span;
+    if (!i || breaks[i]) {
+      const parts = grips.length ? turns[i].before : release.concat(turns[i].before);
+      return parts.length ? free(parts, phase) : sample(turns[i].move, 0);
+    }
+    const beat = beats[i];
+    const u = beat.gap ? transferTime(phase, span, beat.gap) / beat.gap : 0;
+    return mix(read(i, false, u), laneTime(beat, false, u));
+  }
+
+  return {
+    steps: steps.map((step, i) => ({ ...step, phases: turns[i].clip.phases })),
+    duration,
+    sample(seconds) {
+      if (!Number.isFinite(seconds)) throw RangeError("Expected finite seconds");
+      const time = MathUtils.clamp(seconds, 0, duration);
+      const i = steps.findIndex(s => time <= s.end);
+      const step = steps[i];
+      if (time < step.contact) return frame(i, 0, approach(i, time));
+      const u = (time - step.contact) / (step.end - step.contact);
+      const progress = curveProgress(turns[i].move.progress, u);
+      const pose = mix(read(i, true, u), laneTime(beats[i], true, u));
+      return frame(i, progress, pose, lights(step, progress, time, pack.baseRate));
+    },
+    recoveryDuration: route.recovery,
+    sampleRecovery: route.recovery ? time =>
+      frame(steps.length - 1, 1, free(recovery, MathUtils.clamp(time / route.recovery, 0, 1))) : undefined,
+  };
+}
