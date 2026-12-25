@@ -329,7 +329,7 @@ export const messages = {
     "cube.face.b": "B",
     "cube.face.l": "L",
     "connection.connecting": "Connecting cube",
-    "connection.connect": "Connect cube",
+    "connection.connect": "Connect Cube",
     "connection.pairingTitle": "Connect your smart cube",
     "connection.pairingIntro": "Turn the white face, then choose {brand} in the browser.",
     "connection.waitingForPairing": "Waiting for device selection",

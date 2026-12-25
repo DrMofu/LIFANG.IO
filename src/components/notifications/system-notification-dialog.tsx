@@ -11,11 +11,12 @@ import {
   type ReactNode,
 } from "react";
 import Image from "next/image";
-import { ChevronDown, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { withoutLocale } from "@/lib/i18n/i18n";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useClientReady } from "@/lib/browser/client-ready";
+import { DISCORD_INVITE, QQ_GROUP } from "@/lib/community";
 import settings from "@/settings.json";
 
 const SYSTEM_NOTICE_DISMISSED_VERSION_KEY = "lifang-system-notice-dismissed-version";
@@ -233,8 +234,26 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
   }, []);
 
   useLayoutEffect(() => {
-    if (expanded) moreRef.current?.scrollIntoView({ block: "start" });
-    else dialogRef.current?.scrollTo(0, 0);
+    if (expanded) {
+      moreRef.current?.scrollIntoView({ block: "start" });
+      return;
+    }
+
+    // Fit the whole cover on short screens without clipping the footer.
+    const dialog = dialogRef.current!;
+    const fitCover = () => {
+      const available = window.innerHeight - 24;
+      dialog.style.setProperty("--notice-scale", String(Math.min(1, available / dialog.offsetHeight)));
+    };
+    fitCover();
+    const observer = new ResizeObserver(fitCover);
+    observer.observe(dialog);
+    window.addEventListener("resize", fitCover);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fitCover);
+      dialog.style.removeProperty("--notice-scale");
+    };
   }, [expanded]);
 
   return (
@@ -275,17 +294,26 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
           <NOTICE.illustration />
         </figure>
         <p className="system-notice-copy">{copy.description}</p>
-        <button
-          type="button"
-          ref={moreRef}
-          className="system-notice-more"
-          aria-controls="system-notice-history"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {t(expanded ? "收起" : "查看更多")}
-          <ChevronDown size={18} aria-hidden />
-        </button>
+        <footer className="system-notice-footer">
+          <button
+            type="button"
+            ref={moreRef}
+            className="system-notice-more"
+            aria-controls="system-notice-history"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {t(expanded ? "收起" : "查看更多")}
+            <ChevronDown size={18} aria-hidden />
+          </button>
+          {locale === "zh" ? (
+            <span className="notice-community">QQ 群 {QQ_GROUP}</span>
+          ) : (
+            <a className="notice-community" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
+              Discord <ArrowUpRight size={16} aria-hidden />
+            </a>
+          )}
+        </footer>
       </section>
       <div id="system-notice-history" hidden={!expanded}>
         {expanded && <ReleaseHistory />}

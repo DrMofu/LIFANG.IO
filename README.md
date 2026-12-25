@@ -36,6 +36,11 @@
 > [!NOTE]
 > iPhone, iPad用户请使用Bluefy浏览器。
 
+## 社区
+
+- QQ 群（中文）：立方魔方交流群（1135055416）
+- Discord (英文)：LiFang Cube Community - https://discord.gg/sStCkSA8Se
+
 ## 致谢
 
 项目的构建参考了如下优秀的开源项目

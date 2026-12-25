@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
+import { ArrowUpRight, Copy, MessageCircleMore } from "lucide-react";
+import { useNotification } from "@/components/notifications/notification-provider";
+import { DISCORD_INVITE, QQ_GROUP } from "@/lib/community";
 import Link from "next/link";
 import { localizedPath } from "@/lib/i18n/i18n";
 import Image from "next/image";
 import banner from "../../public/banner.png";
+import bannerEn from "../../public/banner-en.png";
 import { AppFooter, CompactConnectButton, LanguageToggleButton, NavIcon } from "@/components/shell/app-shell";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useCubeConnection } from "@/components/connection/cube-connection-provider";
@@ -101,7 +105,7 @@ export function HomeLandingApp() {
         <section className="home-hero" aria-labelledby="home-title">
           <div className="home-copy">
             <h1 id="home-title">
-              <Image className="home-banner" src={banner} alt={t("brand.name")} sizes="(max-width: 760px) 100vw, 510px" preload />
+              <Image className="home-banner" src={locale === "en" ? bannerEn : banner} alt={locale === "en" ? "LiFang" : t("brand.name")} sizes="(width <= 700px) 100vw, 510px" preload />
             </h1>
             <nav className="home-nav topnav" aria-label={t("home.navigation")}>
               {HOME_NAV.map((item) => (
@@ -123,7 +127,36 @@ export function HomeLandingApp() {
         </section>
       </main>
 
+      <HomeCommunity />
       <AppFooter />
     </div>
+  );
+}
+
+function HomeCommunity() {
+  const { locale, t } = useLanguage();
+  const { notify } = useNotification();
+
+  async function copyGroup() {
+    try {
+      await navigator.clipboard.writeText(QQ_GROUP);
+      notify("success", "QQ 群号已复制");
+    } catch {
+      notify("error", t("复制失败，请重试"));
+    }
+  }
+
+  return locale === "zh" ? (
+    <button type="button" className="home-community" onClick={copyGroup} aria-label={`复制 QQ 群号 ${QQ_GROUP}`}>
+      <MessageCircleMore size={17} aria-hidden />
+      QQ 群 {QQ_GROUP}
+      <Copy size={14} aria-hidden />
+    </button>
+  ) : (
+    <a className="home-community" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
+      <MessageCircleMore size={17} aria-hidden />
+      Discord
+      <ArrowUpRight size={16} aria-hidden />
+    </a>
   );
 }

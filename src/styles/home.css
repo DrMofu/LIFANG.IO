@@ -33,6 +33,7 @@
 }
 
 .home-banner {
+  aspect-ratio: 858 / 238;
   display: block;
   width: min(100%, clamp(280px, 32vw, 510px));
   height: auto;
@@ -79,6 +80,35 @@
   margin-top: 18px;
 }
 
+.home-actions .top-connect-action > button {
+  width: 132px;
+  justify-content: center;
+}
+
+.home-community {
+  position: fixed;
+  z-index: 3;
+  left: max(clamp(14px, 2vw, 24px), env(safe-area-inset-left));
+  bottom: env(safe-area-inset-bottom, 0px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--tech-blue) 52%, var(--tech-ink-2));
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.home-community:is(:hover, :focus-visible) {
+  color: var(--tech-blue);
+  text-decoration: underline;
+}
+
 .home-cube-stage {
   position: relative;
   min-height: min(78vh, 780px);
@@ -100,6 +130,16 @@
   .lf-home-app {
     overflow-x: hidden;
     overflow-y: auto;
+  }
+
+  .lf-home-app::after {
+    content: "";
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 0;
+    height: calc(58px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(transparent, rgb(var(--surface-rgb) / 0.88) 65%);
+    pointer-events: none;
   }
 
   .home-main {
@@ -156,6 +196,7 @@
   }
 
   .home-nav .navitem {
+    height: var(--ui-control-size);
     gap: 3px;
     padding-inline: 4px;
     font-size: 11px;
@@ -168,7 +209,6 @@
 
   .home-nav:lang(en) .navitem {
     flex-direction: column;
-    height: var(--ui-control-size);
     font-size: clamp(10px, 2.8vw, 11px);
   }
 

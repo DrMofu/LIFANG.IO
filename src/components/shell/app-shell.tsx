@@ -495,7 +495,7 @@ export function BrandMark() {
 }
 
 export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false }: { tooltipAnchorSelector?: string; shortLabel?: boolean }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const {
     connectionState,
     connectionInfo,
@@ -514,7 +514,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
     ? connectionInfo.deviceName
     : connecting
       ? t("connection.connecting")
-      : shortLabel ? t("connection.connect") : t("连接智能魔方");
+      : shortLabel || locale === "en" ? t("connection.connect") : t("连接智能魔方");
   const tooltipOpen = connected && tooltipVisible;
 
   useLayoutEffect(() => {

@@ -36,6 +36,11 @@
 > [!NOTE]
 > On iPhone and iPad, use the Bluefy browser.
 
+## Community
+
+- QQ Group (Chinese): Official Cube Discussion Group (1135055416)
+- Discord (English)：LiFang Cube Community - https://discord.gg/sStCkSA8Se
+
 ## Acknowledgements
 
 The following open-source projects helped shape LiFang.io.
