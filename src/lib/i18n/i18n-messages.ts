@@ -35,8 +35,8 @@ export const messages = {
     "dailyResult.unavailable": "成绩图片生成失败，请重新打开成绩。",
 
     "freePractice.shuffle": "随意打乱魔方",
-    "freePractice.continue": "请继续打乱魔方",
-    "freePractice.stop": "停止打乱以准备复原",
+    "freePractice.continue": "继续打乱魔方",
+    "freePractice.stop": "停手准备复原",
     "freePractice.solved": "打乱魔方以继续",
     "freePractice.start": "转动开始计时",
 

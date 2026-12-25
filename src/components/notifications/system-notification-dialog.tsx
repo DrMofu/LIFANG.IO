@@ -227,6 +227,7 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
   const { locale, setLocale, t } = useLanguage();
   const copy = NOTICE[locale];
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
 
@@ -235,8 +236,16 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     dialog.showModal();
+    // WebKit can apply page zoom twice to viewport and container units in font sizes.
+    const sizeText = () => {
+      dialog.style.setProperty("--notice-cqi", `${dialog.clientWidth / 100}px`);
+      dialog.style.setProperty("--notice-vh", `${window.innerHeight / 100}px`);
+    };
+    sizeText();
+    window.addEventListener("resize", sizeText);
     dialog.focus({ preventScroll: true });
     return () => {
+      window.removeEventListener("resize", sizeText);
       dialog.close();
       document.body.style.overflow = previousOverflow;
     };
@@ -244,7 +253,7 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
 
   useLayoutEffect(() => {
     if (expanded) moreRef.current?.scrollIntoView({ block: "start" });
-    else dialogRef.current?.scrollTo(0, 0);
+    else bodyRef.current?.scrollTo(0, 0);
   }, [expanded]);
 
   return (
@@ -279,35 +288,37 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
           <X size={22} aria-hidden />
         </button>
       </header>
-      <section className="system-notice-cover">
-        <h2>{copy.title}<span>{copy.accent}</span></h2>
-        <figure className="system-notice-art">
-          <NOTICE.illustration />
-        </figure>
-        <p className="system-notice-copy">{copy.description}</p>
-        <footer className="system-notice-footer">
-          <button
-            type="button"
-            ref={moreRef}
-            className="system-notice-more"
-            aria-controls="system-notice-history"
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {t(expanded ? "收起" : "查看更多")}
-            <ChevronDown size={18} aria-hidden />
-          </button>
-          {locale === "zh" ? (
-            <span className="notice-community">QQ 群 {QQ_GROUP}</span>
-          ) : (
-            <a className="notice-community" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
-              Discord <ArrowUpRight size={16} aria-hidden />
-            </a>
-          )}
-        </footer>
-      </section>
-      <div id="system-notice-history" hidden={!expanded}>
-        {expanded && <ReleaseHistory />}
+      <div className="system-notice-body" ref={bodyRef}>
+        <section className="system-notice-cover">
+          <h2>{copy.title}<span>{copy.accent}</span></h2>
+          <figure className="system-notice-art">
+            <NOTICE.illustration />
+          </figure>
+          <p className="system-notice-copy">{copy.description}</p>
+          <footer className="system-notice-footer">
+            <button
+              type="button"
+              ref={moreRef}
+              className="system-notice-more"
+              aria-controls="system-notice-history"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {t(expanded ? "收起" : "查看更多")}
+              <ChevronDown size={18} aria-hidden />
+            </button>
+            {locale === "zh" ? (
+              <span className="notice-community">QQ 群 {QQ_GROUP}</span>
+            ) : (
+              <a className="notice-community" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
+                Discord <ArrowUpRight size={16} aria-hidden />
+              </a>
+            )}
+          </footer>
+        </section>
+        <div id="system-notice-history" hidden={!expanded}>
+          {expanded && <ReleaseHistory />}
+        </div>
       </div>
     </dialog>
   );

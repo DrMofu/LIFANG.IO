@@ -81,6 +81,8 @@ const SMART_SOLVE_FACELETS_TIMEOUT_MS = 1300;
 
 const MANUAL_TIMER_ARM_MS = 350;
 
+const FREE_PROMPTS = ["shuffle", "continue", "stop", "armed"] as const;
+
 let lastCompletedPracticeResult: CurrentPracticeResult | null = null;
 
 type FormulaRecognitionModule = typeof import("@/lib/formulas/formula-recognition");
@@ -1848,8 +1850,12 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
                         {typeof freeDisplay === "number" ? (
                           <>{freeDisplay}<span className="t-unit">s</span></>
                         ) : (
-                          <span className="free-prompt" data-state={freeDisplay}>
-                            {t(freeDisplay === "armed" ? "freePractice.start" : `freePractice.${freeDisplay}`)}
+                          <span className="free-prompt">
+                            {FREE_PROMPTS.map((state) => (
+                              <span key={state} aria-hidden={state !== freeDisplay}>
+                                {t(state === "armed" ? "freePractice.start" : `freePractice.${state}`)}
+                              </span>
+                            ))}
                           </span>
                         )}
                       </div>

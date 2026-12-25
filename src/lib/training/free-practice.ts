@@ -19,7 +19,8 @@ export function createFreePracticeClock(
 
   let promptTimer: ReturnType<typeof setTimeout> | null = null;
   let nextCheckAt: number | null = null;
-  let showStop = false;
+  // Keep the last scramble instruction while more turns arrive.
+  let prompt: "shuffle" | "continue" | "stop" = "shuffle";
 
   function cancelPending() {
     if (promptTimer !== null) clearTimeout(promptTimer);
@@ -34,8 +35,8 @@ export function createFreePracticeClock(
   function reset() {
     cancelPending();
     nextCheckAt = null;
-    showStop = false;
-    display("shuffle");
+    prompt = "shuffle";
+    display(prompt);
   }
 
   function startCountdown(facelets: string) {
@@ -65,18 +66,19 @@ export function createFreePracticeClock(
         nextCheckAt = performance.now() + STILL_MS;
         const enough = await ready();
         if (version !== revision || nextCheckAt === null) return;
-        showStop = enough === true;
-        display(showStop ? "stop" : "shuffle");
+        if (enough === true) prompt = "stop";
+        else if (prompt === "stop") prompt = "continue";
+        display(prompt);
       }, Math.max(0, nextCheckAt - performance.now()));
     }
     timer = setTimeout(async () => {
       timer = null;
       nextCheckAt = null;
-      showStop = false;
       const enough = await ready();
       if (version !== revision || enough === undefined) return;
+      prompt = enough ? "shuffle" : "continue";
       if (enough) tick();
-      else display("continue");
+      else display(prompt);
     }, STILL_MS);
   }
 
@@ -93,7 +95,7 @@ export function createFreePracticeClock(
       }
       if (snapshot !== undefined) {
         cancelPending();
-        if (!showStop) display("shuffle");
+        if (prompt === "shuffle") display(prompt);
       }
       snapshot = facelets;
       startCountdown(facelets);
@@ -102,7 +104,7 @@ export function createFreePracticeClock(
       const startSolve = armed;
       cancelPending();
       if (!startSolve) nextCheckAt ??= performance.now() + PROMPT_AFTER_MS;
-      if (!showStop) display("shuffle");
+      if (prompt === "shuffle") display(prompt);
       return startSolve;
     },
   };

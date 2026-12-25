@@ -1118,20 +1118,26 @@
 }
 
 .free-prompt {
-  font: 700 0.35em/1.2 var(--font-ui);
+  display: grid;
+  place-items: center;
+  font: var(--ui-weight-emphasis) max(var(--ui-type-md), 0.35em)/1.2 var(--font-ui);
   letter-spacing: normal;
 }
 
-.free-prompt[data-state="continue"] {
-  font-size: 0.28em;
-}
-
 .free-prompt:lang(en) {
-  font-size: 0.26em;
+  font-size: max(var(--ui-type-md), 0.25em);
 }
 
-.free-prompt[data-state="stop"] {
-  font-size: 0.22em;
+.free-prompt > span {
+  grid-area: 1 / 1;
+}
+
+.free-prompt > [aria-hidden="true"] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .free-prompt > span { transition: opacity 120ms linear; }
 }
 
 @media (width > 700px) {
