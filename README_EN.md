@@ -27,19 +27,18 @@
 
 ## Features
 
-- Connect your smart cube and see its state in real time
+- Connect a variety of smart cubes and view their state in real time
 - Time your solves and track statistics for each solving stage
-- Browse and practice CFOP algorithms
+- Browse and practice algorithms with built-in finger trick data
 - Practice individual CFOP stages
 - Practice on a computer, tablet, or phone
 
 > [!NOTE]
-> Pairing automatically detects supported 3×3 cubes from GAN, MoYu, QiYi / X-Man, Xiaomi, GiiKER, Monster Go, GoCube and Rubik’s Connected. Cancel the browser picker to narrow the search by brand.
 > On iPhone and iPad, use the Bluefy browser.
 
 ## Acknowledgements
 
 The following open-source projects helped shape LiFang.io.
 
-- Thanks to [smartcube-web-bluetooth](https://github.com/poliva/smartcube-web-bluetooth) and its upstream [gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) for smart cube connectivity.
+- Thanks to [smartcube-web-bluetooth](https://github.com/poliva/smartcube-web-bluetooth) and its upstream [gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) for Bluetooth support for smart cubes.
 - Thanks to [Yubi GUI](https://github.com/ms3bf/yubi-gui) for providing finger trick data and implementation ideas.

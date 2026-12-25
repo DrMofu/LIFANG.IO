@@ -16,7 +16,6 @@ export default defineConfig([
   },
   globalIgnores([
     ".next/**",
-    "packages/gan-web-bluetooth/**",
     "packages/smartcube-web-bluetooth/**",
     "out/**",
     "build/**",

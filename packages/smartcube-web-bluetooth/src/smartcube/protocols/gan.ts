@@ -47,21 +47,14 @@ const GAN_GEN4_PROTOCOL: SmartCubeProtocolInfo = { id: 'gan-gen4', name: 'GAN Ge
 function ganEventToSmartEvent(event: GanCubeEvent): SmartCubeEvent {
     switch (event.type) {
         case "MOVE":
-            return {
-                timestamp: event.timestamp,
-                type: "MOVE",
-                serial: event.serial,
-                face: event.face,
-                direction: event.direction,
-                move: event.move,
-                localTimestamp: event.localTimestamp,
-                cubeTimestamp: event.cubeTimestamp
-            };
+            return event;
         case "FACELETS":
             return {
                 timestamp: event.timestamp,
                 type: "FACELETS",
                 source: "device",
+                ...(event.incomplete && { incomplete: true }),
+                ...(event.stateReset && { stateReset: true }),
                 serial: event.serial,
                 facelets: event.facelets
             };
@@ -104,6 +97,7 @@ function hasGanGen1Profile(serviceUuids: ReadonlySet<string>): boolean {
 
 class GanSmartCubeConnection implements SmartCubeConnection {
     private ganConn: GanCubeConnection;
+    readonly resetCubeState?: () => Promise<void>;
     private deviceMac: string;
     private lastBatteryLevel: number | null = null;
     private forceNextBatteryEmission = false;
@@ -121,6 +115,9 @@ class GanSmartCubeConnection implements SmartCubeConnection {
             base.gyroscope = false;
         }
         this.capabilities = base;
+        if (base.reset && ganConn.resetCubeState) {
+            this.resetCubeState = ganConn.resetCubeState.bind(ganConn);
+        }
         this.events$ = new Subject<SmartCubeEvent>();
         ganConn.events$.subscribe({
             next: (event) => {

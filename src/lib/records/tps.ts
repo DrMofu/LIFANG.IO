@@ -37,17 +37,35 @@ export class RollingTps {
   private counter = new TurnCounter();
   private turns: Array<{ at: number; moves: number }> = [];
   private lastMoveAt: number | null = null;
+  private lastDeviceTime: number | null = null;
 
   reset() {
     this.counter.reset();
     this.turns = [];
     this.lastMoveAt = null;
+    this.lastDeviceTime = null;
   }
 
-  record(notation: string, now: number) {
+  record(notation: string, now: number, deviceTime: number | null = null) {
     const move = parseMoveNotation(notation);
     if (!move) return;
-    if (this.lastMoveAt !== null && now - this.lastMoveAt >= LIVE_TPS_WINDOW_MS) this.counter.reset();
+    // Anchor the rolling window to the latest receipt, preserving device
+    // intervals even when several turns arrived in one notification.
+    if (this.lastMoveAt !== null && this.lastDeviceTime !== null && deviceTime !== null) {
+      let gap = deviceTime - this.lastDeviceTime;
+      if (gap < 0 && this.lastDeviceTime >= 0xf0000000 && deviceTime < 0x10000000) gap += 2 ** 32;
+      if (gap < 0 || gap >= LIVE_TPS_WINDOW_MS) this.reset();
+      else {
+        const shift = now - gap - this.lastMoveAt;
+        for (const turn of this.turns) turn.at += shift;
+        this.lastMoveAt = now - gap;
+      }
+    }
+    this.lastDeviceTime = deviceTime;
+    if (this.lastMoveAt !== null) {
+      now = Math.max(now, this.lastMoveAt);
+      if (now - this.lastMoveAt >= LIVE_TPS_WINDOW_MS) this.counter.reset();
+    }
     const before = this.counter.count;
     const after = this.counter.push(move);
     if ("xyz".includes(move.layer)) return;

@@ -199,7 +199,7 @@ export function FormulaStage({
     });
   }, [smallScreen, researchMode, practiceActive, practiceIndex, playbackActive, playbackStatus]);
 
-  const { connectionState, subscribeMove } = useCubeConnection();
+  const { connectionState, subscribeMove, subscribeFacelets } = useCubeConnection();
   const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const formulaTopViewFaceColors = useMemo(() => getFaceHexColors(orientation, "cubing-js"), [orientation]);
 
@@ -716,6 +716,9 @@ export function FormulaStage({
   }
 
   useEffect(() => fingerMode ? undefined : subscribeMove(handlePracticeMoveEffect), [fingerMode, subscribeMove]);
+  useEffect(() => subscribeFacelets((_, signal) => {
+    if (inRoundRef.current && (signal.incomplete || signal.stateReset)) roundClockRef.current.invalidate();
+  }), [subscribeFacelets]);
 
   useEffect(() => {
     const cube = cubeApiRef.current;

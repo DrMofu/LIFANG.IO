@@ -4,6 +4,8 @@ import { Subject } from 'rxjs';
 import * as def from './gan-cube-definitions';
 import type { GanCubeCommand, GanCubeConnection, GanCubeEvent } from './gan-cube-protocol';
 import { now } from './utils';
+import { GattWriteQueue } from './gan-write-queue';
+import { isCubeSnapshot } from './smartcube/recovery';
 
 type AesBlockCipher = AES & { decrypt(block: number[]): number[] };
 
@@ -102,6 +104,10 @@ export class GanGen1CubeConnection implements GanCubeConnection {
 
     private polling = false;
     private prevMoveCnt = -1;
+    private readonly reads = new GattWriteQueue();
+    private faceletsRequested = true;
+    private snapshotInFlight: Promise<void> | null = null;
+    private deviceTime = 0;
     private movePollTicks = 0;
     private batteryPollTicks = 0;
     private pollFailures = 0;
@@ -238,13 +244,28 @@ export class GanGen1CubeConnection implements GanCubeConnection {
 
     private async readInitialState(): Promise<void> {
         try {
+            // Facelets carry no sequence. Only publish a read if the counter
+            // still matches the moves we have emitted. Retry on the next poll.
+            // A failed or malformed read waits for the normal polling interval.
+            // Only a known counter race warrants an immediate retry.
+            this.faceletsRequested = false;
             const e = await this.chrFacelets.readValue();
             const t = this.encrypter.decrypt(new Uint8Array(e.buffer, e.byteOffset, e.byteLength));
+            const state = await this.chrState.readValue();
+            const counter = this.encrypter.decrypt(new Uint8Array(state.buffer, state.byteOffset, state.byteLength))[12];
+            if (this.teardown || counter == null) return;
+            if (this.prevMoveCnt === -1) this.prevMoveCnt = counter;
+            if (counter !== this.prevMoveCnt) {
+                this.faceletsRequested = true;
+                return;
+            }
+            const facelets = parseGen1Facelets(t);
+            if (!isCubeSnapshot(facelets)) return;
             this.events$.next({
                 timestamp: now(),
                 type: 'FACELETS',
-                serial: 0,
-                facelets: parseGen1Facelets(t),
+                serial: counter,
+                facelets,
                 state: {
                     CP: [...GEN1_SOLVED_STATE.CP],
                     CO: [...GEN1_SOLVED_STATE.CO],
@@ -259,13 +280,15 @@ export class GanGen1CubeConnection implements GanCubeConnection {
 
     private schedulePoll(delayMs: number): void {
         if (!this.polling || this.teardown) return;
-        setTimeout(() => void this.pollLoop(), delayMs);
+        setTimeout(() => void this.reads.enqueue(() => this.pollLoop()), delayMs);
     }
 
     private async pollLoop(): Promise<void> {
         if (!this.polling || this.teardown) return;
         try {
             const e = await this.chrState.readValue();
+            const ts = now();
+            if (this.teardown) return;
             const t = this.encrypter.decrypt(new Uint8Array(e.buffer, e.byteOffset, e.byteLength));
             this.pollFailures = 0;
             const q = gyroFromState(t);
@@ -276,8 +299,10 @@ export class GanGen1CubeConnection implements GanCubeConnection {
             if (this.prevMoveCnt === -1) {
                 this.prevMoveCnt = moveCnt;
             } else if (moveCnt !== this.prevMoveCnt) {
-                let o = (moveCnt - this.prevMoveCnt) & 255;
-                if (o > 6) o = 6;
+                const delta = (moveCnt - this.prevMoveCnt) & 255;
+                const o = Math.min(delta, 6);
+                let incomplete = delta > o;
+                if (incomplete) this.faceletsRequested = true;
                 const moves: string[] = [];
                 for (let l = 0; l < 6; l++) {
                     const u = t[13 + l]!;
@@ -291,10 +316,18 @@ export class GanGen1CubeConnection implements GanCubeConnection {
                 for (let r = 0; r < 9; r++) {
                     stamps.unshift(mt[2 * r + 1]! | (mt[2 * r + 2]! << 8));
                 }
-                const ts = now();
+                if (this.teardown) return;
                 for (let r = o - 1; r >= 0; r--) {
                     const d = moves[r]?.trim();
-                    if (!d) continue;
+                    if (!d || !/^[URFDLB][2']?$/.test(d)) {
+                        this.faceletsRequested = true;
+                        incomplete = true;
+                        continue;
+                    }
+                    // Gen1 exposes per-turn intervals, newest last, not an
+                    // absolute timestamp. Preserve missing intervals as null.
+                    const elapsed = stamps[r];
+                    this.deviceTime += elapsed;
                     const f = 'URFDLB'.indexOf(d[0]!);
                     const h = d.endsWith("'") ? 1 : 0;
                     this.events$.next({
@@ -304,14 +337,18 @@ export class GanGen1CubeConnection implements GanCubeConnection {
                         face: f,
                         direction: h,
                         move: d,
-                        cubeTimestamp: stamps[r] ?? null,
-                        localTimestamp: ts,
+                        cubeTimestamp: elapsed ? this.deviceTime : null,
+                        ...(!elapsed && { clockDiscontinuity: true as const }),
+                        localTimestamp: r === 0 ? ts : null,
+                        ...(incomplete && { incomplete: true as const }),
+                        ...(r > 0 && { recovered: 'history' as const }),
                     });
+                    incomplete = false;
                 }
                 this.prevMoveCnt = moveCnt;
             }
             this.movePollTicks++;
-            if (this.movePollTicks >= 50) {
+            if (this.movePollTicks >= 50 || this.faceletsRequested) {
                 this.movePollTicks = 0;
                 await this.readInitialState();
             }
@@ -348,11 +385,17 @@ export class GanGen1CubeConnection implements GanCubeConnection {
     async sendCubeCommand(command: GanCubeCommand): Promise<void> {
         switch (command.type) {
             case 'REQUEST_BATTERY':
-                this.forceNextBatteryEmission = true;
-                await this.readBattery();
+                await this.reads.enqueue(async () => {
+                    if (this.teardown) return;
+                    this.forceNextBatteryEmission = true;
+                    await this.readBattery();
+                });
                 break;
             case 'REQUEST_FACELETS':
-                await this.readInitialState();
+                this.snapshotInFlight ??= this.reads.enqueue(async () => {
+                    if (!this.teardown) await this.readInitialState();
+                }).finally(() => { this.snapshotInFlight = null; });
+                await this.snapshotInFlight;
                 break;
             default:
                 break;

@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "lint": "eslint .",
-    "test:timing": "node --test ../test/gan-event-queue.test.mjs ../test/smartcube-connection.test.mjs ../test/formula-practice-timing.test.mjs ../test/connection-live-updates.test.mjs",
+    "test:timing": "node --test ../test/gan-event-queue.test.mjs ../test/smartcube-connection.test.mjs ../test/smartcube-recovery.test.mjs ../test/moyu-qiyi-recovery.test.mjs ../test/cube-practice-timing.test.mjs ../test/formula-practice-timing.test.mjs ../test/connection-live-updates.test.mjs",
     "start": "next start",
     "build:bluetooth": "npm --prefix packages/smartcube-web-bluetooth run build"
   },

@@ -1,12 +1,12 @@
 import { GattWriteQueue } from './gan-write-queue';
 
 /**
- * One in-flight GATT operation per connection on common stacks; overlapping writes throw
- * NetworkError "GATT operation already in progress". Queue writes per device.
+ * Reads and writes on different characteristics can still share a single
+ * GATT connection. Queue them per device to avoid overlapping operations.
  */
 const writeQueuesByDevice = new WeakMap<BluetoothDevice, GattWriteQueue>();
 
-function writeQueueForCharacteristic(characteristic: BluetoothRemoteGATTCharacteristic): GattWriteQueue {
+export function gattQueueForCharacteristic(characteristic: BluetoothRemoteGATTCharacteristic): GattWriteQueue {
     const device = characteristic.service.device;
     let q = writeQueuesByDevice.get(device);
     if (!q) {
@@ -42,7 +42,7 @@ export function writeGattCharacteristicValue(
     characteristic: BluetoothRemoteGATTCharacteristic,
     value: BufferSource
 ): Promise<void> {
-    return writeQueueForCharacteristic(characteristic).enqueue(() =>
+    return gattQueueForCharacteristic(characteristic).enqueue(() =>
         writeGattCharacteristicValueNow(characteristic, value)
     );
 }

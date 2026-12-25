@@ -4,8 +4,9 @@ import { SmartCubeConnection, SmartCubeEvent, SmartCubeCommand, SmartCubeCapabil
 import type { AttachmentContext } from '../attachment/types';
 import { normalizeUuid } from '../attachment/normalize-uuid';
 import { SmartCubeProtocol, registerProtocol } from '../protocol';
-import { CubieCube, SOLVED_FACELET } from '../cubie-cube';
+import { CubieCube } from '../cubie-cube';
 import { now } from '../ble-utils';
+import { PendingSnapshot, inferSingleMissingMove, isCubeSnapshot } from '../recovery';
 import { writeGattCharacteristicValue } from '../../gatt-characteristic-write';
 
 const UUID_SUFFIX = '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -94,7 +95,10 @@ class GoCubeConnection implements SmartCubeConnection {
     private writeChrct: BluetoothRemoteGATTCharacteristic | null = null;
     private curCubie = new CubieCube();
     private prevCubie = new CubieCube();
-    private moveCntFree = 100;
+    private readonly snapshot = new PendingSnapshot<string>();
+    private hasState = false;
+    private moveRevision = 0;
+    private readRevision: number | null = null;
     private lastBatteryLevel: number | null = null;
     private forceNextBatteryEmission = false;
     private batteryInterval: ReturnType<typeof setInterval> | null = null;
@@ -113,6 +117,8 @@ class GoCubeConnection implements SmartCubeConnection {
             battery: true,
             facelets: true,
             hardware: true,
+            reportsFaceletsWithMoves: true,
+            auditMs: 200,
             reset: true
         };
         this.events$ = new Subject<SmartCubeEvent>();
@@ -125,6 +131,9 @@ class GoCubeConnection implements SmartCubeConnection {
     };
 
     private applySingleMove(timestamp: number, axis: number, dirBit: number): void {
+        if (!Number.isInteger(axis) || axis < 0 || axis > 5) return;
+        this.snapshot.clear();
+        this.moveRevision++;
         const power = [0, 2][dirBit];
         const m = axis * 3 + power;
         const moveStr = ("URFDLB".charAt(axis) + " 2'".charAt(power)).trim();
@@ -145,18 +154,47 @@ class GoCubeConnection implements SmartCubeConnection {
         this.events$.next({
             timestamp,
             type: "FACELETS",
+            source: "moves",
             facelets: facelet
         });
 
         const tmp = this.curCubie;
         this.curCubie = this.prevCubie;
         this.prevCubie = tmp;
+    }
 
-        if (++this.moveCntFree > 20) {
-            this.moveCntFree = 0;
-            this.writeChrct &&
-                writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_STATE]).buffer).catch(() => {});
+    private acceptSnapshot(facelets: string, timestamp: number): void {
+        if (!isCubeSnapshot(facelets)) return;
+        const before = this.prevCubie.toFaceCube();
+        const requested = this.readRevision;
+        this.readRevision = null;
+        const initial = !this.hasState;
+        this.hasState = true;
+        this.snapshot.clear();
+        if (initial || before === facelets) {
+            if (initial) this.prevCubie.fromFacelet(facelets);
+            if (this.awaitingInitialState && this.resolveInitialState) {
+                this.resolveInitialState();
+                this.resolveInitialState = undefined;
+                this.awaitingInitialState = false;
+            }
+            this.events$.next({ timestamp, type: "FACELETS", source: "device", facelets });
+            return;
         }
+        // No hardware counter. Ignore an overtaken read and let the next idle
+        // read reconcile it. Never apply both a snapshot and its delayed turn.
+        if (requested !== null && requested !== this.moveRevision) return;
+        this.snapshot.defer(facelets, value => {
+            const turn = requested === null ? null : inferSingleMissingMove(before, value);
+            this.prevCubie.fromFacelet(value);
+            this.lastMoveMeta = null;
+            if (turn) {
+                this.events$.next({ timestamp, type: "MOVE", ...turn, recovered: "inferred",
+                    localTimestamp: null, cubeTimestamp: null });
+            }
+            this.events$.next({ timestamp, type: "FACELETS", source: "device",
+                facelets: value, ...(!turn && { incomplete: true }) });
+        });
     }
 
     private emitBatteryLevel(rawLevel: number, timestamp = now()): void {
@@ -239,6 +277,7 @@ class GoCubeConnection implements SmartCubeConnection {
                 this.applySingleMove(timestamp, axis, dirBit);
             }
         } else if (msgType === 2) { // Cube state
+            if (msgLen < 54) return;
             // Full-cube state is six 9-sticker faces in wire order; unpack with AXIS_PERM/FACE_PERM.
             const facelet: string[] = [];
             for (let a = 0; a < 6; a++) {
@@ -249,25 +288,7 @@ class GoCubeConnection implements SmartCubeConnection {
                     facelet[axis + FACE_PERM[(i + aoff) % 8]] = "BFUDRL".charAt(value.getUint8(3 + a * 9 + i + 1));
                 }
             }
-            const newFacelet = facelet.join('');
-            const curFacelet = this.prevCubie.toFaceCube();
-            if (newFacelet !== curFacelet && this.curCubie.fromFacelet(newFacelet) !== -1) {
-                const tmp = this.curCubie;
-                this.curCubie = this.prevCubie;
-                this.prevCubie = tmp;
-            }
-            if (this.awaitingInitialState && this.resolveInitialState) {
-                const done = this.resolveInitialState;
-                this.resolveInitialState = undefined;
-                this.awaitingInitialState = false;
-                done();
-                return;
-            }
-            this.events$.next({
-                timestamp,
-                type: "FACELETS",
-                facelets: this.prevCubie.toFaceCube()
-            });
+            this.acceptSnapshot(facelet.join(''), timestamp);
         } else if (msgType === 5) { // Battery
             this.emitBatteryLevel(value.getUint8(3), timestamp);
         }
@@ -283,6 +304,7 @@ class GoCubeConnection implements SmartCubeConnection {
     }
 
     private onDisconnect = (): void => {
+        this.snapshot.clear();
         this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
         this.lastBatteryLevel = null;
         this.forceNextBatteryEmission = false;
@@ -323,13 +345,6 @@ class GoCubeConnection implements SmartCubeConnection {
         this.awaitingInitialState = false;
         this.resolveInitialState = undefined;
 
-        queueMicrotask(() => {
-            this.events$.next({
-                timestamp: now(),
-                type: "FACELETS",
-                facelets: this.prevCubie.toFaceCube()
-            });
-        });
     }
 
     async sendCommand(command: SmartCubeCommand): Promise<void> {
@@ -340,32 +355,26 @@ class GoCubeConnection implements SmartCubeConnection {
             this.forceNextBatteryEmission = true;
             await writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_BATTERY]).buffer);
         } else if (command.type === "REQUEST_FACELETS") {
-            const ts = now();
-            this.events$.next({
-                timestamp: ts,
-                type: "FACELETS",
-                facelets: this.prevCubie.toFaceCube()
-            });
+            this.readRevision = this.moveRevision;
             await writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_STATE]).buffer);
         } else if (command.type === "REQUEST_HARDWARE") {
             this.emitHardwareEvent();
         } else if (command.type === "REQUEST_RESET") {
             await writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_RESET]).buffer);
-            this.curCubie = new CubieCube();
-            this.prevCubie = new CubieCube();
             this.lastMoveMeta = null;
-            this.moveCntFree = 100;
+            this.snapshot.clear();
+            this.readRevision = null;
+            this.hasState = false;
             this.lastBatteryLevel = null;
             this.forceNextBatteryEmission = false;
-            this.events$.next({
-                timestamp: now(),
-                type: "FACELETS",
-                facelets: SOLVED_FACELET
-            });
+            // This protocol has no reset acknowledgement. Only publish the
+            // next physical state, never a guessed solved state.
+            await writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_STATE]).buffer);
         }
     }
 
     async disconnect(): Promise<void> {
+        this.snapshot.clear();
         if (this.readChrct) {
             this.readChrct.removeEventListener('characteristicvaluechanged', this.onStateChanged);
             await this.readChrct.stopNotifications().catch(() => {});

@@ -94,12 +94,16 @@ export type CubeMoveSignal = {
   cubeTimestamp?: number | null;
   localTimestamp?: number | null;
   receivedAt?: number;
+  recovered?: "inferred" | "history";
+  clockDiscontinuity?: true;
+  incomplete?: true;
 };
 
 export type CubeFaceletsSignal = {
   serial: number;
   source: "remote" | "local";
   stateReset?: true;
+  incomplete?: true;
 };
 
 type MoveHandler = (move: string, signal: CubeMoveSignal) => boolean | void;
@@ -511,6 +515,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
         serial: next.serial,
         source: next.source,
         ...(next.stateReset && { stateReset: true }),
+        ...(next.incomplete && { incomplete: true }),
       });
     },
     [publishFacelets, setFacelets],
@@ -585,7 +590,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   );
 
   const acceptCubeFacelets = useCallback(
-    (nextFacelets: string, serial: number, stateReset?: true, source: "local" | "remote" = "remote") => {
+    (nextFacelets: string, serial: number, stateReset?: true, source: "local" | "remote" = "remote", incomplete?: true) => {
       const normalizedSerial = normalizeCubeSerial(serial);
       if (stateReset) {
         pendingMoveBySerialRef.current.clear();
@@ -603,7 +608,11 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
         });
       }
 
-      updateLocalFacelets({ facelets: nextFacelets, serial: normalizedSerial, source });
+      if (incomplete) {
+        pendingMoveBySerialRef.current.clear();
+        liveTpsRef.current.reset();
+      }
+      updateLocalFacelets({ facelets: nextFacelets, serial: normalizedSerial, source, incomplete });
       prunePendingMovesAtOrBefore(normalizedSerial);
       void drainLocalFaceletsMoves();
     },
@@ -796,10 +805,15 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
         logReceivedEvent(event);
 
         if (event.type === "MOVE") {
-          liveTpsRef.current.record(event.move, performance.now());
+          const receivedAt = event.timestamp ?? event.localTimestamp ?? performance.now();
+          if (event.incomplete || event.clockDiscontinuity) {
+            liveTpsRef.current.reset();
+            lastMovesRef.current = [];
+          }
+          liveTpsRef.current.record(event.move, receivedAt, event.cubeTimestamp);
           trackPracticeMove(Date.now());
           lastMovesRef.current = [...lastMovesRef.current, event].slice(-256);
-          const rawMoveEntry = { rawMove: event.move, t: event.localTimestamp ?? performance.now() };
+          const rawMoveEntry = { rawMove: event.move, t: receivedAt };
           const clockSkew = conn.calculateClockSkew?.(lastMovesRef.current) ?? null;
           const skew = clockSkew === null ? "—" : `${clockSkew}%`;
           const mappedMove = mapMoveToOrientation(event.move, orientationRef.current);
@@ -814,7 +828,10 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
             serial: event.serial,
             cubeTimestamp: event.cubeTimestamp,
             localTimestamp: event.localTimestamp,
-            receivedAt: event.timestamp ?? event.localTimestamp ?? performance.now(),
+            receivedAt,
+            ...(event.recovered && { recovered: event.recovered }),
+            ...(event.clockDiscontinuity && { clockDiscontinuity: true }),
+            ...(event.incomplete && { incomplete: true }),
           });
           if (accepted && !conn.reportsFaceletsWithMoves) {
             const nextVisualMoves = [...rawVisualMovesSinceBaseRef.current, rawMoveEntry].slice(-MAX_VISUAL_RECOVERY_MOVES);
@@ -860,7 +877,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
           } else {
             saveStoredVisualStateNow(event.facelets, []);
           }
-          acceptCubeFacelets(event.facelets, event.serial, event.stateReset, event.source === "moves" ? "local" : "remote");
+          acceptCubeFacelets(event.facelets, event.serial, event.stateReset, event.source === "moves" || event.source === "cache" ? "local" : "remote", event.incomplete);
           setTelemetry((prev) => ({
             ...prev,
             updatedAt: formatTimestamp(),

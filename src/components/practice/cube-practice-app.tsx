@@ -22,6 +22,7 @@ import { createDeferredTask } from "@/lib/browser/deferred-task";
 import { createSnapshotStore } from "@/lib/browser/snapshot-store";
 import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
 import { isTextEntryTarget, useKeyboardHints } from "@/lib/browser/keyboard-shortcuts";
+import { CubePracticeClock, type TimedTurn } from "@/lib/connection/cube-practice-clock";
 import { isCubeSerialAfter,normalizeCubeSerial } from "@/lib/connection/cube-serial";
 import { expandMoveNotation, parseMoveNotation } from "@/lib/cube/algorithms";
 import { getFaceHexColors,hardwareFaceletsToDisplayFacelets,loadPracticeGyroDisabled,savePracticeGyroDisabled } from "@/lib/cube/cube-appearance";
@@ -197,10 +198,12 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const pendingSmartModeRef = useRef(false);
   const wasConnectedRef = useRef(false);
   const solveStartRef = useRef(0);
+  const solveClockRef = useRef(new CubePracticeClock());
+  const splitTurnsRef = useRef<Partial<Record<CfopPhaseKey | keyof LiveF2lSubphaseMetrics, TimedTurn>>>({});
   const solveStartedAtEpochRef = useRef(0);
   const solveMsRef = useRef(result?.ms ?? 0);
   const solveMoveCountRef = useRef(result?.moveCount ?? 0);
-  const solveTimelineMovesRef = useRef<SolveTimelineRecord["moves"]>([]);
+  const solveTimelineMovesRef = useRef<string[]>([]);
   const [completedSolveTimeline, setCompletedSolveTimeline] = useState<SolveTimelineRecord | null>(result?.timeline ?? null);
   const turnCounterRef = useRef(new TurnCounter());
   const gyroDisabledRef = useRef(gyroDisabled);
@@ -447,7 +450,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   }, []);
 
   const beginSolveTimer = useCallback(
-    (initialMove: string | null = null) => {
+    (initialMove: string | null = null, signal?: CubeMoveSignal) => {
       solveSourceRef.current = timingModeRef.current;
       turnCounterRef.current.reset();
       suppressSolvedTrailingMoveUntilRef.current = 0;
@@ -456,9 +459,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       solveStartedAtEpochRef.current = Date.now();
       solveMsRef.current = 0;
       solveMoveCountRef.current = initialMove ? turnCounterRef.current.push(initialMove) : 0;
-      solveTimelineMovesRef.current = solveSourceRef.current === "smart-cube" && initialMove
-        ? [{ notation: initialMove, elapsedMs: 0 }]
-        : [];
+      solveClockRef.current.reset(initialMove ? null : start);
+      if (signal) solveClockRef.current.record(signal, start, solveMoveCountRef.current);
+      splitTurnsRef.current = {};
+      solveTimelineMovesRef.current = initialMove ? [initialMove] : [];
       solveFormulasRef.current = {};
       setSolveFormulas({});
       cfopTimesRef.current = EMPTY_CFOP;
@@ -473,7 +477,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       updateSolveMs(0);
       clearSolveTick();
       tickRef.current = setInterval(() => {
-        updateSolveMs(performance.now() - start);
+        const now = performance.now();
+        updateSolveMs(solveSourceRef.current === "smart-cube" ? solveClockRef.current.displayElapsed(now) : now - start);
       }, 17);
       phaseRef.current = "solving";
       setPhase("solving");
@@ -485,14 +490,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     [clearSolveTick, detectFormulaRecognition, requestFaceletsThrottled, updateSolveMs],
   );
 
-  const recordSolveMove = useCallback((move: string) => {
-    if (solveSourceRef.current === "smart-cube") {
-      solveTimelineMovesRef.current.push({
-        notation: move,
-        elapsedMs: Math.max(0, Math.round(performance.now() - solveStartRef.current)),
-      });
-    }
+  const recordSolveMove = useCallback((move: string, signal: CubeMoveSignal) => {
     solveMoveCountRef.current = turnCounterRef.current.push(move);
+    solveClockRef.current.record(signal, performance.now(), solveMoveCountRef.current);
+    solveTimelineMovesRef.current.push(move);
     setSolveMoveCount(solveMoveCountRef.current);
   }, []);
 
@@ -515,15 +516,16 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     commitSolveHistory(next);
   }, [commitSolveHistory]);
 
-  const markCfopTimes = useCallback((milestones: CfopMilestones) => {
-    const elapsed = Math.max(0, performance.now() - solveStartRef.current);
-    const moves = solveMoveCountRef.current;
+  const markCfopTimes = useCallback((milestones: CfopMilestones, turn: TimedTurn) => {
+    const elapsed = turn.hardwareMs ?? (turn.recovered ? null : turn.localMs);
+    const moves = turn.moves;
     const times = cfopTimesRef.current;
-    const reached = CFOP_PHASE_KEYS.filter((key) => milestones[key] && times[key] === null);
+    const reached = CFOP_PHASE_KEYS.filter((key) => milestones[key] && !splitTurnsRef.current[key]);
     if (reached.length) {
       const next = { ...times };
       const nextMoves = { ...cfopMovesRef.current };
       for (const key of reached) {
+        splitTurnsRef.current[key] = turn;
         next[key] = elapsed;
         nextMoves[key] = moves;
       }
@@ -538,6 +540,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     const subMoves = { ...f2lSubMovesRef.current };
     for (let index = previous; index < milestones.solvedSlots; index++) {
       const { key } = F2L_SUBPHASES[index];
+      splitTurnsRef.current[key] = turn;
       subTimes[key] = elapsed;
       subMoves[key] = moves;
     }
@@ -558,12 +561,34 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   }, []);
 
   const finishSolve = useCallback(
-    (source: "auto" | "manual") => {
+    (source: "auto" | "manual", end?: TimedTurn) => {
       if (phaseRef.current !== "solving") return;
-      const elapsed = solveSourceRef.current === "smart-cube"
-        ? Math.max(0, performance.now() - solveStartRef.current)
-        : solveMsRef.current || Math.max(0, performance.now() - solveStartRef.current);
       const recordingSource = solveSourceRef.current;
+      const scored = recordingSource === "smart-cube"
+        ? solveClockRef.current.finish(end)
+        : solveMsRef.current || Math.max(0, performance.now() - solveStartRef.current);
+      const elapsed = scored ?? solveClockRef.current.displayElapsed(performance.now());
+      if (scored === null) {
+        notify("warning", t("本次计时数据异常，成绩未保存，请重新练习"), "solve-timing");
+        setSolveMoveCount(null);
+      }
+      const replay = scored !== null && end ? solveClockRef.current.timeline(end) : null;
+      if (replay && end) {
+        solveMoveCountRef.current = end.moves;
+        setSolveMoveCount(end.moves);
+        // A missing hardware endpoint switches every cumulative time to the receipt clock.
+        const splitTime = (turn?: TimedTurn) => {
+          if (!turn || (turn.recovered && (turn.hardwareMs == null || end.hardwareMs == null))) return null;
+          return replay[turn.index] ?? null;
+        };
+        const cfop = { ...EMPTY_CFOP };
+        const f2l = { ...EMPTY_F2L_SUBPHASES };
+        for (const key of CFOP_PHASE_KEYS) cfop[key] = splitTime(splitTurnsRef.current[key]);
+        for (const { key } of F2L_SUBPHASES) f2l[key] = splitTime(splitTurnsRef.current[key]);
+        cfopTimesRef.current = cfop;
+        f2lSubTimesRef.current = f2l;
+        setF2lSubTimes(f2l);
+      }
       if (recordingSource === "timer") setSolveMoveCount(null);
       const activeDailyTest = dailyTestRef.current;
       const dailyIndex = activeDailyTest ? activeDailyTest.solves.length + 1 : null;
@@ -583,16 +608,16 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       cfopTimesRef.current = finalCfop;
       cfopMovesRef.current = finalCfopMoves;
       setCfopTimes(finalCfop);
-      const timeline: SolveTimelineRecord | null = recordingSource === "smart-cube" ? {
+      const timeline: SolveTimelineRecord | null = replay ? {
         durationMs: Math.round(elapsed),
-        moves: solveTimelineMovesRef.current,
+        moves: replay.map((ms, i) => ({ notation: solveTimelineMovesRef.current[i], elapsedMs: Math.round(ms) })),
         cfop: { ...finalCfop },
         cfopMoves: { ...finalCfopMoves },
         moveCount: solveMoveCountRef.current,
         f2l: { ...f2lSubTimesRef.current },
       } : null;
       setCompletedSolveTimeline(timeline);
-      lastCompletedPracticeResult = {
+      lastCompletedPracticeResult = scored === null ? null : {
         archiveId,
         ms: elapsed,
         source: recordingSource,
@@ -633,7 +658,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
             }
           : {}),
       };
-      const nextDailySolves = activeDailyTest
+      const nextDailySolves = activeDailyTest && scored !== null
         ? [
             ...activeDailyTest.solves,
             {
@@ -643,10 +668,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
               ...(recordingSource === "smart-cube" ? { moves: solveMoveCountRef.current } : {}),
             },
           ]
-        : [];
+        : activeDailyTest?.solves ?? [];
       const dailyTestComplete = Boolean(activeDailyTest && nextDailySolves.length >= DAILY_TEST_TARGET);
 
-      appendAndCommitSolveHistory(historyEntry, dailyTestComplete && activeDailyTest ? activeDailyTest.id : null);
+      if (scored !== null) appendAndCommitSolveHistory(historyEntry, dailyTestComplete && activeDailyTest ? activeDailyTest.id : null);
       if (recordingSource === "timer" && solveStartedAtEpochRef.current > 0) {
         addDailyPracticeDuration(solveStartedAtEpochRef.current, entryTs);
       }
@@ -721,14 +746,14 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         }
       }
     },
-    [appendAndCommitSolveHistory, archiveId, clearAutoNextScrambleTimer, clearPendingAutoNextScrambleMoves, clearSolveTick, endDailyTest, requestBattery, requestFacelets, updateSolveMs],
+    [appendAndCommitSolveHistory, archiveId, clearAutoNextScrambleTimer, clearPendingAutoNextScrambleMoves, clearSolveTick, endDailyTest, notify, requestBattery, requestFacelets, t, updateSolveMs],
   );
 
   const startSolving = useCallback(
-    (initialMove: string | null = null, preserveActiveInspectionAudio = false) => {
+    (initialMove: string | null = null, preserveActiveInspectionAudio = false, signal?: CubeMoveSignal) => {
       if (phaseRef.current !== "inspect") return;
       cancelInspectionAudio(preserveActiveInspectionAudio);
-      beginSolveTimer(initialMove);
+      beginSolveTimer(initialMove, signal);
     },
     [beginSolveTimer, cancelInspectionAudio],
   );
@@ -794,6 +819,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     forceNextVisualFaceletsSyncRef.current = false;
     suppressSolvedTrailingMoveUntilRef.current = 0;
     solveStartRef.current = 0;
+    solveClockRef.current.reset();
+    splitTurnsRef.current = {};
     solveTimelineMovesRef.current = [];
     solveStartedAtEpochRef.current = 0;
     setManualFallbackNotice(false);
@@ -837,7 +864,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   );
 
   const ingestMove = useCallback(
-    (notation: string, signal?: CubeMoveSignal) => {
+    (notation: string, signal: CubeMoveSignal) => {
       if (timingModeRef.current !== "smart-cube") return;
       const parsed = parseMoveNotation(notation);
       if (!parsed || !cubeApiRef.current) return;
@@ -891,7 +918,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         if (startSolve) flushVisualPendingMove();
         queueVisualMove(parsed.notation);
         if (startSolve) {
-          beginSolveTimer(parsed.notation);
+          beginSolveTimer(parsed.notation, signal);
         } else {
           if (phaseRef.current === "done") {
             phaseRef.current = "idle";
@@ -905,10 +932,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       if (phaseRef.current === "inspect") {
         flushVisualPendingMove();
         queueVisualMove(parsed.notation);
-        startSolving(parsed.notation);
+        startSolving(parsed.notation, false, signal);
       } else if (phaseRef.current === "solving") {
         queueVisualMove(parsed.notation);
-        recordSolveMove(parsed.notation);
+        recordSolveMove(parsed.notation, signal);
         requestFaceletsThrottled();
       } else {
         queueVisualMove(parsed.notation);
@@ -962,13 +989,16 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       }
 
       if (phaseRef.current !== "solving") return;
+      if (signal?.incomplete) solveClockRef.current.invalidate();
+      const turn = solveClockRef.current.at(signal?.serial);
+      if (!turn && !signal?.incomplete) return;
       const milestones = detectCfopMilestones(nextFacelets);
-      markCfopTimes(milestones);
+      if (turn) markCfopTimes(milestones, turn);
       if (milestones.pll) {
         syncVisualFacelets(nextFacelets);
         suppressSolvedTrailingMoveUntilRef.current = performance.now() + SOLVED_TRAILING_MOVE_SUPPRESS_MS;
         if (signal && Number.isFinite(signal.serial)) armPostSolveMoveGate(signal.serial);
-        finishSolve("auto");
+        finishSolve("auto", turn);
       }
     },
     [

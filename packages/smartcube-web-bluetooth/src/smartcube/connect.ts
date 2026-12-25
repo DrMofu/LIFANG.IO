@@ -1,3 +1,4 @@
+import { withIdleReads } from './idle-reads';
 import { filter, take, TimeoutError, type Subscription } from 'rxjs';
 import { buildRequestDeviceOptions } from './attachment/build-picker-options';
 import { collectPrimaryServiceUuids } from './attachment/gatt-snapshot';
@@ -231,5 +232,5 @@ export async function connectSmartCube(
         }
         setCachedMacForDevice(device, conn.deviceMAC);
     }
-    return conn;
+    return withIdleReads(conn);
 }

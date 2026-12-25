@@ -5,8 +5,9 @@ import type { AttachmentContext } from '../attachment/types';
 import { normalizeUuid } from '../attachment/normalize-uuid';
 import { SmartCubeProtocol, registerProtocol } from '../protocol';
 import { CubieCube } from '../cubie-cube';
+import { PendingSnapshot, applyTurn, inferSingleMissingMove, isCubeSnapshot } from '../recovery';
 import { now, findCharacteristic } from '../ble-utils';
-import { writeGattCharacteristicValue } from '../../gatt-characteristic-write';
+import { gattQueueForCharacteristic, writeGattCharacteristicValue } from '../../gatt-characteristic-write';
 
 const UUID_SUFFIX = '-0000-1000-8000-00805f9b34fb';
 const SERVICE_UUID_DATA = '0000aadb' + UUID_SUFFIX;
@@ -62,14 +63,18 @@ function giikerMoveString(faceNibble: number, dirNibble: number): string | null 
     const face = ["?", "B", "D", "L", "U", "R", "F"][faceNibble];
     if (!face || face === "?") return null;
 
-    // Observed mappings: 1/2 => "", 3 => "2", 4 => "'", and some firmwares use 9 for half-turn.
-    const dirKey = dirNibble === 9 ? 3 : dirNibble;
-    const suffix = ["", "", "2", "'"][dirKey] ?? "";
+    // Only accept explicit turn codes. A differing firmware convention
+    // can still be recovered by comparing the full physical snapshots.
+    const suffix = dirNibble === 1 ? "" : dirNibble === 2 || dirNibble === 9 ? "2" : dirNibble === 3 ? "'" : null;
+    if (suffix === null) return null;
     return `${face}${suffix}`;
 }
 
-function parseState(value: DataView): { facelet: string; prevMoves: string[] } {
-    const { valhex } = giikerHexPayload(value);
+function parseState(value: DataView): { facelet: string; prevMoves: string[] } | null {
+    if (value.byteLength < 20) return null;
+    const { valhex, logicalBytes } = giikerHexPayload(value);
+    if (valhex.slice(0, 8).some(id => !id || id > 8) ||
+        valhex.slice(16, 28).some(id => !id || id > 12)) return null;
 
     const eo: number[] = [];
     for (let i = 0; i < 3; i++) {
@@ -88,14 +93,12 @@ function parseState(value: DataView): { facelet: string; prevMoves: string[] } {
     const facelet = cc.toFaceCube(GIIKER_CFACELET, GIIKER_EFACELET);
 
     const prevMoves: string[] = [];
-    // Byte 16 is the current move (face/dir nibbles). Encrypted packets must ignore bytes 18–19.
-    const faceNibble = valhex[32];
-    const dirNibble = valhex[33];
-    if (faceNibble !== undefined && dirNibble !== undefined) {
-        const mv = giikerMoveString(faceNibble, dirNibble);
-        if (mv) prevMoves.push(mv);
+    // Newest first. Bytes after the logical payload are not moves.
+    for (let i = 16; i < logicalBytes; i++) {
+        const mv = giikerMoveString(valhex[i * 2], valhex[i * 2 + 1]);
+        if (!mv) break;
+        prevMoves.push(mv);
     }
-
     return { facelet, prevMoves };
 }
 
@@ -110,7 +113,9 @@ class GiikerConnection implements SmartCubeConnection {
         battery: true,
         facelets: true,
         hardware: true,
-        reset: true
+        reportsFaceletsWithMoves: true,
+        auditMs: 180,
+        reset: false
     };
     events$: Subject<SmartCubeEvent>;
 
@@ -119,7 +124,9 @@ class GiikerConnection implements SmartCubeConnection {
     private dataChrct: BluetoothRemoteGATTCharacteristic | null = null;
     private lastFacelet: string = '';
     private isReady = false;
-    private pendingValues: DataView[] = [];
+    private revision = 0;
+    private reading = false;
+    private duringRead = new PendingSnapshot<{ value: DataView; timestamp: number }>();
     private rwReadChrct: BluetoothRemoteGATTCharacteristic | null = null;
     private rwWriteChrct: BluetoothRemoteGATTCharacteristic | null = null;
     private batteryInterval: ReturnType<typeof setInterval> | null = null;
@@ -136,39 +143,100 @@ class GiikerConnection implements SmartCubeConnection {
 
     private onStateChanged = (event: Event): void => {
         const value = (event.target as BluetoothRemoteGATTCharacteristic).value;
-        if (!value) return;
-        if (!this.isReady) {
-            // Copy the view, because the underlying buffer can be reused by the platform.
-            const b = value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
-            this.pendingValues.push(new DataView(b));
+        if (!value || value.byteLength < 20) return;
+        const timestamp = now();
+        if (this.reading) {
+            // Some browsers fire this event as part of readValue(). Wait one
+            // task for its promise so that a read is never timed as a live turn.
+            this.flushNotification();
+            this.duringRead.defer({ value, timestamp }, e => this.notify(e.value, e.timestamp), 0);
             return;
         }
-        const timestamp = now();
-        const { facelet, prevMoves } = parseState(value);
-
-        if (this.lastFacelet && this.lastFacelet !== facelet && prevMoves.length > 0) {
-            const moveStr = prevMoves[0].trim();
-            const face = "URFDLB".indexOf(moveStr[0]);
-            const direction = moveStr.includes("2") ? 2 : moveStr.includes("'") ? 1 : 0;
-
-            this.events$.next({
-                timestamp,
-                type: "MOVE",
-                face,
-                direction,
-                move: moveStr,
-                localTimestamp: timestamp,
-                cubeTimestamp: null
-            });
-        }
-
-        this.lastFacelet = facelet;
-        this.events$.next({
-            timestamp,
-            type: "FACELETS",
-            facelets: facelet
-        });
+        this.notify(value, timestamp);
     };
+
+    private flushNotification(read?: DataView): void {
+        const pending = this.duringRead.pending;
+        if (!pending) return;
+        this.duringRead.clear();
+        const { value, timestamp } = pending;
+        if (read && value.byteLength === read.byteLength &&
+            new Uint8Array(value.buffer, value.byteOffset, value.byteLength).every((b, i) => b === read.getUint8(i))) return;
+        this.notify(value, timestamp);
+    }
+
+    private notify(value: DataView, timestamp: number): void {
+        this.revision++;
+        this.acceptState(value, timestamp, false);
+    }
+
+    private acceptState(value: DataView, timestamp: number, read: boolean): void {
+        const state = parseState(value);
+        if (!state || !isCubeSnapshot(state.facelet)) return;
+        const { facelet, prevMoves } = state;
+        const before = this.lastFacelet;
+        this.lastFacelet = facelet;
+        if (!this.isReady || (before === facelet && !read)) return;
+
+        let incomplete = false;
+        if (before && before !== facelet) {
+            // A suffix of recent turns is evidence only if replay exactly
+            // matches the physical state. Do not replay stale history slots.
+            let turns: string[] = [];
+            for (let n = 1; n <= prevMoves.length; n++) {
+                const candidate = prevMoves.slice(0, n).reverse();
+                const result = candidate.reduce<string | null>((state, move) =>
+                    state && applyTurn(state, move), before);
+                if (result === facelet) {
+                    turns = candidate;
+                    break;
+                }
+            }
+            const inferred = !turns.length && inferSingleMissingMove(before, facelet);
+            if (inferred) turns = [inferred.move];
+            incomplete = !turns.length;
+            let intermediate = before;
+            for (let i = 0; i < turns.length; i++) {
+                const move = turns[i];
+                const recovered = inferred ? 'inferred' : read || i < turns.length - 1 ? 'history' : undefined;
+                this.events$.next({
+                    timestamp, type: "MOVE", move, face: "URFDLB".indexOf(move[0]),
+                    direction: move[1] === '2' ? 2 : move[1] === "'" ? 1 : 0,
+                    localTimestamp: recovered ? null : timestamp, cubeTimestamp: null,
+                    ...(recovered && { recovered })
+                });
+                if (i < turns.length - 1) {
+                    intermediate = applyTurn(intermediate, move)!;
+                    this.events$.next({ timestamp, type: "FACELETS", source: "moves", facelets: intermediate });
+                }
+            }
+        }
+        this.events$.next({
+            timestamp, type: "FACELETS", source: "device", facelets: facelet,
+            ...(incomplete && { incomplete: true })
+        });
+    }
+
+    private async readState(data: BluetoothRemoteGATTCharacteristic): Promise<void> {
+        if (!this.isReady || data !== this.dataChrct) return;
+        const revision = this.revision;
+        this.reading = true;
+        try {
+            const value = await data.readValue();
+            this.flushNotification(value);
+            // Some browsers dispatch the read as a notification too. Never
+            // rewind the cube if an intervening turn already advanced it.
+            if (!this.isReady || data !== this.dataChrct || revision !== this.revision) return;
+            if (value.byteLength >= 20) this.acceptState(value, now(), true);
+        } catch {
+            this.flushNotification();
+            if (this.isReady && this.lastFacelet && revision === this.revision) {
+                this.events$.next({ timestamp: now(), type: "FACELETS", source: "cache", facelets: this.lastFacelet });
+            }
+        } finally {
+            this.reading = false;
+        }
+    }
 
     private emitHardwareEvent(): void {
         this.events$.next({
@@ -198,9 +266,10 @@ class GiikerConnection implements SmartCubeConnection {
     }
 
     private onDisconnect = (): void => {
+        this.duringRead.clear();
         this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
         this.isReady = false;
-        this.pendingValues = [];
+        this.revision++;
         this.lastBatteryLevel = null;
         this.forceNextBatteryEmission = false;
         if (this.batteryInterval) {
@@ -225,16 +294,10 @@ class GiikerConnection implements SmartCubeConnection {
         // Attach listener before notifications to reduce missed packets.
         this.dataChrct.addEventListener('characteristicvaluechanged', this.onStateChanged);
         await this.dataChrct.startNotifications();
+        const revision = this.revision;
         const initialValue = await this.dataChrct.readValue();
-        const { facelet } = parseState(initialValue);
-        this.lastFacelet = facelet;
-
-        const timestamp = now();
-        this.events$.next({
-            timestamp,
-            type: "FACELETS",
-            facelets: facelet
-        });
+        if (revision === this.revision || !this.lastFacelet) this.acceptState(initialValue, now(), true);
+        if (!this.lastFacelet) throw new Error("Invalid initial cube state");
 
         // Setup periodic battery polling if the control service is available.
         try {
@@ -242,6 +305,7 @@ class GiikerConnection implements SmartCubeConnection {
             const chrcts = await rwService.getCharacteristics();
             this.rwReadChrct = findCharacteristic(chrcts, CHRCT_UUID_READ);
             this.rwWriteChrct = findCharacteristic(chrcts, CHRCT_UUID_WRITE);
+            this.capabilities.reset = !!this.rwWriteChrct;
             if (this.rwReadChrct && this.rwWriteChrct) {
                 this.onBatteryChanged = (evt: Event) => {
                     const val = (evt.target as BluetoothRemoteGATTCharacteristic).value;
@@ -262,35 +326,8 @@ class GiikerConnection implements SmartCubeConnection {
             // Battery service may not be available
         }
 
-        // Release any queued notifications that arrived during init.
         this.isReady = true;
-        const queued = this.pendingValues;
-        this.pendingValues = [];
-        for (const dv of queued) {
-            // Reuse the same logic path.
-            const ts2 = now();
-            const { facelet: f2, prevMoves: m2 } = parseState(dv);
-            if (this.lastFacelet && this.lastFacelet !== f2 && m2.length > 0) {
-                const moveStr = m2[0].trim();
-                const face = "URFDLB".indexOf(moveStr[0]);
-                const direction = moveStr.includes("2") ? 2 : moveStr.includes("'") ? 1 : 0;
-                this.events$.next({
-                    timestamp: ts2,
-                    type: "MOVE",
-                    face,
-                    direction,
-                    move: moveStr,
-                    localTimestamp: ts2,
-                    cubeTimestamp: null
-                });
-            }
-            this.lastFacelet = f2;
-            this.events$.next({
-                timestamp: ts2,
-                type: "FACELETS",
-                facelets: f2
-            });
-        }
+        this.events$.next({ timestamp: now(), type: "FACELETS", source: "device", facelets: this.lastFacelet });
     }
 
     async sendCommand(command: SmartCubeCommand): Promise<void> {
@@ -301,13 +338,8 @@ class GiikerConnection implements SmartCubeConnection {
                 await writeGattCharacteristicValue(this.rwWriteChrct, new Uint8Array([0xb5]).buffer);
             }
         } else if (command.type === "REQUEST_FACELETS") {
-            if (this.lastFacelet) {
-                this.events$.next({
-                    timestamp: now(),
-                    type: "FACELETS",
-                    facelets: this.lastFacelet
-                });
-            }
+            const data = this.dataChrct;
+            if (data) await gattQueueForCharacteristic(data).enqueue(() => this.readState(data));
         } else if (command.type === "REQUEST_HARDWARE") {
             this.emitHardwareEvent();
         } else if (command.type === "REQUEST_RESET") {
@@ -318,6 +350,8 @@ class GiikerConnection implements SmartCubeConnection {
     }
 
     async disconnect(): Promise<void> {
+        this.isReady = false;
+        this.duringRead.clear();
         if (this.dataChrct) {
             this.dataChrct.removeEventListener('characteristicvaluechanged', this.onStateChanged);
             await this.dataChrct.stopNotifications().catch(() => {});

@@ -38,6 +38,9 @@ type GanCubeMove = {
  */
 type GanCubeMoveEvent = {
     type: "MOVE";
+    recovered?: 'history' | 'inferred';
+    incomplete?: true;
+    clockDiscontinuity?: true;
     /** Serial number, value range 0-255, increased in a circle on each facelets state change */
     serial: number;
 } & GanCubeMove;
@@ -59,6 +62,8 @@ type GanCubeState = {
  */
 type GanCubeFaceletsEvent = {
     type: "FACELETS";
+    stateReset?: true;
+    incomplete?: true;
     /** Serial number, value range 0-255, increased in a circle on each facelets state change */
     serial: number;
     /** Cube facelets state (24 characters for 2x2) in the Kociemba notation like "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB" */
@@ -145,12 +150,14 @@ interface GanCubeConnection {
     events$: Observable<GanCubeEvent>;
     /** Method to send command to the cube */
     sendCubeCommand(command: GanCubeCommand): Promise<void>;
+    resetCubeState?(): Promise<void>;
     /** Close this connection */
     disconnect(): Promise<void>;
 }
 /** Raw connection interface for internal use */
 interface GanCubeRawConnection {
     sendCommandMessage(message: Uint8Array): Promise<void>;
+    requestFaceletsAudit?(isStable: () => boolean): Promise<void>;
     disconnect(): Promise<void>;
 }
 /** Protocol Driver interface */
@@ -160,8 +167,10 @@ interface GanProtocolDriver {
     /** Create binary command message for cube device */
     createCommandMessage(command: GanCubeCommand): Uint8Array | undefined;
     /** Handle binary event messages from cube device */
-    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array): Promise<GanCubeEvent[]>;
+    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, receivedAt?: number, faceletsUse?: GanFaceletsUse): GanCubeEvent[] | Promise<GanCubeEvent[]>;
+    dispose?(): void;
 }
+type GanFaceletsUse = (facelets: string) => "live" | "audit" | "stable-audit" | "reset" | "ignore";
 /** Optional hooks for {@link GanCubeClassicConnection.create}. */
 export type GanClassicConnectionOptions = {
     /** If set, decrypted payloads that fail this check are dropped (wrong MAC / noise). */
@@ -179,16 +188,67 @@ declare class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawC
     events$: Subject<GanCubeEvent>;
     private readonly validateDecrypted?;
     private readonly writeQueue;
-    private disconnectOnce;
+    private readonly stateEventQueue;
+    private processingEvents;
+    private faceletsQueue;
+    private notificationCount;
+    private faceletsRead;
+    private faceletsReplyMissing;
+    private resetting;
+    private disconnected;
+    private queuedLiveRead;
     private constructor();
     static create(device: BluetoothDeviceWithMAC, commandCharacteristic: BluetoothRemoteGATTCharacteristic, stateCharacteristic: BluetoothRemoteGATTCharacteristic, encrypter: GanCubeEncrypter, driver: GanProtocolDriver, options?: GanClassicConnectionOptions): Promise<GanCubeConnection>;
     get deviceName(): string;
     get deviceMAC(): string;
-    sendCommandMessage(message: Uint8Array): Promise<void>;
-    onStateUpdate: (evt: Event) => Promise<void>;
+    sendCommandMessage(message: Uint8Array, beforeWrite?: () => void): Promise<void>;
+    private enqueueFacelets;
+    private readFacelets;
+    requestFaceletsAudit(isStable: () => boolean): Promise<void>;
+    resetCubeState(): Promise<void>;
+    onStateUpdate: (evt: Event) => void;
+    private drainNotifications;
     onDisconnect: () => Promise<void>;
+    private writeCubeCommand;
     sendCubeCommand(command: GanCubeCommand): Promise<void>;
     disconnect(): Promise<void>;
+}
+/**
+ * View for binary protocol messages allowing to retrieve from message arbitrary length bit words
+ */
+declare class GanProtocolMessageView {
+    private bits;
+    constructor(message: Uint8Array);
+    getBitWord(startBit: number, bitLength: number, littleEndian?: boolean): number;
+}
+type TimedTurn = GanCubeMoveEvent & {
+    timestamp: number;
+};
+type DeviceState = GanCubeFaceletsEvent & {
+    timestamp: number;
+};
+/** GAN state reports and turns share a counter. Never advance the published
+ * turn cursor on a snapshot until overlapping turns have had a chance to arrive. */
+declare abstract class GanTurnTracker {
+    private readonly generation;
+    protected lastSerial: number;
+    protected predicted: string | null;
+    private lastLiveAt;
+    private readonly audit;
+    private readonly buffered;
+    private latest;
+    private requesting;
+    private unresolved;
+    constructor(generation: 2 | 3 | 4);
+    dispose(): void;
+    resetMoveTracking(): void;
+    protected checkAfterIdle(conn: GanCubeRawConnection): void;
+    protected acceptTurn(turn: TimedTurn): void;
+    protected acceptSnapshot(conn: GanCubeRawConnection, state: DeviceState, faceletsUse: GanFaceletsUse): GanCubeEvent[];
+    private requestHistory;
+    protected bufferTurn(turn: TimedTurn): boolean;
+    protected drain(conn: GanCubeRawConnection): TimedTurn[];
+    protected parseHistory(conn: GanCubeRawConnection, msg: GanProtocolMessageView, dataLength: number, timestamp: number): GanCubeEvent[];
 }
 /**
  * Driver implementation for GAN Gen2 protocol, supported cubes:
@@ -200,42 +260,22 @@ declare class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawC
  *  - GAN356 i 3
  *  - Monster Go 3Ai
  */
-declare class GanGen2ProtocolDriver implements GanProtocolDriver {
-    private lastSerial;
-    private lastMoveTimestamp;
+declare class GanGen2ProtocolDriver extends GanTurnTracker implements GanProtocolDriver {
     private cubeTimestamp;
+    private lastTimedSerial;
+    constructor();
     resetMoveTracking(): void;
     createCommandMessage(command: GanCubeCommand): Uint8Array | undefined;
-    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array): Promise<GanCubeEvent[]>;
+    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, timestamp?: number, faceletsUse?: GanFaceletsUse): GanCubeEvent[];
 }
 /**
  * Driver implementation for GAN Gen3 protocol, supported cubes:
  *  - GAN356 i Carry 2
  */
-declare class GanGen3ProtocolDriver implements GanProtocolDriver {
-    private serial;
-    private lastSerial;
-    private lastLocalTimestamp;
-    private moveBuffer;
-    resetMoveTracking(): void;
+declare class GanGen3ProtocolDriver extends GanTurnTracker implements GanProtocolDriver {
+    constructor();
     createCommandMessage(command: GanCubeCommand): Uint8Array | undefined;
-    /** Private cube command for requesting move history */
-    private requestMoveHistory;
-    /**
-     * Evict move events from FIFO buffer until missing move event detected
-     * In case of missing move, and if connection is provided, submit request for move history to fill gap in buffer
-     */
-    private evictMoveBuffer;
-    /**
-     * Check if circular serial number (modulo 256) fits into (start,end) serial number range.
-     * By default range is open, set closedStart / closedEnd to make it closed.
-     */
-    private isSerialInRange;
-    /** Used to inject missed moves to FIFO buffer */
-    private injectMissedMoveToBuffer;
-    /** Used in response to periodic facelets event to check if any moves missed */
-    private checkIfMoveMissed;
-    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array): Promise<GanCubeEvent[]>;
+    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, timestamp?: number, faceletsUse?: GanFaceletsUse): GanCubeEvent[];
 }
 /**
  * Driver implementation for GAN Gen4 protocol, supported cubes:
@@ -243,38 +283,17 @@ declare class GanGen3ProtocolDriver implements GanProtocolDriver {
  *  - GAN14 ui FreePlay
  *  - GAN 251 UI (2x2)
  */
-declare class GanGen4ProtocolDriver implements GanProtocolDriver {
+declare class GanGen4ProtocolDriver extends GanTurnTracker implements GanProtocolDriver {
     private readonly cubeSize;
     constructor(cubeSize?: 2 | 3);
-    private serial;
-    private lastSerial;
-    private lastLocalTimestamp;
-    private moveBuffer;
     private hwInfo;
     /** Set when we have seen at least one 0xEC GYRO packet this connection (not cleared on REQUEST_HARDWARE). */
     private gyroObserved;
     /** Set when a full HARDWARE snapshot was emitted for the current hwInfo assembly; reset when REQUEST_HARDWARE clears hwInfo. */
     private hardwareInfoEmitted;
-    resetMoveTracking(): void;
     createCommandMessage(command: GanCubeCommand): Uint8Array | undefined;
     private buildHardwareEvent;
-    /** Private cube command for requesting move history */
-    private requestMoveHistory;
-    /**
-     * Evict move events from FIFO buffer until missing move event detected
-     * In case of missing move, and if connection is provided, submit request for move history to fill gap in buffer
-     */
-    private evictMoveBuffer;
-    /**
-     * Check if circular serial number (modulo 256) fits into (start,end) serial number range.
-     * By default range is open, set closedStart / closedEnd to make it closed.
-     */
-    private isSerialInRange;
-    /** Used to inject missed moves to FIFO buffer */
-    private injectMissedMoveToBuffer;
-    /** Used in response to periodic facelets event to check if any moves missed */
-    private checkIfMoveMissed;
-    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array): Promise<GanCubeEvent[]>;
+    handleStateEvent(conn: GanCubeRawConnection, eventMessage: Uint8Array, timestamp?: number, faceletsUse?: GanFaceletsUse): GanCubeEvent[];
 }
 export type { BluetoothDeviceWithMAC, GanCubeConnection, GanCubeEvent, GanCubeCommand, GanCubeMove, GanProtocolDriver };
 export { GanCubeClassicConnection, GanGen2ProtocolDriver, GanGen3ProtocolDriver, GanGen4ProtocolDriver };

@@ -1,4 +1,4 @@
-import { firstValueFrom, filter, map, share, timeout, type Observable } from "rxjs";
+import { filter, map, share, type Observable } from "rxjs";
 import {
   connectSmartCube as connectBluetoothCube,
   cubeTimestampCalcSkew,
@@ -18,11 +18,14 @@ export type SmartCubeMove = {
   move: string;
   localTimestamp: number | null;
   cubeTimestamp: number | null;
+  recovered?: "inferred" | "history";
+  clockDiscontinuity?: true;
+  incomplete?: true;
 };
 
 export type SmartCubeEvent =
   | ({ type: "MOVE"; serial: number } & SmartCubeMove)
-  | { type: "FACELETS"; serial: number; facelets: string; stateReset?: true; source?: "moves" | "device" }
+  | { type: "FACELETS"; serial: number; facelets: string; stateReset?: true; incomplete?: true; source?: "moves" | "device" | "cache" }
   | {
       type: "GYRO";
       quaternion: { x: number; y: number; z: number; w: number };
@@ -74,14 +77,9 @@ export function isSmartCubeBrandId(value: string): value is SmartCubeBrandId {
   return SMART_CUBE_BRANDS.some(brand => brand.id === value);
 }
 
-const SOLVED = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
-
 function createSession(connection: BluetoothConnection): SmartCubeConnection {
   const { deviceName, deviceMAC, protocol, capabilities } = connection;
   let serial = 0;
-  let resetting = false;
-  let awaitingReadback = false;
-  let resetUnverified = false;
   const events$ = connection.events$.pipe(
     filter(event => event.type !== "FACELETS" || event.facelets.length === 54),
     map((event): SmartCubeEvent => {
@@ -93,51 +91,24 @@ function createSession(connection: BluetoothConnection): SmartCubeConnection {
       }
       if (event.type !== "FACELETS") return event;
       serial = event.serial ?? serial;
-      if (awaitingReadback && event.source === "device") {
-        awaitingReadback = false;
-        if (event.facelets === SOLVED) return { ...event, serial, stateReset: true };
-      }
       return { ...event, serial };
     }),
     share(),
   );
 
-  // The settings dialog promises a verified hardware reset. Only GAN
-  // Gen2–4 provide both the command and an explicit device readback.
-  async function resetCubeState() {
-    if (resetting || resetUnverified) throw new Error("Reconnect before resetting the cube");
-    resetting = true;
-    resetUnverified = true;
-    try {
-      await connection.sendCommand({ type: "REQUEST_RESET" });
-      awaitingReadback = true;
-      const reply = firstValueFrom(events$.pipe(
-        filter(event => event.type === "FACELETS" || event.type === "DISCONNECT"),
-        timeout(3000),
-      ));
-      const [event] = await Promise.all([reply, connection.sendCommand({ type: "REQUEST_FACELETS" })]);
-      if (event.type !== "FACELETS" || !event.stateReset) throw new Error("Cube reset not confirmed");
-      resetUnverified = false;
-    } finally {
-      resetting = false;
-      awaitingReadback = false;
-    }
-  }
-
   return {
     deviceName,
     deviceMAC: deviceMAC || undefined,
     protocol: protocol.name,
-    reportsFaceletsWithMoves: ["giiker", "gocube", "qiyi", "moyu32", "moyu-mhc"].includes(protocol.id),
+    reportsFaceletsWithMoves: capabilities.reportsFaceletsWithMoves,
     events$,
     async sendCommand(command) {
-      if (resetting) return;
       if (command.type === "REQUEST_BATTERY" && !capabilities.battery) return;
       if (command.type === "REQUEST_HARDWARE" && !capabilities.hardware) return;
       if (command.type === "REQUEST_FACELETS" && !capabilities.facelets) return;
       await connection.sendCommand(command);
     },
-    resetCubeState: capabilities.reset && protocol.id.startsWith("gan-") ? resetCubeState : undefined,
+    resetCubeState: capabilities.reset ? connection.resetCubeState?.bind(connection) : undefined,
     calculateClockSkew(moves) {
       const timed = moves.filter(move => move.cubeTimestamp != null && move.localTimestamp != null);
       return timed.length > 10 ? cubeTimestampCalcSkew(timed) : null;

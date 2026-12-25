@@ -5,9 +5,11 @@ import type { AttachmentContext } from '../attachment/types';
 import { normalizeUuid } from '../attachment/normalize-uuid';
 import { SmartCubeProtocol, registerProtocol } from '../protocol';
 import { CubieCube, SOLVED_FACELET } from '../cubie-cube';
+import { inferSingleMissingMove, PendingSnapshot, readCube } from '../recovery';
 import { now, findCharacteristic } from '../ble-utils';
 import {
     MoyuV1Client,
+    type MoyuV1CubeStatePayload,
     moyuStickersToFaceletString,
     MOYU_V1_SOLVED_STICKERS,
 } from './moyu-v1';
@@ -50,6 +52,12 @@ class MoyuMhcConnection implements SmartCubeConnection {
     private faceStatus = [0, 0, 0, 0, 0, 0];
     private curCubie = new CubieCube();
     private prevCubie = new CubieCube();
+    private turnRevision = 0;
+    private lastPacket?: Uint8Array;
+    private ticks?: number;
+    private initialized = false;
+    private resetting = false;
+    private readonly ahead = new PendingSnapshot<MoyuV1CubeStatePayload>();
     private lastBatteryLevel: number | null = null;
     private batteryInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -62,6 +70,7 @@ class MoyuMhcConnection implements SmartCubeConnection {
             gyroscope: false,
             battery: false,
             facelets: false,
+            reportsFaceletsWithMoves: true,
             hardware: false,
             reset: false,
         };
@@ -100,23 +109,38 @@ class MoyuMhcConnection implements SmartCubeConnection {
         });
     };
 
-    /**
-     * After each move, `prevCubie` holds the latest physical state (see parseTurn swap).
-     * Seed that cube from the device facelet string and align turn counters with gyro angles.
-     */
-    private applyCubeStateFromDevice(stickers: number[][], angles: number[]): void {
-        const facelet = moyuStickersToFaceletString(stickers);
-        this.prevCubie = new CubieCube();
-        const parsed = this.prevCubie.fromFacelet(facelet);
-        if (parsed === -1) {
-            this.prevCubie = new CubieCube();
-            this.curCubie = new CubieCube();
-            this.faceStatus = [0, 0, 0, 0, 0, 0];
-            return;
+    private commitSnapshot({ stickers, angles }: MoyuV1CubeStatePayload, timestamp: number, reset = false): void {
+        const facelets = moyuStickersToFaceletString(stickers);
+        const cube = readCube(facelets);
+        if (!cube) return;
+        const before = this.prevCubie.toFaceCube();
+        const diff = this.initialized && !reset && before !== facelets;
+        const inferred = diff ? inferSingleMissingMove(before, facelets) : null;
+        this.initialized = true;
+        this.prevCubie = cube;
+        for (let i = 0; i < FACE_ORDER_LEN; i++) this.faceStatus[i] = (angles[i] ?? 0) % 9;
+        if (inferred) {
+            this.events$.next({ type: 'MOVE', ...inferred, timestamp,
+                recovered: 'inferred', cubeTimestamp: null, localTimestamp: null });
         }
-        this.curCubie = new CubieCube();
-        for (let i = 0; i < FACE_ORDER_LEN; i++) {
-            this.faceStatus[i] = (angles[i] ?? 0) % 9;
+        this.events$.next({ timestamp, type: 'FACELETS', source: 'device', facelets,
+            ...(reset && { stateReset: true as const }),
+            ...(diff && !inferred && { incomplete: true as const }) });
+    }
+
+    private async readState(): Promise<void> {
+        if (!this.v1) return;
+        const revision = this.turnRevision;
+        const state = await this.v1.getCubeState();
+        const timestamp = now();
+        // Angle reports have no turn serial. Never apply a read from before
+        // intervening motion, including partial rotations of a single face.
+        if (revision !== this.turnRevision) return;
+        if (this.initialized && moyuStickersToFaceletString(state.stickers) !== this.prevCubie.toFaceCube()) {
+            this.ahead.defer(state, s => this.commitSnapshot(s, timestamp));
+        } else {
+            this.ahead.clear();
+            this.commitSnapshot(state, timestamp);
         }
     }
 
@@ -124,15 +148,23 @@ class MoyuMhcConnection implements SmartCubeConnection {
         const timestamp = now();
         if (data.byteLength < 1) return;
         const nMoves = data.getUint8(0);
-        if (data.byteLength < 1 + nMoves * 6) return;
+        if (!nMoves || data.byteLength < 1 + nMoves * 6) return;
+        const packet = new Uint8Array(data.buffer, data.byteOffset, 1 + 6 * nMoves);
+        if (data.getUint32(1) !== 0 && this.lastPacket?.length === packet.length &&
+            this.lastPacket.every((v, i) => v === packet[i])) return;
+        this.lastPacket = packet.slice();
+        this.turnRevision++;
+        this.ahead.clear();
 
         for (let i = 0; i < nMoves; i++) {
             const offset = 1 + i * 6;
-            let ts = data.getUint8(offset + 1) << 24
-                | data.getUint8(offset + 0) << 16
-                | data.getUint8(offset + 3) << 8
-                | data.getUint8(offset + 2);
-            ts = Math.round(ts / 65536 * 1000);
+            const rawTicks = data.getUint16(offset, true) * 65536 + data.getUint16(offset + 2, true);
+            const step = this.ticks === undefined ? 0 : (rawTicks - this.ticks) | 0;
+            // A zero register is meaningful when it follows a genuine wrap.
+            // Otherwise keep the turn without manufacturing a hardware time.
+            const timed = rawTicks !== 0 || step > 0;
+            if (timed) this.ticks = this.ticks === undefined || step < 0 ? rawTicks : this.ticks + step;
+            const ts = timed ? Math.round(this.ticks! / 65536 * 1000) : null;
 
             const face = data.getUint8(offset + 4);
             if (face >= FACE_ORDER_LEN) continue;
@@ -165,12 +197,14 @@ class MoyuMhcConnection implements SmartCubeConnection {
                 direction: pow === 0 ? 0 : 1,
                 move: moveStr,
                 localTimestamp: timestamp,
-                cubeTimestamp: ts
+                cubeTimestamp: ts,
+                ...(step < 0 && { clockDiscontinuity: true as const }),
             });
 
             this.events$.next({
                 timestamp,
                 type: "FACELETS",
+                source: "moves",
                 facelets: faceletStr
             });
 
@@ -209,6 +243,8 @@ class MoyuMhcConnection implements SmartCubeConnection {
     }
 
     private onDisconnect = (): void => {
+        this.turnRevision++;
+        this.ahead.clear();
         this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
         this.lastBatteryLevel = null;
         if (this.batteryInterval) {
@@ -221,6 +257,7 @@ class MoyuMhcConnection implements SmartCubeConnection {
 
     private updateCapabilities(): void {
         const hasV1 = this.v1 !== null;
+        this.capabilities.auditMs = hasV1 ? 240 : undefined;
         this.capabilities.gyroscope = this.gyroChrct !== null;
         this.capabilities.battery = hasV1;
         this.capabilities.facelets = hasV1;
@@ -239,7 +276,7 @@ class MoyuMhcConnection implements SmartCubeConnection {
         this.turnChrct = findCharacteristic(chrcts, CHRCT_UUID_TURN);
         this.gyroChrct = findCharacteristic(chrcts, CHRCT_UUID_GYRO);
 
-        if (this.writeChrct) {
+        if (this.writeChrct && this.readChrct) {
             this.v1 = new MoyuV1Client(this.writeChrct);
         }
 
@@ -266,43 +303,43 @@ class MoyuMhcConnection implements SmartCubeConnection {
                 void this.pollBattery();
             }, 60_000);
             try {
-                const st = await this.v1.getCubeState();
-                this.applyCubeStateFromDevice(st.stickers, st.angles);
-                const facelets = this.prevCubie.toFaceCube();
-                this.events$.next({
-                    timestamp: now(),
-                    type: 'FACELETS',
-                    facelets,
-                });
+                await this.readState();
             } catch {
-                this.events$.next({
-                    timestamp: now(),
-                    type: 'FACELETS',
-                    facelets: SOLVED_FACELET,
-                });
+                // Turn notifications can still be used independently of V1.
             }
-        } else {
-            this.events$.next({
-                timestamp: now(),
-                type: 'FACELETS',
-                facelets: SOLVED_FACELET,
-            });
+        }
+        if (!this.initialized) {
+            this.events$.next({ timestamp: now(), type: 'FACELETS', source: 'moves',
+                facelets: this.prevCubie.toFaceCube() });
         }
     }
 
     async sendCommand(command: SmartCubeCommand): Promise<void> {
         if (!this.v1) return;
 
+        if (this.resetting) throw new Error('A MoYu reset is in progress');
+        if (command.type === 'REQUEST_RESET') {
+            // V1 identifies replies by command and request id. Only a new
+            // solved device read following the write can confirm a reset.
+            this.resetting = true;
+            const revision = ++this.turnRevision;
+            this.ahead.clear();
+            try {
+                await this.v1.setCubeState(MOYU_V1_SOLVED_STICKERS, [0, 0, 0, 0, 0, 0]);
+                const state = await this.v1.getCubeState();
+                if (revision !== this.turnRevision || moyuStickersToFaceletString(state.stickers) !== SOLVED_FACELET) {
+                    throw new Error('MoYu reset not confirmed');
+                }
+                this.commitSnapshot(state, now(), true);
+            } finally {
+                this.resetting = false;
+            }
+            return;
+        }
         const ts = now();
         try {
             if (command.type === 'REQUEST_FACELETS') {
-                const st = await this.v1.getCubeState();
-                this.applyCubeStateFromDevice(st.stickers, st.angles);
-                this.events$.next({
-                    timestamp: ts,
-                    type: 'FACELETS',
-                    facelets: this.prevCubie.toFaceCube(),
-                });
+                await this.readState();
             } else if (command.type === 'REQUEST_BATTERY') {
                 const b = await this.v1.getBatteryInfo();
                 this.emitBatteryLevel(b.value.percentage, ts, true);
@@ -315,16 +352,6 @@ class MoyuMhcConnection implements SmartCubeConnection {
                     hardwareVersion: `boot:${h.bootCount}`,
                     gyroSupported: this.capabilities.gyroscope,
                 });
-            } else if (command.type === 'REQUEST_RESET') {
-                await this.v1.setCubeState(MOYU_V1_SOLVED_STICKERS, [0, 0, 0, 0, 0, 0]);
-                this.faceStatus = [0, 0, 0, 0, 0, 0];
-                this.curCubie = new CubieCube();
-                this.prevCubie = new CubieCube();
-                this.events$.next({
-                    timestamp: ts,
-                    type: 'FACELETS',
-                    facelets: SOLVED_FACELET,
-                });
             }
         } catch {
             /* ignore failed optional commands */
@@ -332,6 +359,8 @@ class MoyuMhcConnection implements SmartCubeConnection {
     }
 
     async disconnect(): Promise<void> {
+        this.turnRevision++;
+        this.ahead.clear();
         if (this.readChrct) {
             this.readChrct.removeEventListener('characteristicvaluechanged', this.onReadEvent);
             await this.readChrct.stopNotifications().catch(() => {});

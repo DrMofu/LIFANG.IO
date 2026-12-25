@@ -452,6 +452,269 @@ function to2x2Facelets$1(cp, co) {
     return facelets.join('');
 }
 
+/**
+ * Serializes GATT write operations (writeValueWithResponse / writeValueWithoutResponse) to avoid overlapping operations on some stacks.
+ */
+class GattWriteQueue {
+    constructor() {
+        this.tail = Promise.resolve();
+    }
+    enqueue(fn) {
+        const run = this.tail.then(() => fn());
+        this.tail = run.then(() => { }, () => { });
+        return run;
+    }
+}
+
+const SOLVED_FACELET = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
+const cFacelet = [
+    [8, 9, 20], // URF
+    [6, 18, 38], // UFL
+    [0, 36, 47], // ULB
+    [2, 45, 11], // UBR
+    [29, 26, 15], // DFR
+    [27, 44, 24], // DLF
+    [33, 53, 42], // DBL
+    [35, 17, 51] // DRB
+];
+const eFacelet = [
+    [5, 10], // UR
+    [7, 19], // UF
+    [3, 37], // UL
+    [1, 46], // UB
+    [32, 16], // DR
+    [28, 25], // DF
+    [30, 43], // DL
+    [34, 52], // DB
+    [23, 12], // FR
+    [21, 41], // FL
+    [50, 39], // BL
+    [48, 14] // BR
+];
+class CubieCube {
+    constructor() {
+        this.ca = [0, 1, 2, 3, 4, 5, 6, 7];
+        this.ea = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
+    }
+    init(ca, ea) {
+        this.ca = ca.slice();
+        this.ea = ea.slice();
+        return this;
+    }
+    static EdgeMult(a, b, prod) {
+        for (let ed = 0; ed < 12; ed++) {
+            prod.ea[ed] = a.ea[b.ea[ed] >> 1] ^ (b.ea[ed] & 1);
+        }
+    }
+    static CornMult(a, b, prod) {
+        for (let corn = 0; corn < 8; corn++) {
+            const ori = ((a.ca[b.ca[corn] & 7] >> 3) + (b.ca[corn] >> 3)) % 3;
+            prod.ca[corn] = (a.ca[b.ca[corn] & 7] & 7) | (ori << 3);
+        }
+    }
+    static CubeMult(a, b, prod) {
+        CubieCube.CornMult(a, b, prod);
+        CubieCube.EdgeMult(a, b, prod);
+    }
+    toFaceCube(customCFacelet, customEFacelet) {
+        const cf = customCFacelet || cFacelet;
+        const ef = customEFacelet || eFacelet;
+        const f = [];
+        for (let i = 0; i < 54; i++) {
+            f[i] = i;
+        }
+        for (let c = 0; c < 8; c++) {
+            const j = this.ca[c] & 0x7;
+            const ori = this.ca[c] >> 3;
+            for (let n = 0; n < 3; n++) {
+                f[cf[c][(n + ori) % 3]] = cf[j][n];
+            }
+        }
+        for (let e = 0; e < 12; e++) {
+            const j = this.ea[e] >> 1;
+            const ori = this.ea[e] & 1;
+            for (let n = 0; n < 2; n++) {
+                f[ef[e][(n + ori) % 2]] = ef[j][n];
+            }
+        }
+        const ts = "URFDLB";
+        return f.map(v => ts[~~(v / 9)]).join("");
+    }
+    fromFacelet(facelet, customCFacelet, customEFacelet) {
+        const cf = customCFacelet || cFacelet;
+        const ef = customEFacelet || eFacelet;
+        let count = 0;
+        const fArr = [];
+        const centers = facelet[4] + facelet[13] + facelet[22] + facelet[31] + facelet[40] + facelet[49];
+        for (let i = 0; i < 54; ++i) {
+            fArr[i] = centers.indexOf(facelet[i]);
+            if (fArr[i] == -1) {
+                return -1;
+            }
+            count += 1 << (fArr[i] << 2);
+        }
+        if (count != 0x999999) {
+            return -1;
+        }
+        for (let i = 0; i < 8; ++i) {
+            let ori;
+            for (ori = 0; ori < 3; ++ori) {
+                if (fArr[cf[i][ori]] == 0 || fArr[cf[i][ori]] == 3)
+                    break;
+            }
+            const col1 = fArr[cf[i][(ori + 1) % 3]];
+            const col2 = fArr[cf[i][(ori + 2) % 3]];
+            for (let j = 0; j < 8; ++j) {
+                if (col1 == ~~(cf[j][1] / 9) && col2 == ~~(cf[j][2] / 9)) {
+                    this.ca[i] = j | ((ori % 3) << 3);
+                    break;
+                }
+            }
+        }
+        for (let i = 0; i < 12; ++i) {
+            for (let j = 0; j < 12; ++j) {
+                if (fArr[ef[i][0]] == ~~(ef[j][0] / 9) && fArr[ef[i][1]] == ~~(ef[j][1] / 9)) {
+                    this.ea[i] = j << 1;
+                    break;
+                }
+                if (fArr[ef[i][0]] == ~~(ef[j][1] / 9) && fArr[ef[i][1]] == ~~(ef[j][0] / 9)) {
+                    this.ea[i] = j << 1 | 1;
+                    break;
+                }
+            }
+        }
+        return this;
+    }
+}
+CubieCube.moveCube = (() => {
+    const mc = [];
+    for (let i = 0; i < 18; i++) {
+        mc[i] = new CubieCube();
+    }
+    mc[0].init([3, 0, 1, 2, 4, 5, 6, 7], [6, 0, 2, 4, 8, 10, 12, 14, 16, 18, 20, 22]); // U
+    mc[3].init([20, 1, 2, 8, 15, 5, 6, 19], [16, 2, 4, 6, 22, 10, 12, 14, 8, 18, 20, 0]); // R
+    mc[6].init([9, 21, 2, 3, 16, 12, 6, 7], [0, 19, 4, 6, 8, 17, 12, 14, 3, 11, 20, 22]); // F
+    mc[9].init([0, 1, 2, 3, 5, 6, 7, 4], [0, 2, 4, 6, 10, 12, 14, 8, 16, 18, 20, 22]); // D
+    mc[12].init([0, 10, 22, 3, 4, 17, 13, 7], [0, 2, 20, 6, 8, 10, 18, 14, 16, 4, 12, 22]); // L
+    mc[15].init([0, 1, 11, 23, 4, 5, 18, 14], [0, 2, 4, 23, 8, 10, 12, 21, 16, 18, 7, 15]); // B
+    for (let a = 0; a < 18; a += 3) {
+        for (let p = 0; p < 2; p++) {
+            CubieCube.CubeMult(mc[a + p], mc[a], mc[a + p + 1]);
+        }
+    }
+    return mc;
+})();
+
+const FACES$1 = 'URFDLB';
+// fromFacelet accepts arbitrary centre colours. Recovery must instead compare
+// the same physical coordinate system, with each cubie present exactly once.
+function readCube(facelets) {
+    if (facelets.length !== 54)
+        return null;
+    const cube = new CubieCube();
+    if (cube.fromFacelet(facelets) === -1 || cube.toFaceCube() !== facelets)
+        return null;
+    if (new Set(cube.ca.map(c => c & 7)).size !== 8 ||
+        new Set(cube.ea.map(e => e >> 1)).size !== 12)
+        return null;
+    return cube;
+}
+function isCubeSnapshot(facelets) {
+    return readCube(facelets) !== null;
+}
+function applyTurn(facelets, move) {
+    if (!/^[URFDLB][2']?$/.test(move))
+        return null;
+    const before = readCube(facelets);
+    if (!before)
+        return null;
+    const result = new CubieCube();
+    const index = FACES$1.indexOf(move[0]) * 3 + (move[1] === "'" ? 2 : move[1] === '2' ? 1 : 0);
+    CubieCube.CubeMult(before, CubieCube.moveCube[index], result);
+    return result.toFaceCube();
+}
+/** The caller must establish a single gap or a stable device read first. */
+function inferSingleMissingMove(before, after) {
+    if (before === after || after.length !== 54)
+        return null;
+    const base = readCube(before);
+    if (!base)
+        return null;
+    const result = new CubieCube();
+    let match = null;
+    for (let face = 0; face < 6; face++) {
+        for (let direction = 0; direction < 2; direction++) {
+            CubieCube.CubeMult(base, CubieCube.moveCube[3 * face + 2 * direction], result);
+            if (result.toFaceCube() !== after)
+                continue;
+            if (match)
+                return null;
+            match = { face, direction, move: FACES$1[face] + (direction ? "'" : '') };
+        }
+    }
+    return match;
+}
+/** Give a delayed notification a chance to catch up with a device snapshot. */
+class PendingSnapshot {
+    constructor() {
+        this.value = null;
+        this.timer = null;
+    }
+    get pending() { return this.value; }
+    defer(value, callback, delay = 100) {
+        this.clear();
+        this.value = value;
+        this.timer = setTimeout(() => {
+            this.timer = null;
+            this.value = null;
+            callback(value);
+        }, delay);
+    }
+    clear() {
+        if (this.timer !== null)
+            clearTimeout(this.timer);
+        this.timer = null;
+        this.value = null;
+    }
+}
+/** Run at most one trailing read. A turn during the read invalidates its evidence. */
+class IdleAudit {
+    constructor(idleMs) {
+        this.idleMs = idleMs;
+        this.version = 0;
+        this.timer = new PendingSnapshot();
+        this.running = false;
+        this.waiting = null;
+    }
+    noteMove(request) {
+        this.version++;
+        this.waiting = null;
+        this.timer.defer(request, ready => {
+            this.waiting = ready;
+            this.run();
+        }, this.idleMs);
+    }
+    dispose() {
+        this.version++;
+        this.timer.clear();
+        this.waiting = null;
+    }
+    run() {
+        if (this.running || !this.waiting)
+            return;
+        const request = this.waiting;
+        const ticket = this.version;
+        this.waiting = null;
+        this.running = true;
+        void request(() => ticket === this.version).catch(() => {
+            // Optional read. A future turn may retry it.
+        }).finally(() => {
+            this.running = false;
+            this.run();
+        });
+    }
+}
+
 class GanGen1Aes {
     constructor(keyBytes) {
         this.aes = new AES([...keyBytes]);
@@ -543,6 +806,10 @@ class GanGen1CubeConnection {
         this.deviceMAC = '';
         this.polling = false;
         this.prevMoveCnt = -1;
+        this.reads = new GattWriteQueue();
+        this.faceletsRequested = true;
+        this.snapshotInFlight = null;
+        this.deviceTime = 0;
         this.movePollTicks = 0;
         this.batteryPollTicks = 0;
         this.pollFailures = 0;
@@ -647,13 +914,31 @@ class GanGen1CubeConnection {
     }
     async readInitialState() {
         try {
+            // Facelets carry no sequence. Only publish a read if the counter
+            // still matches the moves we have emitted. Retry on the next poll.
+            // A failed or malformed read waits for the normal polling interval.
+            // Only a known counter race warrants an immediate retry.
+            this.faceletsRequested = false;
             const e = await this.chrFacelets.readValue();
             const t = this.encrypter.decrypt(new Uint8Array(e.buffer, e.byteOffset, e.byteLength));
+            const state = await this.chrState.readValue();
+            const counter = this.encrypter.decrypt(new Uint8Array(state.buffer, state.byteOffset, state.byteLength))[12];
+            if (this.teardown || counter == null)
+                return;
+            if (this.prevMoveCnt === -1)
+                this.prevMoveCnt = counter;
+            if (counter !== this.prevMoveCnt) {
+                this.faceletsRequested = true;
+                return;
+            }
+            const facelets = parseGen1Facelets(t);
+            if (!isCubeSnapshot(facelets))
+                return;
             this.events$.next({
                 timestamp: now(),
                 type: 'FACELETS',
-                serial: 0,
-                facelets: parseGen1Facelets(t),
+                serial: counter,
+                facelets,
                 state: {
                     CP: [...GEN1_SOLVED_STATE.CP],
                     CO: [...GEN1_SOLVED_STATE.CO],
@@ -669,13 +954,16 @@ class GanGen1CubeConnection {
     schedulePoll(delayMs) {
         if (!this.polling || this.teardown)
             return;
-        setTimeout(() => void this.pollLoop(), delayMs);
+        setTimeout(() => void this.reads.enqueue(() => this.pollLoop()), delayMs);
     }
     async pollLoop() {
         if (!this.polling || this.teardown)
             return;
         try {
             const e = await this.chrState.readValue();
+            const ts = now();
+            if (this.teardown)
+                return;
             const t = this.encrypter.decrypt(new Uint8Array(e.buffer, e.byteOffset, e.byteLength));
             this.pollFailures = 0;
             const q = gyroFromState(t);
@@ -687,9 +975,11 @@ class GanGen1CubeConnection {
                 this.prevMoveCnt = moveCnt;
             }
             else if (moveCnt !== this.prevMoveCnt) {
-                let o = (moveCnt - this.prevMoveCnt) & 255;
-                if (o > 6)
-                    o = 6;
+                const delta = (moveCnt - this.prevMoveCnt) & 255;
+                const o = Math.min(delta, 6);
+                let incomplete = delta > o;
+                if (incomplete)
+                    this.faceletsRequested = true;
                 const moves = [];
                 for (let l = 0; l < 6; l++) {
                     const u = t[13 + l];
@@ -701,11 +991,19 @@ class GanGen1CubeConnection {
                 for (let r = 0; r < 9; r++) {
                     stamps.unshift(mt[2 * r + 1] | (mt[2 * r + 2] << 8));
                 }
-                const ts = now();
+                if (this.teardown)
+                    return;
                 for (let r = o - 1; r >= 0; r--) {
                     const d = moves[r]?.trim();
-                    if (!d)
+                    if (!d || !/^[URFDLB][2']?$/.test(d)) {
+                        this.faceletsRequested = true;
+                        incomplete = true;
                         continue;
+                    }
+                    // Gen1 exposes per-turn intervals, newest last, not an
+                    // absolute timestamp. Preserve missing intervals as null.
+                    const elapsed = stamps[r];
+                    this.deviceTime += elapsed;
                     const f = 'URFDLB'.indexOf(d[0]);
                     const h = d.endsWith("'") ? 1 : 0;
                     this.events$.next({
@@ -715,14 +1013,18 @@ class GanGen1CubeConnection {
                         face: f,
                         direction: h,
                         move: d,
-                        cubeTimestamp: stamps[r] ?? null,
-                        localTimestamp: ts,
+                        cubeTimestamp: elapsed ? this.deviceTime : null,
+                        ...(!elapsed && { clockDiscontinuity: true }),
+                        localTimestamp: r === 0 ? ts : null,
+                        ...(incomplete && { incomplete: true }),
+                        ...(r > 0 && { recovered: 'history' }),
                     });
+                    incomplete = false;
                 }
                 this.prevMoveCnt = moveCnt;
             }
             this.movePollTicks++;
-            if (this.movePollTicks >= 50) {
+            if (this.movePollTicks >= 50 || this.faceletsRequested) {
                 this.movePollTicks = 0;
                 await this.readInitialState();
             }
@@ -760,11 +1062,19 @@ class GanGen1CubeConnection {
     async sendCubeCommand(command) {
         switch (command.type) {
             case 'REQUEST_BATTERY':
-                this.forceNextBatteryEmission = true;
-                await this.readBattery();
+                await this.reads.enqueue(async () => {
+                    if (this.teardown)
+                        return;
+                    this.forceNextBatteryEmission = true;
+                    await this.readBattery();
+                });
                 break;
             case 'REQUEST_FACELETS':
-                await this.readInitialState();
+                this.snapshotInFlight ?? (this.snapshotInFlight = this.reads.enqueue(async () => {
+                    if (!this.teardown)
+                        await this.readInitialState();
+                }).finally(() => { this.snapshotInFlight = null; }));
+                await this.snapshotInFlight;
                 break;
         }
     }
@@ -920,25 +1230,11 @@ function normalizeUuid(uuid) {
 }
 
 /**
- * Serializes GATT write operations (writeValueWithResponse / writeValueWithoutResponse) to avoid overlapping operations on some stacks.
- */
-class GattWriteQueue {
-    constructor() {
-        this.tail = Promise.resolve();
-    }
-    enqueue(fn) {
-        const run = this.tail.then(() => fn());
-        this.tail = run.then(() => { }, () => { });
-        return run;
-    }
-}
-
-/**
- * One in-flight GATT operation per connection on common stacks; overlapping writes throw
- * NetworkError "GATT operation already in progress". Queue writes per device.
+ * Reads and writes on different characteristics can still share a single
+ * GATT connection. Queue them per device to avoid overlapping operations.
  */
 const writeQueuesByDevice = new WeakMap();
-function writeQueueForCharacteristic(characteristic) {
+function gattQueueForCharacteristic(characteristic) {
     const device = characteristic.service.device;
     let q = writeQueuesByDevice.get(device);
     if (!q) {
@@ -966,46 +1262,54 @@ function writeGattCharacteristicValueNow(characteristic, value) {
     return characteristic.writeValueWithResponse(value);
 }
 function writeGattCharacteristicValue(characteristic, value) {
-    return writeQueueForCharacteristic(characteristic).enqueue(() => writeGattCharacteristicValueNow(characteristic, value));
+    return gattQueueForCharacteristic(characteristic).enqueue(() => writeGattCharacteristicValueNow(characteristic, value));
 }
 
 /** Calculate sum of all numbers in array */
 const sum = arr => arr.reduce((a, v) => a + v, 0);
+const MOVE_RECOVERY_AUDIT_IDLE_MS = 100;
+const FACELETS_TIMEOUT_MS = 1000;
+const RESET_TIMEOUT_MS = 3000;
+const SOLVED_FACELETS = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
 /**
  * Implementation of classic command/response connection with GAN Smart Cube device
  */
 class GanCubeClassicConnection {
     constructor(device, commandCharacteristic, stateCharacteristic, encrypter, driver, validateDecrypted) {
         this.writeQueue = new GattWriteQueue();
-        this.disconnectOnce = false;
-        this.onStateUpdate = async (evt) => {
-            try {
-                var characteristic = evt.target;
-                var eventMessage = characteristic.value;
-                if (!eventMessage || eventMessage.byteLength < 16)
-                    return;
-                var raw = new Uint8Array(eventMessage.buffer, eventMessage.byteOffset, eventMessage.byteLength);
-                var decryptedMessage = this.encrypter.decrypt(raw);
-                if (this.validateDecrypted && !this.validateDecrypted(decryptedMessage))
-                    return;
-                var cubeEvents = await this.driver.handleStateEvent(this, decryptedMessage);
-                cubeEvents.forEach(e => this.events$.next(e));
-            }
-            catch {
-                /* ignore corrupt frame */
-            }
+        this.stateEventQueue = [];
+        this.processingEvents = false;
+        this.faceletsQueue = Promise.resolve();
+        this.notificationCount = 0;
+        this.faceletsRead = null;
+        this.faceletsReplyMissing = false;
+        this.resetting = false;
+        this.disconnected = false;
+        this.queuedLiveRead = null;
+        this.onStateUpdate = (evt) => {
+            const receivedAt = now();
+            const value = evt.target.value;
+            if (this.disconnected || !value || value.byteLength < 16)
+                return;
+            // Copy at receipt: some BLE implementations reuse their notification buffer.
+            const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice();
+            const notification = ++this.notificationCount;
+            this.stateEventQueue.push({ bytes, receivedAt, notification });
+            if (!this.processingEvents)
+                void this.drainNotifications();
         };
         this.onDisconnect = async () => {
-            if (this.disconnectOnce)
+            if (this.disconnected)
                 return;
-            this.disconnectOnce = true;
+            this.disconnected = true;
+            this.stateEventQueue.length = 0;
+            this.faceletsRead?.finish(new Error('Cube connection is closed'));
+            this.driver.dispose?.();
             this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
             this.stateCharacteristic.removeEventListener('characteristicvaluechanged', this.onStateUpdate);
+            this.events$.next({ timestamp: now(), type: "DISCONNECT" });
+            this.events$.complete();
             await this.stateCharacteristic.stopNotifications().catch(() => { });
-            if (!this.events$.closed) {
-                this.events$.next({ timestamp: now(), type: "DISCONNECT" });
-                this.events$.complete();
-            }
         };
         this.device = device;
         this.commandCharacteristic = commandCharacteristic;
@@ -1028,17 +1332,154 @@ class GanCubeClassicConnection {
     get deviceMAC() {
         return this.device.mac || "00:00:00:00:00:00";
     }
-    async sendCommandMessage(message) {
-        var encryptedMessage = this.encrypter.encrypt(message);
-        return this.writeQueue.enqueue(() => writeGattCharacteristicValue(this.commandCharacteristic, encryptedMessage));
+    async sendCommandMessage(message, beforeWrite) {
+        const encryptedMessage = this.encrypter.encrypt(message);
+        return this.writeQueue.enqueue(() => {
+            if (this.disconnected)
+                throw new Error('Cube connection is closed');
+            beforeWrite?.();
+            return writeGattCharacteristicValue(this.commandCharacteristic, encryptedMessage);
+        });
+    }
+    // GAN FACELETS replies have no request ID. Keep audits, ordinary reads, and reset
+    // verification on the same queue while other commands can still be written.
+    enqueueFacelets(read) {
+        const operation = this.faceletsQueue.then(read);
+        this.faceletsQueue = operation.catch(() => { });
+        return operation;
+    }
+    readFacelets(request, onWritten) {
+        if (this.disconnected)
+            return Promise.reject(new Error('Cube connection is closed'));
+        return new Promise((resolve, reject) => {
+            const read = {
+                request,
+                afterNotification: Infinity,
+                finish: (error) => {
+                    if (this.faceletsRead !== read)
+                        return;
+                    this.faceletsRead = null;
+                    clearTimeout(timeout);
+                    if (error)
+                        reject(error);
+                    else
+                        resolve();
+                },
+            };
+            const failRead = (error) => {
+                if (this.faceletsRead !== read)
+                    return;
+                if (Number.isFinite(read.afterNotification))
+                    this.faceletsReplyMissing = true;
+                read.finish(error instanceof Error ? error : new Error('Cube command write failed'));
+            };
+            const timeout = setTimeout(() => failRead(new Error('Cube did not reply to the facelets request')), request.type === 'reset' ? RESET_TIMEOUT_MS : FACELETS_TIMEOUT_MS);
+            this.faceletsRead = read;
+            const requireActiveRead = () => {
+                if (this.faceletsRead !== read)
+                    throw new Error('Cube facelets request expired');
+            };
+            const write = async () => {
+                if (request.type === 'reset')
+                    await this.writeCubeCommand({ type: 'REQUEST_RESET' }, requireActiveRead);
+                await this.writeCubeCommand({ type: 'REQUEST_FACELETS' }, () => {
+                    requireActiveRead();
+                    read.afterNotification = this.notificationCount;
+                });
+                onWritten?.();
+            };
+            void write().catch(failRead);
+        });
+    }
+    requestFaceletsAudit(isStable) {
+        if (this.resetting || !isStable())
+            return Promise.resolve();
+        return this.enqueueFacelets(() => isStable() ? this.readFacelets({ type: 'audit', isStable }) : Promise.resolve());
+    }
+    async resetCubeState() {
+        if (this.resetting)
+            throw new Error('Cube reset is already in progress');
+        this.resetting = true;
+        try {
+            await this.enqueueFacelets(() => {
+                if (this.faceletsReplyMissing)
+                    throw new Error('Reconnect before resetting the cube after a missing facelets reply');
+                return this.readFacelets({ type: 'reset' });
+            });
+        }
+        finally {
+            this.resetting = false;
+        }
+    }
+    // Synchronous GAN decoders dispatch immediately, including multi-turn bursts.
+    // A driver that returns a promise holds later notifications in arrival order.
+    async drainNotifications() {
+        this.processingEvents = true;
+        while (this.stateEventQueue.length) {
+            const { bytes, receivedAt, notification } = this.stateEventQueue.shift();
+            try {
+                const message = this.encrypter.decrypt(bytes);
+                if (this.validateDecrypted && !this.validateDecrypted(message))
+                    continue;
+                const read = this.faceletsRead;
+                let matched = false;
+                let unsolvedReset = false;
+                const faceletsUse = (facelets) => {
+                    if (!read || notification <= read.afterNotification)
+                        return this.resetting ? 'ignore' : 'live';
+                    matched = true;
+                    if (read.request.type === 'reset') {
+                        unsolvedReset = facelets !== SOLVED_FACELETS && facelets !== "UUUURRRRFFFFDDDDLLLLBBBB";
+                        return unsolvedReset ? 'ignore' : 'reset';
+                    }
+                    if (this.resetting)
+                        return 'ignore';
+                    if (read.request.type === 'audit')
+                        return read.request.isStable() ? 'stable-audit' : 'audit';
+                    return 'live';
+                };
+                const result = this.driver.handleStateEvent(this, message, receivedAt, faceletsUse);
+                const events = Array.isArray(result) ? result : await result;
+                if (this.disconnected)
+                    break;
+                for (const event of events) {
+                    if (this.resetting && event.type === 'MOVE')
+                        continue;
+                    this.events$.next(event);
+                }
+                if (matched) {
+                    read?.finish(unsolvedReset ? new Error('Cube reset readback was not solved') : undefined);
+                }
+            }
+            catch {
+                // One corrupt notification must not prevent the next one from being processed.
+            }
+        }
+        this.processingEvents = false;
+    }
+    async writeCubeCommand(command, beforeWrite) {
+        const message = this.driver.createCommandMessage(command);
+        if (message)
+            await this.sendCommandMessage(message, beforeWrite);
     }
     async sendCubeCommand(command) {
-        var commandMessage = this.driver.createCommandMessage(command);
-        if (commandMessage) {
-            await this.sendCommandMessage(commandMessage);
-            if (command.type === 'REQUEST_RESET')
-                this.driver.resetMoveTracking();
+        if (command.type === 'REQUEST_RESET')
+            return this.resetCubeState();
+        if (command.type !== 'REQUEST_FACELETS')
+            return this.writeCubeCommand(command);
+        if (this.resetting)
+            return;
+        // Allow at most one waiting live request in addition to a read already on the wire.
+        // Keep the public API's write-completion semantics while serializing actual replies.
+        if (!this.queuedLiveRead) {
+            this.queuedLiveRead = new Promise((resolve, reject) => {
+                void this.enqueueFacelets(() => {
+                    this.queuedLiveRead = null;
+                    return this.readFacelets({ type: 'live' }, resolve);
+                }).catch(reject);
+            });
         }
+        return this.queuedLiveRead;
     }
     async disconnect() {
         await this.onDisconnect();
@@ -1071,6 +1512,181 @@ class GanProtocolMessageView {
         }
     }
 }
+/** GAN state reports and turns share a counter. Never advance the published
+ * turn cursor on a snapshot until overlapping turns have had a chance to arrive. */
+class GanTurnTracker {
+    constructor(generation) {
+        this.generation = generation;
+        this.lastSerial = -1;
+        this.predicted = null;
+        this.lastLiveAt = null;
+        this.audit = new IdleAudit(MOVE_RECOVERY_AUDIT_IDLE_MS);
+        this.buffered = new Map();
+        this.latest = -1;
+        this.requesting = null;
+        this.unresolved = 0;
+    }
+    dispose() {
+        this.audit.dispose();
+        this.buffered.clear();
+    }
+    resetMoveTracking() {
+        this.dispose();
+        this.latest = this.lastSerial = -1;
+        this.requesting = null;
+        this.lastLiveAt = this.predicted = null;
+        this.unresolved = 0;
+    }
+    checkAfterIdle(conn) {
+        const audit = conn.requestFaceletsAudit?.bind(conn);
+        if (audit)
+            this.audit.noteMove(audit);
+    }
+    acceptTurn(turn) {
+        this.lastSerial = turn.serial;
+        if (turn.localTimestamp != null)
+            this.lastLiveAt = Math.max(this.lastLiveAt ?? 0, turn.localTimestamp);
+        if (this.predicted)
+            this.predicted = applyTurn(this.predicted, turn.move);
+        this.unresolved = 0;
+        this.requesting = null;
+    }
+    acceptSnapshot(conn, state, faceletsUse) {
+        const { serial, facelets, timestamp } = state;
+        const use = faceletsUse(facelets);
+        if (use === 'ignore' || use === 'audit')
+            return [];
+        if (use === 'reset')
+            this.resetMoveTracking();
+        if (this.lastSerial === -1) {
+            this.latest = this.lastSerial = serial;
+            this.predicted = facelets;
+            if (use === 'reset')
+                state.stateReset = true;
+            return [state];
+        }
+        const gap = (serial - this.lastSerial) & 255;
+        if (gap >= 128)
+            return []; // stale reply
+        if (this.buffered.size && gap < ((this.latest - this.lastSerial) & 255))
+            return [];
+        if (gap === 0) {
+            const changed = this.predicted !== facelets;
+            this.predicted = facelets;
+            if (use === 'stable-audit' && !changed)
+                return [];
+            if (changed && facelets.length === 54)
+                state.incomplete = true;
+            return [state];
+        }
+        if (use !== 'stable-audit' && (this.lastLiveAt == null || timestamp - this.lastLiveAt <= 500)) {
+            this.checkAfterIdle(conn);
+            return [];
+        }
+        // Infer only one known missing quarter turn. Never assign it an invented hardware time.
+        if (gap === 1 && this.predicted) {
+            const move = inferSingleMissingMove(this.predicted, facelets);
+            if (move) {
+                const turn = { type: 'MOVE', ...move, serial, timestamp,
+                    recovered: 'inferred', localTimestamp: null, cubeTimestamp: null };
+                this.acceptTurn(turn);
+                return [turn, ...this.drain(conn)];
+            }
+        }
+        if (this.generation !== 2 && this.unresolved++ < 2) {
+            // A lost history response gets a bounded retry after another quiet interval.
+            this.latest = serial;
+            this.requesting = null;
+            this.requestHistory(conn);
+            this.checkAfterIdle(conn);
+            return [];
+        }
+        // Gen2 has no explicit history query. For an unrecoverable gap, publish the
+        // actual device state, invalidate the record and start from a clean cursor.
+        this.resetMoveTracking();
+        this.latest = this.lastSerial = serial;
+        this.predicted = facelets;
+        return [{ ...state, incomplete: true }];
+    }
+    // Only Gen3/4 support history reads. Their replies use an odd starting
+    // serial and even count, and crossing 255 -> 0 returns spurious D turns.
+    requestHistory(conn) {
+        if (this.generation === 2 || this.latest === -1)
+            return;
+        const distance = (this.latest - this.lastSerial) & 255;
+        if (!distance || distance >= 128 || (this.requesting && now() < this.requesting.retryAfter))
+            return;
+        const attempt = this.requesting = { cursor: this.lastSerial, retryAfter: Infinity };
+        const first = (attempt.cursor + 1) & 255;
+        let missing = 1;
+        while (missing < Math.min(distance, 20) && !this.buffered.has((first + missing) & 255))
+            missing++;
+        const start = Math.min(255, first + missing - 1) | 1;
+        const count = (start - first + 2) & -2;
+        const packet = new Uint8Array(this.generation === 3 ? 16 : 20);
+        packet.set(this.generation === 3 ? [0x68, 3] : [0xd1, 4]);
+        packet[2] = start;
+        packet[4] = count;
+        // A slow GATT write must never stall processing of its own reply.
+        void conn.sendCommandMessage(packet).then(() => { attempt.retryAfter = now() + 250; }, () => { if (this.requesting === attempt)
+            this.requesting = null; });
+    }
+    bufferTurn(turn) {
+        const gap = (turn.serial - this.lastSerial) & 255;
+        if (!gap || gap >= 128)
+            return false;
+        const end = (this.latest - this.lastSerial) & 255;
+        if (turn.recovered) {
+            if (this.latest === -1 || gap > end || end >= 128)
+                return false;
+        }
+        else if (this.latest === -1 || gap > end || end >= 128) {
+            this.latest = turn.serial;
+        }
+        const key = turn.serial & 255;
+        const prior = this.buffered.get(key);
+        if (prior && (!prior.recovered || turn.recovered))
+            return false;
+        this.buffered.set(key, turn);
+        if (turn.localTimestamp != null)
+            this.lastLiveAt = turn.localTimestamp;
+        return true;
+    }
+    drain(conn) {
+        const turns = [];
+        while (this.buffered.size) {
+            const serial = (this.lastSerial + 1) & 255;
+            const next = this.buffered.get(serial);
+            if (!next)
+                break;
+            this.buffered.delete(serial);
+            turns.push(next);
+            this.acceptTurn(next);
+        }
+        // A contiguous turn may have exposed another missing interval.
+        this.requestHistory(conn);
+        return turns;
+    }
+    parseHistory(conn, msg, dataLength, timestamp) {
+        if (this.lastSerial === -1)
+            return [];
+        const offset = this.generation === 3 ? 24 : 16;
+        const start = msg.getBitWord(offset, 8);
+        const count = (dataLength - 1) * 2;
+        for (let i = 0; i < count; i++) {
+            const face = [1, 5, 3, 0, 4, 2].indexOf(msg.getBitWord(offset + 8 + 4 * i, 3));
+            const direction = msg.getBitWord(offset + 11 + 4 * i, 1);
+            if (face < 0 || (direction !== 0 && direction !== 1))
+                continue;
+            this.bufferTurn({
+                type: 'MOVE', serial: (start - i) & 255, timestamp,
+                localTimestamp: null, cubeTimestamp: null, recovered: 'history',
+                face, direction, move: 'URFDLB'[face] + (direction ? "'" : "")
+            });
+        }
+        return this.drain(conn);
+    }
+}
 /**
  * Driver implementation for GAN Gen2 protocol, supported cubes:
  *  - GAN Mini ui FreePlay
@@ -1081,16 +1697,16 @@ class GanProtocolMessageView {
  *  - GAN356 i 3
  *  - Monster Go 3Ai
  */
-class GanGen2ProtocolDriver {
+class GanGen2ProtocolDriver extends GanTurnTracker {
     constructor() {
-        this.lastSerial = -1;
-        this.lastMoveTimestamp = 0;
+        super(2);
         this.cubeTimestamp = 0;
+        this.lastTimedSerial = -1;
     }
     resetMoveTracking() {
-        this.lastSerial = -1;
-        this.lastMoveTimestamp = 0;
+        super.resetMoveTracking();
         this.cubeTimestamp = 0;
+        this.lastTimedSerial = -1;
     }
     createCommandMessage(command) {
         var msg = new Uint8Array(20).fill(0);
@@ -1112,8 +1728,7 @@ class GanGen2ProtocolDriver {
         }
         return msg;
     }
-    async handleStateEvent(conn, eventMessage) {
-        var timestamp = now();
+    handleStateEvent(conn, eventMessage, timestamp = now(), faceletsUse = () => 'live') {
         var cubeEvents = [];
         var msg = new GanProtocolMessageView(eventMessage);
         var eventType = msg.getBitWord(0, 4);
@@ -1146,37 +1761,55 @@ class GanGen2ProtocolDriver {
         else if (eventType == 0x02) { // MOVE
             if (this.lastSerial != -1) { // Accept move events only after first facelets state event received
                 let serial = msg.getBitWord(4, 8);
-                let diff = Math.min((serial - this.lastSerial) & 0xFF, 7);
-                this.lastSerial = serial;
+                const gap = (serial - this.lastSerial) & 255;
+                if (gap >= 128)
+                    return []; // Old packets must not replay seven unrelated moves.
+                const diff = Math.min(gap, 7);
+                if (gap > 7)
+                    this.predicted = null;
                 if (diff > 0) {
+                    // An inferred turn advanced the move cursor only. Its actual delta is
+                    // available in the next Gen2 packet, but the turn must not be emitted again.
+                    const elapsedCount = this.lastTimedSerial < 0 ? gap : (serial - this.lastTimedSerial) & 255;
+                    let discontinuity = elapsedCount > 7;
+                    for (let i = Math.min(elapsedCount, 7) - 1; i >= diff; i--) {
+                        const elapsed = msg.getBitWord(47 + 16 * i, 16);
+                        if (!elapsed)
+                            discontinuity = true;
+                        this.cubeTimestamp += elapsed;
+                    }
                     for (let i = diff - 1; i >= 0; i--) {
                         let face = msg.getBitWord(12 + 5 * i, 4);
                         let direction = msg.getBitWord(16 + 5 * i, 1);
                         let move = "URFDLB".charAt(face) + " '".charAt(direction);
-                        let elapsed = msg.getBitWord(47 + 16 * i, 16);
-                        if (elapsed == 0) { // In case of 16-bit cube timestamp register overflow
-                            elapsed = timestamp - this.lastMoveTimestamp;
-                        }
+                        const elapsed = msg.getBitWord(47 + 16 * i, 16);
+                        // A zero delta can signal a 16-bit overflow. Don't present a
+                        // host-clock estimate as the hardware time of the turn.
                         this.cubeTimestamp += elapsed;
-                        cubeEvents.push({
+                        const turn = {
                             type: "MOVE",
+                            ...(i > 0 && { recovered: 'history' }),
+                            ...(gap > 7 && i === diff - 1 && { incomplete: true }),
+                            ...((discontinuity || !elapsed) && { clockDiscontinuity: true }),
                             serial: (serial - i) & 0xFF,
                             timestamp: timestamp,
                             localTimestamp: i == 0 ? timestamp : null, // Missed and recovered events has no meaningfull local timestamps
-                            cubeTimestamp: this.cubeTimestamp,
+                            cubeTimestamp: elapsed ? this.cubeTimestamp : null,
                             face: face,
                             direction: direction,
                             move: move.trim()
-                        });
+                        };
+                        cubeEvents.push(turn);
+                        this.acceptTurn(turn);
+                        discontinuity = false;
                     }
-                    this.lastMoveTimestamp = timestamp;
+                    this.lastTimedSerial = serial;
+                    this.checkAfterIdle(conn);
                 }
             }
         }
         else if (eventType == 0x04) { // FACELETS
             let serial = msg.getBitWord(4, 8);
-            if (this.lastSerial == -1)
-                this.lastSerial = serial;
             // Corner/Edge Permutation/Orientation
             let cp = [];
             let co = [];
@@ -1196,7 +1829,7 @@ class GanGen2ProtocolDriver {
             }
             ep.push(66 - sum(ep));
             eo.push((2 - (sum(eo) % 2)) % 2);
-            cubeEvents.push({
+            return this.acceptSnapshot(conn, {
                 type: "FACELETS",
                 serial: serial,
                 timestamp: timestamp,
@@ -1207,7 +1840,7 @@ class GanGen2ProtocolDriver {
                     EP: ep,
                     EO: eo
                 },
-            });
+            }, faceletsUse);
         }
         else if (eventType == 0x05) { // HARDWARE
             let hwMajor = msg.getBitWord(8, 8);
@@ -1246,19 +1879,8 @@ class GanGen2ProtocolDriver {
  * Driver implementation for GAN Gen3 protocol, supported cubes:
  *  - GAN356 i Carry 2
  */
-class GanGen3ProtocolDriver {
-    constructor() {
-        this.serial = -1;
-        this.lastSerial = -1;
-        this.lastLocalTimestamp = null;
-        this.moveBuffer = [];
-    }
-    resetMoveTracking() {
-        this.lastSerial = -1;
-        this.serial = -1;
-        this.lastLocalTimestamp = null;
-        this.moveBuffer = [];
-    }
+class GanGen3ProtocolDriver extends GanTurnTracker {
+    constructor() { super(3); }
     createCommandMessage(command) {
         var msg = new Uint8Array(16).fill(0);
         switch (command.type) {
@@ -1279,96 +1901,7 @@ class GanGen3ProtocolDriver {
         }
         return msg;
     }
-    /** Private cube command for requesting move history */
-    async requestMoveHistory(conn, serial, count) {
-        var msg = new Uint8Array(16).fill(0);
-        // Move history response data is byte-aligned, and moves always starting with near-ceil odd serial number, regardless of requested.
-        // Adjust serial and count to get odd serial aligned history window with even number of moves inside.
-        if (serial % 2 == 0)
-            serial = (serial - 1) & 0xFF;
-        if (count % 2 == 1)
-            count++;
-        // Never overflow requested history window beyond the serial number cycle edge 255 -> 0.
-        // Because due to iCarry2 firmware bug the moves beyond the edge will be spoofed with 'D' (just zero bytes).
-        count = Math.min(count, serial + 1);
-        msg.set([0x68, 0x03, serial, 0, count, 0]);
-        return conn.sendCommandMessage(msg).catch(() => {
-            // We can safely suppress and ignore possible GATT write errors, requestMoveHistory command is automatically retried on next move event
-        });
-    }
-    /**
-     * Evict move events from FIFO buffer until missing move event detected
-     * In case of missing move, and if connection is provided, submit request for move history to fill gap in buffer
-     */
-    async evictMoveBuffer(conn) {
-        var evictedEvents = [];
-        while (this.moveBuffer.length > 0) {
-            let bufferHead = this.moveBuffer[0];
-            let diff = this.lastSerial == -1 ? 1 : (bufferHead.serial - this.lastSerial) & 0xFF;
-            if (diff > 1) {
-                if (conn) {
-                    await this.requestMoveHistory(conn, bufferHead.serial, diff);
-                }
-                break;
-            }
-            else {
-                evictedEvents.push(this.moveBuffer.shift());
-                this.lastSerial = bufferHead.serial;
-            }
-        }
-        // Probably something went wrong and buffer is no longer evicted, so forcibly disconnect the cube
-        if (conn && this.moveBuffer.length > 16) {
-            conn.disconnect();
-        }
-        return evictedEvents;
-    }
-    /**
-     * Check if circular serial number (modulo 256) fits into (start,end) serial number range.
-     * By default range is open, set closedStart / closedEnd to make it closed.
-     */
-    isSerialInRange(start, end, serial, closedStart = false, closedEnd = false) {
-        return ((end - start) & 0xFF) >= ((serial - start) & 0xFF)
-            && (closedStart || ((start - serial) & 0xFF) > 0)
-            && (closedEnd || ((end - serial) & 0xFF) > 0);
-    }
-    /** Used to inject missed moves to FIFO buffer */
-    injectMissedMoveToBuffer(move) {
-        if (move.type == "MOVE") {
-            if (this.moveBuffer.length > 0) {
-                var bufferHead = this.moveBuffer[0];
-                // Skip if move event with the same serial already in the buffer
-                if (this.moveBuffer.some(e => e.type == "MOVE" && e.serial == move.serial))
-                    return;
-                // Skip if move serial does not fit in range between last evicted event and event on buffer head, i.e. event must be one of missed
-                if (!this.isSerialInRange(this.lastSerial, bufferHead.serial, move.serial))
-                    return;
-                // Move history events should be injected in reverse order, so just put suitable event on buffer head
-                if (move.serial == ((bufferHead.serial - 1) & 0xFF)) {
-                    this.moveBuffer.unshift(move);
-                }
-            }
-            else {
-                // This case happens when lost move is recovered using periodic 
-                // facelets state event, and being inserted into the empty buffer.
-                if (this.isSerialInRange(this.lastSerial, this.serial, move.serial, false, true)) {
-                    this.moveBuffer.unshift(move);
-                }
-            }
-        }
-    }
-    /** Used in response to periodic facelets event to check if any moves missed */
-    async checkIfMoveMissed(conn) {
-        let diff = (this.serial - this.lastSerial) & 0xFF;
-        if (diff > 0) {
-            if (this.serial != 0) { // Constraint to avoid iCarry2 firmware bug with facelets state event at 255 move counter
-                let bufferHead = this.moveBuffer[0];
-                let startSerial = bufferHead ? bufferHead.serial : (this.serial + 1) & 0xFF;
-                await this.requestMoveHistory(conn, startSerial, diff + 1);
-            }
-        }
-    }
-    async handleStateEvent(conn, eventMessage) {
-        var timestamp = now();
+    handleStateEvent(conn, eventMessage, timestamp = now(), faceletsUse = () => 'live') {
         var cubeEvents = [];
         var msg = new GanProtocolMessageView(eventMessage);
         var magic = msg.getBitWord(0, 8);
@@ -1377,15 +1910,14 @@ class GanGen3ProtocolDriver {
         if (magic == 0x55 && dataLength > 0) {
             if (eventType == 0x01) { // MOVE
                 if (this.lastSerial != -1) { // Accept move events only after first facelets state event received
-                    this.lastLocalTimestamp = timestamp;
                     let cubeTimestamp = msg.getBitWord(24, 32, true);
-                    let serial = this.serial = msg.getBitWord(56, 16, true);
+                    let serial = msg.getBitWord(56, 16, true);
                     let direction = msg.getBitWord(72, 2);
                     let face = [2, 32, 8, 1, 16, 4].indexOf(msg.getBitWord(74, 6));
                     let move = "URFDLB".charAt(face) + " '".charAt(direction);
                     // put move event into FIFO buffer
-                    if (face >= 0) {
-                        this.moveBuffer.push({
+                    if (face >= 0 && direction <= 1) {
+                        if (this.bufferTurn({
                             type: "MOVE",
                             serial: serial,
                             timestamp: timestamp,
@@ -1394,47 +1926,17 @@ class GanGen3ProtocolDriver {
                             face: face,
                             direction: direction,
                             move: move.trim()
-                        });
+                        }))
+                            this.checkAfterIdle(conn);
                     }
-                    // evict move events from FIFO buffer
-                    cubeEvents = await this.evictMoveBuffer(conn);
+                    cubeEvents = this.drain(conn);
                 }
             }
             else if (eventType == 0x06) { // MOVE_HISTORY
-                let startSerial = msg.getBitWord(24, 8);
-                let count = (dataLength - 1) * 2;
-                // inject missed moves into FIFO buffer
-                for (let i = 0; i < count; i++) {
-                    let face = [1, 5, 3, 0, 4, 2].indexOf(msg.getBitWord(32 + 4 * i, 3));
-                    let direction = msg.getBitWord(35 + 4 * i, 1);
-                    if (face >= 0) {
-                        let move = "URFDLB".charAt(face) + " '".charAt(direction);
-                        this.injectMissedMoveToBuffer({
-                            type: "MOVE",
-                            serial: (startSerial - i) & 0xFF,
-                            timestamp: timestamp,
-                            localTimestamp: null, // Missed and recovered events has no meaningfull local timestamps
-                            cubeTimestamp: null, // Cube hardware timestamp for missed move you should interpolate using cubeTimestampLinearFit
-                            face: face,
-                            direction: direction,
-                            move: move.trim()
-                        });
-                    }
-                }
-                // evict move events from FIFO buffer
-                cubeEvents = await this.evictMoveBuffer();
+                return this.parseHistory(conn, msg, dataLength, timestamp);
             }
             else if (eventType == 0x02) { // FACELETS
-                let serial = this.serial = msg.getBitWord(24, 16, true);
-                // Also check and recovery missed moves using periodic facelets event sent by cube
-                if (this.lastSerial != -1) {
-                    // Debounce the facelet event if there are active cube moves
-                    if (this.lastLocalTimestamp != null && (timestamp - this.lastLocalTimestamp) > 500) {
-                        await this.checkIfMoveMissed(conn);
-                    }
-                }
-                if (this.lastSerial == -1)
-                    this.lastSerial = serial;
+                let serial = msg.getBitWord(24, 16, true);
                 // Corner/Edge Permutation/Orientation
                 let cp = [];
                 let co = [];
@@ -1454,7 +1956,7 @@ class GanGen3ProtocolDriver {
                 }
                 ep.push(66 - sum(ep));
                 eo.push((2 - (sum(eo) % 2)) % 2);
-                cubeEvents.push({
+                return this.acceptSnapshot(conn, {
                     type: "FACELETS",
                     serial: serial,
                     timestamp: timestamp,
@@ -1465,7 +1967,7 @@ class GanGen3ProtocolDriver {
                         EP: ep,
                         EO: eo
                     },
-                });
+                }, faceletsUse);
             }
             else if (eventType == 0x07) { // HARDWARE
                 let swMajor = msg.getBitWord(72, 4);
@@ -1506,25 +2008,16 @@ class GanGen3ProtocolDriver {
  *  - GAN14 ui FreePlay
  *  - GAN 251 UI (2x2)
  */
-class GanGen4ProtocolDriver {
+class GanGen4ProtocolDriver extends GanTurnTracker {
     constructor(cubeSize = 3) {
+        super(4);
         this.cubeSize = cubeSize;
-        this.serial = -1;
-        this.lastSerial = -1;
-        this.lastLocalTimestamp = null;
-        this.moveBuffer = [];
         // Used to store partial result acquired from hardware info events
         this.hwInfo = {};
         /** Set when we have seen at least one 0xEC GYRO packet this connection (not cleared on REQUEST_HARDWARE). */
         this.gyroObserved = false;
         /** Set when a full HARDWARE snapshot was emitted for the current hwInfo assembly; reset when REQUEST_HARDWARE clears hwInfo. */
         this.hardwareInfoEmitted = false;
-    }
-    resetMoveTracking() {
-        this.lastSerial = -1;
-        this.serial = -1;
-        this.lastLocalTimestamp = null;
-        this.moveBuffer = [];
     }
     createCommandMessage(command) {
         var msg = new Uint8Array(20).fill(0);
@@ -1559,96 +2052,7 @@ class GanGen4ProtocolDriver {
             gyroSupported: this.gyroObserved
         };
     }
-    /** Private cube command for requesting move history */
-    async requestMoveHistory(conn, serial, count) {
-        var msg = new Uint8Array(20).fill(0);
-        // Move history response data is byte-aligned, and moves always starting with near-ceil odd serial number, regardless of requested.
-        // Adjust serial and count to get odd serial aligned history window with even number of moves inside.
-        if (serial % 2 == 0)
-            serial = (serial - 1) & 0xFF;
-        if (count % 2 == 1)
-            count++;
-        // Never overflow requested history window beyond the serial number cycle edge 255 -> 0.
-        // Because due to firmware bug the moves beyond the edge will be spoofed with 'D' (just zero bytes).
-        count = Math.min(count, serial + 1);
-        msg.set([0xD1, 0x04, serial, 0, count, 0]);
-        return conn.sendCommandMessage(msg).catch(() => {
-            // We can safely suppress and ignore possible GATT write errors, requestMoveHistory command is automatically retried on next move event
-        });
-    }
-    /**
-     * Evict move events from FIFO buffer until missing move event detected
-     * In case of missing move, and if connection is provided, submit request for move history to fill gap in buffer
-     */
-    async evictMoveBuffer(conn) {
-        var evictedEvents = [];
-        while (this.moveBuffer.length > 0) {
-            let bufferHead = this.moveBuffer[0];
-            let diff = this.lastSerial == -1 ? 1 : (bufferHead.serial - this.lastSerial) & 0xFF;
-            if (diff > 1) {
-                if (conn) {
-                    await this.requestMoveHistory(conn, bufferHead.serial, diff);
-                }
-                break;
-            }
-            else {
-                evictedEvents.push(this.moveBuffer.shift());
-                this.lastSerial = bufferHead.serial;
-            }
-        }
-        // Probably something went wrong and buffer is no longer evicted, so forcibly disconnect the cube
-        if (conn && this.moveBuffer.length > 16) {
-            conn.disconnect();
-        }
-        return evictedEvents;
-    }
-    /**
-     * Check if circular serial number (modulo 256) fits into (start,end) serial number range.
-     * By default range is open, set closedStart / closedEnd to make it closed.
-     */
-    isSerialInRange(start, end, serial, closedStart = false, closedEnd = false) {
-        return ((end - start) & 0xFF) >= ((serial - start) & 0xFF)
-            && (closedStart || ((start - serial) & 0xFF) > 0)
-            && (closedEnd || ((end - serial) & 0xFF) > 0);
-    }
-    /** Used to inject missed moves to FIFO buffer */
-    injectMissedMoveToBuffer(move) {
-        if (move.type == "MOVE") {
-            if (this.moveBuffer.length > 0) {
-                var bufferHead = this.moveBuffer[0];
-                // Skip if move event with the same serial already in the buffer
-                if (this.moveBuffer.some(e => e.type == "MOVE" && e.serial == move.serial))
-                    return;
-                // Skip if move serial does not fit in range between last evicted event and event on buffer head, i.e. event must be one of missed
-                if (!this.isSerialInRange(this.lastSerial, bufferHead.serial, move.serial))
-                    return;
-                // Move history events should be injected in reverse order, so just put suitable event on buffer head
-                if (move.serial == ((bufferHead.serial - 1) & 0xFF)) {
-                    this.moveBuffer.unshift(move);
-                }
-            }
-            else {
-                // This case happens when lost move is recovered using periodic 
-                // facelets state event, and being inserted into the empty buffer.
-                if (this.isSerialInRange(this.lastSerial, this.serial, move.serial, false, true)) {
-                    this.moveBuffer.unshift(move);
-                }
-            }
-        }
-    }
-    /** Used in response to periodic facelets event to check if any moves missed */
-    async checkIfMoveMissed(conn) {
-        let diff = (this.serial - this.lastSerial) & 0xFF;
-        if (diff > 0) {
-            if (this.serial != 0) { // Constraint to avoid firmware bug with facelets state event at 255 move counter
-                let bufferHead = this.moveBuffer[0];
-                let startSerial = bufferHead ? bufferHead.serial : (this.serial + 1) & 0xFF;
-                await this.requestMoveHistory(conn, startSerial, diff + 1);
-            }
-        }
-    }
-    async handleStateEvent(conn, eventMessage) {
-        var timestamp = now();
+    handleStateEvent(conn, eventMessage, timestamp = now(), faceletsUse = () => 'live') {
         var cubeEvents = [];
         var msg = new GanProtocolMessageView(eventMessage);
         var eventType = msg.getBitWord(0, 8);
@@ -1659,17 +2063,16 @@ class GanGen4ProtocolDriver {
                 // chunk drops later face turns (common on slice moves) until MOVE_HISTORY catches up
                 const msgBitLen = eventMessage.length * 8;
                 let off = 0;
+                let accepted = false;
                 while (off + 72 <= msgBitLen && msg.getBitWord(off, 8) === 0x01) {
                     let cubeTimestamp = msg.getBitWord(off + 16, 32, true);
                     let serial = msg.getBitWord(off + 48, 16, true);
-                    this.serial = serial;
                     let direction = msg.getBitWord(off + 64, 2);
                     let face = [2, 32, 8, 1, 16, 4].indexOf(msg.getBitWord(off + 66, 6));
                     let move = "URFDLB".charAt(face) + " '".charAt(direction);
-                    if (face < 0) {
+                    if (face < 0 || direction > 1)
                         break;
-                    }
-                    this.moveBuffer.push({
+                    if (this.bufferTurn({
                         type: "MOVE",
                         serial: serial,
                         timestamp: timestamp,
@@ -1678,49 +2081,20 @@ class GanGen4ProtocolDriver {
                         face: face,
                         direction: direction,
                         move: move.trim()
-                    });
-                    this.lastLocalTimestamp = timestamp;
+                    }))
+                        accepted = true;
                     off += 72;
                 }
-                // evict move events from FIFO buffer
-                cubeEvents = await this.evictMoveBuffer(conn);
+                if (accepted)
+                    this.checkAfterIdle(conn);
+                cubeEvents = this.drain(conn);
             }
         }
         else if (eventType == 0xD1) { // MOVE_HISTORY
-            let startSerial = msg.getBitWord(16, 8);
-            let count = (dataLength - 1) * 2;
-            // inject missed moves into FIFO buffer
-            for (let i = 0; i < count; i++) {
-                let face = [1, 5, 3, 0, 4, 2].indexOf(msg.getBitWord(24 + 4 * i, 3));
-                let direction = msg.getBitWord(27 + 4 * i, 1);
-                if (face >= 0) {
-                    let move = "URFDLB".charAt(face) + " '".charAt(direction);
-                    this.injectMissedMoveToBuffer({
-                        type: "MOVE",
-                        serial: (startSerial - i) & 0xFF,
-                        timestamp: timestamp,
-                        localTimestamp: null, // Missed and recovered events has no meaningfull local timestamps
-                        cubeTimestamp: null, // Cube hardware timestamp for missed move you should interpolate using cubeTimestampLinearFit
-                        face: face,
-                        direction: direction,
-                        move: move.trim()
-                    });
-                }
-            }
-            // evict move events from FIFO buffer
-            cubeEvents = await this.evictMoveBuffer();
+            return this.parseHistory(conn, msg, dataLength, timestamp);
         }
         else if (eventType == 0xED) { // FACELETS
-            let serial = this.serial = msg.getBitWord(16, 16, true);
-            // Also check and recovery missed moves using periodic facelets event sent by cube
-            if (this.lastSerial != -1) {
-                // Debounce the facelet event if there are active cube moves
-                if (this.lastLocalTimestamp != null && (timestamp - this.lastLocalTimestamp) > 500) {
-                    await this.checkIfMoveMissed(conn);
-                }
-            }
-            if (this.lastSerial == -1)
-                this.lastSerial = serial;
+            let serial = msg.getBitWord(16, 16, true);
             // Corner/Edge Permutation/Orientation
             let cp = [];
             let co = [];
@@ -1742,7 +2116,7 @@ class GanGen4ProtocolDriver {
                 ep.push(66 - sum(ep));
                 eo.push((2 - (sum(eo) % 2)) % 2);
             }
-            cubeEvents.push({
+            return this.acceptSnapshot(conn, {
                 type: "FACELETS",
                 serial: serial,
                 timestamp: timestamp,
@@ -1753,7 +2127,7 @@ class GanGen4ProtocolDriver {
                     EP: ep,
                     EO: eo
                 },
-            });
+            }, faceletsUse);
         }
         else if (eventType >= 0xFA && eventType <= 0xFE) { // HARDWARE
             switch (eventType) {
@@ -2134,21 +2508,14 @@ const GAN_GEN4_PROTOCOL = { id: 'gan-gen4', name: 'GAN Gen4' };
 function ganEventToSmartEvent(event) {
     switch (event.type) {
         case "MOVE":
-            return {
-                timestamp: event.timestamp,
-                type: "MOVE",
-                serial: event.serial,
-                face: event.face,
-                direction: event.direction,
-                move: event.move,
-                localTimestamp: event.localTimestamp,
-                cubeTimestamp: event.cubeTimestamp
-            };
+            return event;
         case "FACELETS":
             return {
                 timestamp: event.timestamp,
                 type: "FACELETS",
                 source: "device",
+                ...(event.incomplete && { incomplete: true }),
+                ...(event.stateReset && { stateReset: true }),
                 serial: event.serial,
                 facelets: event.facelets
             };
@@ -2199,6 +2566,9 @@ class GanSmartCubeConnection {
             base.gyroscope = false;
         }
         this.capabilities = base;
+        if (base.reset && ganConn.resetCubeState) {
+            this.resetCubeState = ganConn.resetCubeState.bind(ganConn);
+        }
         this.events$ = new Subject();
         ganConn.events$.subscribe({
             next: (event) => {
@@ -2371,145 +2741,6 @@ const ganProtocol = {
 };
 registerProtocol(ganProtocol);
 
-const SOLVED_FACELET = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
-const cFacelet = [
-    [8, 9, 20], // URF
-    [6, 18, 38], // UFL
-    [0, 36, 47], // ULB
-    [2, 45, 11], // UBR
-    [29, 26, 15], // DFR
-    [27, 44, 24], // DLF
-    [33, 53, 42], // DBL
-    [35, 17, 51] // DRB
-];
-const eFacelet = [
-    [5, 10], // UR
-    [7, 19], // UF
-    [3, 37], // UL
-    [1, 46], // UB
-    [32, 16], // DR
-    [28, 25], // DF
-    [30, 43], // DL
-    [34, 52], // DB
-    [23, 12], // FR
-    [21, 41], // FL
-    [50, 39], // BL
-    [48, 14] // BR
-];
-class CubieCube {
-    constructor() {
-        this.ca = [0, 1, 2, 3, 4, 5, 6, 7];
-        this.ea = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
-    }
-    init(ca, ea) {
-        this.ca = ca.slice();
-        this.ea = ea.slice();
-        return this;
-    }
-    static EdgeMult(a, b, prod) {
-        for (let ed = 0; ed < 12; ed++) {
-            prod.ea[ed] = a.ea[b.ea[ed] >> 1] ^ (b.ea[ed] & 1);
-        }
-    }
-    static CornMult(a, b, prod) {
-        for (let corn = 0; corn < 8; corn++) {
-            const ori = ((a.ca[b.ca[corn] & 7] >> 3) + (b.ca[corn] >> 3)) % 3;
-            prod.ca[corn] = (a.ca[b.ca[corn] & 7] & 7) | (ori << 3);
-        }
-    }
-    static CubeMult(a, b, prod) {
-        CubieCube.CornMult(a, b, prod);
-        CubieCube.EdgeMult(a, b, prod);
-    }
-    toFaceCube(customCFacelet, customEFacelet) {
-        const cf = customCFacelet || cFacelet;
-        const ef = customEFacelet || eFacelet;
-        const f = [];
-        for (let i = 0; i < 54; i++) {
-            f[i] = i;
-        }
-        for (let c = 0; c < 8; c++) {
-            const j = this.ca[c] & 0x7;
-            const ori = this.ca[c] >> 3;
-            for (let n = 0; n < 3; n++) {
-                f[cf[c][(n + ori) % 3]] = cf[j][n];
-            }
-        }
-        for (let e = 0; e < 12; e++) {
-            const j = this.ea[e] >> 1;
-            const ori = this.ea[e] & 1;
-            for (let n = 0; n < 2; n++) {
-                f[ef[e][(n + ori) % 2]] = ef[j][n];
-            }
-        }
-        const ts = "URFDLB";
-        return f.map(v => ts[~~(v / 9)]).join("");
-    }
-    fromFacelet(facelet, customCFacelet, customEFacelet) {
-        const cf = customCFacelet || cFacelet;
-        const ef = customEFacelet || eFacelet;
-        let count = 0;
-        const fArr = [];
-        const centers = facelet[4] + facelet[13] + facelet[22] + facelet[31] + facelet[40] + facelet[49];
-        for (let i = 0; i < 54; ++i) {
-            fArr[i] = centers.indexOf(facelet[i]);
-            if (fArr[i] == -1) {
-                return -1;
-            }
-            count += 1 << (fArr[i] << 2);
-        }
-        if (count != 0x999999) {
-            return -1;
-        }
-        for (let i = 0; i < 8; ++i) {
-            let ori;
-            for (ori = 0; ori < 3; ++ori) {
-                if (fArr[cf[i][ori]] == 0 || fArr[cf[i][ori]] == 3)
-                    break;
-            }
-            const col1 = fArr[cf[i][(ori + 1) % 3]];
-            const col2 = fArr[cf[i][(ori + 2) % 3]];
-            for (let j = 0; j < 8; ++j) {
-                if (col1 == ~~(cf[j][1] / 9) && col2 == ~~(cf[j][2] / 9)) {
-                    this.ca[i] = j | ((ori % 3) << 3);
-                    break;
-                }
-            }
-        }
-        for (let i = 0; i < 12; ++i) {
-            for (let j = 0; j < 12; ++j) {
-                if (fArr[ef[i][0]] == ~~(ef[j][0] / 9) && fArr[ef[i][1]] == ~~(ef[j][1] / 9)) {
-                    this.ea[i] = j << 1;
-                    break;
-                }
-                if (fArr[ef[i][0]] == ~~(ef[j][1] / 9) && fArr[ef[i][1]] == ~~(ef[j][0] / 9)) {
-                    this.ea[i] = j << 1 | 1;
-                    break;
-                }
-            }
-        }
-        return this;
-    }
-}
-CubieCube.moveCube = (() => {
-    const mc = [];
-    for (let i = 0; i < 18; i++) {
-        mc[i] = new CubieCube();
-    }
-    mc[0].init([3, 0, 1, 2, 4, 5, 6, 7], [6, 0, 2, 4, 8, 10, 12, 14, 16, 18, 20, 22]); // U
-    mc[3].init([20, 1, 2, 8, 15, 5, 6, 19], [16, 2, 4, 6, 22, 10, 12, 14, 8, 18, 20, 0]); // R
-    mc[6].init([9, 21, 2, 3, 16, 12, 6, 7], [0, 19, 4, 6, 8, 17, 12, 14, 3, 11, 20, 22]); // F
-    mc[9].init([0, 1, 2, 3, 5, 6, 7, 4], [0, 2, 4, 6, 10, 12, 14, 8, 16, 18, 20, 22]); // D
-    mc[12].init([0, 10, 22, 3, 4, 17, 13, 7], [0, 2, 20, 6, 8, 10, 18, 14, 16, 4, 12, 22]); // L
-    mc[15].init([0, 1, 11, 23, 4, 5, 18, 14], [0, 2, 4, 23, 8, 10, 12, 21, 16, 18, 7, 15]); // B
-    for (let a = 0; a < 18; a += 3) {
-        for (let p = 0; p < 2; p++) {
-            CubieCube.CubeMult(mc[a + p], mc[a], mc[a + p + 1]);
-        }
-    }
-    return mc;
-})();
-
 function toUuid128(uuid) {
     if (/^[0-9A-Fa-f]{4}$/.exec(uuid)) {
         uuid = "0000" + uuid + "-0000-1000-8000-00805F9B34FB";
@@ -2619,13 +2850,20 @@ function giikerMoveString(faceNibble, dirNibble) {
     const face = ["?", "B", "D", "L", "U", "R", "F"][faceNibble];
     if (!face || face === "?")
         return null;
-    // Observed mappings: 1/2 => "", 3 => "2", 4 => "'", and some firmwares use 9 for half-turn.
-    const dirKey = dirNibble === 9 ? 3 : dirNibble;
-    const suffix = ["", "", "2", "'"][dirKey] ?? "";
+    // Only accept explicit turn codes. A differing firmware convention
+    // can still be recovered by comparing the full physical snapshots.
+    const suffix = dirNibble === 1 ? "" : dirNibble === 2 || dirNibble === 9 ? "2" : dirNibble === 3 ? "'" : null;
+    if (suffix === null)
+        return null;
     return `${face}${suffix}`;
 }
 function parseState(value) {
-    const { valhex } = giikerHexPayload(value);
+    if (value.byteLength < 20)
+        return null;
+    const { valhex, logicalBytes } = giikerHexPayload(value);
+    if (valhex.slice(0, 8).some(id => !id || id > 8) ||
+        valhex.slice(16, 28).some(id => !id || id > 12))
+        return null;
     const eo = [];
     for (let i = 0; i < 3; i++) {
         for (let mask = 8; mask !== 0; mask >>= 1) {
@@ -2641,13 +2879,12 @@ function parseState(value) {
     }
     const facelet = cc.toFaceCube(GIIKER_CFACELET, GIIKER_EFACELET);
     const prevMoves = [];
-    // Byte 16 is the current move (face/dir nibbles). Encrypted packets must ignore bytes 18–19.
-    const faceNibble = valhex[32];
-    const dirNibble = valhex[33];
-    if (faceNibble !== undefined && dirNibble !== undefined) {
-        const mv = giikerMoveString(faceNibble, dirNibble);
-        if (mv)
-            prevMoves.push(mv);
+    // Newest first. Bytes after the logical payload are not moves.
+    for (let i = 16; i < logicalBytes; i++) {
+        const mv = giikerMoveString(valhex[i * 2], valhex[i * 2 + 1]);
+        if (!mv)
+            break;
+        prevMoves.push(mv);
     }
     return { facelet, prevMoves };
 }
@@ -2660,13 +2897,17 @@ class GiikerConnection {
             battery: true,
             facelets: true,
             hardware: true,
-            reset: true
+            reportsFaceletsWithMoves: true,
+            auditMs: 180,
+            reset: false
         };
         this.gatt = null;
         this.dataChrct = null;
         this.lastFacelet = '';
         this.isReady = false;
-        this.pendingValues = [];
+        this.revision = 0;
+        this.reading = false;
+        this.duringRead = new PendingSnapshot();
         this.rwReadChrct = null;
         this.rwWriteChrct = null;
         this.batteryInterval = null;
@@ -2675,41 +2916,23 @@ class GiikerConnection {
         this.forceNextBatteryEmission = false;
         this.onStateChanged = (event) => {
             const value = event.target.value;
-            if (!value)
+            if (!value || value.byteLength < 20)
                 return;
-            if (!this.isReady) {
-                // Copy the view, because the underlying buffer can be reused by the platform.
-                const b = value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
-                this.pendingValues.push(new DataView(b));
-                return;
-            }
             const timestamp = now();
-            const { facelet, prevMoves } = parseState(value);
-            if (this.lastFacelet && this.lastFacelet !== facelet && prevMoves.length > 0) {
-                const moveStr = prevMoves[0].trim();
-                const face = "URFDLB".indexOf(moveStr[0]);
-                const direction = moveStr.includes("2") ? 2 : moveStr.includes("'") ? 1 : 0;
-                this.events$.next({
-                    timestamp,
-                    type: "MOVE",
-                    face,
-                    direction,
-                    move: moveStr,
-                    localTimestamp: timestamp,
-                    cubeTimestamp: null
-                });
+            if (this.reading) {
+                // Some browsers fire this event as part of readValue(). Wait one
+                // task for its promise so that a read is never timed as a live turn.
+                this.flushNotification();
+                this.duringRead.defer({ value, timestamp }, e => this.notify(e.value, e.timestamp), 0);
+                return;
             }
-            this.lastFacelet = facelet;
-            this.events$.next({
-                timestamp,
-                type: "FACELETS",
-                facelets: facelet
-            });
+            this.notify(value, timestamp);
         };
         this.onDisconnect = () => {
+            this.duringRead.clear();
             this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
             this.isReady = false;
-            this.pendingValues = [];
+            this.revision++;
             this.lastBatteryLevel = null;
             this.forceNextBatteryEmission = false;
             if (this.batteryInterval) {
@@ -2727,6 +2950,93 @@ class GiikerConnection {
         this.deviceName = name;
         this.deviceMAC = '';
         this.events$ = new Subject();
+    }
+    flushNotification(read) {
+        const pending = this.duringRead.pending;
+        if (!pending)
+            return;
+        this.duringRead.clear();
+        const { value, timestamp } = pending;
+        if (read && value.byteLength === read.byteLength &&
+            new Uint8Array(value.buffer, value.byteOffset, value.byteLength).every((b, i) => b === read.getUint8(i)))
+            return;
+        this.notify(value, timestamp);
+    }
+    notify(value, timestamp) {
+        this.revision++;
+        this.acceptState(value, timestamp, false);
+    }
+    acceptState(value, timestamp, read) {
+        const state = parseState(value);
+        if (!state || !isCubeSnapshot(state.facelet))
+            return;
+        const { facelet, prevMoves } = state;
+        const before = this.lastFacelet;
+        this.lastFacelet = facelet;
+        if (!this.isReady || (before === facelet && !read))
+            return;
+        let incomplete = false;
+        if (before && before !== facelet) {
+            // A suffix of recent turns is evidence only if replay exactly
+            // matches the physical state. Do not replay stale history slots.
+            let turns = [];
+            for (let n = 1; n <= prevMoves.length; n++) {
+                const candidate = prevMoves.slice(0, n).reverse();
+                const result = candidate.reduce((state, move) => state && applyTurn(state, move), before);
+                if (result === facelet) {
+                    turns = candidate;
+                    break;
+                }
+            }
+            const inferred = !turns.length && inferSingleMissingMove(before, facelet);
+            if (inferred)
+                turns = [inferred.move];
+            incomplete = !turns.length;
+            let intermediate = before;
+            for (let i = 0; i < turns.length; i++) {
+                const move = turns[i];
+                const recovered = inferred ? 'inferred' : read || i < turns.length - 1 ? 'history' : undefined;
+                this.events$.next({
+                    timestamp, type: "MOVE", move, face: "URFDLB".indexOf(move[0]),
+                    direction: move[1] === '2' ? 2 : move[1] === "'" ? 1 : 0,
+                    localTimestamp: recovered ? null : timestamp, cubeTimestamp: null,
+                    ...(recovered && { recovered })
+                });
+                if (i < turns.length - 1) {
+                    intermediate = applyTurn(intermediate, move);
+                    this.events$.next({ timestamp, type: "FACELETS", source: "moves", facelets: intermediate });
+                }
+            }
+        }
+        this.events$.next({
+            timestamp, type: "FACELETS", source: "device", facelets: facelet,
+            ...(incomplete && { incomplete: true })
+        });
+    }
+    async readState(data) {
+        if (!this.isReady || data !== this.dataChrct)
+            return;
+        const revision = this.revision;
+        this.reading = true;
+        try {
+            const value = await data.readValue();
+            this.flushNotification(value);
+            // Some browsers dispatch the read as a notification too. Never
+            // rewind the cube if an intervening turn already advanced it.
+            if (!this.isReady || data !== this.dataChrct || revision !== this.revision)
+                return;
+            if (value.byteLength >= 20)
+                this.acceptState(value, now(), true);
+        }
+        catch {
+            this.flushNotification();
+            if (this.isReady && this.lastFacelet && revision === this.revision) {
+                this.events$.next({ timestamp: now(), type: "FACELETS", source: "cache", facelets: this.lastFacelet });
+            }
+        }
+        finally {
+            this.reading = false;
+        }
     }
     emitHardwareEvent() {
         this.events$.next({
@@ -2761,21 +3071,19 @@ class GiikerConnection {
         // Attach listener before notifications to reduce missed packets.
         this.dataChrct.addEventListener('characteristicvaluechanged', this.onStateChanged);
         await this.dataChrct.startNotifications();
+        const revision = this.revision;
         const initialValue = await this.dataChrct.readValue();
-        const { facelet } = parseState(initialValue);
-        this.lastFacelet = facelet;
-        const timestamp = now();
-        this.events$.next({
-            timestamp,
-            type: "FACELETS",
-            facelets: facelet
-        });
+        if (revision === this.revision || !this.lastFacelet)
+            this.acceptState(initialValue, now(), true);
+        if (!this.lastFacelet)
+            throw new Error("Invalid initial cube state");
         // Setup periodic battery polling if the control service is available.
         try {
             const rwService = await this.gatt.getPrimaryService(SERVICE_UUID_RW);
             const chrcts = await rwService.getCharacteristics();
             this.rwReadChrct = findCharacteristic(chrcts, CHRCT_UUID_READ$2);
             this.rwWriteChrct = findCharacteristic(chrcts, CHRCT_UUID_WRITE$2);
+            this.capabilities.reset = !!this.rwWriteChrct;
             if (this.rwReadChrct && this.rwWriteChrct) {
                 this.onBatteryChanged = (evt) => {
                     const val = evt.target.value;
@@ -2797,35 +3105,8 @@ class GiikerConnection {
         catch {
             // Battery service may not be available
         }
-        // Release any queued notifications that arrived during init.
         this.isReady = true;
-        const queued = this.pendingValues;
-        this.pendingValues = [];
-        for (const dv of queued) {
-            // Reuse the same logic path.
-            const ts2 = now();
-            const { facelet: f2, prevMoves: m2 } = parseState(dv);
-            if (this.lastFacelet && this.lastFacelet !== f2 && m2.length > 0) {
-                const moveStr = m2[0].trim();
-                const face = "URFDLB".indexOf(moveStr[0]);
-                const direction = moveStr.includes("2") ? 2 : moveStr.includes("'") ? 1 : 0;
-                this.events$.next({
-                    timestamp: ts2,
-                    type: "MOVE",
-                    face,
-                    direction,
-                    move: moveStr,
-                    localTimestamp: ts2,
-                    cubeTimestamp: null
-                });
-            }
-            this.lastFacelet = f2;
-            this.events$.next({
-                timestamp: ts2,
-                type: "FACELETS",
-                facelets: f2
-            });
-        }
+        this.events$.next({ timestamp: now(), type: "FACELETS", source: "device", facelets: this.lastFacelet });
     }
     async sendCommand(command) {
         if (command.type === "REQUEST_BATTERY") {
@@ -2836,13 +3117,9 @@ class GiikerConnection {
             }
         }
         else if (command.type === "REQUEST_FACELETS") {
-            if (this.lastFacelet) {
-                this.events$.next({
-                    timestamp: now(),
-                    type: "FACELETS",
-                    facelets: this.lastFacelet
-                });
-            }
+            const data = this.dataChrct;
+            if (data)
+                await gattQueueForCharacteristic(data).enqueue(() => this.readState(data));
         }
         else if (command.type === "REQUEST_HARDWARE") {
             this.emitHardwareEvent();
@@ -2854,6 +3131,8 @@ class GiikerConnection {
         }
     }
     async disconnect() {
+        this.isReady = false;
+        this.duringRead.clear();
         if (this.dataChrct) {
             this.dataChrct.removeEventListener('characteristicvaluechanged', this.onStateChanged);
             await this.dataChrct.stopNotifications().catch(() => { });
@@ -2984,7 +3263,10 @@ class GoCubeConnection {
         this.writeChrct = null;
         this.curCubie = new CubieCube();
         this.prevCubie = new CubieCube();
-        this.moveCntFree = 100;
+        this.snapshot = new PendingSnapshot();
+        this.hasState = false;
+        this.moveRevision = 0;
+        this.readRevision = null;
         this.lastBatteryLevel = null;
         this.forceNextBatteryEmission = false;
         this.batteryInterval = null;
@@ -3005,6 +3287,7 @@ class GoCubeConnection {
             writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_BATTERY]).buffer).catch(() => { });
         };
         this.onDisconnect = () => {
+            this.snapshot.clear();
             this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
             this.lastBatteryLevel = null;
             this.forceNextBatteryEmission = false;
@@ -3023,11 +3306,17 @@ class GoCubeConnection {
             battery: true,
             facelets: true,
             hardware: true,
+            reportsFaceletsWithMoves: true,
+            auditMs: 200,
             reset: true
         };
         this.events$ = new Subject();
     }
     applySingleMove(timestamp, axis, dirBit) {
+        if (!Number.isInteger(axis) || axis < 0 || axis > 5)
+            return;
+        this.snapshot.clear();
+        this.moveRevision++;
         const power = [0, 2][dirBit];
         const m = axis * 3 + power;
         const moveStr = ("URFDLB".charAt(axis) + " 2'".charAt(power)).trim();
@@ -3045,16 +3334,48 @@ class GoCubeConnection {
         this.events$.next({
             timestamp,
             type: "FACELETS",
+            source: "moves",
             facelets: facelet
         });
         const tmp = this.curCubie;
         this.curCubie = this.prevCubie;
         this.prevCubie = tmp;
-        if (++this.moveCntFree > 20) {
-            this.moveCntFree = 0;
-            this.writeChrct &&
-                writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_STATE]).buffer).catch(() => { });
+    }
+    acceptSnapshot(facelets, timestamp) {
+        if (!isCubeSnapshot(facelets))
+            return;
+        const before = this.prevCubie.toFaceCube();
+        const requested = this.readRevision;
+        this.readRevision = null;
+        const initial = !this.hasState;
+        this.hasState = true;
+        this.snapshot.clear();
+        if (initial || before === facelets) {
+            if (initial)
+                this.prevCubie.fromFacelet(facelets);
+            if (this.awaitingInitialState && this.resolveInitialState) {
+                this.resolveInitialState();
+                this.resolveInitialState = undefined;
+                this.awaitingInitialState = false;
+            }
+            this.events$.next({ timestamp, type: "FACELETS", source: "device", facelets });
+            return;
         }
+        // No hardware counter. Ignore an overtaken read and let the next idle
+        // read reconcile it. Never apply both a snapshot and its delayed turn.
+        if (requested !== null && requested !== this.moveRevision)
+            return;
+        this.snapshot.defer(facelets, value => {
+            const turn = requested === null ? null : inferSingleMissingMove(before, value);
+            this.prevCubie.fromFacelet(value);
+            this.lastMoveMeta = null;
+            if (turn) {
+                this.events$.next({ timestamp, type: "MOVE", ...turn, recovered: "inferred",
+                    localTimestamp: null, cubeTimestamp: null });
+            }
+            this.events$.next({ timestamp, type: "FACELETS", source: "device",
+                facelets: value, ...(!turn && { incomplete: true }) });
+        });
     }
     emitBatteryLevel(rawLevel, timestamp = now()) {
         if (!Number.isFinite(rawLevel)) {
@@ -3127,6 +3448,8 @@ class GoCubeConnection {
             }
         }
         else if (msgType === 2) { // Cube state
+            if (msgLen < 54)
+                return;
             // Full-cube state is six 9-sticker faces in wire order; unpack with AXIS_PERM/FACE_PERM.
             const facelet = [];
             for (let a = 0; a < 6; a++) {
@@ -3137,25 +3460,7 @@ class GoCubeConnection {
                     facelet[axis + FACE_PERM[(i + aoff) % 8]] = "BFUDRL".charAt(value.getUint8(3 + a * 9 + i + 1));
                 }
             }
-            const newFacelet = facelet.join('');
-            const curFacelet = this.prevCubie.toFaceCube();
-            if (newFacelet !== curFacelet && this.curCubie.fromFacelet(newFacelet) !== -1) {
-                const tmp = this.curCubie;
-                this.curCubie = this.prevCubie;
-                this.prevCubie = tmp;
-            }
-            if (this.awaitingInitialState && this.resolveInitialState) {
-                const done = this.resolveInitialState;
-                this.resolveInitialState = undefined;
-                this.awaitingInitialState = false;
-                done();
-                return;
-            }
-            this.events$.next({
-                timestamp,
-                type: "FACELETS",
-                facelets: this.prevCubie.toFaceCube()
-            });
+            this.acceptSnapshot(facelet.join(''), timestamp);
         }
         else if (msgType === 5) { // Battery
             this.emitBatteryLevel(value.getUint8(3), timestamp);
@@ -3193,13 +3498,6 @@ class GoCubeConnection {
         ]);
         this.awaitingInitialState = false;
         this.resolveInitialState = undefined;
-        queueMicrotask(() => {
-            this.events$.next({
-                timestamp: now(),
-                type: "FACELETS",
-                facelets: this.prevCubie.toFaceCube()
-            });
-        });
     }
     async sendCommand(command) {
         if (!this.writeChrct) {
@@ -3210,12 +3508,7 @@ class GoCubeConnection {
             await writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_BATTERY]).buffer);
         }
         else if (command.type === "REQUEST_FACELETS") {
-            const ts = now();
-            this.events$.next({
-                timestamp: ts,
-                type: "FACELETS",
-                facelets: this.prevCubie.toFaceCube()
-            });
+            this.readRevision = this.moveRevision;
             await writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_STATE]).buffer);
         }
         else if (command.type === "REQUEST_HARDWARE") {
@@ -3223,20 +3516,19 @@ class GoCubeConnection {
         }
         else if (command.type === "REQUEST_RESET") {
             await writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_RESET]).buffer);
-            this.curCubie = new CubieCube();
-            this.prevCubie = new CubieCube();
             this.lastMoveMeta = null;
-            this.moveCntFree = 100;
+            this.snapshot.clear();
+            this.readRevision = null;
+            this.hasState = false;
             this.lastBatteryLevel = null;
             this.forceNextBatteryEmission = false;
-            this.events$.next({
-                timestamp: now(),
-                type: "FACELETS",
-                facelets: SOLVED_FACELET
-            });
+            // This protocol has no reset acknowledgement. Only publish the
+            // next physical state, never a guessed solved state.
+            await writeGattCharacteristicValue(this.writeChrct, new Uint8Array([WRITE_STATE]).buffer);
         }
     }
     async disconnect() {
+        this.snapshot.clear();
         if (this.readChrct) {
             this.readChrct.removeEventListener('characteristicvaluechanged', this.onStateChanged);
             await this.readChrct.stopNotifications().catch(() => { });
@@ -3550,6 +3842,10 @@ class MoyuMhcConnection {
         this.faceStatus = [0, 0, 0, 0, 0, 0];
         this.curCubie = new CubieCube();
         this.prevCubie = new CubieCube();
+        this.turnRevision = 0;
+        this.initialized = false;
+        this.resetting = false;
+        this.ahead = new PendingSnapshot();
         this.lastBatteryLevel = null;
         this.batteryInterval = null;
         this.onTurnEvent = (event) => {
@@ -3586,6 +3882,8 @@ class MoyuMhcConnection {
             });
         };
         this.onDisconnect = () => {
+            this.turnRevision++;
+            this.ahead.clear();
             this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
             this.lastBatteryLevel = null;
             if (this.batteryInterval) {
@@ -3603,27 +3901,47 @@ class MoyuMhcConnection {
             gyroscope: false,
             battery: false,
             facelets: false,
+            reportsFaceletsWithMoves: true,
             hardware: false,
             reset: false,
         };
     }
-    /**
-     * After each move, `prevCubie` holds the latest physical state (see parseTurn swap).
-     * Seed that cube from the device facelet string and align turn counters with gyro angles.
-     */
-    applyCubeStateFromDevice(stickers, angles) {
-        const facelet = moyuStickersToFaceletString(stickers);
-        this.prevCubie = new CubieCube();
-        const parsed = this.prevCubie.fromFacelet(facelet);
-        if (parsed === -1) {
-            this.prevCubie = new CubieCube();
-            this.curCubie = new CubieCube();
-            this.faceStatus = [0, 0, 0, 0, 0, 0];
+    commitSnapshot({ stickers, angles }, timestamp, reset = false) {
+        const facelets = moyuStickersToFaceletString(stickers);
+        const cube = readCube(facelets);
+        if (!cube)
             return;
-        }
-        this.curCubie = new CubieCube();
-        for (let i = 0; i < FACE_ORDER_LEN; i++) {
+        const before = this.prevCubie.toFaceCube();
+        const diff = this.initialized && !reset && before !== facelets;
+        const inferred = diff ? inferSingleMissingMove(before, facelets) : null;
+        this.initialized = true;
+        this.prevCubie = cube;
+        for (let i = 0; i < FACE_ORDER_LEN; i++)
             this.faceStatus[i] = (angles[i] ?? 0) % 9;
+        if (inferred) {
+            this.events$.next({ type: 'MOVE', ...inferred, timestamp,
+                recovered: 'inferred', cubeTimestamp: null, localTimestamp: null });
+        }
+        this.events$.next({ timestamp, type: 'FACELETS', source: 'device', facelets,
+            ...(reset && { stateReset: true }),
+            ...(diff && !inferred && { incomplete: true }) });
+    }
+    async readState() {
+        if (!this.v1)
+            return;
+        const revision = this.turnRevision;
+        const state = await this.v1.getCubeState();
+        const timestamp = now();
+        // Angle reports have no turn serial. Never apply a read from before
+        // intervening motion, including partial rotations of a single face.
+        if (revision !== this.turnRevision)
+            return;
+        if (this.initialized && moyuStickersToFaceletString(state.stickers) !== this.prevCubie.toFaceCube()) {
+            this.ahead.defer(state, s => this.commitSnapshot(s, timestamp));
+        }
+        else {
+            this.ahead.clear();
+            this.commitSnapshot(state, timestamp);
         }
     }
     parseTurn(data) {
@@ -3631,15 +3949,25 @@ class MoyuMhcConnection {
         if (data.byteLength < 1)
             return;
         const nMoves = data.getUint8(0);
-        if (data.byteLength < 1 + nMoves * 6)
+        if (!nMoves || data.byteLength < 1 + nMoves * 6)
             return;
+        const packet = new Uint8Array(data.buffer, data.byteOffset, 1 + 6 * nMoves);
+        if (data.getUint32(1) !== 0 && this.lastPacket?.length === packet.length &&
+            this.lastPacket.every((v, i) => v === packet[i]))
+            return;
+        this.lastPacket = packet.slice();
+        this.turnRevision++;
+        this.ahead.clear();
         for (let i = 0; i < nMoves; i++) {
             const offset = 1 + i * 6;
-            let ts = data.getUint8(offset + 1) << 24
-                | data.getUint8(offset + 0) << 16
-                | data.getUint8(offset + 3) << 8
-                | data.getUint8(offset + 2);
-            ts = Math.round(ts / 65536 * 1000);
+            const rawTicks = data.getUint16(offset, true) * 65536 + data.getUint16(offset + 2, true);
+            const step = this.ticks === undefined ? 0 : (rawTicks - this.ticks) | 0;
+            // A zero register is meaningful when it follows a genuine wrap.
+            // Otherwise keep the turn without manufacturing a hardware time.
+            const timed = rawTicks !== 0 || step > 0;
+            if (timed)
+                this.ticks = this.ticks === undefined || step < 0 ? rawTicks : this.ticks + step;
+            const ts = timed ? Math.round(this.ticks / 65536 * 1000) : null;
             const face = data.getUint8(offset + 4);
             if (face >= FACE_ORDER_LEN)
                 continue;
@@ -3669,11 +3997,13 @@ class MoyuMhcConnection {
                 direction: pow === 0 ? 0 : 1,
                 move: moveStr,
                 localTimestamp: timestamp,
-                cubeTimestamp: ts
+                cubeTimestamp: ts,
+                ...(step < 0 && { clockDiscontinuity: true }),
             });
             this.events$.next({
                 timestamp,
                 type: "FACELETS",
+                source: "moves",
                 facelets: faceletStr
             });
             const tmp = this.curCubie;
@@ -3710,6 +4040,7 @@ class MoyuMhcConnection {
     }
     updateCapabilities() {
         const hasV1 = this.v1 !== null;
+        this.capabilities.auditMs = hasV1 ? 240 : undefined;
         this.capabilities.gyroscope = this.gyroChrct !== null;
         this.capabilities.battery = hasV1;
         this.capabilities.facelets = hasV1;
@@ -3725,7 +4056,7 @@ class MoyuMhcConnection {
         this.readChrct = findCharacteristic(chrcts, CHRCT_UUID_READ);
         this.turnChrct = findCharacteristic(chrcts, CHRCT_UUID_TURN);
         this.gyroChrct = findCharacteristic(chrcts, CHRCT_UUID_GYRO);
-        if (this.writeChrct) {
+        if (this.writeChrct && this.readChrct) {
             this.v1 = new MoyuV1Client(this.writeChrct);
         }
         if (this.readChrct) {
@@ -3747,44 +4078,45 @@ class MoyuMhcConnection {
                 void this.pollBattery();
             }, 60000);
             try {
-                const st = await this.v1.getCubeState();
-                this.applyCubeStateFromDevice(st.stickers, st.angles);
-                const facelets = this.prevCubie.toFaceCube();
-                this.events$.next({
-                    timestamp: now(),
-                    type: 'FACELETS',
-                    facelets,
-                });
+                await this.readState();
             }
             catch {
-                this.events$.next({
-                    timestamp: now(),
-                    type: 'FACELETS',
-                    facelets: SOLVED_FACELET,
-                });
+                // Turn notifications can still be used independently of V1.
             }
         }
-        else {
-            this.events$.next({
-                timestamp: now(),
-                type: 'FACELETS',
-                facelets: SOLVED_FACELET,
-            });
+        if (!this.initialized) {
+            this.events$.next({ timestamp: now(), type: 'FACELETS', source: 'moves',
+                facelets: this.prevCubie.toFaceCube() });
         }
     }
     async sendCommand(command) {
         if (!this.v1)
             return;
+        if (this.resetting)
+            throw new Error('A MoYu reset is in progress');
+        if (command.type === 'REQUEST_RESET') {
+            // V1 identifies replies by command and request id. Only a new
+            // solved device read following the write can confirm a reset.
+            this.resetting = true;
+            const revision = ++this.turnRevision;
+            this.ahead.clear();
+            try {
+                await this.v1.setCubeState(MOYU_V1_SOLVED_STICKERS, [0, 0, 0, 0, 0, 0]);
+                const state = await this.v1.getCubeState();
+                if (revision !== this.turnRevision || moyuStickersToFaceletString(state.stickers) !== SOLVED_FACELET) {
+                    throw new Error('MoYu reset not confirmed');
+                }
+                this.commitSnapshot(state, now(), true);
+            }
+            finally {
+                this.resetting = false;
+            }
+            return;
+        }
         const ts = now();
         try {
             if (command.type === 'REQUEST_FACELETS') {
-                const st = await this.v1.getCubeState();
-                this.applyCubeStateFromDevice(st.stickers, st.angles);
-                this.events$.next({
-                    timestamp: ts,
-                    type: 'FACELETS',
-                    facelets: this.prevCubie.toFaceCube(),
-                });
+                await this.readState();
             }
             else if (command.type === 'REQUEST_BATTERY') {
                 const b = await this.v1.getBatteryInfo();
@@ -3800,23 +4132,14 @@ class MoyuMhcConnection {
                     gyroSupported: this.capabilities.gyroscope,
                 });
             }
-            else if (command.type === 'REQUEST_RESET') {
-                await this.v1.setCubeState(MOYU_V1_SOLVED_STICKERS, [0, 0, 0, 0, 0, 0]);
-                this.faceStatus = [0, 0, 0, 0, 0, 0];
-                this.curCubie = new CubieCube();
-                this.prevCubie = new CubieCube();
-                this.events$.next({
-                    timestamp: ts,
-                    type: 'FACELETS',
-                    facelets: SOLVED_FACELET,
-                });
-            }
         }
         catch {
             /* ignore failed optional commands */
         }
     }
     async disconnect() {
+        this.turnRevision++;
+        this.ahead.clear();
         if (this.readChrct) {
             this.readChrct.removeEventListener('characteristicvaluechanged', this.onReadEvent);
             await this.readChrct.stopNotifications().catch(() => { });
@@ -4409,6 +4732,7 @@ class Moyu32Connection {
             battery: true,
             facelets: true,
             hardware: true,
+            reportsFaceletsWithMoves: true,
             reset: false
         };
         this.readChrct = null;
@@ -4416,14 +4740,11 @@ class Moyu32Connection {
         this.encrypter = null;
         this.prevCubie = new CubieCube();
         this.curCubie = new CubieCube();
-        this.latestFacelet = SOLVED_FACELET;
         this.deviceTime = 0;
-        this.deviceTimeOffset = 0;
-        this.moveCnt = -1;
+        this.missingIntervals = 0;
         this.prevMoveCnt = -1;
-        // A requested MY22 snapshot may overtake its turn notification. Keep the
-        // state counter separate from the last turn emitted to subscribers.
-        this.stateMoveCnt = -1;
+        this.stateKnown = false;
+        this.ahead = new PendingSnapshot();
         this.lastBatteryLevel = null;
         this.forceNextBatteryEmission = false;
         this.batteryInterval = null;
@@ -4434,9 +4755,10 @@ class Moyu32Connection {
             this.parseData(value);
         };
         this.pollBattery = () => {
-            void this.sendSimpleRequest(164);
+            void this.sendSimpleRequest(164).catch(() => { });
         };
         this.onDisconnect = () => {
+            this.ahead.clear();
             this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
             this.lastBatteryLevel = null;
             this.forceNextBatteryEmission = false;
@@ -4450,6 +4772,8 @@ class Moyu32Connection {
         this.device = device;
         this.deviceName = device.name || 'WCU_MY3';
         this.cubeSize = this.deviceName.startsWith('WCU_MY22_') ? 2 : 3;
+        if (this.cubeSize === 3)
+            this.capabilities.auditMs = 150;
         this.deviceMAC = mac;
         this.events$ = new Subject();
     }
@@ -4481,14 +4805,36 @@ class Moyu32Connection {
             batteryLevel,
         });
     }
+    commitSnapshot({ timestamp, serial, facelets, cube }) {
+        this.ahead.clear();
+        const delta = this.prevMoveCnt < 0 ? 0 : (serial - this.prevMoveCnt) & 255;
+        const inferred = delta === 1 && this.stateKnown && this.cubeSize === 3
+            ? inferSingleMissingMove(this.prevCubie.toFaceCube(), facelets) : null;
+        const incomplete = this.prevMoveCnt >= 0 && !inferred && (!this.stateKnown || delta > 0 ||
+            (this.cubeSize === 3 && facelets !== this.prevCubie.toFaceCube()));
+        this.missingIntervals += delta;
+        this.prevMoveCnt = serial;
+        this.prevCubie = cube;
+        this.stateKnown = true;
+        if (inferred) {
+            this.events$.next({ type: 'MOVE', ...inferred, timestamp, serial,
+                recovered: 'inferred', cubeTimestamp: null, localTimestamp: null });
+        }
+        this.events$.next({ type: 'FACELETS', timestamp, serial, facelets, source: 'device',
+            ...(incomplete && { incomplete: true }) });
+    }
     parseData(value) {
         const timestamp = now();
+        if (value.byteLength < 16)
+            return;
         const raw = [];
         for (let i = 0; i < value.byteLength; i++) {
             raw[i] = value.getUint8(i);
         }
         const decoded = this.encrypter ? this.encrypter.decrypt(raw) : raw;
         if ((decoded[0] | 0) === 171) {
+            if (decoded.length < 17)
+                return;
             if (!this.capabilities.gyroscope) {
                 this.capabilities.gyroscope = true;
             }
@@ -4516,105 +4862,106 @@ class Moyu32Connection {
         else if (msgType === 163) { // Facelets state
             // MY22 packs four stickers per face (72 bits), followed by the move counter.
             const stateEnd = this.cubeSize === 2 ? 80 : 152;
-            const seq = parseInt(bits.slice(stateEnd, stateEnd + 8), 2);
+            if (bits.length < stateEnd + 8)
+                return;
+            const serial = parseInt(bits.slice(stateEnd, stateEnd + 8), 2);
             const facelets = parseFacelet$1(bits.slice(8, stateEnd), this.cubeSize);
-            if (this.cubeSize === 2) {
-                const cubie = parse2x2Facelets(facelets);
-                if (!cubie)
-                    return;
-                this.prevCubie = cubie;
+            const cube = this.cubeSize === 2 ? parse2x2Facelets(facelets) : readCube(facelets);
+            if (!cube)
+                return;
+            const snapshot = { serial, timestamp, facelets, cube };
+            // Do not consume a move counter from a state response until the
+            // matching notification has had a chance to supply its history.
+            const delta = this.prevMoveCnt < 0 ? 0 : (serial - this.prevMoveCnt) & 255;
+            if (delta >= 128)
+                return;
+            if (delta > 0) {
+                const pending = this.ahead.pending;
+                if (!pending || delta > ((pending.serial - this.prevMoveCnt) & 255)) {
+                    this.ahead.defer(snapshot, s => this.commitSnapshot(s));
+                }
             }
-            else {
-                this.prevCubie.fromFacelet(facelets);
+            else if (!this.ahead.pending) {
+                this.commitSnapshot(snapshot);
             }
-            this.latestFacelet = facelets;
-            this.moveCnt = seq;
-            this.stateMoveCnt = seq;
-            if (this.cubeSize === 3 || this.prevMoveCnt === -1)
-                this.prevMoveCnt = seq;
-            this.events$.next({
-                timestamp,
-                type: "FACELETS",
-                source: "device",
-                serial: seq,
-                facelets: this.latestFacelet
-            });
         }
         else if (msgType === 164) { // Battery
             this.emitBatteryLevel(parseInt(bits.slice(8, 16), 2), timestamp);
         }
         else if (msgType === 165) { // Move
             const history = decodeMoyuMoveHistory(bits, this.cubeSize);
-            if (!history)
+            if (!history || this.prevMoveCnt === -1)
                 return;
-            this.moveCnt = history.sequence;
-            if (this.moveCnt === this.prevMoveCnt || this.prevMoveCnt === -1)
+            let delta = (history.sequence - this.prevMoveCnt) & 255;
+            if (delta >= 128 || (!delta && !this.missingIntervals))
                 return;
-            // MY22: 0/1 = F/F', 2/3 = U/U', 4/5 = R/R'.
-            // Confirmed by a capture of the known sequence R R' U U' F F'.
+            // Both MY22 and MY3 carry a newest-first window. Ignore unused
+            // startup slots without accepting invalid codes in actual turns.
             const faces = this.cubeSize === 2 ? 'FUR' : 'FBUDLR';
-            const rawDelta = (this.moveCnt - this.prevMoveCnt) & 0xff;
-            // Ignore old/repeated telemetry rather than replaying almost a
-            // full counter cycle after an out-of-order notification.
-            if (this.cubeSize === 2 && rawDelta >= 128)
+            const count = Math.min(delta, history.codes.length);
+            if (history.codes.slice(0, count).some(code => code >= faces.length * 2))
                 return;
-            const prevMoves = history.codes.map(m => faces.charAt(m >> 1) + " '".charAt(m & 1));
-            const timeOffs = history.timeOffsets;
-            const invalidMove = history.codes.some((m, i) => (this.cubeSize === 3 || i < Math.min(rawDelta, history.codes.length)) && m >= faces.length * 2);
-            if (!invalidMove) {
-                if (rawDelta > prevMoves.length) {
-                    console.warn('[Moyu32] lost move events', rawDelta - prevMoves.length);
-                }
-                const moveDiff = Math.min(rawDelta, prevMoves.length);
-                this.prevMoveCnt = this.moveCnt;
-                let calcTs = this.deviceTime + this.deviceTimeOffset;
-                for (let i = moveDiff - 1; i >= 0; i--) {
-                    calcTs += timeOffs[i];
-                }
-                if (!this.deviceTime || Math.abs(timestamp - calcTs) > 2000) {
-                    this.deviceTime += timestamp - calcTs;
-                }
-                for (let i = moveDiff - 1; i >= 0; i--) {
-                    const moveNotation = prevMoves[i].trim();
-                    const m = "URFDLB".indexOf(moveNotation[0]) * 3 + " 2'".indexOf(moveNotation[1] || ' ');
-                    const serial = (history.sequence - i) & 0xff;
-                    const stateDelta = (serial - this.stateMoveCnt) & 0xff;
-                    const applyToState = this.cubeSize === 3 || (stateDelta > 0 && stateDelta < 128);
-                    if (applyToState) {
-                        CubieCube.CubeMult(this.prevCubie, CubieCube.moveCube[m], this.curCubie);
-                        const tmp = this.curCubie;
-                        this.curCubie = this.prevCubie;
-                        this.prevCubie = tmp;
-                        this.stateMoveCnt = serial;
-                    }
-                    this.deviceTime += timeOffs[i];
-                    const face = Math.floor(m / 3);
-                    const direction = m % 3;
-                    this.events$.next({
-                        timestamp,
-                        type: "MOVE",
-                        serial,
-                        face,
-                        direction,
-                        move: moveNotation,
-                        localTimestamp: i === 0 ? timestamp : null,
-                        cubeTimestamp: this.deviceTime
-                    });
-                    // Older turns are still emitted with their timing, but a
-                    // newer snapshot must not have those turns applied twice
-                    // or be labelled with an older turn's counter.
-                    if (this.stateMoveCnt === serial) {
-                        this.events$.next({
-                            timestamp,
-                            type: "FACELETS",
-                            source: "moves",
-                            serial,
-                            facelets: this.cubeSize === 2 ? to2x2Facelets(this.prevCubie) : this.prevCubie.toFaceCube()
-                        });
-                    }
-                }
-                this.deviceTimeOffset = timestamp - this.deviceTime;
+            const pending = this.ahead.pending;
+            if (pending && ((pending.serial - this.prevMoveCnt) & 255) <= delta - count) {
+                // Do not let an older pending state overwrite a newer burst.
+                this.commitSnapshot(pending);
+                delta = (history.sequence - this.prevMoveCnt) & 255;
             }
+            const lost = delta > count;
+            // A snapshot can restore turns but not the device clock. Look
+            // for the missing intervals in the overlapping history window.
+            const missing = history.timeOffsets.slice(count, count + this.missingIntervals);
+            let clockGap = lost || missing.length < this.missingIntervals || missing.some(t => !t || t === 0xffff);
+            if (!count && clockGap)
+                return;
+            if (!clockGap) {
+                for (const elapsed of missing)
+                    this.deviceTime += elapsed;
+            }
+            this.missingIntervals = 0;
+            if (lost)
+                this.stateKnown = false;
+            for (let i = count - 1; i >= 0; i--) {
+                const code = history.codes[i];
+                const face = "URFDLB".indexOf(faces.charAt(code >> 1));
+                const direction = (code & 1) ? 2 : 0;
+                const serial = (history.sequence - i) & 255;
+                this.prevMoveCnt = serial;
+                const offset = history.timeOffsets[i];
+                const timed = !!offset && offset !== 0xffff;
+                if (timed)
+                    this.deviceTime += offset;
+                const matching = this.ahead.pending?.serial === serial ? this.ahead.pending : null;
+                if (this.stateKnown) {
+                    CubieCube.CubeMult(this.prevCubie, CubieCube.moveCube[face * 3 + direction], this.curCubie);
+                    [this.prevCubie, this.curCubie] = [this.curCubie, this.prevCubie];
+                }
+                // Never publish a predicted solved state before reading a
+                // contradictory hardware snapshot for the very same turn.
+                const mismatch = matching && this.cubeSize === 3 && matching.facelets !== this.prevCubie.toFaceCube();
+                this.events$.next({
+                    type: 'MOVE', timestamp, serial, face, direction,
+                    move: "URFDLB".charAt(face) + (direction ? "'" : ""),
+                    localTimestamp: i === 0 ? timestamp : null,
+                    cubeTimestamp: timed ? this.deviceTime : null,
+                    ...((!timed || clockGap) && { clockDiscontinuity: true }),
+                    ...(i > 0 && { recovered: 'history' }),
+                    ...((mismatch || (lost && i === count - 1)) && { incomplete: true }),
+                });
+                clockGap = false;
+                if (matching)
+                    this.commitSnapshot(matching);
+                // MY22 has separate physical-state and turn-alias streams.
+                // Preserve its one 24-sticker projection per reported turn.
+                if (this.stateKnown && (!matching || this.cubeSize === 2)) {
+                    this.events$.next({
+                        type: 'FACELETS', timestamp, serial, source: 'moves',
+                        facelets: this.cubeSize === 2 ? to2x2Facelets(this.prevCubie) : this.prevCubie.toFaceCube()
+                    });
+                }
+            }
+            if (lost && !this.stateKnown)
+                void this.sendSimpleRequest(163).catch(() => { });
         }
     }
     parseGyroData(decoded, timestamp) {
@@ -4681,6 +5028,7 @@ class Moyu32Connection {
         }
     }
     async disconnect() {
+        this.ahead.clear();
         if (this.readChrct) {
             this.readChrct.removeEventListener('characteristicvaluechanged', this.onStateChanged);
             await this.readChrct.stopNotifications().catch(() => { });
@@ -4893,8 +5241,6 @@ const SERVICE_UUID = '0000fff0' + UUID_SUFFIX;
 const CHRCT_UUID_CUBE = '0000fff6' + UUID_SUFFIX;
 const QIYI_CIC_LIST = [0x0504];
 const QIYI_KEY = [87, 177, 249, 171, 205, 90, 232, 167, 156, 185, 140, 231, 87, 140, 81, 8];
-/** Kociemba facelet string for solved cube */
-const QIYI_SOLVED_FACELETS = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
 function crc16modbus(data) {
     let crc = 0xFFFF;
     for (let i = 0; i < data.length; i++) {
@@ -4940,8 +5286,11 @@ function parseFacelet(faceMsg) {
     return ret.join("");
 }
 /** Device timestamps in bytes 3–6 and history slots: big-endian uint32 */
-function readQiYiTimestampBE(msg, offset) {
-    return (msg[offset] << 24) | (msg[offset + 1] << 16) | (msg[offset + 2] << 8) | msg[offset + 3];
+function readQiYiTimestampBE(msg, offset, reference) {
+    const raw = ((msg[offset] << 24) | (msg[offset + 1] << 16) | (msg[offset + 2] << 8) | msg[offset + 3]) >>> 0;
+    // The signed modular distance keeps late packets behind the last accepted
+    // turn even when either the high bit or the full device clock rolls over.
+    return reference === undefined ? raw : reference + ((raw - reference) | 0);
 }
 /** Collect primary + all 11 history slots (bytes 36..90) */
 function collectQiYiStateChangeMoves(msg, headerTs) {
@@ -4959,7 +5308,9 @@ function collectQiYiStateChangeMoves(msg, headerTs) {
         }
         if (allFf)
             continue;
-        const slotTs = readQiYiTimestampBE(msg, off);
+        const slotTs = readQiYiTimestampBE(msg, off, headerTs);
+        if (slotTs > headerTs)
+            continue;
         const code = msg[off + 4];
         out.push([code, slotTs]);
     }
@@ -4982,12 +5333,14 @@ class QiYiConnection {
             battery: true,
             facelets: true,
             hardware: true,
+            reportsFaceletsWithMoves: true,
+            auditMs: 180,
             reset: false
         };
         this.cubeChrct = null;
         this.curCubie = new CubieCube();
         this.prevCubie = new CubieCube();
-        this.lastTs = 0;
+        this.ahead = new PendingSnapshot();
         this.lastBatteryLevel = null;
         this.forceNextBatteryEmission = false;
         this.writeChain = Promise.resolve();
@@ -4995,6 +5348,7 @@ class QiYiConnection {
             const value = event.target.value;
             if (!value)
                 return;
+            const timestamp = now();
             const encMsg = [];
             for (let i = 0; i < value.byteLength; i++) {
                 encMsg[i] = value.getUint8(i);
@@ -5008,9 +5362,10 @@ class QiYiConnection {
             if (trimmed.length < 3 || crc16modbus(trimmed) !== 0) {
                 return;
             }
-            this.parseCubeData(trimmed);
+            this.parseCubeData(trimmed, timestamp);
         };
         this.onDisconnect = () => {
+            this.ahead.clear();
             this.device.removeEventListener('gattserverdisconnected', this.onDisconnect);
             this.lastBatteryLevel = null;
             this.forceNextBatteryEmission = false;
@@ -5046,12 +5401,20 @@ class QiYiConnection {
         return this.writeChain;
     }
     sendHello() {
+        // Battery and state are the same request. Do not let a lost reply
+        // suppress an eventual retry.
+        if (this.hello && now() - this.hello.sentAt < 500)
+            return this.hello.write;
         const macBytes = this.deviceMAC.split(/[:-\s]+/).map(c => parseInt(c, 16));
         const content = [0x00, 0x6b, 0x01, 0x00, 0x00, 0x22, 0x06, 0x00, 0x02, 0x08, 0x00];
         for (let i = 5; i >= 0; i--) {
             content.push(macBytes[i] || 0);
         }
-        return this.sendMessage(content);
+        const request = { sentAt: now(), write: this.sendMessage(content) };
+        this.hello = request;
+        void request.write.catch(() => { if (this.hello === request)
+            this.hello = undefined; });
+        return request.write;
     }
     handleQuaternionPacket(msg) {
         if (msg.length < 16)
@@ -5104,24 +5467,46 @@ class QiYiConnection {
             batteryLevel,
         });
     }
-    parseCubeData(msg) {
-        const timestamp = now();
-        if (msg[0] !== 0xfe)
+    commitSnapshot({ facelets, ticks, timestamp, cube }) {
+        this.ahead.clear();
+        const diff = this.lastTs !== undefined && this.prevCubie.toFaceCube() !== facelets;
+        const inferred = diff ? inferSingleMissingMove(this.prevCubie.toFaceCube(), facelets) : null;
+        this.prevCubie = cube;
+        // An unchanged state may also be two cancelling turns. A hello
+        // timestamp alone is not evidence those turns were already delivered.
+        if (diff || this.lastTs === undefined)
+            this.lastTs = ticks;
+        if (inferred) {
+            this.events$.next({ type: 'MOVE', ...inferred, timestamp,
+                recovered: 'inferred', cubeTimestamp: null, localTimestamp: null });
+        }
+        this.events$.next({ type: 'FACELETS', source: 'device', timestamp, facelets,
+            ...(diff && !inferred && { incomplete: true }) });
+    }
+    parseCubeData(msg, timestamp = now()) {
+        if (msg[0] !== 0xfe || msg.length < 7)
             return;
         const opcode = msg[2];
-        const ts = readQiYiTimestampBE(msg, 3);
+        const ts = readQiYiTimestampBE(msg, 3, this.lastTs);
         if (opcode === 0x2) {
-            // Hello response — always ACK
+            this.hello = undefined;
             this.sendMessage(msg.slice(2, 7)).catch(() => { });
-            const newFacelet = parseFacelet(msg.slice(7, 34));
-            this.events$.next({
-                timestamp,
-                type: "FACELETS",
-                facelets: newFacelet
-            });
             this.emitBatteryLevel(msg[35], timestamp);
-            this.prevCubie.fromFacelet(newFacelet);
-            this.lastTs = ts;
+            if (ts < (this.ahead.pending?.ticks ?? this.lastTs ?? 0))
+                return;
+            const facelets = parseFacelet(msg.slice(7, 34));
+            const cube = readCube(facelets);
+            if (!cube)
+                return;
+            const snapshot = { facelets, ticks: ts, timestamp, cube };
+            // A hello response may already contain the turn in the next
+            // notification. Give its hardware timestamp and history priority.
+            if (this.lastTs !== undefined && facelets !== this.prevCubie.toFaceCube()) {
+                this.ahead.defer(snapshot, s => this.commitSnapshot(s));
+            }
+            else {
+                this.commitSnapshot(snapshot);
+            }
             return;
         }
         if (opcode === 0x3) {
@@ -5130,49 +5515,60 @@ class QiYiConnection {
                 this.sendMessage(msg.slice(2, 7)).catch(() => { });
             }
             const candidates = collectQiYiStateChangeMoves(msg, ts);
-            const newMoves = candidates.filter(([code, moveTs]) => code >= 1 && code <= 12 && moveTs > this.lastTs);
-            for (let k = 0; k < newMoves.length; k++) {
-                const [code, moveTs] = newMoves[k];
+            const newMoves = candidates.filter(([code, moveTs]) => code >= 1 && code <= 12 && moveTs > (this.lastTs ?? 0));
+            // A capped history can silently lose turns. Compare its result
+            // to the actual stickers before publishing intermediate states.
+            const pending = this.ahead.pending;
+            const device = readCube(parseFacelet(msg.slice(7, 34))) ?? (pending?.ticks === ts ? pending.cube : null);
+            const reported = device?.toFaceCube();
+            const steps = newMoves.map(([code, moveTs]) => {
                 const axis = [4, 1, 3, 0, 2, 5][(code - 1) >> 1];
                 const power = [0, 2][code & 1];
-                const m = axis * 3 + power;
-                const moveStr = ("URFDLB".charAt(axis) + " 2'".charAt(power)).trim();
-                CubieCube.CubeMult(this.prevCubie, CubieCube.moveCube[m], this.curCubie);
-                const facelet = this.curCubie.toFaceCube();
+                CubieCube.CubeMult(this.prevCubie, CubieCube.moveCube[axis * 3 + power], this.curCubie);
+                [this.prevCubie, this.curCubie] = [this.curCubie, this.prevCubie];
+                return { axis, power, moveTs, facelet: this.prevCubie.toFaceCube() };
+            });
+            const incomplete = device && steps.length > 0 && reported !== steps[steps.length - 1].facelet;
+            for (let k = 0; k < steps.length; k++) {
+                const { axis, power, moveTs, facelet } = steps[k];
+                const history = moveTs !== ts;
+                this.lastTs = moveTs;
                 this.events$.next({
-                    timestamp,
-                    type: "MOVE",
-                    face: axis,
+                    timestamp, type: 'MOVE', face: axis,
                     direction: power === 0 ? 0 : 1,
-                    move: moveStr,
-                    localTimestamp: k === newMoves.length - 1 ? timestamp : null,
-                    cubeTimestamp: Math.trunc(moveTs / 1.6)
+                    move: "URFDLB".charAt(axis) + (power === 0 ? "" : "'"),
+                    localTimestamp: history ? null : timestamp,
+                    cubeTimestamp: Math.trunc(moveTs / 1.6),
+                    ...(history && { recovered: 'history' }),
+                    ...(incomplete && k === 0 && { incomplete: true }),
                 });
-                this.events$.next({
-                    timestamp,
-                    type: "FACELETS",
-                    facelets: facelet
-                });
-                const tmp = this.curCubie;
-                this.curCubie = this.prevCubie;
-                this.prevCubie = tmp;
+                if (!incomplete) {
+                    this.events$.next({ timestamp, type: 'FACELETS', facelets: facelet,
+                        source: device && !history ? 'device' : 'moves' });
+                }
             }
-            if (newMoves.length > 0) {
-                this.lastTs = newMoves[newMoves.length - 1][1];
+            if (incomplete && reported) {
+                this.prevCubie = device;
+                this.events$.next({ timestamp, type: 'FACELETS', source: 'device', facelets: reported, incomplete: true });
+            }
+            if (pending && this.lastTs !== undefined && this.lastTs >= pending.ticks) {
+                this.ahead.clear();
             }
             this.emitBatteryLevel(msg[35], timestamp);
             return;
         }
         if (opcode === 0x4) {
             // Sync confirmation: emit solved state; no ACK for op 4 in reference protocol.
-            if (msg[1] !== 38)
+            if (msg[1] !== 38 || ts < (this.lastTs ?? 0))
                 return;
+            this.ahead.clear();
             this.events$.next({
                 timestamp,
                 type: "FACELETS",
-                facelets: QIYI_SOLVED_FACELETS
+                source: "device",
+                facelets: SOLVED_FACELET
             });
-            this.prevCubie.fromFacelet(QIYI_SOLVED_FACELETS);
+            this.prevCubie.fromFacelet(SOLVED_FACELET);
             this.lastTs = ts;
             return;
         }
@@ -5190,6 +5586,8 @@ class QiYiConnection {
         this.cubeChrct.addEventListener('characteristicvaluechanged', this.onCubeEvent);
         await this.cubeChrct.startNotifications();
         await this.sendHello();
+        // Verification subscribes after init and requires a fresh response.
+        this.hello = undefined;
     }
     async sendCommand(command) {
         if (command.type === "REQUEST_FACELETS" || command.type === "REQUEST_BATTERY") {
@@ -5203,6 +5601,7 @@ class QiYiConnection {
         }
     }
     async disconnect() {
+        this.ahead.clear();
         if (this.cubeChrct) {
             this.cubeChrct.removeEventListener('characteristicvaluechanged', this.onCubeEvent);
             await this.cubeChrct.stopNotifications().catch(() => { });
@@ -5295,6 +5694,70 @@ const qiyiProtocol = {
     connect: connectQiYiDevice
 };
 registerProtocol(qiyiProtocol);
+
+/** Only drivers that can read physical state opt in. Drivers that poll or own
+ * their own request/response queue (GAN) already coordinate their own reads. */
+function withIdleReads(conn) {
+    const { auditMs, facelets } = conn.capabilities;
+    if (!facelets || !auditMs)
+        return conn;
+    const audit = new IdleAudit(auditMs);
+    let closed = false;
+    let revision = 0;
+    let active = null;
+    function close() {
+        closed = true;
+        audit.dispose();
+        active?.finish();
+    }
+    function read() {
+        if (closed)
+            return Promise.resolve();
+        if (active) {
+            if (active.revision === revision)
+                return active.written;
+            // A turn overtook the read. Coalesce callers on the next generation.
+            return active.done.then(read);
+        }
+        let finish;
+        const response = new Promise(resolve => { finish = resolve; });
+        const timer = setTimeout(finish, 1000);
+        const written = Promise.resolve().then(() => {
+            return closed ? undefined : conn.sendCommand({ type: 'REQUEST_FACELETS' });
+        });
+        const done = Promise.all([written, response]).then(() => { }, () => { }).finally(() => {
+            clearTimeout(timer);
+            active = null;
+        });
+        active = { revision, written, done, finish };
+        return written;
+    }
+    const subscription = conn.events$.subscribe({
+        next(event) {
+            if (event.type === 'DISCONNECT')
+                close();
+            if (event.type === 'FACELETS' && event.source === 'device')
+                active?.finish();
+            if (event.type === 'MOVE' && !event.recovered && !closed) {
+                revision++;
+                audit.noteMove(read);
+            }
+        },
+        error: close,
+        complete: close,
+    });
+    return {
+        deviceName: conn.deviceName, deviceMAC: conn.deviceMAC, protocol: conn.protocol,
+        capabilities: conn.capabilities, events$: conn.events$,
+        resetCubeState: conn.resetCubeState?.bind(conn),
+        sendCommand: command => command.type === 'REQUEST_FACELETS' ? read() : conn.sendCommand(command),
+        disconnect: () => {
+            close();
+            subscription.unsubscribe();
+            return conn.disconnect();
+        },
+    };
+}
 
 /**
  * Consolidated GATT service UUIDs for pairing so the OS grants access across vendors.
@@ -5682,7 +6145,7 @@ async function connectSmartCube(arg) {
         }
         setCachedMacForDevice(device, conn.deviceMAC);
     }
-    return conn;
+    return withIdleReads(conn);
 }
 
 export { GanTimerState, connectGanCube, connectGanTimer, connectSmartCube, cubeTimestampCalcSkew, cubeTimestampLinearFit, getCachedMacForDevice, getRegisteredProtocols, makeTime, makeTimeFromTimestamp, now, registerProtocol, removeCachedMacForDevice, to2x2Facelets$1 as to2x2Facelets, toKociembaFacelets };

@@ -15,6 +15,10 @@ export declare class GanGen1CubeConnection implements GanCubeConnection {
     private readonly chrGyroNotify;
     private polling;
     private prevMoveCnt;
+    private readonly reads;
+    private faceletsRequested;
+    private snapshotInFlight;
+    private deviceTime;
     private movePollTicks;
     private batteryPollTicks;
     private pollFailures;

@@ -10,12 +10,20 @@ type SmartCubeMoveEvent = {
     move: string;
     localTimestamp: number | null;
     cubeTimestamp: number | null;
+    /** A real device history entry or a uniquely inferred missing quarter turn. */
+    recovered?: 'history' | 'inferred';
+    /** A relative hardware clock lost an interval. Do not span this boundary. */
+    clockDiscontinuity?: true;
+    /** Earlier turns could not be reconstructed reliably. */
+    incomplete?: true;
 };
 
 type SmartCubeFaceletsEvent = {
     type: "FACELETS";
     /** Device snapshot versus a state computed from move aliases. */
-    source?: "device" | "moves";
+    source?: "device" | "moves" | "cache";
+    incomplete?: true;
+    stateReset?: true;
     serial?: number;
     /** URFDLB face order, row-major: 24 characters for 2x2, 54 for 3x3. */
     facelets: string;
@@ -72,6 +80,10 @@ interface SmartCubeCapabilities {
     facelets: boolean;
     hardware: boolean;
     reset: boolean;
+    /** Emit a snapshot with every turn without requiring host-side prediction. */
+    reportsFaceletsWithMoves?: boolean;
+    /** Opt in to a real device read after this many quiet milliseconds. */
+    auditMs?: number;
 }
 
 interface SmartCubeConnection {
@@ -81,6 +93,8 @@ interface SmartCubeConnection {
     readonly capabilities: SmartCubeCapabilities;
     events$: Observable<SmartCubeEvent>;
     sendCommand(command: SmartCubeCommand): Promise<void>;
+    /** Only implemented when an isolated, verified readback is available. */
+    resetCubeState?(): Promise<void>;
     disconnect(): Promise<void>;
 }
 

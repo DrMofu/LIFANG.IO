@@ -1,11 +1,12 @@
 "use client";
 import { LiveTime } from "@/components/ui/live-time";
 import { createSnapshotStore } from "@/lib/browser/snapshot-store";
-import { useCubeConnection } from "@/components/connection/cube-connection-provider";
+import { useCubeConnection, type CubeMoveSignal } from "@/components/connection/cube-connection-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { TurnSpeed } from "@/components/cube/turn-speed";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useGyroPowerNotice } from "@/components/notifications/gyro-power-notice";
+import { useNotification } from "@/components/notifications/notification-provider";
 import { useInspectionAudio } from "@/components/practice/use-inspection-audio";
 import { PracticeMobileDialog,PracticeMobilePanels,PracticeSettingsButton } from "@/components/practice/practice-mobile-panels";
 import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
@@ -18,6 +19,7 @@ import { readTrainerHintMethods,saveTrainerHintMethods } from "@/lib/training/tr
 import type { CfopTrainerScenario } from "@/lib/training/cfop-trainer";
 import { type AlgorithmStepStatus } from "@/components/ui/algorithm-step-token";
 import { isTextEntryTarget, useKeyboardHints } from "@/lib/browser/keyboard-shortcuts";
+import { CubePracticeClock } from "@/lib/connection/cube-practice-clock";
 import { advanceFormulaRotationSteps,compressMoveSequence,createMoveCoordinateState,expandMoveNotation,flushFormulaMoveAnimation,groupAlgorithmMoves,hintMoveForDoubleTurnProgress,moveCanStillMatchExpected,movePartiallyMatchesExpectedDoubleTurn,movesMatchExpected,normalizeMoveCoordinate,parseAlgorithm,parseMoveNotation,planFormulaMoveAnimation,updateMoveCoordinateStateAfterMatch,updateMoveCoordinateStateAfterMove,type FormulaMoveAnimationState,type MoveCoordinateState,} from "@/lib/cube/algorithms";
 import { displayFaceletsToHardwareFacelets,loadPracticeGyroDisabled,savePracticeGyroDisabled } from "@/lib/cube/cube-appearance";
 import { CUBE_CAMERA_PRESETS, matchesDisplayState } from "@/lib/cube/cube-camera-presets";
@@ -53,6 +55,7 @@ function freshFormulaHintStatus(moves: string[]) {
 
 function CfopTrainerClient() {
   const { t } = useLanguage();
+  const { notify } = useNotification();
   const keyboardHints = useKeyboardHints();
   const [isSmallScreen, setIsSmallScreen] = useState(() => window.matchMedia("(width <= 700px)").matches);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
@@ -80,6 +83,7 @@ function CfopTrainerClient() {
   const f2lFocusModeRef = useRef(f2lFocusMode);
   const observeStartRef = useRef(0);
   const solveStartRef = useRef(0);
+  const solveClockRef = useRef(new CubePracticeClock());
   const solveMoveCountRef = useRef(0);
   const turnCounterRef = useRef(new TurnCounter());
   const formulaHintMovesRef = useRef<string[]>([]);
@@ -241,7 +245,10 @@ function CfopTrainerClient() {
     const timer = window.setInterval(() => {
       const now = performance.now();
       if (stateRef.current === "observe") setObserveMs(Math.max(0, now - observeStartRef.current));
-      if (stateRef.current === "solving") setSolveMs(Math.max(0, now - solveStartRef.current));
+      if (stateRef.current === "solving") {
+        setSolveMs(selectedPhaseRef.current === "turn-recognition"
+          ? Math.max(0, now - solveStartRef.current) : solveClockRef.current.displayElapsed(now));
+      }
     }, 33);
     return () => window.clearInterval(timer);
   }, [setObserveMs, setSolveMs, state]);
@@ -614,14 +621,29 @@ function CfopTrainerClient() {
     setSessionInProgress(false);
   }, [clearAutoNextTimer, flushVisualPendingMove, sessionInProgress, setObserveMs, setSolveMs, updateTrainerState]);
 
+  const invalidateRound = useCallback(() => {
+    runIdRef.current += 1;
+    const message = t("本次计时数据异常，成绩未保存，请重新练习");
+    notify("warning", message, "trainer-timing");
+    setTrainerError(message);
+    updateTrainerState("error");
+  }, [notify, t, updateTrainerState]);
+
+  useEffect(() => subscribeFacelets((_, signal) => {
+    if (selectedPhaseRef.current !== "turn-recognition" && stateRef.current === "solving" &&
+        (signal.incomplete || signal.stateReset)) invalidateRound();
+  }), [invalidateRound, subscribeFacelets]);
+
   const finishRun = useCallback((facelets: string) => {
+    const solveMs = solveClockRef.current.finish();
+    if (solveMs === null) return invalidateRound();
     completeRound({
       observeMs: Math.max(0, solveStartRef.current - observeStartRef.current),
-      solveMs: Math.max(0, performance.now() - solveStartRef.current),
+      solveMs,
       moves: stateRef.current === "solving" ? solveMoveCountRef.current : 0,
       dnf: false,
     }, facelets);
-  }, [completeRound]);
+  }, [completeRound, invalidateRound]);
 
   const abandonRound = useCallback(() => {
     if (!sessionInProgress || !roundInProgress) return;
@@ -640,15 +662,13 @@ function CfopTrainerClient() {
     });
   }, [discardVisualPendingMoves, completeRound, roundInProgress, sessionInProgress]);
 
-  const recordSolveMove = useCallback((move: string) => {
-    solveMoveCountRef.current = turnCounterRef.current.push(move);
-  }, []);
-
   const processSolveMove = useCallback(
-    async (move: string) => {
+    async (move: string, signal: CubeMoveSignal, receivedAt: number) => {
       const phase = selectedPhaseRef.current;
       if (!isFormulaTrainerPhase(phase)) return;
-      recordSolveMove(move);
+      if (signal.incomplete) return invalidateRound();
+      solveMoveCountRef.current = turnCounterRef.current.push(move);
+      solveClockRef.current.record(signal, receivedAt);
       if (formulaHintEnabledRef.current) updateFormulaHintMove(move);
       const nextFacelets = await applyMoveToFacelets(currentFaceletsRef.current, move);
       const nextFocusFacelets = focusFaceletsRef.current
@@ -675,7 +695,7 @@ function CfopTrainerClient() {
         finishRun(nextFacelets);
       }
     },
-    [animateCubeMoves, finishRun, recordSolveMove, updateFormulaHintMove],
+    [animateCubeMoves, finishRun, invalidateRound, updateFormulaHintMove],
   );
 
   const prepareRecognitionSequence = useCallback(() => {
@@ -763,17 +783,17 @@ function CfopTrainerClient() {
   }, [completeRecognitionPrompt]);
 
   const beginSolve = useCallback(
-    async (firstMove: string) => {
+    async (firstMove: string, signal: CubeMoveSignal, receivedAt: number) => {
       const phase = selectedPhaseRef.current;
       if (!isFormulaTrainerPhase(phase)) return;
-      const now = performance.now();
-      solveStartRef.current = now;
+      solveStartRef.current = receivedAt;
+      solveClockRef.current.reset();
       solveMoveCountRef.current = 0;
       turnCounterRef.current.reset();
       setSolveMs(0);
       setTimerKind("solve");
       updateTrainerState("solving");
-      await processSolveMove(firstMove);
+      await processSolveMove(firstMove, signal, receivedAt);
     },
     [processSolveMove, setSolveMs, updateTrainerState],
   );
@@ -922,7 +942,7 @@ function CfopTrainerClient() {
   }, [abandonRound, connecting, formulaLibraryOpen, isRecognitionSpecialty, roundInProgress, startTraining]);
 
   const enqueueMove = useCallback(
-    (move: string) => {
+    (move: string, signal: CubeMoveSignal) => {
       const parsed = parseMoveNotation(move);
       if (!parsed) return;
       if (!"xyz".includes(parsed.layer)) setRecognitionAverageTps(undefined);
@@ -934,6 +954,7 @@ function CfopTrainerClient() {
       }
 
       const runId = runIdRef.current;
+      const receivedAt = performance.now();
       moveQueueRef.current = moveQueueRef.current
         .then(async () => {
           if (runIdRef.current !== runId) return;
@@ -941,12 +962,12 @@ function CfopTrainerClient() {
           if (selectedPhaseRef.current === "turn-recognition") return;
           if (currentState === "observe") {
             if (!formulaHintEnabledRef.current) queueVisualMove(actual);
-            await beginSolve(actual);
+            await beginSolve(actual, signal, receivedAt);
             return;
           }
           if (currentState === "solving") {
             if (!formulaHintEnabledRef.current) queueVisualMove(actual);
-            await processSolveMove(actual);
+            await processSolveMove(actual, signal, receivedAt);
           }
         })
         .catch((error) => {
@@ -963,7 +984,7 @@ function CfopTrainerClient() {
     if (selectedPhaseRef.current === "turn-recognition" && signal) {
       idleFaceletsSyncRef.current.recordMove(signal.serial);
     }
-    enqueueMove(move);
+    enqueueMove(move, signal);
   }), [enqueueMove, subscribeMove]);
 
   useEffect(() => {
