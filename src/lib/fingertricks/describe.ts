@@ -6,6 +6,19 @@ const names = {
   en: ["wrist", "thumb", "index", "middle", "ring", "little"],
 };
 
+const holds = {
+  zh: { F: "前握", U: "顶握", D: "底握", B_U: "经上背握", B_D: "经下背握" },
+  en: { F: "front", U: "top", D: "bottom", B_U: "back via top", B_D: "back via bottom" },
+};
+
+export function describeGrip(symbol: string, locale: Locale) {
+  return symbol.slice(2, -1).split("+").map(target => {
+    const [hand, position] = target.split("@");
+    const side = locale === "zh" ? (hand === "L" ? "左手" : "右手") : (hand === "L" ? "Left " : "Right ");
+    return side + holds[locale][position as keyof typeof holds.zh];
+  });
+}
+
 export function describeFingers({ phases, turn }: PlaybackStep, locale: Locale) {
   const first = phases?.[0]?.[0];
   if (!phases || !first) return "";

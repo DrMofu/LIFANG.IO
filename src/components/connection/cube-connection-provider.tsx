@@ -45,7 +45,6 @@ import { RollingTps } from "@/lib/records/tps";
 import {
   SMART_CUBE_BRANDS,
   connectSmartCube,
-  getSmartCubeBrand,
   type SmartCubeBrandId,
   type SmartCubeCommand,
   type SmartCubeConnection,
@@ -57,7 +56,8 @@ export type ConnectionState = "disconnected" | "connecting" | "connected" | "err
 
 export type ConnectionInfo = {
   deviceName: string;
-  deviceMAC: string;
+  deviceMAC?: string;
+  canReset: boolean;
   hardwareName: string;
   hardwareVersion: string;
   softwareVersion: string;
@@ -144,7 +144,7 @@ type CubeConnectionContextValue = {
 
 const EMPTY_INFO: ConnectionInfo = {
   deviceName: "—",
-  deviceMAC: "—",
+  canReset: false,
   hardwareName: "—",
   hardwareVersion: "—",
   softwareVersion: "—",
@@ -265,7 +265,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   const [connectionState, setConnectionState] = useState<ConnectionState>("disconnected");
   const [connectionInfo, setConnectionInfo] = useState<ConnectionInfo>(EMPTY_INFO);
   const [connectionPromptVisible, setConnectionPromptVisible] = useState(false);
-  const [selectedCubeBrand, setSelectedCubeBrand] = useState<SmartCubeBrandId>(SMART_CUBE_BRANDS[0].id);
+  const [selectedCubeBrand, selectBrand] = useState<SmartCubeBrandId>(SMART_CUBE_BRANDS[0].id);
   const [telemetryStore] = useState(() => createSnapshotStore<Telemetry>(EMPTY_TELEMETRY));
   const [faceletsStore] = useState(() => createSnapshotStore<string | null>(null));
   const setTelemetry = telemetryStore.setSnapshot;
@@ -584,8 +584,8 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     [drainLocalFaceletsMoves],
   );
 
-  const acceptRemoteFacelets = useCallback(
-    (nextFacelets: string, serial: number, stateReset?: true) => {
+  const acceptCubeFacelets = useCallback(
+    (nextFacelets: string, serial: number, stateReset?: true, source: "local" | "remote" = "remote") => {
       const normalizedSerial = normalizeCubeSerial(serial);
       if (stateReset) {
         pendingMoveBySerialRef.current.clear();
@@ -603,7 +603,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
         });
       }
 
-      updateLocalFacelets({ facelets: nextFacelets, serial: normalizedSerial, source: "remote" });
+      updateLocalFacelets({ facelets: nextFacelets, serial: normalizedSerial, source });
       prunePendingMovesAtOrBefore(normalizedSerial);
       void drainLocalFaceletsMoves();
     },
@@ -633,7 +633,11 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     setConnectionPromptVisible(true);
   }, [clearConnectionPromptTimer]);
 
-  const openConnectionPrompt = showConnectionPrompt;
+  const setSelectedCubeBrand = useCallback((id: SmartCubeBrandId) => {
+    selectBrand(id);
+    setConnectionState("disconnected");
+    setConnectionInfo(EMPTY_INFO);
+  }, []);
 
   const hideConnectionPrompt = useCallback(
     (delayMs = 0) => {
@@ -750,9 +754,11 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     }
   }, [hideConnectionPrompt, resetSessionState]);
 
-  const connectRealCube = useCallback(async (brandId: SmartCubeBrandId = selectedCubeBrand) => {
+  const pairingRef = useRef(false);
+  const connectRealCube = useCallback(async (brandId: SmartCubeBrandId = SMART_CUBE_BRANDS[0].id) => {
+    if (pairingRef.current || connRef.current) return false;
+    selectBrand(brandId);
     showConnectionPrompt();
-    const brand = getSmartCubeBrand(brandId);
 
     if (!window.isSecureContext || typeof navigator.bluetooth?.requestDevice !== "function") {
       setConnectionState("error");
@@ -763,20 +769,23 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       return false;
     }
 
+    pairingRef.current = true;
     setConnectionState("connecting");
     liveTpsRef.current.reset();
-    setConnectionInfo({ ...EMPTY_INFO, protocol: brand.protocol, error: null });
+    setConnectionInfo(EMPTY_INFO);
     setTelemetry(EMPTY_TELEMETRY);
 
     try {
       const conn = await connectSmartCube(brandId);
       connRef.current = conn;
+      latestGyroRef.current = null;
       lastMovesRef.current = [];
       setConnectionInfo({
         ...EMPTY_INFO,
         deviceName: conn.deviceName,
-        deviceMAC: conn.deviceId,
-        protocol: conn.brand.protocol,
+        deviceMAC: conn.deviceMAC,
+        canReset: !!conn.resetCubeState,
+        protocol: conn.protocol,
         error: null,
       });
       setTelemetry({ ...EMPTY_TELEMETRY, connectedAt: Date.now() });
@@ -791,7 +800,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
           trackPracticeMove(Date.now());
           lastMovesRef.current = [...lastMovesRef.current, event].slice(-256);
           const rawMoveEntry = { rawMove: event.move, t: event.localTimestamp ?? performance.now() };
-          const clockSkew = conn.calculateClockSkew(lastMovesRef.current);
+          const clockSkew = conn.calculateClockSkew?.(lastMovesRef.current) ?? null;
           const skew = clockSkew === null ? "—" : `${clockSkew}%`;
           const mappedMove = mapMoveToOrientation(event.move, orientationRef.current);
           setTelemetry((prev) => ({
@@ -807,7 +816,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
             localTimestamp: event.localTimestamp,
             receivedAt: event.timestamp ?? event.localTimestamp ?? performance.now(),
           });
-          if (accepted) {
+          if (accepted && !conn.reportsFaceletsWithMoves) {
             const nextVisualMoves = [...rawVisualMovesSinceBaseRef.current, rawMoveEntry].slice(-MAX_VISUAL_RECOVERY_MOVES);
             rawVisualMovesSinceBaseRef.current = nextVisualMoves;
             scheduleStoredVisualStateSave(visualBaseFaceletsRef.current, nextVisualMoves);
@@ -846,8 +855,12 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
         } else if (event.type === "FACELETS") {
           visualBaseFaceletsRef.current = event.facelets;
           rawVisualMovesSinceBaseRef.current = [];
-          saveStoredVisualStateNow(event.facelets, []);
-          acceptRemoteFacelets(event.facelets, event.serial, event.stateReset);
+          if (conn.reportsFaceletsWithMoves && !event.stateReset) {
+            scheduleStoredVisualStateSave(event.facelets, []);
+          } else {
+            saveStoredVisualStateNow(event.facelets, []);
+          }
+          acceptCubeFacelets(event.facelets, event.serial, event.stateReset, event.source === "moves" ? "local" : "remote");
           setTelemetry((prev) => ({
             ...prev,
             updatedAt: formatTimestamp(),
@@ -858,8 +871,10 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       });
 
       await sendCubeCommand(conn, { type: "REQUEST_HARDWARE" });
+      if (connRef.current !== conn) return false;
       await requestBattery({ force: true });
       await sendCubeCommand(conn, { type: "REQUEST_FACELETS" });
+      if (connRef.current !== conn) return false;
       clearBatteryRetryTimer();
       batteryRetryTimerRef.current = window.setTimeout(() => {
         batteryRetryTimerRef.current = null;
@@ -876,9 +891,11 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       });
       showConnectionPrompt();
       return false;
+    } finally {
+      pairingRef.current = false;
     }
   }, [
-    acceptRemoteFacelets,
+    acceptCubeFacelets,
     clearBatteryRetryTimer,
     disconnectCube,
     enqueueLocalFaceletsMove,
@@ -890,12 +907,17 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     requestBattery,
     saveStoredVisualStateNow,
     scheduleStoredVisualStateSave,
-    selectedCubeBrand,
     sendCubeCommand,
     setTelemetry,
     showConnectionPrompt,
     trackPracticeMove,
   ]);
+
+  // Keep the browser chooser in the original click's user activation. Retries
+  // inside the dialog explicitly pass the selected brand instead.
+  const openConnectionPrompt = useCallback(() => {
+    void connectRealCube();
+  }, [connectRealCube]);
 
   const requestFacelets = useCallback(async () => {
     const conn = connRef.current;
@@ -906,13 +928,14 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
 
   const prepareCubeReset = useCallback((): CubeResetConfirmation | null => {
     const conn = connRef.current;
-    if (!conn) return null;
+    if (!conn?.resetCubeState) return null;
+    const reset = conn.resetCubeState.bind(conn);
     return {
       deviceName: conn.deviceName,
       async confirm() {
         if (connRef.current !== conn) return "connection-changed";
         try {
-          await conn.resetCubeState();
+          await reset();
           return connRef.current === conn ? "success" : "unverified";
         } catch {
           return "unverified";
@@ -991,6 +1014,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       connectionPromptVisible,
       connectionState,
       selectedCubeBrand,
+      setSelectedCubeBrand,
       openConnectionPrompt,
       closeConnectionPrompt,
       connectRealCube,

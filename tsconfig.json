@@ -38,6 +38,7 @@
   ],
   "exclude": [
     "node_modules",
-    "packages/gan-web-bluetooth"
+    "packages/gan-web-bluetooth",
+    "packages/smartcube-web-bluetooth"
   ]
 }

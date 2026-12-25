@@ -91,7 +91,9 @@ export function ConnectionDialog() {
     ? classifyCubeConnectionError(connectionInfo.error, environment)
     : null;
   const warning = failure && failure !== "selection";
-  const brand = cubeBrands.find(({ id }) => id === selectedCubeBrand)!.name;
+  const brand = cubeBrands.find(({ id }) => id === selectedCubeBrand)!;
+  const intro = failure ? `connection.failure.${failure}Help`
+    : brand.id === "auto" ? "connection.autoIntro" : "connection.pairingIntro";
   const action = failure === "selection" || failure === "device" ? "connection.reselect"
     : failure ? "connection.failure.retry" : "connection.startPairing";
 
@@ -121,7 +123,7 @@ export function ConnectionDialog() {
         <div role={warning ? "alert" : "status"}>
           <h2 id="top-connect-prompt-title">{t(failure ? `connection.failure.${failure}` : "connection.pairingTitle")}</h2>
           <p id="top-connect-prompt-intro">
-            {t(failure ? `connection.failure.${failure}Help` : "connection.pairingIntro").replace("{brand}", brand)}
+            {t(intro).replace("{brand}", brand.id === "xiaomi" ? "Mi Smart Magic Cube" : t(brand.label))}
           </p>
         </div>
         <div className="ui-setting-row pairing-brand">
@@ -131,7 +133,7 @@ export function ConnectionDialog() {
               onChange={({ target }) => {
                 if (isSmartCubeBrandId(target.value)) setSelectedCubeBrand(target.value);
               }}>
-              {cubeBrands.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              {cubeBrands.map(({ id, label }) => <option key={id} value={id}>{t(label)}</option>)}
             </select>
             <ChevronDown aria-hidden size={20} />
           </div>
@@ -143,7 +145,7 @@ export function ConnectionDialog() {
         {failure === "selection" && (
           <details className="pairing-help">
             <summary>{t("connection.failure.wake")}</summary>
-            <p>{t("connection.failure.wakeHelp")}</p>
+            <p>{t(brand.id === "gan" ? "connection.failure.wakeHelp" : "connection.failure.genericWakeHelp")}</p>
           </details>
         )}
         {failure === "mac" && (

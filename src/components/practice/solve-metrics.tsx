@@ -6,6 +6,10 @@ type SolveMetricsProps = { time: string } & (
   | { progress: string }
 );
 
+export function renderScoreValue(value: string) {
+  return value === "—" ? <span className="score-placeholder">{value}</span> : value;
+}
+
 export function SolveMetrics(props: SolveMetricsProps) {
   const { t } = useLanguage();
   const { time } = props;
@@ -31,7 +35,7 @@ export function SolveMetrics(props: SolveMetricsProps) {
       ) : (
         <div className="solve-metric-secondary">
           <b className="score-moves">{props.moves ?? "—"}<small>{t("步")}</small></b>
-          <b className="score-tps">{props.tps}<small>TPS</small></b>
+          <b className="score-tps">{renderScoreValue(props.tps)}<small>TPS</small></b>
         </div>
       )}
     </div>

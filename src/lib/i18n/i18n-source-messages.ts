@@ -199,6 +199,8 @@ export const englishSourceMessages: Record<string, string> = {
   "连接已断开 · 点击界面结束并仅保存总用时": "Disconnected · Tap the screen to finish and save only the total time",
   "连接已断开 · 按空格或点击界面结束并仅保存总用时": "Disconnected · Press the spacebar or tap the screen to finish and save only the total time",
   "按空格或点击界面结束": "Press the spacebar or tap the screen to finish",
+  "观察": "Inspection",
+  "完成": "Solve",
   "平均观察": "Avg. inspection",
   "平均复原": "Avg. solve",
   "本组进度": "Set progress",

@@ -20,7 +20,7 @@
   <img alt="Version" src="https://img.shields.io/badge/version-v0.2.2-4b7bec" />
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-black" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6-3178c6" />
-  <img alt="GAN Smart Cube" src="https://img.shields.io/badge/GAN-Smart_Cube-55a86b" />
+  <img alt="Smart Cube" src="https://img.shields.io/badge/Bluetooth-Smart_Cube-55a86b" />
 </p>
 
 ![练习界面](./public/practice.jpg)
@@ -34,12 +34,12 @@
 - 支持电脑、平板、手机 多端访问
 
 > [!NOTE]
-> 当前仅支持 GAN 智能魔方。如有其他魔方需求请在GitHub中创建新Issue。
+> 连接时默认自动识别 GAN、魔域、奇艺 / X-Man、小米、计客、Monster Go、GoCube 和 Rubik’s Connected 等三阶智能魔方。取消浏览器的设备选择后，可指定品牌重新搜索。
 > iPhone, iPad用户请使用Bluefy浏览器。
 
 ## 致谢
 
 项目的构建参考了如下优秀的开源项目
 
-- 感谢 [Gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) 提供 GAN 智能魔方的 Web Bluetooth 支持。
+- 感谢 [smartcube-web-bluetooth](https://github.com/poliva/smartcube-web-bluetooth) 和原项目 [gan-web-bluetooth](https://github.com/afedotov/gan-web-bluetooth) 提供智能魔方蓝牙支持。
 - 感谢 [Yubi GUI](https://github.com/ms3bf/yubi-gui) 提供指法数据和实现思路。

@@ -71,12 +71,13 @@ type CatalogProps = FormulaPreviewData & {
   onToggleView(): void;
   onPageChange(patch: Partial<FormulaPageState>): void;
   compact: boolean;
+  fingerMode: boolean;
   preferences: Record<string, string>;
   favorites: string[];
 };
 
 export function FormulaCatalog({
-  prerender, cases, active, page, view, onToggleView, onPageChange, compact, preferences, favorites, stats, learning, averageSettings, onSelect,
+  prerender, cases, active, page, view, onToggleView, onPageChange, compact, fingerMode, preferences, favorites, stats, learning, averageSettings, onSelect,
 }: CatalogProps) {
   const { t, locale } = useLanguage();
   const { orientation, faceColors } = useCubeAppearance();
@@ -84,6 +85,8 @@ export function FormulaCatalog({
   const [search, setSearch] = useState("");
   const [showStatus, setShowStatus] = useState(() => prerender || readCatalogStatusVisible());
   const listView = view === "list";
+  // In the desktop fingertrick player Space controls playback. Enter still activates links.
+  const onLinkKeyDown = fingerMode && !compact ? undefined : handleLinkKey;
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
   const hover = useFormulaPreview(!prerender && !compact);
@@ -172,7 +175,7 @@ export function FormulaCatalog({
             </button>
           ) : (
             <a key={key} href={localizedPath(formulaPath(key), locale)} className={className}
-              aria-current={cat === key ? "true" : undefined} onKeyDown={handleLinkKey}
+              aria-current={cat === key ? "true" : undefined} onKeyDown={onLinkKeyDown}
               onClick={(event) => activateLink(event, chooseCategory)}>
               {t(FORMULAS[key].name)}
             </a>
@@ -237,7 +240,7 @@ export function FormulaCatalog({
                       <a href={localizedPath(formulaPath(item.sourceCat, item.id), locale)} className={`fm-case-row${selected ? " active" : ""}`}
                         aria-current={selected ? "page" : undefined} aria-expanded={compact ? undefined : preview} data-case-id={item.id}
                         onFocus={(event) => { if (!compact && event.target.matches(":focus-visible")) hover.schedule(item.id, 0); }}
-                        onKeyDown={handleLinkKey} onClick={(event) => activateLink(event, () => choose(item))}>
+                        onKeyDown={onLinkKeyDown} onClick={(event) => activateLink(event, () => choose(item))}>
                         {prerender && (facelets || item.image) ? (
                           <span className="fmr-img" />
                         ) : usesTopViewFormulaImage(item.sourceCat) && facelets ? (

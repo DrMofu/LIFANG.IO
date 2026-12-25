@@ -16,6 +16,7 @@ export interface PlaybackStep {
   phases?: readonly (readonly FingerDriver[])[];
   estimated?: boolean;
   start: number;
+  contact?: number; // Turn onset after grip and preparation, defaults to start.
   end: number;
 }
 

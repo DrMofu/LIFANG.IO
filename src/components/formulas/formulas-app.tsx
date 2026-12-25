@@ -162,6 +162,7 @@ function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; 
           onToggleView={toggleCatalogView}
           onPageChange={changePage}
           compact={compact}
+          fingerMode={fingerMode}
           preferences={preferences}
           favorites={favorites}
           stats={stats}

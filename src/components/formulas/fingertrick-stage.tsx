@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, LoaderCircle, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Copy, Hand, LoaderCircle, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -8,7 +8,7 @@ import { useNotification } from "@/components/notifications/notification-provide
 import { PracticeMobilePanels } from "@/components/practice/practice-mobile-panels";
 import { isFormulaTextEntryTarget, isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { loadGlove } from "@/lib/fingertricks/assets";
-import { describeFingers } from "@/lib/fingertricks/describe";
+import { describeFingers, describeGrip } from "@/lib/fingertricks/describe";
 import { createPlayer } from "@/lib/fingertricks/player";
 import { loadFingertricks, type PlaybackProvider } from "@/lib/fingertricks/playback";
 import { FingerSpeedMenu, FingerTimeline } from "./fingertrick-controls";
@@ -74,6 +74,7 @@ export function FingertrickStage({
         setPlaying(next.playing);
         if (slider.current) {
           slider.current.valueAsNumber = next.time;
+          slider.current.parentElement?.style.removeProperty("--pan");
           slider.current.parentElement?.style.setProperty("--played", (100 * next.time / clip.duration) + "%");
         }
       };
@@ -124,17 +125,23 @@ export function FingertrickStage({
 
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
-      if (!player || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat ||
+      if (!player || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing ||
         document.querySelector("dialog[open]")) return;
+      const space = event.key === " " && !event.shiftKey;
+      if (event.repeat && !space) return;
       if (event.key.toLowerCase() === "r" && !isTextEntryTarget(event.target)) {
         event.preventDefault();
         view?.reset();
         return;
       }
-      if (isFormulaTextEntryTarget(event.target)) return;
+      if (isFormulaTextEntryTarget(event.target) && !(space && event.target === slider.current)) return;
+      if (event.repeat) {
+        event.preventDefault();
+        return;
+      }
       if (event.key === "ArrowLeft") player.previous();
       else if (event.key === "ArrowRight") player.next();
-      else if (event.key.toLowerCase() === "p") player.toggle();
+      else if (space || event.key.toLowerCase() === "p") player.toggle();
       else return;
       event.preventDefault();
       redraw?.();
@@ -182,16 +189,24 @@ export function FingertrickStage({
         {steps?.map((step, i) => (
           <button key={i} ref={i === index ? current : undefined} type="button" aria-current={i === index ? "step" : undefined}
             onClick={() => playStep(i)}>
-            <span>{i + 1}</span>
-            <span className="formula-notation">
-              {step.symbol.split(/(?<=[,+])/).map((part, j) => (
-                <Fragment key={j}>{j > 0 && <wbr />}{part}</Fragment>
-              ))}
-            </span>
-            <span className="finger-driver">
-              {describeFingers(step, locale)}
-              {step.estimated && <small>{t("推测")}</small>}
-            </span>
+            {step.symbol.split(" ").map(symbol => {
+              const grip = symbol.startsWith("G(");
+              return (
+                <span className="finger-row" key={symbol}>
+                  {grip ? <Hand size={16} aria-hidden /> : <span>{i + 1}</span>}
+                  <span className="formula-notation">
+                    {symbol.split(/(?<=[,+])/).map((part, j) => (
+                      <Fragment key={j}>{j > 0 && <wbr />}{part}</Fragment>
+                    ))}
+                  </span>
+                  <span className="finger-driver">
+                    {grip ? describeGrip(symbol, locale).map(label => <span key={label}>{label}</span>)
+                      : describeFingers(step, locale)}
+                    {!grip && step.estimated && <small>{t("推测")}</small>}
+                  </span>
+                </span>
+              );
+            })}
           </button>
         ))}
       </div>
@@ -222,7 +237,7 @@ export function FingertrickStage({
           <FingerSpeedMenu speed={speed} onChange={setSpeed} />
           <div className="finger-transport">
             <button type="button" aria-label={t("上一步")} aria-keyshortcuts="ArrowLeft" disabled={!player} onClick={() => run(p => p.previous())}><SkipBack /></button>
-            <button type="button" className="finger-play" aria-label={t(playing ? "暂停" : "播放公式")} aria-keyshortcuts="P"
+            <button type="button" className="finger-play" aria-label={t(playing ? "暂停" : "播放公式")} aria-keyshortcuts="Space P"
               disabled={!player} onClick={() => run(p => p.toggle())}>
               {playing ? <Pause /> : <Play />}
             </button>

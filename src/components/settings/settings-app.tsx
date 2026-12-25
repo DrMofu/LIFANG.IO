@@ -150,7 +150,7 @@ function SettingsContent() {
     notify(kind, text, `${scope}:${text}`);
   }, [notify]);
   const { request: requestDialog, dialog: settingsDialog } = useSettingsDialog();
-  const { connectionState, prepareCubeReset, getFacelets, subscribeFacelets } = useCubeConnection();
+  const { connectionState, connectionInfo, prepareCubeReset, getFacelets, subscribeFacelets } = useCubeConnection();
   const [cubeResetPending, setCubeResetPending] = useState(false);
   const { openSystemNotification } = useSystemNotification();
   const { configured: authConfigured, loading: authLoading, user, supabase } = useAuth();
@@ -1094,7 +1094,7 @@ function SettingsContent() {
           )}
 
           <div className="settings-debug-row">
-            {connectionState === "connected" && (
+            {connectionState === "connected" && connectionInfo.canReset && (
               <button
                 type="button"
                 className="ui-setting-action ui-setting-action-subtle"

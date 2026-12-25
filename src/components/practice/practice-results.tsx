@@ -2,7 +2,7 @@
 import { MetricText } from "@/components/ui/metric-text";
 import { FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { SolveMetrics } from "@/components/practice/solve-metrics";
+import { renderScoreValue, SolveMetrics } from "@/components/practice/solve-metrics";
 import { SolveTimeline } from "@/components/practice/solve-timeline";
 import { useLiveTime } from "@/components/ui/live-time";
 import type { SnapshotStore } from "@/lib/browser/snapshot-store";
@@ -237,7 +237,7 @@ export function PracticeScorePanel({
             >
               <span>{key === "cross" ? "Cross" : key.toUpperCase()}</span>
               <b>
-                {formatPhaseTimeDelta(times, key)}
+                {renderScoreValue(formatPhaseTimeDelta(times, key))}
                 <small className="solve-phase-moves"> / <MetricText>{t(formatPhaseMoveDelta(moves, key))}</MetricText></small>
               </b>
               {key === "f2l" && (

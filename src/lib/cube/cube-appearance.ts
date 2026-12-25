@@ -166,7 +166,7 @@ export function getFaceHexColors(
   };
 }
 
-// gan-web-bluetooth emits moves in Kociemba/GAN coordinates:
+// Smart cube adapters use Kociemba coordinates:
 // U=white, R=red, F=green, D=yellow, L=orange, B=blue.
 export const HARDWARE_ORIENTATION: CubeOrientation = { top: "white", front: "green" };
 

@@ -1,11 +1,11 @@
 "use client";
 import { PracticeSettingsCard } from "@/components/practice/practice-settings-card";
-import { SolveMetrics } from "@/components/practice/solve-metrics";
+import { renderScoreValue, SolveMetrics } from "@/components/practice/solve-metrics";
 import { useLiveTime } from "@/components/ui/live-time";
 import type { SnapshotStore } from "@/lib/browser/snapshot-store";
 import { calculateTps, formatTps } from "@/lib/records/tps";
 import { fmtShort } from "@/lib/utils/format";
-import { memo, type ReactNode } from "react";
+import { memo, type CSSProperties, type ReactNode } from "react";
 import { Check, Redo, Undo } from "lucide-react";
 import { FormulaCubeImage, FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { COLOR_HEX } from "@/lib/cube/cube-appearance";
@@ -310,17 +310,29 @@ function RecognitionScore({ time, progress }: { time: SnapshotStore<number>; pro
 }
 
 function RoundScore({ round }: { round?: TrainerRoundResult }) {
+  const { t } = useLanguage();
+  const inspection = fmtShort(round?.observeMs ?? 0);
+  const solve = round?.dnf ? "DNF" : fmtShort(round?.solveMs ?? 0);
   return (
-    <SolveMetrics
-      time={round?.dnf ? "DNF" : fmtShort(round?.solveMs ?? 0)}
-      moves={round?.moves ?? 0}
-      tps={formatTps(round && !round.dnf ? calculateTps(round.moves, round.solveMs) : null)}
-    />
+    <div className="solve-metric-main trainer-round-score"
+      style={{ "--score-length": Math.max(inspection.length, solve.length) } as CSSProperties}>
+      <div>
+        <span>{t("观察")}</span>
+        <em>{inspection}</em>
+      </div>
+      <b aria-hidden="true">+</b>
+      <div>
+        <span>{t("完成")}</span>
+        <em>{solve}</em>
+      </div>
+    </div>
   );
 }
 
 export function TrainerScorePanel({ summary, historyList }: { summary: TrainerScoreSummary; historyList: ReactNode }) {
   const { t } = useLanguage();
+  const round = summary.kind === "cfop" ? summary.lastRound : undefined;
+  const roundTps = round && !round.dnf ? calculateTps(round.moves, round.solveMs) : null;
   const metrics = summary.kind === "recognition" ? [
     [t("正确"), summary.recognitionCorrect],
     [t("错误"), summary.recognitionWrong],
@@ -340,10 +352,15 @@ export function TrainerScorePanel({ summary, historyList }: { summary: TrainerSc
           <div className="practice-card-title">{t("当前成绩")}</div>
           <span className="practice-kicker" aria-hidden="true">SCORE</span>
         </div>
+        {summary.kind === "cfop" && (
+          <div className="solve-metric-secondary">
+            <b>{renderScoreValue(formatTps(roundTps))}<small>TPS</small></b>
+          </div>
+        )}
       </div>
       {summary.kind === "recognition"
         ? <RecognitionScore time={summary.time} progress={summary.progress} />
-        : <RoundScore round={summary.lastRound} />}
+        : <RoundScore round={round} />}
       <div className="solve-phase-grid" aria-live="polite">
         {metrics.map(([label, value]) => (
           <div className="solve-phase-card" key={label}>

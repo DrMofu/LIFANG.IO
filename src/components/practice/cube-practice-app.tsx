@@ -269,7 +269,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const {
     connectionState,
     getFacelets,
-    connectRealCube,
+    openConnectionPrompt,
     requestBattery,
     requestFacelets,
     getLatestGyro,
@@ -1284,10 +1284,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     discardVisualPendingMoves,
   ]);
 
-  async function startConnection() {
-    await connectRealCube();
-  }
-
   function deleteHistoryEntry(historyIndex: number, entry: SolveHistoryEntry) {
     const currentHistory = historyRef.current;
     if (currentHistory[historyIndex] !== entry) return;
@@ -1686,6 +1682,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   );
   const dailyPanel = (
     <PracticeDailyTestPanel
+      isManualTimer={isManualTimer}
       isSmallScreen={isSmallScreen}
       dailyLevels={dailyLevels}
       dailyTest={dailyTest}
@@ -1855,7 +1852,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
                     <span className="free-solved-prompt" role="status">{t("freePractice.solved")}</span>
                   )}
                   {!isConnected && phase !== "solving" && phase !== "scrambling" && (
-                    <button className="practice-btn practice-btn-primary" onClick={startConnection} disabled={connectionState === "connecting" || smartSolveBusy}>
+                    <button className="practice-btn practice-btn-primary" onClick={openConnectionPrompt} disabled={connectionState === "connecting" || smartSolveBusy}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M6 6l11 11-5 5V2l5 5L6 18" />
                       </svg>

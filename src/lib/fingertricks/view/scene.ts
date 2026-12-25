@@ -57,7 +57,7 @@ export async function mountScene(
     focus: cube.focus,
     reset: () => controls.reset(),
     draw(frame: PlaybackFrame) {
-      cube.show(frame.stepIndex, frame.turnProgress);
+      cube.show(frame.stepIndex, frame.turnProgress, frame.light);
       left.update(frame.hands.L, frame.light?.L);
       right.update(frame.hands.R, frame.light?.R);
       render();

@@ -500,8 +500,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
     connectionState,
     connectionInfo,
     connectionPromptVisible,
-    selectedCubeBrand,
-    connectRealCube,
+    openConnectionPrompt,
     disconnectCube,
     requestBattery,
   } = useCubeConnection();
@@ -640,7 +639,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
         <button
           className="ghost-link"
           type="button"
-          onClick={() => void connectRealCube(selectedCubeBrand)}
+          onClick={openConnectionPrompt}
           disabled={connecting}
           data-tooltip={shortLabel && !connecting ? t("连接智能魔方") : undefined}
           aria-haspopup="dialog"
@@ -799,7 +798,7 @@ function DeviceDetails({ info }: { info: ConnectionInfo }) {
     <>
       <ConnectionActivity />
       <div>
-        <TopInfoRow label={t("connection.field.mac")} value={info.deviceMAC} />
+        {info.deviceMAC && <TopInfoRow label={t("connection.field.mac")} value={info.deviceMAC} />}
         <TopInfoRow label={t("connection.field.protocol")} value={info.protocol} />
         <TopInfoRow label={t("connection.field.hardware")} value={info.hardwareName} />
         <TopInfoRow label={t("connection.field.hardwareVersion")} value={info.hardwareVersion} />

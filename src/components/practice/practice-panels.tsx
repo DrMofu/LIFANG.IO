@@ -147,6 +147,7 @@ const DailyTestWeek = memo(function DailyTestWeek({ today, levels, onShowDailyRe
 });
 
 type PracticeDailyTestPanelProps = {
+  isManualTimer: boolean;
   isSmallScreen: boolean;
   dailyLevels: DailyLevelEntry[];
   dailyTest: DailyTestRun | null;
@@ -162,6 +163,7 @@ type PracticeDailyTestPanelProps = {
 };
 
 export function PracticeDailyTestPanel({
+  isManualTimer,
   isSmallScreen,
   dailyLevels,
   dailyTest,
@@ -219,36 +221,34 @@ export function PracticeDailyTestPanel({
               <strong>{dailyTest.solves.length}</strong> / {DAILY_TEST_TARGET}
             </div>
             <div className="dt-progress">
-              {Array.from({ length: DAILY_TEST_TARGET }, (_, index) => {
-                const solve = dailyTest.solves[index];
-                if (isSmallScreen && solve) return (
-                  <button key={index} type="button" className="dt-step done"
-                    aria-label={`${t("单次成绩")} #${index + 1}，${fmtShort(solve.ms)}`}
-                    aria-haspopup="dialog" onClick={() => onShowSolve(solve, index)}>
-                    {fmtShort(solve.ms)}
-                  </button>
-                );
-                return <span key={index} className={`dt-step${solve ? " done" : ""}`} aria-hidden="true" />;
-              })}
+              {Array.from({ length: DAILY_TEST_TARGET }, (_, index) => (
+                <span key={index} className={`dt-step${dailyTest.solves[index] ? " done" : ""}`} aria-hidden="true" />
+              ))}
             </div>
             <button type="button" className="dt-cancel" onClick={cancelCurrentAttempt}>{t("取消测试")}</button>
           </div>
-          {!isSmallScreen && dailyTest.solves.length > 0 && (
-            <ol className="dt-records" aria-label={t("每日测试")} aria-live="polite">
-              {dailyTest.solves.toReversed().map((solve, index) => (
-                <li key={solve.ts}>
-                  <span className="hr-i">#{dailyTest.solves.length - index}</span>
-                  {solve.source !== "timer" && (
-                    <>
-                      <span className="hr-m"><MetricText>{solve.moves == null ? "—" : t(`${solve.moves}步`)}</MetricText></span>
-                      <span className="hr-tps">{formatTps(calculateTps(solve.moves, solve.ms))} <small>TPS</small></span>
-                    </>
-                  )}
-                  <span className="hr-t">{fmtSeconds(solve.ms)}<small>s</small></span>
-                </li>
-              ))}
-            </ol>
-          )}
+          <table className="dt-records" aria-label={t("每日测试")}>
+            <tbody aria-live="polite">
+              {Array.from({ length: DAILY_TEST_TARGET }, (_, index) => {
+                const solve = dailyTest.solves[index];
+                const tps = solve ? calculateTps(solve.moves, solve.ms) : null;
+                return (
+                  <tr key={index} aria-current={index === dailyTest.solves.length ? "step" : undefined}>
+                    <th scope="row">
+                      #{index + 1}
+                      {isSmallScreen && solve && (
+                        <button type="button" aria-label={`${t("单次成绩")} #${index + 1}，${fmtShort(solve.ms)}`}
+                          aria-haspopup="dialog" onClick={() => onShowSolve(solve, index)} />
+                      )}
+                    </th>
+                    {!isManualTimer && <td>{solve?.moves != null && <>{solve.moves}<small>{t("步")}</small></>}</td>}
+                    {!isManualTimer && <td>{tps != null && <>{formatTps(tps)}<small>TPS</small></>}</td>}
+                    <td>{solve?.ms != null && <>{fmtSeconds(solve.ms)}<small>s</small></>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </>
       )}
     </div>

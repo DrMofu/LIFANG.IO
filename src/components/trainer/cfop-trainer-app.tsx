@@ -161,7 +161,7 @@ function CfopTrainerClient() {
   const [recognitionAverageTps, setRecognitionAverageTps] = useState<string>();
   const [recognitionHistory, setRecognitionHistory] = useState(loadTurnRecognitionHistory);
 
-  const { connectionState, connectRealCube, getFacelets, getVisualState, getLatestGyro, subscribeMove, subscribeGyro, subscribeFacelets } = useCubeConnection();
+  const { connectionState, openConnectionPrompt, getFacelets, getVisualState, getLatestGyro, subscribeMove, subscribeGyro, subscribeFacelets } = useCubeConnection();
   const idleFaceletsSyncRef = useRef(new CubeIdleFaceletsSync());
   const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const connected = connectionState === "connected";
@@ -851,7 +851,7 @@ function CfopTrainerClient() {
       return;
     }
     if (!connected) {
-      await connectRealCube();
+      openConnectionPrompt();
       return;
     }
     resetRun();
@@ -863,7 +863,7 @@ function CfopTrainerClient() {
       return;
     }
     await beginTrainerRound(runIdRef.current);
-  }, [beginTrainerRound, endTraining, connectRealCube, connected, playInspectionBeep, resetRun, sessionInProgress, updateTrainerState]);
+  }, [beginTrainerRound, endTraining, openConnectionPrompt, connected, playInspectionBeep, resetRun, sessionInProgress, updateTrainerState]);
 
   useEffect(() => {
     if (!autoNextPending) return;
