@@ -14,7 +14,8 @@ export const TRAINER_SPECIALTIES: Array<{ key: TrainerSpecialty; name: string }>
 
 export type TrainerRoundResult = {
   observeMs: number;
-  solveMs: number;
+  // A goal reached on the starting turn has no measurable solve interval.
+  solveMs: number | null;
   moves: number;
   dnf: boolean;
 };
@@ -36,7 +37,7 @@ export function summarizeTrainerSession(results: TrainerRoundResult[]) {
       observeTotal += observeMs;
       observeCount++;
     }
-    if (Number.isFinite(solveMs) && solveMs >= 0) {
+    if (solveMs !== null && Number.isFinite(solveMs) && solveMs >= 0) {
       solveTotal += solveMs;
       solveCount++;
       if (solveMs > 0 && Number.isFinite(moves) && moves > 0) {

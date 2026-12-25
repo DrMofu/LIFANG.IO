@@ -1016,7 +1016,7 @@ class GanGen1CubeConnection {
                         direction: h,
                         move: d,
                         cubeTimestamp: elapsed ? this.deviceTime : null,
-                        ...(!elapsed && { clockDiscontinuity: true }),
+                        ...(!elapsed && { clockDiscontinuity: true, clockOrigin: this.deviceTime }),
                         localTimestamp: r === 0 ? ts : null,
                         ...(incomplete && { incomplete: true }),
                         ...(r > 0 && { recovered: 'history' }),
@@ -1246,22 +1246,23 @@ function gattQueueForCharacteristic(characteristic) {
     return q;
 }
 /**
- * Writes using explicit Web Bluetooth APIs (writeValue is deprecated).
- * Chooses write-with-response vs write-without-response from characteristic.properties.
- * When both are supported, prefers write-with-response for reliable cross-platform command traffic.
+ * Prefer acknowledged writes. Some Web Bluetooth implementations still expose
+ * only writeValue. Select the API before sending so a failed write is never repeated.
  */
 function writeGattCharacteristicValueNow(characteristic, value) {
-    const { write, writeWithoutResponse } = characteristic.properties;
-    if (!write && !writeWithoutResponse) {
-        return Promise.reject(new Error('Characteristic is not writable'));
-    }
-    if (writeWithoutResponse && !write) {
-        return characteristic.writeValueWithoutResponse(value);
-    }
-    if (write && !writeWithoutResponse) {
+    const write = characteristic.properties?.write;
+    const writeWithoutResponse = characteristic.properties?.writeWithoutResponse;
+    if (write && typeof characteristic.writeValueWithResponse === 'function') {
         return characteristic.writeValueWithResponse(value);
     }
-    return characteristic.writeValueWithResponse(value);
+    if (writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
+        return characteristic.writeValueWithoutResponse(value);
+    }
+    if ((write || writeWithoutResponse || (write == null && writeWithoutResponse == null)) &&
+        typeof characteristic.writeValue === 'function') {
+        return characteristic.writeValue(value);
+    }
+    return Promise.reject(new Error('Characteristic is not writable'));
 }
 function writeGattCharacteristicValue(characteristic, value) {
     return gattQueueForCharacteristic(characteristic).enqueue(() => writeGattCharacteristicValueNow(characteristic, value));
@@ -1270,6 +1271,7 @@ function writeGattCharacteristicValue(characteristic, value) {
 /** Calculate sum of all numbers in array */
 const sum = arr => arr.reduce((a, v) => a + v, 0);
 const MOVE_RECOVERY_AUDIT_IDLE_MS = 100;
+const MOVE_NOTIFICATION_GRACE_MS = 60;
 const FACELETS_TIMEOUT_MS = 1000;
 const RESET_TIMEOUT_MS = 3000;
 const SOLVED_FACELETS = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
@@ -1286,6 +1288,7 @@ class GanCubeClassicConnection {
         this.faceletsRead = null;
         this.faceletsReplyMissing = false;
         this.resetting = false;
+        this.resetEvents = [];
         this.disconnected = false;
         this.queuedLiveRead = null;
         this.onStateUpdate = (evt) => {
@@ -1411,6 +1414,24 @@ class GanCubeClassicConnection {
         }
         finally {
             this.resetting = false;
+            // Failed verification must not leave subscribers behind the driver's
+            // cursor. After success only turns *after* the solved readback remain.
+            this.publishEvents(this.resetEvents.splice(0));
+        }
+    }
+    publishEvents(events) {
+        for (const event of events) {
+            if (this.disconnected)
+                return;
+            if (this.resetting && (event.type === 'MOVE' || event.type === 'FACELETS')) {
+                if (event.type === 'FACELETS' && event.stateReset)
+                    this.resetEvents.length = 0;
+                else {
+                    this.resetEvents.push(event);
+                    continue;
+                }
+            }
+            this.events$.next(event);
         }
     }
     // Synchronous GAN decoders dispatch immediately, including multi-turn bursts.
@@ -1444,11 +1465,7 @@ class GanCubeClassicConnection {
                 const events = Array.isArray(result) ? result : await result;
                 if (this.disconnected)
                     break;
-                for (const event of events) {
-                    if (this.resetting && event.type === 'MOVE')
-                        continue;
-                    this.events$.next(event);
-                }
+                this.publishEvents(events);
                 if (matched) {
                     read?.finish(unsolvedReset ? new Error('Cube reset readback was not solved') : undefined);
                 }
@@ -1521,8 +1538,8 @@ class GanTurnTracker {
         this.generation = generation;
         this.lastSerial = -1;
         this.predicted = null;
-        this.lastLiveAt = null;
         this.audit = new IdleAudit(MOVE_RECOVERY_AUDIT_IDLE_MS);
+        this.ahead = new PendingSnapshot();
         this.buffered = new Map();
         this.latest = -1;
         this.requesting = null;
@@ -1530,13 +1547,14 @@ class GanTurnTracker {
     }
     dispose() {
         this.audit.dispose();
+        this.ahead.clear();
         this.buffered.clear();
     }
     resetMoveTracking() {
         this.dispose();
         this.latest = this.lastSerial = -1;
         this.requesting = null;
-        this.lastLiveAt = this.predicted = null;
+        this.predicted = null;
         this.unresolved = 0;
     }
     checkAfterIdle(conn) {
@@ -1546,15 +1564,16 @@ class GanTurnTracker {
     }
     acceptTurn(turn) {
         this.lastSerial = turn.serial;
-        if (turn.localTimestamp != null)
-            this.lastLiveAt = Math.max(this.lastLiveAt ?? 0, turn.localTimestamp);
+        const pending = this.ahead.pending;
+        if (pending && ((turn.serial - pending.serial) & 255) < 128)
+            this.ahead.clear();
         if (this.predicted)
             this.predicted = applyTurn(this.predicted, turn.move);
         this.unresolved = 0;
         this.requesting = null;
     }
     acceptSnapshot(conn, state, faceletsUse) {
-        const { serial, facelets, timestamp } = state;
+        const { serial, facelets } = state;
         const use = faceletsUse(facelets);
         if (use === 'ignore' || use === 'audit')
             return [];
@@ -1581,10 +1600,25 @@ class GanTurnTracker {
                 state.incomplete = true;
             return [state];
         }
-        if (use !== 'stable-audit' && (this.lastLiveAt == null || timestamp - this.lastLiveAt <= 500)) {
-            this.checkAfterIdle(conn);
+        // A FACELETS reply can overtake an actual MOVE even after a long pause
+        // or during a stable audit. Only hold the evidence, never the MOVE queue.
+        const publish = conn.publishEvents?.bind(conn);
+        if (!publish)
+            return this.recoverSnapshot(conn, state);
+        const pending = this.ahead.pending;
+        if (pending && ((pending.serial - this.lastSerial) & 255) >= gap)
             return [];
-        }
+        this.ahead.defer(state, snapshot => {
+            publish(this.recoverSnapshot(conn, snapshot));
+        }, MOVE_NOTIFICATION_GRACE_MS);
+        return [];
+    }
+    recoverSnapshot(conn, state) {
+        const { serial, facelets, timestamp } = state;
+        // A partial history reply may have reduced the gap during the grace period.
+        const gap = (serial - this.lastSerial) & 255;
+        if (!gap || gap >= 128 || (this.buffered.size && gap < ((this.latest - this.lastSerial) & 255)))
+            return [];
         // Infer only one known missing quarter turn. Never assign it an invented hardware time.
         if (gap === 1 && this.predicted) {
             const move = inferSingleMissingMove(this.predicted, facelets);
@@ -1650,8 +1684,6 @@ class GanTurnTracker {
         if (prior && (!prior.recovered || turn.recovered))
             return false;
         this.buffered.set(key, turn);
-        if (turn.localTimestamp != null)
-            this.lastLiveAt = turn.localTimestamp;
         return true;
     }
     drain(conn) {
@@ -1797,6 +1829,7 @@ class GanGen2ProtocolDriver extends GanTurnTracker {
                             timestamp: timestamp,
                             localTimestamp: i == 0 ? timestamp : null, // Missed and recovered events has no meaningfull local timestamps
                             cubeTimestamp: elapsed ? this.cubeTimestamp : null,
+                            ...(!elapsed && { clockOrigin: this.cubeTimestamp }),
                             face: face,
                             direction: direction,
                             move: move.trim()
@@ -2394,6 +2427,14 @@ function removeCachedMacForDevice(device) {
     }
 }
 function mergeManufacturerDataInto(acc, mf) {
+    // Bluefy exposes a single raw manufacturer field with a little-endian
+    // company ID. Both raw fields and ordinary map entries may be subviews.
+    if (mf instanceof DataView) {
+        if (mf.byteLength > 2) {
+            acc.set(mf.getUint16(0, true), new DataView(mf.buffer.slice(mf.byteOffset + 2, mf.byteOffset + mf.byteLength)));
+        }
+        return;
+    }
     if (!mf || typeof mf.keys !== 'function') {
         return;
     }
@@ -2404,12 +2445,15 @@ function mergeManufacturerDataInto(acc, mf) {
         }
     }
 }
+function hasGanName(device) {
+    return /^(?:GAN|gan|MG|AiCube)/.test(device.name ?? '');
+}
 /**
  * Wait for manufacturer data from advertisements (single shared listener).
  * Merges all packets until timeout: the first BLE advertisement often has an empty
  * manufacturerData map; MAC-bearing data appears on later frames.
  */
-async function waitForManufacturerData(device, timeoutMs = 5000) {
+async function waitForManufacturerData(device, timeoutMs = 5000, ready) {
     if (typeof device.watchAdvertisements !== 'function') {
         return null;
     }
@@ -2439,8 +2483,9 @@ async function waitForManufacturerData(device, timeoutMs = 5000) {
             mergeManufacturerDataInto(merged, adv.manufacturerData ?? null);
             const isFirstAdv = !sawAdvertisement;
             sawAdvertisement = true;
-            if (merged.size > 0) {
-                finish(merged);
+            const data = merged;
+            if (merged.size > 0 && (!ready || ready(data))) {
+                finish(data);
                 return;
             }
             if (emptyFirstAdvExit && isFirstAdv) {
@@ -2461,11 +2506,14 @@ async function waitForManufacturerData(device, timeoutMs = 5000) {
 function macFromGanManufacturerData(mf) {
     function getBytes(manufacturerData) {
         if (manufacturerData instanceof DataView) {
-            return new DataView(manufacturerData.buffer.slice(2, 11));
+            if (manufacturerData.byteLength <= 2)
+                return undefined;
+            return new DataView(manufacturerData.buffer, manufacturerData.byteOffset + 2, Math.min(9, manufacturerData.byteLength - 2));
         }
         for (const id of GAN_CIC_LIST) {
-            if (manufacturerData.has(id)) {
-                return new DataView(manufacturerData.get(id).buffer.slice(0, 9));
+            const data = manufacturerData.get(id);
+            if (data && data.byteLength >= 6) {
+                return new DataView(data.buffer, data.byteOffset, Math.min(9, data.byteLength));
             }
         }
         return undefined;
@@ -2639,7 +2687,11 @@ async function connectGanDevice(device, macProvider, context) {
             mac = r;
         }
     }
-    if (!mac) {
+    // Direct driver users and unknown names may have skipped the pre-GATT scan.
+    // Avoid a second wait after the full GAN advertisement window has expired.
+    const scannedBeforeConnect = context?.advertisementManufacturerData !== undefined &&
+        !macProvider && hasGanName(device);
+    if (!mac && !scannedBeforeConnect) {
         const mf = await waitForManufacturerData(device, 5000);
         if (mf) {
             mac = macFromGanManufacturerData(mf);
@@ -2716,7 +2768,7 @@ const ganProtocol = {
     optionalManufacturerData: GAN_CIC_LIST,
     matchesDevice(device) {
         const name = device.name || '';
-        return isGan251Device(name) || name.startsWith('GAN') || name.startsWith('MG') || name.startsWith('AiCube');
+        return isGan251Device(name) || hasGanName(device);
     },
     gattAffinity(serviceUuids, _device) {
         const g2 = normalizeUuid(GAN_GEN2_SERVICE);
@@ -3001,7 +3053,7 @@ class GiikerConnection {
                 this.events$.next({
                     timestamp, type: "MOVE", move, face: "URFDLB".indexOf(move[0]),
                     direction: move[1] === '2' ? 2 : move[1] === "'" ? 1 : 0,
-                    localTimestamp: recovered ? null : timestamp, cubeTimestamp: null,
+                    localTimestamp: recovered ? null : timestamp, cubeTimestamp: null, receiptTimeOnly: true,
                     ...(recovered && { recovered })
                 });
                 if (i < turns.length - 1) {
@@ -3266,6 +3318,7 @@ class GoCubeConnection {
         this.curCubie = new CubieCube();
         this.prevCubie = new CubieCube();
         this.snapshot = new PendingSnapshot();
+        this.unconfirmedMoves = [];
         this.hasState = false;
         this.moveRevision = 0;
         this.readRevision = null;
@@ -3310,6 +3363,7 @@ class GoCubeConnection {
             hardware: true,
             reportsFaceletsWithMoves: true,
             auditMs: 200,
+            auditEveryMoves: 8,
             reset: true
         };
         this.events$ = new rxjs.Subject();
@@ -3317,19 +3371,24 @@ class GoCubeConnection {
     applySingleMove(timestamp, axis, dirBit) {
         if (!Number.isInteger(axis) || axis < 0 || axis > 5)
             return;
-        this.snapshot.clear();
         this.moveRevision++;
         const power = [0, 2][dirBit];
         const m = axis * 3 + power;
         const moveStr = ("URFDLB".charAt(axis) + " 2'".charAt(power)).trim();
         CubieCube.CubeMult(this.prevCubie, CubieCube.moveCube[m], this.curCubie);
         const facelet = this.curCubie.toFaceCube();
+        this.unconfirmedMoves.push(moveStr);
+        // A delayed notification can catch up to a physical state already received.
+        if (this.snapshot.pending === facelet)
+            this.unconfirmedMoves.length = 0;
+        this.snapshot.clear();
         this.events$.next({
             timestamp,
             type: "MOVE",
             face: axis,
             direction: power === 0 ? 0 : 1,
             move: moveStr,
+            receiptTimeOnly: true,
             localTimestamp: timestamp,
             cubeTimestamp: null
         });
@@ -3343,6 +3402,28 @@ class GoCubeConnection {
         this.curCubie = this.prevCubie;
         this.prevCubie = tmp;
     }
+    missingFinalTurn(before, after) {
+        const turn = inferSingleMissingMove(before, after);
+        if (!turn)
+            return null;
+        // Undo each received turn on both states. If a different sequence
+        // also fits the readback, appending the turn would falsify the replay.
+        let sameSuffix = true;
+        for (let i = this.unconfirmedMoves.length - 1; i >= 0; i--) {
+            const move = this.unconfirmedMoves[i];
+            const undo = move.length === 1 ? move + "'" : move[0];
+            const prior = applyTurn(before, undo);
+            const target = applyTurn(after, undo);
+            if (!prior || !target)
+                return null;
+            sameSuffix = sameSuffix && move === turn.move;
+            if (!sameSuffix && inferSingleMissingMove(prior, target))
+                return null;
+            before = prior;
+            after = target;
+        }
+        return turn;
+    }
     acceptSnapshot(facelets, timestamp) {
         if (!isCubeSnapshot(facelets))
             return;
@@ -3353,6 +3434,7 @@ class GoCubeConnection {
         this.hasState = true;
         this.snapshot.clear();
         if (initial || before === facelets) {
+            this.unconfirmedMoves.length = 0;
             if (initial)
                 this.prevCubie.fromFacelet(facelets);
             if (this.awaitingInitialState && this.resolveInitialState) {
@@ -3368,7 +3450,8 @@ class GoCubeConnection {
         if (requested !== null && requested !== this.moveRevision)
             return;
         this.snapshot.defer(facelets, value => {
-            const turn = requested === null ? null : inferSingleMissingMove(before, value);
+            const turn = requested === null ? null : this.missingFinalTurn(before, value);
+            this.unconfirmedMoves.length = 0;
             this.prevCubie.fromFacelet(value);
             this.lastMoveMeta = null;
             if (turn) {
@@ -4946,6 +5029,7 @@ class Moyu32Connection {
                     move: "URFDLB".charAt(face) + (direction ? "'" : ""),
                     localTimestamp: i === 0 ? timestamp : null,
                     cubeTimestamp: timed ? this.deviceTime : null,
+                    ...(!timed && { clockOrigin: this.deviceTime }),
                     ...((!timed || clockGap) && { clockDiscontinuity: true }),
                     ...(i > 0 && { recovered: 'history' }),
                     ...((mismatch || (lost && i === count - 1)) && { incomplete: true }),
@@ -5700,12 +5784,13 @@ registerProtocol(qiyiProtocol);
 /** Only drivers that can read physical state opt in. Drivers that poll or own
  * their own request/response queue (GAN) already coordinate their own reads. */
 function withIdleReads(conn) {
-    const { auditMs, facelets } = conn.capabilities;
+    const { auditMs, auditEveryMoves, facelets } = conn.capabilities;
     if (!facelets || !auditMs)
         return conn;
     const audit = new IdleAudit(auditMs);
     let closed = false;
     let revision = 0;
+    let lastCheck = 0;
     let active = null;
     function close() {
         closed = true;
@@ -5725,6 +5810,7 @@ function withIdleReads(conn) {
         const response = new Promise(resolve => { finish = resolve; });
         const timer = setTimeout(finish, 1000);
         const written = Promise.resolve().then(() => {
+            lastCheck = revision;
             return closed ? undefined : conn.sendCommand({ type: 'REQUEST_FACELETS' });
         });
         const done = Promise.all([written, response]).then(() => { }, () => { }).finally(() => {
@@ -5738,11 +5824,18 @@ function withIdleReads(conn) {
         next(event) {
             if (event.type === 'DISCONNECT')
                 close();
-            if (event.type === 'FACELETS' && event.source === 'device')
+            if (event.type === 'FACELETS' && event.source === 'device') {
+                lastCheck = revision;
                 active?.finish();
+            }
             if (event.type === 'MOVE' && !event.recovered && !closed) {
                 revision++;
                 audit.noteMove(read);
+                // Only protocols without history opt in. Never queue a burst
+                // check behind an outstanding read or delay delivery of MOVE.
+                if (auditEveryMoves && !active && revision - lastCheck >= auditEveryMoves) {
+                    void read().catch(() => { });
+                }
             }
         },
         error: close,
@@ -5997,59 +6090,75 @@ function requestFreshStateForMacVerify(conn) {
     p.catch(() => { });
 }
 /**
- * Wait until we see decrypted/valid cube traffic so we do not persist a wrong MAC
- * (GAN / MoYu32 / QiYi can complete GATT setup before crypto is proven).
+ * Retain the verified snapshot through the caller's first synchronous subscription.
+ * The drivers use hot streams, so consuming it only for MAC verification would
+ * leave the UI without a baseline until a second read succeeds.
  */
 function waitForVerifiedCubeEvent(conn, timeoutMs, signal) {
     return new Promise((resolve, reject) => {
-        let settled = false;
-        let timer;
-        let sub;
-        const cleanup = () => {
-            if (timer !== undefined) {
-                clearTimeout(timer);
-                timer = undefined;
-            }
-            sub?.unsubscribe();
-            sub = undefined;
-            if (signal) {
-                signal.removeEventListener('abort', onAbort);
-            }
+        const monitor = new rxjs.Subscription();
+        let initial = null;
+        let verified = false;
+        const takeInitial = () => {
+            const snapshot = initial;
+            initial = null;
+            monitor.unsubscribe();
+            return snapshot;
         };
-        const finish = (action) => {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
+        const fail = (error) => {
+            takeInitial();
+            reject(error);
         };
-        const onAbort = () => {
-            finish(() => reject(new DOMException('Aborted', 'AbortError')));
-        };
+        const disconnected = () => fail(new Error('GATT disconnected during cube verification'));
         if (signal) {
-            if (signal.aborted) {
-                finish(() => reject(new DOMException('Aborted', 'AbortError')));
-                return;
-            }
+            const onAbort = () => fail(new DOMException('Aborted', 'AbortError'));
+            if (signal.aborted)
+                return onAbort();
             signal.addEventListener('abort', onAbort, { once: true });
+            monitor.add(() => signal.removeEventListener('abort', onAbort));
         }
-        timer = setTimeout(() => {
-            finish(() => reject(new rxjs.TimeoutError({
-                seen: 0,
-                lastValue: null,
-                meta: null,
-            })));
-        }, timeoutMs);
-        sub = conn.events$.pipe(rxjs.filter(isMacCacheProofEvent), rxjs.take(1)).subscribe({
-            next: () => {
-                finish(() => resolve());
+        let timer = setTimeout(() => fail(new rxjs.TimeoutError()), timeoutMs);
+        monitor.add(() => clearTimeout(timer));
+        monitor.add(conn.events$.subscribe({
+            next(event) {
+                if (event.type === 'DISCONNECT')
+                    return disconnected();
+                if (event.type === 'MOVE')
+                    initial = null;
+                if (event.type !== 'FACELETS')
+                    return;
+                initial = isMacCacheProofEvent(event) ? event : null;
+                if (initial && !verified) {
+                    verified = true;
+                    clearTimeout(timer);
+                    // Release the temporary observer if no one consumes the connection.
+                    timer = setTimeout(takeInitial, 0);
+                    resolve(takeInitial);
+                }
             },
-            error: (err) => {
-                finish(() => reject(err));
-            },
-        });
+            error: fail,
+            complete: disconnected,
+        }));
     });
+}
+function withInitialState(conn, takeInitial) {
+    const { deviceName, deviceMAC, protocol, capabilities } = conn;
+    return {
+        deviceName, deviceMAC, protocol, capabilities,
+        events$: new rxjs.Observable(subscriber => {
+            const initial = takeInitial();
+            const sub = conn.events$.subscribe(subscriber);
+            if (initial && !sub.closed)
+                subscriber.next(initial);
+            return sub;
+        }),
+        sendCommand: command => conn.sendCommand(command),
+        resetCubeState: conn.resetCubeState?.bind(conn),
+        disconnect: () => {
+            takeInitial();
+            return conn.disconnect();
+        },
+    };
 }
 function isMacAddressProvider(x) {
     return typeof x === 'function';
@@ -6086,7 +6195,10 @@ async function connectSmartCube(arg) {
         throw new Error("Unsupported cube for this brand");
     }
     opts.onStatus?.('Reading advertisements…');
-    const advertisementManufacturerData = await waitForManufacturerData(device, opts.enableAddressSearch ? 8000 : 2500);
+    // GANs may stop advertising once GATT is connected. Give a first-time
+    // connection its original pre-GATT window, returning on the first usable MAC.
+    const needsGanMac = hasGanName(device) && !opts.macAddressProvider && !getCachedMacForDevice(device);
+    const advertisementManufacturerData = await waitForManufacturerData(device, needsGanMac ? 10000 : opts.enableAddressSearch ? 8000 : 2500, needsGanMac ? data => !!macFromGanManufacturerData(data) : undefined);
     opts.onStatus?.('Connecting…');
     const serviceUuids = await collectPrimaryServiceUuids(device);
     const protocol = resolveProtocolByGatt(protocols, serviceUuids, device);
@@ -6121,14 +6233,15 @@ async function connectSmartCube(arg) {
     }
     if (conn.deviceMAC) {
         opts.onStatus?.('Verifying connection…');
+        let takeInitial;
         try {
             const verifyPromise = waitForVerifiedCubeEvent(conn, MAC_VERIFY_TIMEOUT_MS, opts.signal);
-            requestFreshStateForMacVerify(conn);
-            await verifyPromise;
+            if (!opts.signal?.aborted)
+                requestFreshStateForMacVerify(conn);
+            takeInitial = await verifyPromise;
         }
         catch (e) {
-            const aborted = e instanceof DOMException && e.name === 'AbortError';
-            if (!aborted) {
+            if (e instanceof rxjs.TimeoutError) {
                 removeCachedMacForDevice(device);
             }
             try {
@@ -6137,15 +6250,13 @@ async function connectSmartCube(arg) {
             catch {
                 /* ignore */
             }
-            if (aborted) {
-                throw e;
-            }
             if (e instanceof rxjs.TimeoutError) {
                 throw new Error('Timed out waiting for cube data. Check the Bluetooth MAC address and try again.');
             }
             throw e;
         }
         setCachedMacForDevice(device, conn.deviceMAC);
+        return withInitialState(withIdleReads(conn), takeInitial);
     }
     return withIdleReads(conn);
 }

@@ -1,9 +1,12 @@
 import { withIdleReads } from './idle-reads';
-import { filter, take, TimeoutError, type Subscription } from 'rxjs';
+import { Observable, Subscription, TimeoutError } from 'rxjs';
 import { buildRequestDeviceOptions } from './attachment/build-picker-options';
 import { collectPrimaryServiceUuids } from './attachment/gatt-snapshot';
 import { resolveProtocolByGatt } from './attachment/profile-rank';
 import {
+    getCachedMacForDevice,
+    hasGanName,
+    macFromGanManufacturerData,
     removeCachedMacForDevice,
     setCachedMacForDevice,
     waitForManufacturerData,
@@ -48,73 +51,76 @@ function requestFreshStateForMacVerify(conn: SmartCubeConnection): void {
 }
 
 /**
- * Wait until we see decrypted/valid cube traffic so we do not persist a wrong MAC
- * (GAN / MoYu32 / QiYi can complete GATT setup before crypto is proven).
+ * Retain the verified snapshot through the caller's first synchronous subscription.
+ * The drivers use hot streams, so consuming it only for MAC verification would
+ * leave the UI without a baseline until a second read succeeds.
  */
 function waitForVerifiedCubeEvent(
     conn: SmartCubeConnection,
     timeoutMs: number,
     signal?: AbortSignal
-): Promise<void> {
+): Promise<() => SmartCubeEvent | null> {
     return new Promise((resolve, reject) => {
-        let settled = false;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let sub: Subscription | undefined;
-
-        const cleanup = (): void => {
-            if (timer !== undefined) {
-                clearTimeout(timer);
-                timer = undefined;
-            }
-            sub?.unsubscribe();
-            sub = undefined;
-            if (signal) {
-                signal.removeEventListener('abort', onAbort);
-            }
+        const monitor = new Subscription();
+        let initial: SmartCubeEvent | null = null;
+        let verified = false;
+        const takeInitial = () => {
+            const snapshot = initial;
+            initial = null;
+            monitor.unsubscribe();
+            return snapshot;
         };
-
-        const finish = (action: () => void): void => {
-            if (settled) {
-                return;
-            }
-            settled = true;
-            cleanup();
-            action();
+        const fail = (error: unknown) => {
+            takeInitial();
+            reject(error);
         };
-
-        const onAbort = (): void => {
-            finish(() => reject(new DOMException('Aborted', 'AbortError')));
-        };
-
+        const disconnected = () => fail(new Error('GATT disconnected during cube verification'));
         if (signal) {
-            if (signal.aborted) {
-                finish(() => reject(new DOMException('Aborted', 'AbortError')));
-                return;
-            }
+            const onAbort = () => fail(new DOMException('Aborted', 'AbortError'));
+            if (signal.aborted) return onAbort();
             signal.addEventListener('abort', onAbort, { once: true });
+            monitor.add(() => signal.removeEventListener('abort', onAbort));
         }
 
-        timer = setTimeout(() => {
-            finish(() =>
-                reject(
-                    new TimeoutError({
-                        seen: 0,
-                        lastValue: null,
-                        meta: null,
-                    })
-                )
-            );
-        }, timeoutMs);
-
-        sub = conn.events$.pipe(filter(isMacCacheProofEvent), take(1)).subscribe({
-            next: () => {
-                finish(() => resolve());
+        let timer = setTimeout(() => fail(new TimeoutError()), timeoutMs);
+        monitor.add(() => clearTimeout(timer));
+        monitor.add(conn.events$.subscribe({
+            next(event) {
+                if (event.type === 'DISCONNECT') return disconnected();
+                if (event.type === 'MOVE') initial = null;
+                if (event.type !== 'FACELETS') return;
+                initial = isMacCacheProofEvent(event) ? event : null;
+                if (initial && !verified) {
+                    verified = true;
+                    clearTimeout(timer);
+                    // Release the temporary observer if no one consumes the connection.
+                    timer = setTimeout(takeInitial, 0);
+                    resolve(takeInitial);
+                }
             },
-            error: (err: unknown) => {
-                finish(() => reject(err));
-            },
-        });
+            error: fail,
+            complete: disconnected,
+        }));
     });
+}
+
+function withInitialState(conn: SmartCubeConnection, takeInitial: () => SmartCubeEvent | null): SmartCubeConnection {
+    const { deviceName, deviceMAC, protocol, capabilities } = conn;
+    return {
+        deviceName, deviceMAC, protocol, capabilities,
+        events$: new Observable(subscriber => {
+            const initial = takeInitial();
+            const sub = conn.events$.subscribe(subscriber);
+            if (initial && !sub.closed) subscriber.next(initial);
+            return sub;
+        }),
+        sendCommand: command => conn.sendCommand(command),
+        resetCubeState: conn.resetCubeState?.bind(conn),
+        disconnect: () => {
+            takeInitial();
+            return conn.disconnect();
+        },
+    };
 }
 
 function isMacAddressProvider(x: unknown): x is MacAddressProvider {
@@ -162,9 +168,13 @@ export async function connectSmartCube(
     }
 
     opts.onStatus?.('Reading advertisements…');
+    // GANs may stop advertising once GATT is connected. Give a first-time
+    // connection its original pre-GATT window, returning on the first usable MAC.
+    const needsGanMac = hasGanName(device) && !opts.macAddressProvider && !getCachedMacForDevice(device);
     const advertisementManufacturerData = await waitForManufacturerData(
         device,
-        opts.enableAddressSearch ? 8000 : 2500
+        needsGanMac ? 10_000 : opts.enableAddressSearch ? 8000 : 2500,
+        needsGanMac ? data => !!macFromGanManufacturerData(data) : undefined
     );
 
     opts.onStatus?.('Connecting…');
@@ -202,26 +212,23 @@ export async function connectSmartCube(
     }
     if (conn.deviceMAC) {
         opts.onStatus?.('Verifying connection…');
+        let takeInitial: () => SmartCubeEvent | null;
         try {
             const verifyPromise = waitForVerifiedCubeEvent(
                 conn,
                 MAC_VERIFY_TIMEOUT_MS,
                 opts.signal
             );
-            requestFreshStateForMacVerify(conn);
-            await verifyPromise;
+            if (!opts.signal?.aborted) requestFreshStateForMacVerify(conn);
+            takeInitial = await verifyPromise;
         } catch (e) {
-            const aborted = e instanceof DOMException && e.name === 'AbortError';
-            if (!aborted) {
+            if (e instanceof TimeoutError) {
                 removeCachedMacForDevice(device);
             }
             try {
                 device.gatt?.disconnect();
             } catch {
                 /* ignore */
-            }
-            if (aborted) {
-                throw e;
             }
             if (e instanceof TimeoutError) {
                 throw new Error(
@@ -231,6 +238,7 @@ export async function connectSmartCube(
             throw e;
         }
         setCachedMacForDevice(device, conn.deviceMAC);
+        return withInitialState(withIdleReads(conn), takeInitial);
     }
     return withIdleReads(conn);
 }

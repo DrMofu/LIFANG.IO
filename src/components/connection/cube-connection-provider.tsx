@@ -96,6 +96,8 @@ export type CubeMoveSignal = {
   receivedAt?: number;
   recovered?: "inferred" | "history";
   clockDiscontinuity?: true;
+  clockOrigin?: number;
+  receiptTimeOnly?: true;
   incomplete?: true;
 };
 
@@ -810,7 +812,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
             liveTpsRef.current.reset();
             lastMovesRef.current = [];
           }
-          liveTpsRef.current.record(event.move, receivedAt, event.cubeTimestamp);
+          liveTpsRef.current.record(event.move, receivedAt, event.cubeTimestamp ?? event.clockOrigin, event.recovered);
           trackPracticeMove(Date.now());
           lastMovesRef.current = [...lastMovesRef.current, event].slice(-256);
           const rawMoveEntry = { rawMove: event.move, t: receivedAt };
@@ -831,6 +833,8 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
             receivedAt,
             ...(event.recovered && { recovered: event.recovered }),
             ...(event.clockDiscontinuity && { clockDiscontinuity: true }),
+            ...(event.clockOrigin != null && { clockOrigin: event.clockOrigin }),
+            ...(event.receiptTimeOnly && { receiptTimeOnly: true }),
             ...(event.incomplete && { incomplete: true }),
           });
           if (accepted && !conn.reportsFaceletsWithMoves) {

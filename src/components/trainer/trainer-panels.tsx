@@ -312,7 +312,7 @@ function RecognitionScore({ time, progress }: { time: SnapshotStore<number>; pro
 function RoundScore({ round }: { round?: TrainerRoundResult }) {
   const { t } = useLanguage();
   const inspection = fmtShort(round?.observeMs ?? 0);
-  const solve = round?.dnf ? "DNF" : fmtShort(round?.solveMs ?? 0);
+  const solve = round?.dnf ? "DNF" : fmtShort(round ? round.solveMs : 0);
   return (
     <div className="solve-metric-main trainer-round-score"
       style={{ "--score-length": Math.max(inspection.length, solve.length) } as CSSProperties}>
@@ -332,7 +332,7 @@ function RoundScore({ round }: { round?: TrainerRoundResult }) {
 export function TrainerScorePanel({ summary, historyList }: { summary: TrainerScoreSummary; historyList: ReactNode }) {
   const { t } = useLanguage();
   const round = summary.kind === "cfop" ? summary.lastRound : undefined;
-  const roundTps = round && !round.dnf ? calculateTps(round.moves, round.solveMs) : null;
+  const roundTps = round && !round.dnf && round.solveMs !== null ? calculateTps(round.moves, round.solveMs) : null;
   const metrics = summary.kind === "recognition" ? [
     [t("正确"), summary.recognitionCorrect],
     [t("错误"), summary.recognitionWrong],

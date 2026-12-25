@@ -10,8 +10,17 @@ function fingertrickAsset(name: string) {
   return { name, version, url: `${name}?v=${version}` };
 }
 
-const motion = fingertrickAsset("classic-v2.bin.gz");
-const glove = fingertrickAsset("glove-v2.bin.gz");
+const motion = fingertrickAsset("classic-v2.bin.br");
+const glove = fingertrickAsset("glove-v2.bin.br");
+const assets = [motion, glove];
+// A zero quality value explicitly disables the coding.
+function accepts(encoding: "br" | "gzip") {
+  return {
+    type: "header" as const, key: "accept-encoding",
+    value: String.raw`(?:.*,\s*)?${encoding}(?:\s*;\s*q=(?:1(?:\.0*)?|0\.\d{0,2}[1-9]\d{0,2}))?\s*(?:,.*)?`,
+  };
+}
+const acceptsBr = accepts("br");
 const production = process.env.NODE_ENV === "production";
 
 // Keep the original titles as permanent aliases even when the article is renamed.
@@ -27,12 +36,35 @@ const nextConfig: NextConfig = {
     FINGERTRICK_GLOVE: production ? glove.url : glove.name,
   },
   async headers() {
-    if (!production) return [];
-    return [motion, glove].map(({ name, version }) => ({
-      source: `/fingertricks/${name}`,
-      has: [{ type: "query" as const, key: "v", value: version }],
-      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
-    }));
+    return assets.flatMap(({ name, version }) => {
+      const source = `/fingertricks/${name}`;
+      const gzip = source.replace(/\.br$/, ".gz");
+      return [
+        { source, headers: [{ key: "Vary", value: "Accept-Encoding" }] },
+        { source, has: [acceptsBr], headers: [
+          { key: "Content-Type", value: "application/octet-stream" },
+          { key: "Content-Encoding", value: "br" },
+        ] },
+        { source, has: [accepts("gzip")], missing: [acceptsBr],
+          headers: [{ key: "Content-Encoding", value: "gzip" }] },
+        ...(production ? [source, gzip].map(path => ({
+          source: path,
+          has: [{ type: "query" as const, key: "v", value: version }],
+          headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+        })) : []),
+      ];
+    });
+  },
+  async rewrites() {
+    return {
+      beforeFiles: assets.map(({ name }) => ({
+        source: `/fingertricks/${name}`,
+        missing: [acceptsBr],
+        destination: `/fingertricks/${name.replace(/\.br$/, ".gz")}`,
+      })),
+      afterFiles: [],
+      fallback: [],
+    };
   },
   turbopack: {},
   images: {

@@ -37,8 +37,17 @@ export function removeCachedMacForDevice(device: BluetoothDevice): void {
 
 function mergeManufacturerDataInto(
     acc: Map<number, DataView>,
-    mf: BluetoothManufacturerData | null | undefined
+    mf: BluetoothManufacturerData | DataView | null | undefined
 ): void {
+    // Bluefy exposes a single raw manufacturer field with a little-endian
+    // company ID. Both raw fields and ordinary map entries may be subviews.
+    if (mf instanceof DataView) {
+        if (mf.byteLength > 2) {
+            acc.set(mf.getUint16(0, true),
+                new DataView(mf.buffer.slice(mf.byteOffset + 2, mf.byteOffset + mf.byteLength)));
+        }
+        return;
+    }
     if (!mf || typeof mf.keys !== 'function') {
         return;
     }
@@ -53,6 +62,10 @@ function mergeManufacturerDataInto(
     }
 }
 
+export function hasGanName(device: BluetoothDevice): boolean {
+    return /^(?:GAN|gan|MG|AiCube)/.test(device.name ?? '');
+}
+
 /**
  * Wait for manufacturer data from advertisements (single shared listener).
  * Merges all packets until timeout: the first BLE advertisement often has an empty
@@ -60,7 +73,8 @@ function mergeManufacturerDataInto(
  */
 export async function waitForManufacturerData(
     device: BluetoothDevice,
-    timeoutMs = 5000
+    timeoutMs = 5000,
+    ready?: (data: BluetoothManufacturerData) => boolean
 ): Promise<BluetoothManufacturerData | null> {
     if (typeof device.watchAdvertisements !== 'function') {
         return null;
@@ -96,8 +110,9 @@ export async function waitForManufacturerData(
             const isFirstAdv = !sawAdvertisement;
             sawAdvertisement = true;
 
-            if (merged.size > 0) {
-                finish(merged as unknown as BluetoothManufacturerData);
+            const data = merged as unknown as BluetoothManufacturerData;
+            if (merged.size > 0 && (!ready || ready(data))) {
+                finish(data);
                 return;
             }
             if (emptyFirstAdvExit && isFirstAdv) {
@@ -121,11 +136,14 @@ export async function waitForManufacturerData(
 export function macFromGanManufacturerData(mf: BluetoothManufacturerData | DataView): string | null {
     function getBytes(manufacturerData: BluetoothManufacturerData | DataView): DataView | undefined {
         if (manufacturerData instanceof DataView) {
-            return new DataView(manufacturerData.buffer.slice(2, 11));
+            if (manufacturerData.byteLength <= 2) return undefined;
+            return new DataView(manufacturerData.buffer, manufacturerData.byteOffset + 2,
+                Math.min(9, manufacturerData.byteLength - 2));
         }
         for (const id of ganDef.GAN_CIC_LIST) {
-            if (manufacturerData.has(id)) {
-                return new DataView(manufacturerData.get(id)!.buffer.slice(0, 9));
+            const data = manufacturerData.get(id);
+            if (data && data.byteLength >= 6) {
+                return new DataView(data.buffer, data.byteOffset, Math.min(9, data.byteLength));
             }
         }
         return undefined;

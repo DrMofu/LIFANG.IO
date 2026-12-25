@@ -6,7 +6,7 @@ import { normalizeUuid } from '../attachment/normalize-uuid';
 import { SmartCubeProtocol, registerProtocol } from '../protocol';
 import { CubieCube } from '../cubie-cube';
 import { now } from '../ble-utils';
-import { PendingSnapshot, inferSingleMissingMove, isCubeSnapshot } from '../recovery';
+import { PendingSnapshot, applyTurn, inferSingleMissingMove, isCubeSnapshot } from '../recovery';
 import { writeGattCharacteristicValue } from '../../gatt-characteristic-write';
 
 const UUID_SUFFIX = '-b5a3-f393-e0a9-e50e24dcca9e';
@@ -96,6 +96,7 @@ class GoCubeConnection implements SmartCubeConnection {
     private curCubie = new CubieCube();
     private prevCubie = new CubieCube();
     private readonly snapshot = new PendingSnapshot<string>();
+    private readonly unconfirmedMoves: string[] = [];
     private hasState = false;
     private moveRevision = 0;
     private readRevision: number | null = null;
@@ -119,6 +120,7 @@ class GoCubeConnection implements SmartCubeConnection {
             hardware: true,
             reportsFaceletsWithMoves: true,
             auditMs: 200,
+            auditEveryMoves: 8,
             reset: true
         };
         this.events$ = new Subject<SmartCubeEvent>();
@@ -132,7 +134,6 @@ class GoCubeConnection implements SmartCubeConnection {
 
     private applySingleMove(timestamp: number, axis: number, dirBit: number): void {
         if (!Number.isInteger(axis) || axis < 0 || axis > 5) return;
-        this.snapshot.clear();
         this.moveRevision++;
         const power = [0, 2][dirBit];
         const m = axis * 3 + power;
@@ -140,6 +141,10 @@ class GoCubeConnection implements SmartCubeConnection {
 
         CubieCube.CubeMult(this.prevCubie, CubieCube.moveCube[m], this.curCubie);
         const facelet = this.curCubie.toFaceCube();
+        this.unconfirmedMoves.push(moveStr);
+        // A delayed notification can catch up to a physical state already received.
+        if (this.snapshot.pending === facelet) this.unconfirmedMoves.length = 0;
+        this.snapshot.clear();
 
         this.events$.next({
             timestamp,
@@ -147,6 +152,7 @@ class GoCubeConnection implements SmartCubeConnection {
             face: axis,
             direction: power === 0 ? 0 : 1,
             move: moveStr,
+            receiptTimeOnly: true,
             localTimestamp: timestamp,
             cubeTimestamp: null
         });
@@ -163,6 +169,26 @@ class GoCubeConnection implements SmartCubeConnection {
         this.prevCubie = tmp;
     }
 
+    private missingFinalTurn(before: string, after: string) {
+        const turn = inferSingleMissingMove(before, after);
+        if (!turn) return null;
+        // Undo each received turn on both states. If a different sequence
+        // also fits the readback, appending the turn would falsify the replay.
+        let sameSuffix = true;
+        for (let i = this.unconfirmedMoves.length - 1; i >= 0; i--) {
+            const move = this.unconfirmedMoves[i];
+            const undo = move.length === 1 ? move + "'" : move[0];
+            const prior = applyTurn(before, undo);
+            const target = applyTurn(after, undo);
+            if (!prior || !target) return null;
+            sameSuffix = sameSuffix && move === turn.move;
+            if (!sameSuffix && inferSingleMissingMove(prior, target)) return null;
+            before = prior;
+            after = target;
+        }
+        return turn;
+    }
+
     private acceptSnapshot(facelets: string, timestamp: number): void {
         if (!isCubeSnapshot(facelets)) return;
         const before = this.prevCubie.toFaceCube();
@@ -172,6 +198,7 @@ class GoCubeConnection implements SmartCubeConnection {
         this.hasState = true;
         this.snapshot.clear();
         if (initial || before === facelets) {
+            this.unconfirmedMoves.length = 0;
             if (initial) this.prevCubie.fromFacelet(facelets);
             if (this.awaitingInitialState && this.resolveInitialState) {
                 this.resolveInitialState();
@@ -185,7 +212,8 @@ class GoCubeConnection implements SmartCubeConnection {
         // read reconcile it. Never apply both a snapshot and its delayed turn.
         if (requested !== null && requested !== this.moveRevision) return;
         this.snapshot.defer(facelets, value => {
-            const turn = requested === null ? null : inferSingleMissingMove(before, value);
+            const turn = requested === null ? null : this.missingFinalTurn(before, value);
+            this.unconfirmedMoves.length = 0;
             this.prevCubie.fromFacelet(value);
             this.lastMoveMeta = null;
             if (turn) {

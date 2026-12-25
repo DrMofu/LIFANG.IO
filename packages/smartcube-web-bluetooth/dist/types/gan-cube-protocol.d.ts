@@ -41,6 +41,8 @@ type GanCubeMoveEvent = {
     recovered?: 'history' | 'inferred';
     incomplete?: true;
     clockDiscontinuity?: true;
+    /** Relative counter at a lost interval, usable only as the start of a new span. */
+    clockOrigin?: number;
     /** Serial number, value range 0-255, increased in a circle on each facelets state change */
     serial: number;
 } & GanCubeMove;
@@ -158,6 +160,7 @@ interface GanCubeConnection {
 interface GanCubeRawConnection {
     sendCommandMessage(message: Uint8Array): Promise<void>;
     requestFaceletsAudit?(isStable: () => boolean): Promise<void>;
+    publishEvents?(events: GanCubeEvent[]): void;
     disconnect(): Promise<void>;
 }
 /** Protocol Driver interface */
@@ -195,6 +198,7 @@ declare class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawC
     private faceletsRead;
     private faceletsReplyMissing;
     private resetting;
+    private readonly resetEvents;
     private disconnected;
     private queuedLiveRead;
     private constructor();
@@ -206,6 +210,7 @@ declare class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawC
     private readFacelets;
     requestFaceletsAudit(isStable: () => boolean): Promise<void>;
     resetCubeState(): Promise<void>;
+    publishEvents(events: GanCubeEvent[]): void;
     onStateUpdate: (evt: Event) => void;
     private drainNotifications;
     onDisconnect: () => Promise<void>;
@@ -233,8 +238,8 @@ declare abstract class GanTurnTracker {
     private readonly generation;
     protected lastSerial: number;
     protected predicted: string | null;
-    private lastLiveAt;
     private readonly audit;
+    private readonly ahead;
     private readonly buffered;
     private latest;
     private requesting;
@@ -245,6 +250,7 @@ declare abstract class GanTurnTracker {
     protected checkAfterIdle(conn: GanCubeRawConnection): void;
     protected acceptTurn(turn: TimedTurn): void;
     protected acceptSnapshot(conn: GanCubeRawConnection, state: DeviceState, faceletsUse: GanFaceletsUse): GanCubeEvent[];
+    private recoverSnapshot;
     private requestHistory;
     protected bufferTurn(turn: TimedTurn): boolean;
     protected drain(conn: GanCubeRawConnection): TimedTurn[];

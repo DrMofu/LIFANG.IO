@@ -8,10 +8,14 @@ type SmartCubeMoveEvent = {
     move: string;
     localTimestamp: number | null;
     cubeTimestamp: number | null;
+    /** The protocol supplies no turn clock, even for live moves. */
+    receiptTimeOnly?: true;
     /** A real device history entry or a uniquely inferred missing quarter turn. */
     recovered?: 'history' | 'inferred';
     /** A relative hardware clock lost an interval. Do not span this boundary. */
     clockDiscontinuity?: true;
+    /** Relative counter after a lost interval. Only valid for measuring later turns. */
+    clockOrigin?: number;
     /** Earlier turns could not be reconstructed reliably. */
     incomplete?: true;
 };
@@ -81,6 +85,8 @@ interface SmartCubeCapabilities {
     reportsFaceletsWithMoves?: boolean;
     /** Opt in to a real device read after this many quiet milliseconds. */
     auditMs?: number;
+    /** Optional state check during long bursts without idle gaps. */
+    auditEveryMoves?: number;
 }
 interface SmartCubeConnection {
     readonly deviceName: string;

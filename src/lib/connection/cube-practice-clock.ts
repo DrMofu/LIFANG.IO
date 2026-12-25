@@ -6,6 +6,8 @@ type MoveTimestamp = {
   recovered?: "history" | "inferred";
   incomplete?: true;
   clockDiscontinuity?: true;
+  clockOrigin?: number;
+  receiptTimeOnly?: true;
 };
 
 export type TimedTurn = {
@@ -14,16 +16,22 @@ export type TimedTurn = {
   moves: number;
   localMs: number;
   hardwareMs: number | null;
+  /** Sum of known device intervals, excluding any missing intervals or initial wait. */
+  measuredMs: number;
+  liveTurns?: number;
   recovered: boolean;
 };
 
 const CLOCK_WRAP_MS = 2 ** 32;
+// Protect receipt-only scores from a queued burst. A fast pair of turns
+// or a single history notification is insufficient evidence of a stall.
+const MIN_MEAN_TURN_MS = 10;
 
 /** Use receipt time for the whole round when either endpoint lacks a device clock. */
 export class CubePracticeClock {
   private turns: TimedTurn[] = [];
   private previousHardwareTime: number | null = null;
-  private hardwareElapsed = 0;
+  private firstBatchMs = 0;
   private localStart: number | null = null;
   private displayStart: number | null = null;
   private invalidFrom = Infinity;
@@ -33,7 +41,7 @@ export class CubePracticeClock {
   reset(start: number | null = null) {
     this.turns = [];
     this.previousHardwareTime = null;
-    this.hardwareElapsed = 0;
+    this.firstBatchMs = 0;
     this.localStart = start;
     this.displayStart = start;
     this.invalidFrom = Infinity;
@@ -49,15 +57,18 @@ export class CubePracticeClock {
     const receivedAt = typeof receipt === "number" && Number.isFinite(receipt) ? Math.min(receipt, handledAt) : handledAt;
     this.localStart ??= receivedAt;
     this.displayStart ??= this.localStart;
-    const { serial, cubeTimestamp } = signal;
+    const { serial } = signal;
     const last = this.turns.at(-1);
+    const first = this.turns[0];
+    const cubeTimestamp = signal.cubeTimestamp ?? (signal.clockDiscontinuity ? signal.clockOrigin : undefined);
     // An omitted interval corrupts every later cumulative timestamp of this
     // round. A discontinuity *before* the first turn does not affect its span.
     if (last && signal.clockDiscontinuity) {
+      this.previousHardwareTime = null;
       this.localOnly = true;
       this.displayStart = this.localStart;
     }
-    const invalidTime = !this.localOnly && cubeTimestamp != null &&
+    const invalidTime = cubeTimestamp != null &&
       (!Number.isFinite(cubeTimestamp) || cubeTimestamp < 0 || cubeTimestamp > Number.MAX_SAFE_INTEGER);
     if (signal.incomplete || invalidTime || !Number.isInteger(serial) || serial < 0 || serial > 0xffff
       || (last && ((serial - last.serial) & 0xff) !== 1)) {
@@ -65,9 +76,9 @@ export class CubePracticeClock {
     }
 
     const localMs = Math.max(0, receivedAt - this.localStart);
-    if (!last) this.hardwareElapsed = localMs;
+    let measuredMs = last?.measuredMs ?? 0;
     let hardwareMs: number | null = null;
-    if (!this.localOnly && this.invalidFrom === Infinity && cubeTimestamp != null) {
+    if (this.invalidFrom === Infinity && cubeTimestamp != null) {
       if (this.previousHardwareTime !== null) {
         let delta = cubeTimestamp - this.previousHardwareTime;
         // Only the end-to-start transition is a wrap. A reset or backwards jump invalidates the score.
@@ -75,16 +86,39 @@ export class CubePracticeClock {
           delta += CLOCK_WRAP_MS;
         }
         if (delta < 0) this.invalidFrom = this.turns.length;
-        else this.hardwareElapsed += delta;
-        if (delta > 0 && this.turns[0].hardwareMs != null) this.displayStart = receivedAt - this.hardwareElapsed;
+        else measuredMs += delta;
+        if (delta > 0 && !this.localOnly && first.hardwareMs != null) {
+          // Turns from a single notification ended at its receipt. When
+          // inspection started the timer, that wait already includes them.
+          if (localMs === first.localMs) {
+            this.firstBatchMs += delta;
+            const overlap = Math.min(delta, first.hardwareMs);
+            if (overlap > 0) {
+              for (const turn of this.turns) {
+                if (turn.hardwareMs != null) turn.hardwareMs -= overlap;
+              }
+            }
+          }
+          this.displayStart = receivedAt - (first.hardwareMs + measuredMs);
+        }
       }
       this.previousHardwareTime = cubeTimestamp;
-      if (this.invalidFrom === Infinity && (!last || this.turns[0].hardwareMs != null)) hardwareMs = this.hardwareElapsed;
+      if (!last) hardwareMs = localMs;
+      else if (!this.localOnly && this.invalidFrom === Infinity && first.hardwareMs != null) {
+        hardwareMs = first.hardwareMs + measuredMs;
+      }
     }
+    const recovered = !!signal.recovered || signal.localTimestamp === null;
     this.turns.push({
-      index: this.turns.length, serial, moves, localMs, hardwareMs,
-      recovered: !!signal.recovered || signal.localTimestamp === null,
+      index: this.turns.length, serial, moves, localMs, hardwareMs, measuredMs,
+      recovered,
+      ...(signal.receiptTimeOnly && { liveTurns: (last?.liveTurns ?? 0) + (recovered ? 0 : 1) }),
     });
+  }
+
+  /** Time spent turning before the first batch reached the browser. */
+  firstReceiptOffset() {
+    return this.turns.at(-1)?.hardwareMs == null ? 0 : this.firstBatchMs;
   }
 
   // Local facelet reconstruction may finish several turns behind the input stream.
@@ -99,7 +133,10 @@ export class CubePracticeClock {
   finish(end = this.turns.at(-1)): number | null {
     if (!end || end.index >= this.invalidFrom) return null;
     // A recovered packet's arrival time is not the time of its missing turn.
-    if (end.hardwareMs == null && (this.turns[0].recovered || end.recovered)) return null;
+    // Compressed delivery cannot be a valid fallback if the known turns alone took longer.
+    if (end.hardwareMs == null && (this.turns[0].recovered || end.recovered || end.localMs < end.measuredMs)) return null;
+    const liveTurns = end.liveTurns ?? 0;
+    if (end.hardwareMs == null && liveTurns >= 4 && end.localMs < (liveTurns - 1) * MIN_MEAN_TURN_MS) return null;
     const elapsed = end.hardwareMs ?? end.localMs;
     return Number.isFinite(elapsed) && elapsed > 0 ? elapsed : null;
   }

@@ -38,7 +38,7 @@ import {
   type TrainerRoundResult, type TrainerSpecialty, type TrainerState,
 } from "@/lib/training/trainer-session-model";
 import { appendTurnRecognitionResult, deleteTurnRecognitionResult, loadTurnRecognitionHistory } from "@/lib/training/turn-recognition-history";
-import { fmtShort } from "@/lib/utils/format";
+import { fmtShort, fmtTime } from "@/lib/utils/format";
 import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState } from "react";
 
 const TRAINER_MOVE_ANIMATION_MS = 100;
@@ -120,7 +120,7 @@ function CfopTrainerClient() {
   const setObserveMs = observeTime.setSnapshot;
   const setSolveMs = solveTime.setSnapshot;
   const [recognitionCountdown, setRecognitionCountdown] = useState(3);
-  const [timerKind, setTimerKind] = useState<"observe" | "solve">("solve");
+  const [timerKind, setTimerKind] = useState<"observe" | "solve" | "untimed">("solve");
   const [sessionResults, setSessionResults] = useState<TrainerRoundResult[]>([]);
   const [selectedCaseIds, setSelectedCaseIds] = useState(() => ({
     f2l: readStoredFormulaCases("f2l"),
@@ -601,7 +601,8 @@ function CfopTrainerClient() {
     currentFaceletsRef.current = facelets;
     sessionResultsRef.current = nextResults;
     setSessionResults(nextResults);
-    setSolveMs(result.solveMs);
+    if (result.solveMs === null) setTimerKind("untimed");
+    else setSolveMs(result.solveMs);
     setObserveMs(result.observeMs);
     updateTrainerState("done");
     if (nextResults.length >= sessionRoundLimit) {
@@ -635,10 +636,14 @@ function CfopTrainerClient() {
   }), [invalidateRound, subscribeFacelets]);
 
   const finishRun = useCallback((facelets: string) => {
-    const solveMs = solveClockRef.current.finish();
-    if (solveMs === null) return invalidateRound();
+    const clock = solveClockRef.current;
+    const solveMs = clock.finish();
+    // Two quarter turns may count as one HTM move. Only the first physical
+    // turn can complete the edge target without a measurable interval.
+    const singleEdgeTurn = selectedPhaseRef.current === "f2l" && f2lEdgeOnlyRef.current && clock.at()?.index === 0;
+    if (solveMs === null && !singleEdgeTurn) return invalidateRound();
     completeRound({
-      observeMs: Math.max(0, solveStartRef.current - observeStartRef.current),
+      observeMs: Math.max(0, solveStartRef.current - observeStartRef.current - clock.firstReceiptOffset()),
       solveMs,
       moves: stateRef.current === "solving" ? solveMoveCountRef.current : 0,
       dnf: false,
@@ -786,7 +791,8 @@ function CfopTrainerClient() {
     async (firstMove: string, signal: CubeMoveSignal, receivedAt: number) => {
       const phase = selectedPhaseRef.current;
       if (!isFormulaTrainerPhase(phase)) return;
-      solveStartRef.current = receivedAt;
+      const receipt = signal.receivedAt ?? signal.localTimestamp;
+      solveStartRef.current = typeof receipt === "number" && Number.isFinite(receipt) ? Math.min(receipt, receivedAt) : receivedAt;
       solveClockRef.current.reset();
       solveMoveCountRef.current = 0;
       turnCounterRef.current.reset();
@@ -1032,7 +1038,7 @@ function CfopTrainerClient() {
   };
 
   const recentHistory = sessionResults.slice(-5).toReversed();
-  const fastestHistoryMs = Math.min(...recentHistory.filter((entry) => !entry.dnf).map((entry) => entry.solveMs));
+  const fastestHistoryMs = Math.min(...recentHistory.flatMap(entry => entry.dnf || entry.solveMs === null ? [] : [entry.solveMs]));
   const historyList = isRecognitionSpecialty ? (
     <TrainerRecognitionHistory history={recognitionHistory} isSmallScreen={isSmallScreen}
       onDelete={(id) => setRecognitionHistory(deleteTurnRecognitionResult(id))} />
@@ -1042,11 +1048,11 @@ function CfopTrainerClient() {
         <li key={sessionResults.length - index} className="hist-row">
           <span className="hr-i">#{sessionResults.length - index}</span>
           <span className="hr-track" aria-hidden="true">
-            {!entry.dnf && fastestHistoryMs > 0 && (
+            {!entry.dnf && entry.solveMs !== null && fastestHistoryMs > 0 && (
               <span className="hr-bar" style={{ width: `${Math.max(12, fastestHistoryMs / entry.solveMs * 100)}%` }} />
             )}
           </span>
-          <span className="hr-tps">{formatTps(entry.dnf ? null : calculateTps(entry.moves, entry.solveMs))} <small>TPS</small></span>
+          <span className="hr-tps">{formatTps(entry.dnf || entry.solveMs === null ? null : calculateTps(entry.moves, entry.solveMs))} <small>TPS</small></span>
           <span className="hr-t">{entry.dnf ? "DNF" : fmtShort(entry.solveMs)}</span>
         </li>
       ))}
@@ -1210,7 +1216,8 @@ recognitionSequenceVisible ? (
                       <span className="trainer-session-progress-value">{sessionProgress}</span>
                       {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF <span className="metric-value">{sessionDnfCount}</span></span>}
                     </div>
-                    <LiveTime store={timerKind === "observe" ? observeTime : solveTime} />
+                    <LiveTime store={timerKind === "observe" ? observeTime : solveTime}
+                      format={timerKind === "untimed" ? () => fmtTime(null) : undefined} />
                     <TurnSpeed average={isRecognitionSpecialty ? recognitionAverageTps : undefined} />
                   </>
                 )}

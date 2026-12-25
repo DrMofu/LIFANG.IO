@@ -1,1 +1,1 @@
-{"version":3,"file":"gan.d.ts","sourceRoot":"","sources":["../../../../src/smartcube/protocols/gan.ts"],"names":[],"mappings":"AAKA,OAAO,EAAE,iBAAiB,EAAoB,MAAM,aAAa,CAAC;AAiSlE,QAAA,MAAM,WAAW,EAAE,iBAuClB,CAAC;AAIF,OAAO,EAAE,WAAW,EAAE,CAAC"}
+{"version":3,"file":"gan.d.ts","sourceRoot":"","sources":["../../../../src/smartcube/protocols/gan.ts"],"names":[],"mappings":"AAKA,OAAO,EAAE,iBAAiB,EAAoB,MAAM,aAAa,CAAC;AAqSlE,QAAA,MAAM,WAAW,EAAE,iBAuClB,CAAC;AAIF,OAAO,EAAE,WAAW,EAAE,CAAC"}

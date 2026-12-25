@@ -6,6 +6,9 @@ The upstream README and license are preserved. The local package ships built
 ESM, CommonJS and type declarations. Upstream test fixtures are not part of the runtime.
 
 - Automatic pairing uses the full upstream protocol registry and GATT selection.
+- Subscribe immediately after connecting. For a connection that verifies a MAC
+  address, the first subscriber can use the verified state before the next read.
+  A turn received before subscription invalidates that snapshot.
 - Optional `namePrefixes` limits manual pairing to matching drivers and name filters.
   Do not add manufacturer-only OR filters in manual mode. Keep the manufacturer
   data permissions so the selected driver can still read advertisements.
@@ -27,14 +30,27 @@ sequence wrapping and device clock units inside the protocol driver.
   for delayed snapshots and unique single-turn matches. Mark reconstructed
   moves as `history` or `inferred`. When recovery fails, flag the corrected
   snapshot or first discontinuous move as `incomplete`.
-- Preserve receipt time in `timestamp`. Use milliseconds for `cubeTimestamp`,
-  leave unavailable clocks null and flag lost relative intervals with
-  `clockDiscontinuity`. The website's `CubePracticeClock` aligns splits and
-  replay with the same clock as the score. Untimed recovered endpoints and
-  unresolved gaps invalidate the score.
+- Preserve receipt time in `timestamp` for the entire packet. The website uses
+  the first packet's hardware span to separate inspection and turning time.
+- Use milliseconds for `cubeTimestamp` and leave unavailable times null. For
+  interval clocks, mark a missing delta with `clockDiscontinuity`. Supply
+  `clockOrigin` when the counter can measure subsequent turns from this point.
+  An interrupted attempt falls back to receipt time. Never bridge a gap or
+  score a receipt span shorter than the known intervals on either side.
+  Untimed recovered endpoints and unresolved gaps invalidate the attempt.
 - Expose `resetCubeState` only after implementing isolated readback verification.
   GAN Gen2–4 serialize normal reads, audits and reset verification. A solved
-  post-write snapshot is required before resetting the move cursor.
+  post-write snapshot is required before resetting the move cursor. On failed
+  verification, forward turns held since the reset request in order.
+- GAN checks after 100 ms of inactivity. Only a snapshot ahead of the turn
+  counter waits 60 ms for a real turn or history. Live turns remain synchronous.
+- GoCube and Rubik’s Connected also check after eight live turns without a
+  read. They have no move counter. A state difference can justify appending a
+  turn only when no different order fits since the last confirmed state.
+- Only the GoCube and GiiKER protocol families declare `receiptTimeOnly`.
+  The site rejects compressed scores below 10 ms per interval over at least
+  four live turns. This heuristic never substitutes a time or blocks a turn.
+  A missing timestamp in a hardware-timed protocol does not opt it in.
 
 | Driver | Recovery evidence |
 | --- | --- |

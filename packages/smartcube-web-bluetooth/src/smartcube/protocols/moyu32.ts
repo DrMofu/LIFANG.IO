@@ -350,6 +350,7 @@ class Moyu32Connection implements SmartCubeConnection {
                     move: "URFDLB".charAt(face) + (direction ? "'" : ""),
                     localTimestamp: i === 0 ? timestamp : null,
                     cubeTimestamp: timed ? this.deviceTime : null,
+                    ...(!timed && { clockOrigin: this.deviceTime }),
                     ...((!timed || clockGap) && { clockDiscontinuity: true as const }),
                     ...(i > 0 && { recovered: 'history' as const }),
                     ...((mismatch || (lost && i === count - 1)) && { incomplete: true as const }),

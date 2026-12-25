@@ -6,7 +6,7 @@ import { beatSampler, buildBeats, laneProgram, laneSampler, laneTime, transferTi
 import { openMotionPack, type MotionPack, type Route } from "./pack";
 import { preparationWindows, sampleParts, seconds, splitTurn } from "./preparation";
 
-const loadPack = assetLoader(process.env.FINGERTRICK_MOTION ?? "classic-v2.bin.gz", bytes => openMotionPack(new Uint8Array(bytes)));
+const loadPack = assetLoader(process.env.FINGERTRICK_MOTION ?? "classic-v2.bin.br", bytes => openMotionPack(new Uint8Array(bytes)));
 
 export const loadClassic: PlaybackProvider = async request => {
   const pack = await loadPack(request.signal);

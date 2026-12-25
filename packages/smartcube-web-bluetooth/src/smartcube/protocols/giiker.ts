@@ -202,7 +202,7 @@ class GiikerConnection implements SmartCubeConnection {
                 this.events$.next({
                     timestamp, type: "MOVE", move, face: "URFDLB".indexOf(move[0]),
                     direction: move[1] === '2' ? 2 : move[1] === "'" ? 1 : 0,
-                    localTimestamp: recovered ? null : timestamp, cubeTimestamp: null,
+                    localTimestamp: recovered ? null : timestamp, cubeTimestamp: null, receiptTimeOnly: true,
                     ...(recovered && { recovered })
                 });
                 if (i < turns.length - 1) {

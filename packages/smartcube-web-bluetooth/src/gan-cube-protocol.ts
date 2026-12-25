@@ -1,6 +1,6 @@
 
 import { now, toKociembaFacelets, to2x2Facelets } from './utils';
-import { applyTurn, inferSingleMissingMove, IdleAudit } from './smartcube/recovery';
+import { applyTurn, inferSingleMissingMove, IdleAudit, PendingSnapshot } from './smartcube/recovery';
 import { GanCubeEncrypter } from './gan-cube-encrypter';
 import { GattWriteQueue } from './gan-write-queue';
 import { writeGattCharacteristicValue } from './gatt-characteristic-write';
@@ -53,6 +53,8 @@ type GanCubeMoveEvent = {
     recovered?: 'history' | 'inferred';
     incomplete?: true;
     clockDiscontinuity?: true;
+    /** Relative counter at a lost interval, usable only as the start of a new span. */
+    clockOrigin?: number;
     /** Serial number, value range 0-255, increased in a circle on each facelets state change */
     serial: number;
 } & GanCubeMove;
@@ -180,6 +182,7 @@ interface GanCubeConnection {
 interface GanCubeRawConnection {
     sendCommandMessage(message: Uint8Array): Promise<void>;
     requestFaceletsAudit?(isStable: () => boolean): Promise<void>;
+    publishEvents?(events: GanCubeEvent[]): void;
     disconnect(): Promise<void>;
 }
 
@@ -198,6 +201,7 @@ interface GanProtocolDriver {
 const sum: (arr: Array<number>) => number = arr => arr.reduce((a, v) => a + v, 0);
 
 const MOVE_RECOVERY_AUDIT_IDLE_MS = 100;
+const MOVE_NOTIFICATION_GRACE_MS = 60;
 const FACELETS_TIMEOUT_MS = 1000;
 const RESET_TIMEOUT_MS = 3000;
 const SOLVED_FACELETS = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
@@ -239,6 +243,7 @@ class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawConnectio
     private faceletsRead: PendingFaceletsRead | null = null;
     private faceletsReplyMissing = false;
     private resetting = false;
+    private readonly resetEvents: GanCubeEvent[] = [];
     private disconnected = false;
     private queuedLiveRead: Promise<void> | null = null;
 
@@ -369,6 +374,23 @@ class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawConnectio
             });
         } finally {
             this.resetting = false;
+            // Failed verification must not leave subscribers behind the driver's
+            // cursor. After success only turns *after* the solved readback remain.
+            this.publishEvents(this.resetEvents.splice(0));
+        }
+    }
+
+    publishEvents(events: GanCubeEvent[]): void {
+        for (const event of events) {
+            if (this.disconnected) return;
+            if (this.resetting && (event.type === 'MOVE' || event.type === 'FACELETS')) {
+                if (event.type === 'FACELETS' && event.stateReset) this.resetEvents.length = 0;
+                else {
+                    this.resetEvents.push(event);
+                    continue;
+                }
+            }
+            this.events$.next(event);
         }
     }
 
@@ -412,10 +434,7 @@ class GanCubeClassicConnection implements GanCubeConnection, GanCubeRawConnectio
                 const result = this.driver.handleStateEvent(this, message, receivedAt, faceletsUse);
                 const events = Array.isArray(result) ? result : await result;
                 if (this.disconnected) break;
-                for (const event of events) {
-                    if (this.resetting && event.type === 'MOVE') continue;
-                    this.events$.next(event);
-                }
+                this.publishEvents(events);
                 if (matched) {
                     read?.finish(unsolvedReset ? new Error('Cube reset readback was not solved') : undefined);
                 }
@@ -506,8 +525,8 @@ type DeviceState = GanCubeFaceletsEvent & { timestamp: number };
 abstract class GanTurnTracker {
     protected lastSerial = -1;
     protected predicted: string | null = null;
-    private lastLiveAt: number | null = null;
     private readonly audit = new IdleAudit(MOVE_RECOVERY_AUDIT_IDLE_MS);
+    private readonly ahead = new PendingSnapshot<DeviceState>();
     private readonly buffered = new Map<number, TimedTurn>();
     private latest = -1;
     private requesting: { cursor: number; retryAfter: number } | null = null;
@@ -517,6 +536,7 @@ abstract class GanTurnTracker {
 
     dispose(): void {
         this.audit.dispose();
+        this.ahead.clear();
         this.buffered.clear();
     }
 
@@ -524,7 +544,7 @@ abstract class GanTurnTracker {
         this.dispose();
         this.latest = this.lastSerial = -1;
         this.requesting = null;
-        this.lastLiveAt = this.predicted = null;
+        this.predicted = null;
         this.unresolved = 0;
     }
 
@@ -535,14 +555,15 @@ abstract class GanTurnTracker {
 
     protected acceptTurn(turn: TimedTurn): void {
         this.lastSerial = turn.serial;
-        if (turn.localTimestamp != null) this.lastLiveAt = Math.max(this.lastLiveAt ?? 0, turn.localTimestamp);
+        const pending = this.ahead.pending;
+        if (pending && ((turn.serial - pending.serial) & 255) < 128) this.ahead.clear();
         if (this.predicted) this.predicted = applyTurn(this.predicted, turn.move);
         this.unresolved = 0;
         this.requesting = null;
     }
 
     protected acceptSnapshot(conn: GanCubeRawConnection, state: DeviceState, faceletsUse: GanFaceletsUse): GanCubeEvent[] {
-        const { serial, facelets, timestamp } = state;
+        const { serial, facelets } = state;
         const use = faceletsUse(facelets);
         if (use === 'ignore' || use === 'audit') return [];
         if (use === 'reset') this.resetMoveTracking();
@@ -562,10 +583,23 @@ abstract class GanTurnTracker {
             if (changed && facelets.length === 54) state.incomplete = true;
             return [state];
         }
-        if (use !== 'stable-audit' && (this.lastLiveAt == null || timestamp - this.lastLiveAt <= 500)) {
-            this.checkAfterIdle(conn);
-            return [];
-        }
+        // A FACELETS reply can overtake an actual MOVE even after a long pause
+        // or during a stable audit. Only hold the evidence, never the MOVE queue.
+        const publish = conn.publishEvents?.bind(conn);
+        if (!publish) return this.recoverSnapshot(conn, state);
+        const pending = this.ahead.pending;
+        if (pending && ((pending.serial - this.lastSerial) & 255) >= gap) return [];
+        this.ahead.defer(state, snapshot => {
+            publish(this.recoverSnapshot(conn, snapshot));
+        }, MOVE_NOTIFICATION_GRACE_MS);
+        return [];
+    }
+
+    private recoverSnapshot(conn: GanCubeRawConnection, state: DeviceState): GanCubeEvent[] {
+        const { serial, facelets, timestamp } = state;
+        // A partial history reply may have reduced the gap during the grace period.
+        const gap = (serial - this.lastSerial) & 255;
+        if (!gap || gap >= 128 || (this.buffered.size && gap < ((this.latest - this.lastSerial) & 255))) return [];
 
         // Infer only one known missing quarter turn. Never assign it an invented hardware time.
         if (gap === 1 && this.predicted) {
@@ -629,7 +663,6 @@ abstract class GanTurnTracker {
         const prior = this.buffered.get(key);
         if (prior && (!prior.recovered || turn.recovered)) return false;
         this.buffered.set(key, turn);
-        if (turn.localTimestamp != null) this.lastLiveAt = turn.localTimestamp;
         return true;
     }
 
@@ -784,6 +817,7 @@ class GanGen2ProtocolDriver extends GanTurnTracker implements GanProtocolDriver 
                             timestamp: timestamp,
                             localTimestamp: i == 0 ? timestamp : null, // Missed and recovered events has no meaningfull local timestamps
                             cubeTimestamp: elapsed ? this.cubeTimestamp : null,
+                            ...(!elapsed && { clockOrigin: this.cubeTimestamp }),
                             face: face,
                             direction: direction,
                             move: move.trim()

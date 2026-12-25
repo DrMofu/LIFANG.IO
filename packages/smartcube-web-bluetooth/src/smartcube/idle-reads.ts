@@ -4,11 +4,12 @@ import { IdleAudit } from './recovery';
 /** Only drivers that can read physical state opt in. Drivers that poll or own
  * their own request/response queue (GAN) already coordinate their own reads. */
 export function withIdleReads(conn: SmartCubeConnection): SmartCubeConnection {
-    const { auditMs, facelets } = conn.capabilities;
+    const { auditMs, auditEveryMoves, facelets } = conn.capabilities;
     if (!facelets || !auditMs) return conn;
     const audit = new IdleAudit(auditMs);
     let closed = false;
     let revision = 0;
+    let lastCheck = 0;
     let active: { revision: number; written: Promise<void>; done: Promise<void>; finish(): void } | null = null;
 
     function close(): void {
@@ -28,6 +29,7 @@ export function withIdleReads(conn: SmartCubeConnection): SmartCubeConnection {
         const response = new Promise<void>(resolve => { finish = resolve; });
         const timer = setTimeout(finish, 1000);
         const written = Promise.resolve().then(() => {
+            lastCheck = revision;
             return closed ? undefined : conn.sendCommand({ type: 'REQUEST_FACELETS' });
         });
         const done = Promise.all([written, response]).then(() => {}, () => {}).finally(() => {
@@ -41,10 +43,18 @@ export function withIdleReads(conn: SmartCubeConnection): SmartCubeConnection {
     const subscription = conn.events$.subscribe({
         next(event) {
             if (event.type === 'DISCONNECT') close();
-            if (event.type === 'FACELETS' && event.source === 'device') active?.finish();
+            if (event.type === 'FACELETS' && event.source === 'device') {
+                lastCheck = revision;
+                active?.finish();
+            }
             if (event.type === 'MOVE' && !event.recovered && !closed) {
                 revision++;
                 audit.noteMove(read);
+                // Only protocols without history opt in. Never queue a burst
+                // check behind an outstanding read or delay delivery of MOVE.
+                if (auditEveryMoves && !active && revision - lastCheck >= auditEveryMoves) {
+                    void read().catch(() => {});
+                }
             }
         },
         error: close,

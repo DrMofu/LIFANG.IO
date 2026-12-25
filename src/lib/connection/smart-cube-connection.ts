@@ -18,8 +18,10 @@ export type SmartCubeMove = {
   move: string;
   localTimestamp: number | null;
   cubeTimestamp: number | null;
+  receiptTimeOnly?: true;
   recovered?: "inferred" | "history";
   clockDiscontinuity?: true;
+  clockOrigin?: number;
   incomplete?: true;
 };
 

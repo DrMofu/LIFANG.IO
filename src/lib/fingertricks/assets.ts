@@ -1,10 +1,18 @@
-// Browsers may already have decompressed a .gz response via Content-Encoding.
-async function readAsset(name: string, signal: AbortSignal) {
+// Brotli is decoded by HTTP. A static mirror can omit the encoding header,
+// in which case the bytes are neither an LFM1/LFG2 payload nor a gzip stream.
+async function readAsset(name: string, signal: AbortSignal): Promise<ArrayBuffer> {
   const response = await fetch("/fingertricks/" + name, { signal });
   if (!response.ok) throw Error("Failed to load " + name);
   const bytes = await response.arrayBuffer();
   const header = new Uint8Array(bytes);
-  if (header[0] !== 31 || header[1] !== 139) return bytes;
+  if (header[0] !== 31 || header[1] !== 139) {
+    const fallback = name.replace(/\.br(?=\?|$)/, ".gz");
+    if (fallback !== name) {
+      const magic = String.fromCharCode(...header.subarray(0, 4));
+      if (magic !== "LFM1" && magic !== "LFG2") return readAsset(fallback, signal);
+    }
+    return bytes;
+  }
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"), { signal });
   return new Response(stream).arrayBuffer();
 }
@@ -53,4 +61,4 @@ export function assetLoader<T>(name: string, decode: (bytes: ArrayBuffer) => T) 
   };
 }
 
-export const loadGlove = assetLoader(process.env.FINGERTRICK_GLOVE ?? "glove-v2.bin.gz", bytes => bytes);
+export const loadGlove = assetLoader(process.env.FINGERTRICK_GLOVE ?? "glove-v2.bin.br", bytes => bytes);

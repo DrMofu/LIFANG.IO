@@ -2,7 +2,7 @@ import { Subject } from 'rxjs';
 import { SmartCubeConnection, SmartCubeEvent, SmartCubeCommand, SmartCubeCapabilities, SmartCubeProtocolInfo, MacAddressProvider } from '../types';
 import type { AttachmentContext } from '../attachment/types';
 import { normalizeUuid } from '../attachment/normalize-uuid';
-import { getCachedMacForDevice, macFromGanManufacturerData, waitForManufacturerData } from '../attachment/address-hints';
+import { getCachedMacForDevice, hasGanName, macFromGanManufacturerData, waitForManufacturerData } from '../attachment/address-hints';
 import { SmartCubeProtocol, registerProtocol } from '../protocol';
 import * as def from '../../gan-cube-definitions';
 import { GanGen2CubeEncrypter, GanGen3CubeEncrypter, GanGen4CubeEncrypter } from '../../gan-cube-encrypter';
@@ -199,7 +199,11 @@ async function connectGanDevice(
             mac = r;
         }
     }
-    if (!mac) {
+    // Direct driver users and unknown names may have skipped the pre-GATT scan.
+    // Avoid a second wait after the full GAN advertisement window has expired.
+    const scannedBeforeConnect = context?.advertisementManufacturerData !== undefined &&
+        !macProvider && hasGanName(device);
+    if (!mac && !scannedBeforeConnect) {
         const mf = await waitForManufacturerData(device, 5000);
         if (mf) {
             mac = macFromGanManufacturerData(mf);
@@ -305,7 +309,7 @@ const ganProtocol: SmartCubeProtocol = {
 
     matchesDevice(device: BluetoothDevice): boolean {
         const name = device.name || '';
-        return def.isGan251Device(name) || name.startsWith('GAN') || name.startsWith('MG') || name.startsWith('AiCube');
+        return def.isGan251Device(name) || hasGanName(device);
     },
 
     gattAffinity(serviceUuids: ReadonlySet<string>, _device: BluetoothDevice): number {

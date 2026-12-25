@@ -17,25 +17,26 @@ export function gattQueueForCharacteristic(characteristic: BluetoothRemoteGATTCh
 }
 
 /**
- * Writes using explicit Web Bluetooth APIs (writeValue is deprecated).
- * Chooses write-with-response vs write-without-response from characteristic.properties.
- * When both are supported, prefers write-with-response for reliable cross-platform command traffic.
+ * Prefer acknowledged writes. Some Web Bluetooth implementations still expose
+ * only writeValue. Select the API before sending so a failed write is never repeated.
  */
 function writeGattCharacteristicValueNow(
     characteristic: BluetoothRemoteGATTCharacteristic,
     value: BufferSource
 ): Promise<void> {
-    const { write, writeWithoutResponse } = characteristic.properties;
-    if (!write && !writeWithoutResponse) {
-        return Promise.reject(new Error('Characteristic is not writable'));
-    }
-    if (writeWithoutResponse && !write) {
-        return characteristic.writeValueWithoutResponse(value);
-    }
-    if (write && !writeWithoutResponse) {
+    const write = characteristic.properties?.write;
+    const writeWithoutResponse = characteristic.properties?.writeWithoutResponse;
+    if (write && typeof characteristic.writeValueWithResponse === 'function') {
         return characteristic.writeValueWithResponse(value);
     }
-    return characteristic.writeValueWithResponse(value);
+    if (writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
+        return characteristic.writeValueWithoutResponse(value);
+    }
+    if ((write || writeWithoutResponse || (write == null && writeWithoutResponse == null)) &&
+        typeof characteristic.writeValue === 'function') {
+        return characteristic.writeValue(value);
+    }
+    return Promise.reject(new Error('Characteristic is not writable'));
 }
 
 export function writeGattCharacteristicValue(

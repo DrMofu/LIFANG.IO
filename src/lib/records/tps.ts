@@ -46,22 +46,26 @@ export class RollingTps {
     this.lastDeviceTime = null;
   }
 
-  record(notation: string, now: number, deviceTime: number | null = null) {
+  record(notation: string, now: number, deviceTime: number | null = null, recovered?: "history" | "inferred") {
     const move = parseMoveNotation(notation);
     if (!move) return;
+    // A history reply can arrive after a newer turn that is still buffered.
+    // Count the missing turn, keeping the prior live anchor for the next gap.
+    const untimedHistory = !!recovered && deviceTime === null && this.lastDeviceTime !== null;
+    if (untimedHistory && this.lastMoveAt !== null) now = this.lastMoveAt;
     // Anchor the rolling window to the latest receipt, preserving device
     // intervals even when several turns arrived in one notification.
     if (this.lastMoveAt !== null && this.lastDeviceTime !== null && deviceTime !== null) {
       let gap = deviceTime - this.lastDeviceTime;
       if (gap < 0 && this.lastDeviceTime >= 0xf0000000 && deviceTime < 0x10000000) gap += 2 ** 32;
       if (gap < 0 || gap >= LIVE_TPS_WINDOW_MS) this.reset();
-      else {
+      else if (gap > 0) {
         const shift = now - gap - this.lastMoveAt;
         for (const turn of this.turns) turn.at += shift;
         this.lastMoveAt = now - gap;
       }
     }
-    this.lastDeviceTime = deviceTime;
+    if (!untimedHistory) this.lastDeviceTime = deviceTime;
     if (this.lastMoveAt !== null) {
       now = Math.max(now, this.lastMoveAt);
       if (now - this.lastMoveAt >= LIVE_TPS_WINDOW_MS) this.counter.reset();
@@ -83,7 +87,8 @@ export class RollingTps {
   value(now: number) {
     this.prune(now);
     const first = this.turns[0];
-    if (!first || this.turns.length < 2 || now <= first.at) return 0;
+    const last = this.turns.at(-1);
+    if (!first || !last || last.at <= first.at || now <= first.at) return 0;
     // The first turn anchors the measured interval; its own duration is unknown.
     // Include time since the latest turn so the rate also falls while idle.
     const moves = this.turns.reduce((sum, turn) => sum + turn.moves, 0) - first.moves;

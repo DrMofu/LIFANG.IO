@@ -1,1 +1,1 @@
-{"version":3,"file":"idle-reads.d.ts","sourceRoot":"","sources":["../../../src/smartcube/idle-reads.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,mBAAmB,EAAE,MAAM,SAAS,CAAC;AAGnD;gFACgF;AAChF,wBAAgB,aAAa,CAAC,IAAI,EAAE,mBAAmB,GAAG,mBAAmB,CA2D5E"}
+{"version":3,"file":"idle-reads.d.ts","sourceRoot":"","sources":["../../../src/smartcube/idle-reads.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,mBAAmB,EAAE,MAAM,SAAS,CAAC;AAGnD;gFACgF;AAChF,wBAAgB,aAAa,CAAC,IAAI,EAAE,mBAAmB,GAAG,mBAAmB,CAqE5E"}

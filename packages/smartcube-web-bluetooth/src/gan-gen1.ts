@@ -338,7 +338,7 @@ export class GanGen1CubeConnection implements GanCubeConnection {
                         direction: h,
                         move: d,
                         cubeTimestamp: elapsed ? this.deviceTime : null,
-                        ...(!elapsed && { clockDiscontinuity: true as const }),
+                        ...(!elapsed && { clockDiscontinuity: true as const, clockOrigin: this.deviceTime }),
                         localTimestamp: r === 0 ? ts : null,
                         ...(incomplete && { incomplete: true as const }),
                         ...(r > 0 && { recovered: 'history' as const }),
