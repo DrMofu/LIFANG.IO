@@ -79,7 +79,7 @@ export function createCube(steps: readonly PlaybackStep[], view: CubeView) {
   if (!view.facelets && !view.solvedStart) {
     for (const step of steps.toReversed()) turn(capture(), step.turn, -1, pieces);
   }
-  type Contact = { sticker: typeof stickers[number]; side: Side; digit: Digit };
+  type Contact = { phase: number; sticker: typeof stickers[number]; side: Side; digit: Digit };
   const contacts: Contact[][] = [];
   const states = steps.map(step => {
     const before = capture();
@@ -98,7 +98,7 @@ export function createCube(steps: readonly PlaybackStep[], view: CubeView) {
             const { x, y, z } = position;
             return faceletIndex(face, Math.round(x), Math.round(y), Math.round(z)) % 9 + 1 === Number(cell[1]);
           });
-          if (sticker) targets.push({ sticker, side: side as Side, digit: digits[Number(finger) - 1] });
+          if (sticker) targets.push({ phase: index, sticker, side: side as Side, digit: digits[Number(finger) - 1] });
         }
       }
     });
@@ -133,7 +133,9 @@ export function createCube(steps: readonly PlaybackStep[], view: CubeView) {
       turn(states[index], steps[index].turn, progress, pieces);
       for (const { sticker } of active) restore(sticker);
       active = contacts[index];
-      for (const { sticker, side, digit } of active) {
+      for (const { sticker, side, digit, phase } of active) {
+        const phases = steps[index].phases;
+        if (phases?.length === 2 && phase !== Number(progress >= .5)) continue;
         const strength = light?.[side]?.[digit] ?? 0;
         if (!strength) continue;
         sticker.material.color.lerp(contactColor, strength * .9);

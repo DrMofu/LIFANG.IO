@@ -11,7 +11,7 @@ import { loadGlove } from "@/lib/fingertricks/assets";
 import { describeFingers, describeGrip } from "@/lib/fingertricks/describe";
 import { createPlayer } from "@/lib/fingertricks/player";
 import { loadFingertricks, type PlaybackProvider } from "@/lib/fingertricks/playback";
-import { FingerSpeedMenu, FingerTimeline } from "./fingertrick-controls";
+import { FingerSpeedMenu, FingerTimeline, useFingertrickSpeed } from "./fingertrick-controls";
 import type { FormulaVariantItem } from "@/lib/formulas/formula-case-model";
 
 type Player = ReturnType<typeof createPlayer>;
@@ -45,7 +45,7 @@ export function FingertrickStage({
   const player = session?.player;
   const view = session?.view;
   const failed = loaded?.request === request && !session;
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useFingertrickSpeed();
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const redraw = session?.redraw;
@@ -178,7 +178,7 @@ export function FingertrickStage({
   const panel = (
     <div className="practice-card ui-info-panel finger-panel">
       <div className="practice-title-line">
-        <h2 className="practice-card-title">{t("指法")}</h2>
+        <h2 className="practice-card-title">{active.key === "pll-h:pll-h-2" ? (locale === "zh" ? "左手指法" : "Left hand") : t("指法")}</h2>
         {smallScreen ? <strong>{t(active.caseName)}</strong> : <span className="practice-kicker">FINGERTRICKS</span>}
         {steps && <>
           <span className="finger-position">{index + 1} / {steps.length}</span>

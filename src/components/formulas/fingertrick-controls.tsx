@@ -5,6 +5,27 @@ import { useSettingsPopover } from "@/components/settings/use-settings-popover";
 import type { FingertrickClip } from "@/lib/fingertricks/playback";
 
 const speeds = [.1, .25, .5, .75, 1, 1.5, 2];
+const SPEED_KEY = "formula-fingertrick-speed";
+
+export function useFingertrickSpeed() {
+  const [speed, setSpeed] = useState(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(SPEED_KEY));
+      return speeds.includes(saved) ? saved : 1;
+    } catch {
+      return 1;
+    }
+  });
+
+  function changeSpeed(rate: number) {
+    setSpeed(rate);
+    try {
+      window.localStorage.setItem(SPEED_KEY, String(rate));
+    } catch { /* Playback still works without browser storage. */ }
+  }
+
+  return [speed, changeSpeed] as const;
+}
 
 export function FingerSpeedMenu({ speed, onChange }: { speed: number; onChange(speed: number): void }) {
   const { t } = useLanguage();

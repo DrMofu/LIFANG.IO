@@ -287,7 +287,8 @@
   --tutorial-cancel-hover: #a92d25;
   --tutorial-control-title: #121821;
   --notation-code: rgba(226, 237, 255, 0.92);
-  --figure-glow: rgba(81, 143, 255, 0.2);
+  --stage-marker: var(--tech-blue);
+  --stage-marker-secondary: #657793;
   --figure-shadow: rgba(34, 55, 92, 0.2);
   --algorithm-glow: rgba(82, 145, 255, 0.2);
   --algorithm-shadow: rgba(32, 53, 91, 0.18);
@@ -541,7 +542,8 @@
   --tutorial-cancel-hover: var(--error-ink);
   --tutorial-control-title: var(--tech-ink);
   --notation-code: var(--surface-highlight);
-  --figure-glow: var(--tutorial-stage-glow);
+  --stage-marker: #85afff;
+  --stage-marker-secondary: var(--tech-muted);
   --figure-shadow: var(--menu-shadow);
   --algorithm-glow: var(--tutorial-stage-glow);
   --algorithm-shadow: var(--menu-shadow);

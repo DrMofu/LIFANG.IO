@@ -12,6 +12,7 @@ import { cleanupFormulaRecordSpeedData } from "@/lib/account/user-data-package";
 import { normalizeFormulaCase, preferredCaseVariant, type FormulaVariantItem } from "@/lib/formulas/formula-case-model";
 import { getFormulaLearningStatus, readFormulaLearningStatuses, saveFormulaLearningStatuses, type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import {
+  readFingerModeEnabled, saveFingerModeEnabled,
   formulaRestoreScript, getDefaultFormulaState, readAllFormulaStats, readFavs, readFormulaCatalogView, readFormulaState, readMethodPreferences,
   saveFavs, saveFormulaCatalogView, saveFormulaState, saveMethodPreference, subscribeFormulaStorage, type FormulaCatalogView, type FormulaPageState,
 } from "@/lib/formulas/formula-preferences";
@@ -63,7 +64,7 @@ function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; 
   const [learning, setLearning] = useState(() => prerender ? {} : readFormulaLearningStatuses());
   const [averageSettings] = useState(() => prerender ? DEFAULT_AVERAGE_TIME_SETTINGS : loadAverageTimeSettings());
   const [catalogRevision, setCatalogRevision] = useState(0);
-  const [fingerMode, setFingerMode] = useState(false);
+  const [fingerMode, setFingerMode] = useState(() => !prerender && readFingerModeEnabled());
   const [pickerOpen, setPickerOpen] = useState(false);
   const subscribeLayout = useCallback((onChange: () => void) => {
     const query = window.matchMedia(MOBILE_FORMULA_QUERY);
@@ -191,7 +192,10 @@ function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; 
           key={active.key}
           {...panelProps}
           fingerMode={fingerMode}
-          onFingerModeChange={setFingerMode}
+          onFingerModeChange={(enabled) => {
+            setFingerMode(enabled);
+            saveFingerModeEnabled(enabled);
+          }}
           compactLayout={compact}
           shouldSolveToReset={active.sourceCat !== "triggers"}
           stats={stats}

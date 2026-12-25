@@ -1,3 +1,4 @@
+import { leftH } from "./left-h";
 import { MathUtils } from "three";
 import { assetLoader } from "../assets";
 import type { FingertrickClip, HandPose, PlaybackFrame, PlaybackProvider, PlaybackRequest, Transform } from "../playback";
@@ -46,6 +47,7 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
   if (!route || moves.length !== route.steps.length || route.steps.some((s, i) => s.notation !== moves[i])) {
     throw Error("No matching fingering for " + method);
   }
+  if (route.leftOnly) return leftH(route);
   const { steps } = route;
   const turns = steps.map((step, i) => {
     const clip = pack.clips[step.clip];
@@ -59,11 +61,11 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
   const windows = preparationWindows(route, turns, route.preparation);
   const beats = buildBeats(turns, windows, breaks);
   const program = laneProgram(beats, breaks, route.lanes ?? []);
-  const recovery = turns.at(-1)!.after.concat(route.close === undefined ? [] : pack.clips[route.close].sections);
   const sample = sectionSampler();
   const read = beatSampler(beats, sample), mix = laneSampler(beats, program);
   const free = (parts: Section[], phase: number) => sampleParts(parts, seconds(parts) * phase, sample);
-  const duration = steps.at(-1)!.end;
+  const turnEnd = steps.at(-1)!.end;
+  const duration = route.tail?.at(-1)?.end ?? turnEnd;
 
   function approach(i: number, time: number) {
     const { grips, start, contact } = steps[i];
@@ -91,6 +93,14 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
     sample(seconds) {
       if (!Number.isFinite(seconds)) throw RangeError("Expected finite seconds");
       const time = MathUtils.clamp(seconds, 0, duration);
+      if (route.tail?.length && time > turnEnd) {
+        const first = route.tail[0];
+        const grip = route.tail.find(g => time <= g.end) ?? route.tail.at(-1)!;
+        const pose = time < first.start
+          ? free(turns.at(-1)!.after, (time - turnEnd) / (first.start - turnEnd))
+          : free(pack.clips[grip.clip].sections, (time - grip.start) / (grip.end - grip.start));
+        return frame(steps.length - 1, 1, pose);
+      }
       const i = steps.findIndex(s => time <= s.end);
       const step = steps[i];
       if (time < step.contact) return frame(i, 0, approach(i, time));
@@ -99,8 +109,5 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
       const pose = mix(read(i, true, u), laneTime(beats[i], true, u));
       return frame(i, progress, pose, lights(step, progress, time, pack.baseRate));
     },
-    recoveryDuration: route.recovery,
-    sampleRecovery: route.recovery ? time =>
-      frame(steps.length - 1, 1, free(recovery, MathUtils.clamp(time / route.recovery, 0, 1))) : undefined,
   };
 }

@@ -12,6 +12,7 @@ const STATE_KEY = "formula-state";
 
 // Browser-only preferences shared by all archives.
 const METHOD_PREFERENCES_KEY = "formula-method-preferences";
+const FINGER_MODE_KEY = "formula-fingertrick-enabled";
 const CATALOG_VIEW_KEY = "formula-catalog-view";
 const CATALOG_STATUS_KEY = "formula-catalog-show-learning-status";
 
@@ -164,6 +165,20 @@ export function saveFavs(favs: string[]) {
   try {
     window.localStorage.setItem(getArchiveScopedStorageKey(FAV_KEY), JSON.stringify(favs));
   } catch { }
+}
+
+export function readFingerModeEnabled() {
+  try {
+    return window.localStorage.getItem(FINGER_MODE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveFingerModeEnabled(enabled: boolean) {
+  try {
+    window.localStorage.setItem(FINGER_MODE_KEY, enabled ? "1" : "0");
+  } catch { /* The switch still works without browser storage. */ }
 }
 
 export function readFocusModeEnabled() {

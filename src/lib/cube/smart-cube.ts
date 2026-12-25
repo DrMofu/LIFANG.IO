@@ -577,7 +577,7 @@ export type SmartCubeOptions = {
   initialGyroQuaternion?: CubeQuaternion | null;
   cameraViewportInsets?: CubeCameraViewportInsets;
   sceneOffset?: CubeSceneOffset;
-  onFirstRender?: (canvas: HTMLCanvasElement) => void;
+  onFirstRender?: (canvas: HTMLCanvasElement, projectSticker: (index: number) => number[][] | null) => void;
   onDisplayOrientationChange?: () => void;
 };
 
@@ -1183,6 +1183,23 @@ export function mountSmartCube(
     frustum.setFromProjectionMatrix(viewMatrix);
   }
 
+  // Normalized image coordinates for overlays on the first rendered frame.
+  function projectSticker(index: number) {
+    for (const cubie of cubies) {
+      const { x, y, z } = cubie.userData.homePos;
+      for (const { localFace, sticker } of cubie.userData.faces) {
+        if (faceletIndex(localFace, x, y, z) !== index) continue;
+        if (sticker.worldToLocal(camera.getWorldPosition(new THREE.Vector3())).z <= 0) return null;
+        const r = styleAssets.spec.stickerSize / 2;
+        return [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => {
+          const point = new THREE.Vector3(u, v, 0).applyMatrix4(sticker.matrixWorld).project(camera);
+          return [(1 + point.x) / 2, (1 - point.y) / 2];
+        });
+      }
+    }
+    return null;
+  }
+
   function renderScene() {
     scene.updateMatrixWorld();
     if (fitCamera && viewportFitDirty) {
@@ -1518,7 +1535,7 @@ export function mountSmartCube(
     renderScene();
     if (firstRenderPending) {
       firstRenderPending = false;
-      options.onFirstRender?.(renderer.domElement);
+      options.onFirstRender?.(renderer.domElement, projectSticker);
     }
     if (hasActiveRenderWork()) scheduleRender();
   }

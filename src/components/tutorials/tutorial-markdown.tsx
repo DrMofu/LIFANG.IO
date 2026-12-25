@@ -6,11 +6,20 @@ import { CubeFaceLabel } from "@/components/cube/cube-color-legend";
 import type { CubeFace } from "@/lib/cube/smart-cube";
 import { TutorialAlgorithmPlayer } from "@/components/tutorials/tutorial-algorithm-player";
 import { TutorialCubePlayground } from "@/components/tutorials/tutorial-cube-playground";
-import { TutorialCubeStage, TutorialSolveFlow, type TutorialCubeStageProps } from "@/components/tutorials/tutorial-cube-stage";
-import { TutorialCubeSequence, type TutorialCubeSequenceProps } from "@/components/tutorials/tutorial-cube-sequence";
+import {
+  TutorialCubeStage,
+  TutorialSolveFlow,
+  TutorialTopCrossFocus,
+  TutorialTopCrossFlow,
+  TutorialTopEdgeAlignment,
+  type TutorialCubeStageProps,
+  type TutorialFlowStep,
+} from "@/components/tutorials/tutorial-cube-stage";
+import { TutorialCubeRoutes } from "@/components/tutorials/tutorial-cube-routes";
+import { parseCubeRoutes } from "@/lib/tutorials/cube-routes";
 import { TutorialNotationGallery } from "@/components/tutorials/tutorial-notation-gallery";
 import { TutorialPllRecognition } from "@/components/tutorials/tutorial-pll-recognition";
-import { toTutorialHeadingId } from "@/lib/tutorials/tutorial-headings";
+import { getTutorialHeadings, toTutorialHeadingId } from "@/lib/tutorials/tutorial-headings";
 
 type TutorialWidgetProps = Record<string, string>;
 type TutorialWidgetRenderer = (props: TutorialWidgetProps) => ReactNode;
@@ -21,7 +30,9 @@ const TUTORIAL_WIDGETS: Record<string, TutorialWidgetRenderer> = {
   ),
   "orientation-settings": () => <TutorialOrientationSettings />,
   "cube-playground": () => <TutorialCubePlayground />,
-  "solve-flow": () => <TutorialSolveFlow />,
+  "top-cross-focus": () => <TutorialTopCrossFocus />,
+  "top-cross-flow": () => <TutorialTopCrossFlow />,
+  "top-edge-alignment": () => <TutorialTopEdgeAlignment />,
   "notation-gallery": ({ group }) => <TutorialNotationGallery group={group} />,
   "pll-recognition": ({ group }) => <TutorialPllRecognition group={group} />,
 };
@@ -45,58 +56,33 @@ function parseWidgetProps(source: string | undefined) {
   return props;
 }
 
-function parseCubeStageProps(source: string | undefined): TutorialCubeStageProps {
-  const { title, items } = parseWidgetObject(source);
-  if (typeof title !== "string" || !Array.isArray(items) || items.length === 0) {
-    throw new Error("Tutorial cube stage requires a title and non-empty items");
+function parseStageNote(value: unknown) {
+  if (!value || typeof value !== "object") throw new Error("Expected a tutorial stage annotation");
+  const { title, content, x, y, lineY } = value as Record<string, unknown>;
+  if (typeof title !== "string" || typeof content !== "string"
+    || typeof x !== "number" || !(x >= 0 && x <= 300)
+    || typeof y !== "number" || !(y >= 0 && y <= 200)
+    || typeof lineY !== "number" || !(lineY >= 14 && lineY <= 140)) {
+    throw new Error("Invalid tutorial stage annotation: expected title, content, x, y and lineY");
   }
-
-  return {
-    title,
-    items: items.map((item: unknown) => {
-      if (!item || typeof item !== "object") throw new Error("Tutorial cube stage item must be an object");
-      const { title, content, facelets, cameraLatitude } = item as Record<string, unknown>;
-      if (typeof title !== "string" || typeof content !== "string"
-        || typeof facelets !== "string" || !/^[URFDLBX]{54}$/.test(facelets)
-        || (cameraLatitude !== undefined && (typeof cameraLatitude !== "number" || !Number.isFinite(cameraLatitude)))) {
-        throw new Error("Invalid tutorial cube stage item: expected title, content, 54 facelets and optional cameraLatitude");
-      }
-      return { title, content, facelets, cameraLatitude };
-    }),
-  };
+  return { title, content, x, y, lineY };
 }
 
-function parseCubeSequenceProps(source: string | undefined): TutorialCubeSequenceProps {
-  const { cubes, transitions, content } = parseWidgetObject(source);
-  if (!Array.isArray(cubes) || cubes.length === 0
-    || !Array.isArray(transitions) || transitions.length !== cubes.length - 1
-    || transitions.some((text: unknown) => typeof text !== "string")
-    || (content !== undefined && typeof content !== "string")) {
-    throw new Error("Tutorial cube sequence requires cubes, one transition per gap and optional content");
+function parseCubeStageProps(source: string | undefined): TutorialCubeStageProps & { check?: string } {
+  const { facelets, cameraLatitude, left, right, check } = parseWidgetObject(source);
+  if (typeof facelets !== "string" || !/^[URFDLBX]{54}$/.test(facelets)
+    || (cameraLatitude !== undefined && (typeof cameraLatitude !== "number" || !Number.isFinite(cameraLatitude)))) {
+    throw new Error("Invalid tutorial cube stage: expected 54 facelets and optional cameraLatitude");
   }
-
-  return {
-    content,
-    transitions,
-    cubes: cubes.map((cube: unknown) => {
-      if (!cube || typeof cube !== "object") throw new Error("Tutorial sequence cube must be an object");
-      const { facelets, cameraLatitude, cameraLongitude } = cube as Record<string, unknown>;
-      if (typeof facelets !== "string" || !/^[URFDLBX]{54}$/.test(facelets)
-        || (cameraLatitude !== undefined && (typeof cameraLatitude !== "number" || !Number.isFinite(cameraLatitude)))
-        || (cameraLongitude !== undefined && (typeof cameraLongitude !== "number" || !Number.isFinite(cameraLongitude)))) {
-        throw new Error("Invalid tutorial sequence cube: expected 54 facelets and optional camera angles");
-      }
-      return { facelets, cameraLatitude, cameraLongitude };
-    }),
-  };
+  if (check !== undefined && (typeof check !== "string" || !check.trim())) {
+    throw new Error("Expected a short completion check for the solve flow");
+  }
+  return { facelets, cameraLatitude, check, left: parseStageNote(left), right: parseStageNote(right) };
 }
 
 function renderWidget(name: string, propsSource: string | undefined, key: string) {
-  if (name === "cube-sequence") {
-    return <TutorialCubeSequence key={key} {...parseCubeSequenceProps(propsSource)} />;
-  }
-  if (name === "cube-stage") {
-    return <TutorialCubeStage key={key} {...parseCubeStageProps(propsSource)} />;
+  if (name === "cube-routes") {
+    return <TutorialCubeRoutes key={key} {...parseCubeRoutes(parseWidgetObject(propsSource))} />;
   }
   const render = TUTORIAL_WIDGETS[name];
   if (!render) throw new Error(`Unknown tutorial widget: ${name}`);
@@ -104,8 +90,10 @@ function renderWidget(name: string, propsSource: string | undefined, key: string
 }
 
 export function TutorialMarkdown({ markdown }: { markdown: string }) {
-  const widgetPattern = /^<!--\s*tutorial-widget:([a-z0-9-]+)(?:\s+(\{.*\}))?\s*-->$/gm;
+  const widgetPattern = /^<!--\s*tutorial-widget:([a-z0-9-]+)(?:\s+(\{(?:(?!-->)[\s\S])*?\}))?\s*-->$/gm;
   const content: ReactNode[] = [];
+  const steps: TutorialFlowStep[] = [];
+  let flowIndex: number | undefined;
   let cursor = 0;
   const components = {
     // `face:U` embeds the current face label; move notation such as `U` stays plain code.
@@ -129,8 +117,27 @@ export function TutorialMarkdown({ markdown }: { markdown: string }) {
         </ReactMarkdown>,
       );
     }
-    content.push(renderWidget(match[1], match[2], `widget-${index}`));
+    const key = `widget-${index}`;
+    if (match[1] === "solve-flow") {
+      flowIndex = content.length;
+    } else if (match[1] === "cube-stage") {
+      const { check, ...stage } = parseCubeStageProps(match[2]);
+      if (check) {
+        const heading = getTutorialHeadings(markdownChunk).at(-1);
+        if (!heading) throw new Error("A solve flow stage must follow a step heading");
+        const label = heading.title.replace(/^第.+?步：/, "");
+        steps.push({ id: heading.id, label, check, facelets: stage.facelets, cameraLatitude: stage.cameraLatitude });
+      }
+      content.push(<TutorialCubeStage key={key} {...stage} />);
+    } else {
+      content.push(renderWidget(match[1], match[2], key));
+    }
     cursor = index + match[0].length;
+  }
+
+  // Reuse each step's actual goal and viewing angle in the overview.
+  if (flowIndex !== undefined) {
+    content.splice(flowIndex, 0, <TutorialSolveFlow key="solve-flow" steps={steps} />);
   }
 
   const finalChunk = markdown.slice(cursor);

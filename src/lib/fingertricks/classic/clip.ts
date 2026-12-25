@@ -80,12 +80,12 @@ export function curveProgress(p: number[], t: number) {
   return interpolate(p[j],p[j+1],slope(j),slope(j+1),x-j);
 }
 
-export function sectionSampler() {
+export function sectionSampler(leftOnly = false) {
   const scratch=new Float64Array(67);
   const frame={L:createPose("L"), R:createPose("R")};
   return (section: Section, t: number) => {
     decode("L",section,t,frame.L,scratch);
-    decode("R",section,t,frame.R,scratch);
+    if (!leftOnly) decode("R",section,t,frame.R,scratch);
     return frame;
   };
 }

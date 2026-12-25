@@ -8,13 +8,13 @@
       "algos": [
         {
           "id": "pll-h-1",
-          "name": "公式一",
+          "name": "推荐",
           "algo": "(M2 U M2) U2 (M2 U M2)"
         },
         {
           "id": "pll-h-2",
-          "name": "公式二",
-          "algo": "(R2 U2 R) (U2 R2 U2 R2 U2) (R U2 R2)"
+          "name": "单手",
+          "algo": "R2 U2 R U2 R2 U2 R2 U2 R U2 R2"
         }
       ],
       "facelets": "UUUUUUUUURLRRRRRRRFBFFFFFFFDDDDDDDDDLRLLLLLLLBFBBBBBBB",

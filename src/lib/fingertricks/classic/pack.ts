@@ -1,24 +1,34 @@
 import type { Clip, Section } from "./clip";
 import type { PlaybackStep, Digit, Side } from "../playback";
 
+type Grip = { start: number; end: number; clip: number };
 type Light = [Side, Digit][];
+type Stroke = { L: number[][]; progress: number[]; release: number };
+export type LeftRoute = {
+  leftOnly: true;
+  steps: (PlaybackStep & { grips: []; contact: number })[];
+  stride: number;
+  seconds: number;
+  R: Stroke;
+  "U'": Stroke;
+};
 export type Route = {
+  leftOnly?: false;
   steps: (PlaybackStep & {
     newRow: boolean; clip: number; contact: number;
-    grips: { start: number; end: number; clip: number }[];
+    grips: Grip[];
     light: Light; relay?: Light;
   })[];
   joins: number[];
   preparation?: string;
   lanes?: number[];
-  close?: number;
-  recovery: number;
+  tail?: Grip[];
 };
 export type MotionPack = {
   rig: string;
   pitch: number;
   baseRate: number;
-  methods: Record<string, Route[]>;
+  methods: Record<string, (Route | LeftRoute)[]>;
   clips: Clip[];
   joins: { entry: Section; exit: Section }[];
 };

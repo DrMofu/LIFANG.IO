@@ -1,29 +1,40 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
+import { Fragment } from "react";
+import { FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { TutorialStaticCube } from "@/components/tutorials/tutorial-static-cube";
 import type { CubeOrientation } from "@/lib/cube/cube-appearance";
 import type { CubeFace } from "@/lib/cube/smart-cube";
-import { toTutorialHeadingId } from "@/lib/tutorials/tutorial-headings";
 
-export type TutorialCubeStageItem = {
-  title: string;
-  content: string;
+type StageView = {
   facelets: string;
   cameraLatitude?: number;
 };
 
-export type TutorialCubeStageProps = {
+type StageNote = {
   title: string;
-  items: TutorialCubeStageItem[];
+  content: string;
+  // Sticker center and label height in the 300 × 200 SVG coordinate system.
+  x: number;
+  y: number;
+  lineY: number;
+};
+
+export type TutorialCubeStageProps = StageView & {
+  left: StageNote;
+  right: StageNote;
 };
 
 function StageCube({
   item,
+  sizes = "(width <= 700px) 80px, 178px",
   faceColors,
   orientation,
 }: {
-  item: Pick<TutorialCubeStageItem, "facelets" | "cameraLatitude">;
+  item: StageView;
+  sizes?: string;
   faceColors: Record<CubeFace, string>;
   orientation: CubeOrientation;
 }) {
@@ -35,75 +46,125 @@ function StageCube({
       cameraLatitude={item.cameraLatitude}
       faceColors={faceColors}
       orientation={orientation}
-      sizes="(max-width: 560px) 44vw, 190px"
+      sizes={sizes}
     />
   );
 }
 
-export function TutorialCubeStage({ title, items }: TutorialCubeStageProps) {
+export function TutorialCubeStage({ left, right, ...view }: TutorialCubeStageProps) {
   const { faceColors, orientation } = useCubeAppearance();
-
-  if (items.length === 1) {
-    const item = items[0];
-    return (
-      <figure className="tutorial-stage-figure">
-        <div className="tutorial-stage-cube">
-          <StageCube item={item} faceColors={faceColors} orientation={orientation} />
-        </div>
-        <figcaption>
-          <strong>{item.title}</strong>
-          <span>{item.content}</span>
-        </figcaption>
-      </figure>
-    );
-  }
+  const notes = [left, right];
 
   return (
-    <section className={`tutorial-stage-gallery is-${items.length}-up`} aria-label={title}>
-      {items.map((item) => (
-        <figure className="tutorial-stage-card" key={item.title}>
-          <div className="tutorial-stage-card-visual">
-            <StageCube item={item} faceColors={faceColors} orientation={orientation} />
+    <figure className="tutorial-stage-figure">
+      <div className="tutorial-stage-cube">
+        <StageCube item={view} faceColors={faceColors} orientation={orientation} sizes="240px" />
+        <svg viewBox="0 0 300 200" aria-hidden="true">
+          {notes.map(({ x, y, lineY }, index) => {
+            const path = `M${x} ${y} L${index === 0 ? 67 : 233} ${lineY} H${index === 0 ? 36 : 264}`;
+            return (
+              <g key={index}>
+                <path d={path} stroke="white" strokeWidth="3" opacity="0.66" />
+                <path d={path} stroke="currentColor" strokeWidth="1.5" />
+                <circle cx={x} cy={y} r="5.2" stroke="white" strokeWidth="2" fill="currentColor" />
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <figcaption>
+        {notes.map(({ title, content, lineY }, index) => (
+          <div key={index} style={{ top: lineY - 14 }}>
+            <strong>{title}</strong>
+            {content}
           </div>
-          <figcaption>
-            <strong>{item.title}</strong>
-            <span>{item.content}</span>
-          </figcaption>
-        </figure>
-      ))}
-    </section>
+        ))}
+      </figcaption>
+    </figure>
   );
 }
 
-const SOLVE_FLOW = [
-  { label: "底层小花", heading: "第一步：底层小花", facelets: "XDXDUDXDXXXXXXXXXXXXXXXXXXXXXXXDXXXXXXXXLXXXXXXXXBXXXX" },
-  { label: "底层十字", heading: "第二步：底层十字", facelets: "XXXXUXXXXXXXXRXXRXXXXXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX", cameraLatitude: -28 },
-  { label: "复原底层", heading: "第三步：复原底层", facelets: "XXXXUXXXXXXXXRXRRRXXXXFXFFFDDDDDDDDDXXXXLXLLLXXXXBXBBB", cameraLatitude: -28 },
-  { label: "中间层", heading: "第四步：复原中间层", facelets: "XXXXUXXXXXXXRRRRRRXXXFFFFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB" },
-  { label: "顶层十字", heading: "第五步：顶层十字", facelets: "XUXUUUXUXXXXRRRRRRXXXFFFFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB" },
-  { label: "顶层棱块归位", heading: "第六步：顶层棱块归位", facelets: "XUXUUUXUXXRXRRRRRRXFXFFFFFFDDDDDDDDDXLXLLLLLLXBXBBBBBB" },
-  { label: "顶层角块归位", heading: "第七步：顶层角块归位", facelets: "LURUUUFUFURBRRRRRRLFRFFFFFFDDDDDDDDDBLULLLLLLUBUBBBBBB" },
-  { label: "翻正顶层角块", heading: "第八步：翻正顶层角块", facelets: "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB" },
-];
+export type TutorialFlowStep = StageView & {
+  id: string;
+  label: string;
+  check: string;
+};
 
-export function TutorialSolveFlow() {
+export function TutorialSolveFlow({ steps }: { steps: TutorialFlowStep[] }) {
   const { faceColors, orientation } = useCubeAppearance();
 
   return (
-    <>
-      <ol className="tutorial-solve-flow" aria-label="层先法复原流程">
-        {SOLVE_FLOW.map(({ label, heading, ...visual }, index) => (
-          <li key={heading}>
-            <a href={`#${toTutorialHeadingId(heading)}`}>
+    <ol className="tutorial-solve-flow" aria-label="复原流程">
+      {steps.map(({ id, label, check, ...view }, index) => (
+        <li key={id}>
+          <a href={`#${id}`}>
+            <StageCube item={view} faceColors={faceColors} orientation={orientation} />
+            <strong>
               <span className="tutorial-solve-flow-number" aria-hidden="true">{index + 1}</span>
-              <div className="tutorial-solve-flow-cube">
-                <StageCube item={visual} faceColors={faceColors} orientation={orientation} />
-              </div>
-              <span className="tutorial-solve-flow-label">{label}</span>
-            </a>
-          </li>
+              {label}
+            </strong>
+            <small>{check}</small>
+            <ChevronRight size={16} aria-hidden="true" />
+          </a>
+          <svg viewBox="0 0 62 18" aria-hidden="true">
+            <path d="M2 9H60m-7-7 7 7-7 7" />
+          </svg>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const TOP_CROSS = "xuxuuuxux";
+const CROSS_STEPS = ["xxxxuxxxx", "xuxuuxxxx", "xxxuuuxxx", TOP_CROSS];
+
+export function TutorialTopEdgeAlignment() {
+  const { faceColors } = useCubeAppearance();
+
+  return (
+    <div className="tutorial-edge-alignment">
+      {["相对", "相邻"].map((label, index) => (
+        <figure key={label}>
+          <div className="tutorial-cross-focus">
+            <FormulaTopViewImage faceOnly transparentBackground facelets={TOP_CROSS} faceColors={faceColors} />
+            <svg viewBox="0 0 120 120" fill="none" stroke="var(--stage-marker)" strokeWidth="4" aria-hidden="true">
+              <circle cx="60" cy="20" r="12" />
+              <circle cx={index === 0 ? 60 : 100} cy={index === 0 ? 100 : 60} r="12" />
+            </svg>
+          </div>
+          <figcaption>{label}，{index === 0 ? "前后对齐" : "后右对齐"}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
+export function TutorialTopCrossFocus() {
+  const { faceColors } = useCubeAppearance();
+
+  return (
+    <div className="tutorial-cross-focus" role="img" aria-label="顶面中心格和上、下、左、右四格分别用圆圈标出">
+      <FormulaTopViewImage faceOnly transparentBackground facelets="xxxxxxxxx" faceColors={faceColors} />
+      <svg viewBox="0 0 120 120" fill="none" stroke="#FFE36A" strokeWidth="3.5" aria-hidden="true">
+        {[1, 3, 4, 5, 7].map(index => (
+          <circle key={index} cx={20 + (index % 3) * 40} cy={20 + Math.floor(index / 3) * 40} r="12" />
         ))}
-      </ol>
-    </>
+      </svg>
+    </div>
+  );
+}
+
+export function TutorialTopCrossFlow() {
+  const { faceColors } = useCubeAppearance();
+
+  return (
+    <div className="tutorial-top-cross" role="img" aria-label="顶面俯视：中心点、左上折角、横线、十字">
+      {CROSS_STEPS.map((facelets, index) => (
+        <Fragment key={facelets}>
+          {index > 0 && <span>→</span>}
+          <FormulaTopViewImage faceOnly transparentBackground facelets={facelets} faceColors={faceColors} />
+        </Fragment>
+      ))}
+    </div>
   );
 }

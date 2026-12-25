@@ -59,7 +59,8 @@ export async function mountScene(
     draw(frame: PlaybackFrame) {
       cube.show(frame.stepIndex, frame.turnProgress, frame.light);
       left.update(frame.hands.L, frame.light?.L);
-      right.update(frame.hands.R, frame.light?.R);
+      right.mesh.visible = !frame.leftOnly;
+      if (right.mesh.visible) right.update(frame.hands.R, frame.light?.R);
       render();
     },
   };

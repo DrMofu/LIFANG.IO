@@ -20,12 +20,14 @@ type TutorialStaticCubeProps = {
   cameraLongitude?: number;
   className?: string;
   sizes?: string;
+  highlight?: number[];
 };
 
 const FACE_ORDER: CubeFace[] = ["U", "R", "F", "D", "L", "B"];
 const SNAPSHOT_CACHE_LIMIT = 160;
 const SNAPSHOT_PRELOAD_MARGIN_PX = 600;
-const snapshotCache = new Map<string, string>();
+type CubeSnapshot = { src: string; outlines: string[] };
+const snapshotCache = new Map<string, CubeSnapshot>();
 let snapshotQueue: Promise<void> = Promise.resolve();
 
 function enqueueSnapshot(job: () => Promise<void>) {
@@ -34,8 +36,8 @@ function enqueueSnapshot(job: () => Promise<void>) {
   return pending;
 }
 
-function cacheSnapshot(key: string, dataUrl: string) {
-  snapshotCache.set(key, dataUrl);
+function cacheSnapshot(key: string, snapshot: CubeSnapshot) {
+  snapshotCache.set(key, snapshot);
   if (snapshotCache.size <= SNAPSHOT_CACHE_LIMIT) return;
   const oldestKey = snapshotCache.keys().next().value;
   if (oldestKey) snapshotCache.delete(oldestKey);
@@ -80,14 +82,16 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
     cameraLongitude = CUBE_CAMERA_PRESETS.formulas.displayState.cameraLongitude,
     className,
     sizes = "240px",
+    highlight,
   } = props;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const { cubeStyle } = useCubeAppearance();
   const nightMode = useNightMode();
-  const key = `${cubeStyle}|${hintMove && nightMode ? "night" : "default"}|${snapshotKey(props)}`;
-  const [renderedSnapshot, setRenderedSnapshot] = useState<{ key: string; src: string } | null>(null);
+  // The same pose appears in both small overview thumbnails and larger annotated diagrams.
+  const key = `${highlight?.join(",") ?? ""}|${sizes}|${cubeStyle}|${hintMove && nightMode ? "night" : "default"}|${snapshotKey(props)}`;
+  const [renderedSnapshot, setRenderedSnapshot] = useState<{ key: string; snapshot: CubeSnapshot } | null>(null);
   const snapshot = renderedSnapshot?.key === key
-    ? renderedSnapshot.src
+    ? renderedSnapshot.snapshot
     : snapshotCache.get(key) ?? null;
 
   useEffect(() => {
@@ -115,7 +119,7 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
         if (cancelled || !container?.isConnected) return;
         const queuedSnapshot = snapshotCache.get(key);
         if (queuedSnapshot) {
-          setRenderedSnapshot({ key, src: queuedSnapshot });
+          setRenderedSnapshot({ key, snapshot: queuedSnapshot });
           return;
         }
 
@@ -140,10 +144,14 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
                 cameraLatitude,
                 cameraLongitude,
               },
-              onFirstRender(canvas) {
-                const dataUrl = canvas.toDataURL("image/png");
-                cacheSnapshot(key, dataUrl);
-                if (!cancelled) setRenderedSnapshot({ key, src: dataUrl });
+              onFirstRender(canvas, projectSticker) {
+                const outlines = (highlight ?? []).flatMap(index => {
+                  const points = projectSticker(index);
+                  return points ? [points.map(([x, y]) => `${x * 100},${y * 100}`).join(" ")] : [];
+                });
+                const snapshot = { src: canvas.toDataURL("image/png"), outlines };
+                cacheSnapshot(key, snapshot);
+                if (!cancelled) setRenderedSnapshot({ key, snapshot });
                 queueMicrotask(releaseRenderer);
               },
             });
@@ -180,6 +188,7 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
     formulaFacelets,
     hintMove,
     hintArrowStyle,
+    highlight,
     key,
     orientation,
     transparentFormulaFacelets,
@@ -191,7 +200,7 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
       {snapshot ? (
         <Image
           className="tutorial-static-cube-snapshot"
-          src={snapshot}
+          src={snapshot.src}
           alt=""
           fill
           sizes={sizes}
@@ -199,6 +208,11 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
           draggable={false}
         />
       ) : null}
+      {snapshot && snapshot.outlines.length > 0 && (
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          {snapshot.outlines.map(points => <polygon key={points} points={points} vectorEffect="non-scaling-stroke" />)}
+        </svg>
+      )}
     </div>
   );
 }

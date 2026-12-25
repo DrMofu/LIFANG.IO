@@ -56,74 +56,173 @@
 .tutorial-solve-flow {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin: 24px 0;
+  row-gap: 40px;
+  margin: 16px 0 24px;
   padding: 0;
   list-style: none;
 }
 
-.tutorial-solve-flow a {
+.tutorial-solve-flow li {
   position: relative;
+}
+
+.tutorial-solve-flow a {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+  padding-bottom: 7px;
+  color: var(--tech-ink);
+  text-decoration: none;
+  text-align: center;
+}
+
+.tutorial-solve-flow .tutorial-stage-cube-render {
+  width: min(100%, 178px);
+  height: 140px;
+  min-height: 0;
+  overflow: clip;
+}
+
+/* Keep the cached thumbnail sharp when switching from a phone to a wide layout. */
+.tutorial-solve-flow .tutorial-static-cube-mount {
+  width: 178px;
+  height: 140px;
+  visibility: hidden;
+}
+
+.tutorial-solve-flow strong {
   display: flex;
-  height: 100%;
-  flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 16px 8px;
-  border: 1px solid var(--tech-line);
-  border-radius: var(--tech-radius-md);
-  background: rgb(var(--surface-rgb) / 0.64);
-  box-shadow: 0 10px 22px rgb(var(--shadow-rgb) / 0.06);
-  text-decoration: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .tutorial-solve-flow a:hover {
-    border-color: var(--tech-blue);
-    outline: 2px solid rgb(var(--tech-blue-rgb) / 0.15);
-    outline-offset: 2px;
-  }
-}
-
-.tutorial-solve-flow a:focus-visible {
-  border-color: var(--tech-blue);
-  outline: 2px solid rgb(var(--tech-blue-rgb) / 0.15);
-  outline-offset: 2px;
+  font-size: clamp(15px, 1.5vw, 17px);
+  font-weight: 600;
+  line-height: 24px;
 }
 
 .tutorial-solve-flow-number {
-  align-self: flex-start;
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: 23px;
+  height: 23px;
   place-items: center;
   border-radius: 50%;
   background: var(--tech-blue-soft);
-  color: var(--tech-blue);
-  font: 700 12px var(--font-ui);
+  color: var(--tech-blue-2);
+  font: 700 13px var(--font-ui);
 }
 
-.tutorial-solve-flow-cube {
-  width: 100%;
-  max-width: 170px;
-  height: 130px;
+.tutorial-solve-flow small {
+  color: color-mix(in srgb, var(--tech-muted) 60%, var(--article-ink));
+  font-size: clamp(12px, 1.25vw, 14px);
+  line-height: 20px;
+  text-wrap: balance;
 }
 
-.tutorial-solve-flow-cube .tutorial-stage-cube-render {
-  min-height: 130px;
+.tutorial-solve-flow a:focus-visible {
+  outline: 2px solid var(--stage-marker);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
 
-.tutorial-solve-flow-label {
-  color: var(--tech-ink-2);
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
-  text-align: center;
+.tutorial-solve-flow a:is(:hover, :focus-visible) strong {
+  color: var(--tech-blue-2);
+}
+
+.tutorial-solve-flow a:is(:hover, :focus-visible) .tutorial-solve-flow-number {
+  background: var(--tech-blue-2);
+  color: var(--surface);
+}
+
+.tutorial-solve-flow li > svg {
+  position: absolute;
+  top: 61px;
+  right: 0;
+  transform: translateX(50%);
+  width: clamp(28px, 5vw, 62px);
+  height: 18px;
+  fill: none;
+  stroke: var(--stage-marker);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.tutorial-solve-flow li:nth-child(4n) > svg,
+.tutorial-solve-flow li:last-child > svg,
+.tutorial-solve-flow a > svg {
+  display: none;
+}
+
+@media (width > 700px) {
+  .tutorial-solve-flow li:nth-child(n + 5)::before {
+    content: "";
+    position: absolute;
+    inset: -20px 0 auto;
+    border-top: 1px solid var(--tech-line);
+  }
 }
 
 @media (width <= 700px) {
   .tutorial-solve-flow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    display: block;
+    margin-top: 10px;
+  }
+
+  .tutorial-solve-flow a {
+    grid-template-columns: 23px clamp(64px, 20vw, 80px) 1fr 16px;
+    grid-template-rows: auto auto;
+    gap: 4px clamp(3px, 1.15vw, 8px);
+    align-content: center;
+    justify-items: start;
+    text-align: left;
+    min-height: 74px;
+    padding: 4px 0;
+  }
+
+  .tutorial-solve-flow .tutorial-stage-cube-render {
+    grid-area: 1 / 2 / 3;
+    height: 64px;
+  }
+
+  .tutorial-solve-flow strong {
+    grid-column: 3;
+    align-self: end;
+    line-height: 21px;
+  }
+
+  .tutorial-solve-flow small {
+    grid-area: 2 / 3;
+    line-height: 18px;
+  }
+
+  .tutorial-solve-flow-number {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    transform: translateY(-50%);
+  }
+
+  .tutorial-solve-flow li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 11px;
+    top: calc(50% + 15px);
+    height: calc(100% - 30px);
+    border-left: 1px solid var(--tech-line);
+    pointer-events: none;
+  }
+
+  .tutorial-solve-flow li > svg {
+    display: none;
+  }
+
+  .tutorial-solve-flow a > svg {
+    display: block;
+    grid-area: 1 / 4 / 3;
+    align-self: center;
+    color: var(--tech-muted);
   }
 }
 
@@ -1006,193 +1105,233 @@
   line-height: 1.35;
 }
 
-.tutorial-cube-sequence {
-  margin: 24px 0;
-  padding: clamp(12px, 2vw, 24px);
-  border: 1px solid rgb(var(--article-line-rgb) / 0.94);
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgb(var(--diagram-bg-rgb) / 0.96), rgb(var(--surface-light-rgb) / 0.9));
-}
-
-.tutorial-cube-sequence-scroll {
+.tutorial-cube-routes {
+  --route-caption: calc(1.6em + 4px);
+  max-width: 764px;
   overflow-x: auto;
-  border-radius: var(--tech-radius-sm);
+  margin: 24px auto;
+  color: color-mix(in srgb, var(--tech-muted) 60%, var(--article-ink));
+  font-size: 15px;
+  line-height: 1.6;
 }
 
-.tutorial-cube-sequence-scroll:focus-visible {
-  outline: 2px solid var(--tech-blue);
-  outline-offset: 3px;
+.tutorial-cube-routes figcaption {
+  color: var(--article-ink);
+  font-size: 0.95em;
+  text-align: center;
+  text-wrap: pretty;
 }
 
-.tutorial-cube-sequence-track {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: max-content;
-  min-width: 100%;
-}
-
-.tutorial-cube-sequence-cube {
-  flex: 0 0 clamp(72px, 20vw, 160px);
-  width: clamp(72px, 20vw, 160px);
-  aspect-ratio: 1;
-}
-
-.tutorial-cube-sequence-transition {
+.cube-route {
+  --route-gap-limit: 100vw;
   display: grid;
-  flex: 0 0 clamp(32px, 7vw, 64px);
-  width: clamp(32px, 7vw, 64px);
-  justify-items: center;
-  align-content: center;
-  gap: 6px;
+  grid-auto-rows: 1fr;
+  padding: 12px 0;
+  border-top: 1px solid var(--article-divider);
 }
 
-.tutorial-cube-sequence-transition > span {
-  color: var(--tech-blue);
-  font-family: var(--font-formula);
-  font-size: clamp(16px, 3vw, 24px);
-  font-weight: 600;
+.cube-route[data-columns="2"] {
+  max-width: 620px;
+  margin-inline: auto;
 }
 
-.tutorial-cube-sequence-transition-formula {
-  flex-basis: auto;
-  width: max-content;
-  padding-inline: 8px;
-  white-space: nowrap;
-}
-
-.tutorial-cube-sequence-transition > svg {
+.route-position {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
   width: 100%;
-  height: 20px;
-  overflow: visible;
-  fill: none;
-  stroke: var(--tech-blue);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tutorial-cube-sequence figcaption {
-  margin-top: 12px;
-  color: var(--tech-ink);
-  font-size: 14px;
-  line-height: 1.65;
+  overflow-wrap: anywhere;
+  justify-items: center;
+  gap: 4px;
   text-align: center;
 }
 
+.route-position > span {
+  grid-row: 3;
+  align-self: start;
+}
+
+button.route-position {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.route-position:focus-visible {
+  outline: 2px solid var(--stage-marker);
+  outline-offset: -2px;
+  border-radius: var(--tech-radius-sm);
+}
+
+button.route-position[aria-pressed="true"] {
+  color: var(--stage-marker);
+  font-weight: 600;
+}
+
+div.route-position {
+  color: var(--tech-ink);
+  font-weight: 600;
+}
+
+.cube-route [data-dim="true"] {
+  opacity: 0.35;
+}
+
+/* Center the arrows on the cubes while allowing captions to wrap. */
+.route-cube {
+  grid-row: 2;
+  margin-top: calc(-1 * var(--route-caption));
+  position: relative;
+  width: min(100%, 126px);
+  aspect-ratio: 1;
+  overflow: clip;
+}
+
+/* Keep the snapshot sharp when a narrow phone layout is expanded. */
+.route-cube .tutorial-static-cube-mount {
+  width: 160px;
+  height: 160px;
+  visibility: hidden;
+}
+
+.route-cube svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  stroke: var(--stage-marker);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.route-arrows {
+  position: relative;
+  transform: translateY(calc(-0.5 * var(--route-caption)));
+  color: var(--stage-marker);
+  --arrow-color: color-mix(in srgb, currentColor 65%, var(--surface));
+}
+
+.route-arrows::after {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 0.44em;
+  height: 0.44em;
+  border: solid var(--arrow-color);
+  border-width: 2px 2px 0 0;
+  transform: translateY(-50%) rotate(45deg);
+  content: "";
+}
+
+.route-arrows svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: var(--arrow-color);
+  stroke-width: 2;
+  fill: none;
+}
+
+.route-arrows > div > span {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  left: 0;
+  transform: translateY(calc(-100% - 3px));
+  text-align: center;
+  font: 600 19px/1 var(--font-formula);
+}
+
+.route-formula {
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.route-formula > span {
+  display: inline-block;
+  max-width: 100%;
+  text-wrap: balance;
+}
+
+.route-arrows .move-token {
+  font: inherit;
+}
+
 .tutorial-stage-figure {
-  display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  align-items: center;
-  gap: 26px;
-  margin: 24px 0 34px;
-  overflow: hidden;
-  border: 1px solid rgb(var(--article-line-rgb) / 0.94);
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 14% 28%, var(--figure-glow), transparent 28%),
-    linear-gradient(135deg, rgb(var(--diagram-bg-rgb) / 0.96), rgb(var(--surface-light-rgb) / 0.9));
-  box-shadow: 0 16px 38px rgb(var(--article-shadow-rgb) / 0.1), inset 0 1px 0 rgb(var(--surface-rgb) / 0.94);
-  padding: 20px 26px 20px 20px;
+  position: relative;
+  max-width: 660px;
+  margin: 16px auto 24px;
 }
 
 .tutorial-stage-cube {
   position: relative;
   display: grid;
-  min-height: 150px;
   place-items: center;
-  overflow: hidden;
-  border-radius: 14px;
-  background:
-    linear-gradient(to right, rgb(var(--tech-blue-rgb) / 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(var(--tech-blue-rgb) / 0.05) 1px, transparent 1px),
-    rgb(var(--surface-rgb) / 0.46);
-  background-size: 24px 24px;
+  width: 300px;
+  aspect-ratio: 3 / 2;
+  margin: auto;
 }
 
-.tutorial-stage-cube-render {
-  min-height: 150px;
-  filter: drop-shadow(0 16px 12px var(--figure-shadow));
+.tutorial-stage-cube .tutorial-stage-cube-render {
+  width: 80%;
+  height: auto;
+  aspect-ratio: 80 / 63;
+}
+
+:is(.tutorial-stage-cube, .route-cube, .tutorial-solve-flow) :is(.tutorial-static-cube-mount, .tutorial-static-cube-snapshot) {
+  filter: none;
+}
+
+.tutorial-stage-cube svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  fill: none;
+}
+
+.tutorial-stage-cube:not(:has(img)) svg {
+  visibility: hidden;
+}
+
+.tutorial-stage-figure g:first-child {
+  color: var(--stage-marker);
+}
+
+.tutorial-stage-figure g:last-child {
+  color: var(--stage-marker-secondary);
 }
 
 .tutorial-stage-figure figcaption {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 7px;
+  color: color-mix(in srgb, var(--tech-muted) 60%, var(--article-ink));
+  font-size: 15px;
+  line-height: 1.56;
 }
 
-.tutorial-stage-figure figcaption strong {
+.tutorial-stage-figure figcaption div {
+  position: absolute;
+  width: calc(50% - 125px);
+  text-wrap: balance;
+}
+
+.tutorial-stage-figure figcaption div:first-child {
+  left: 0;
+  text-align: right;
+}
+
+.tutorial-stage-figure figcaption div:last-child {
+  right: 0;
+}
+
+.tutorial-stage-figure strong {
+  display: block;
+  margin-bottom: 4px;
   color: var(--tech-ink);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.35;
-}
-
-.tutorial-stage-figure figcaption span {
-  color: var(--tech-muted);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.7;
-}
-
-.tutorial-stage-gallery {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin: 24px 0 34px;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 360px;
-}
-
-.tutorial-stage-gallery.is-3-up {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.tutorial-stage-card {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid rgb(var(--article-line-rgb) / 0.94);
-  border-radius: var(--tech-radius-md);
-  background: rgb(var(--article-card-rgb) / 0.92);
-  box-shadow: 0 12px 28px rgb(var(--article-shadow-rgb) / 0.08), inset 0 1px 0 rgb(var(--surface-rgb) / 0.94);
-}
-
-.tutorial-stage-card-visual {
-  position: relative;
-  min-height: 190px;
-  overflow: hidden;
-  border-bottom: 1px solid var(--article-divider);
-  background:
-    radial-gradient(circle at 50% 46%, rgb(var(--diagram-glow-rgb) / 0.14), transparent 42%),
-    linear-gradient(to right, rgb(var(--tech-blue-rgb) / 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(var(--tech-blue-rgb) / 0.045) 1px, transparent 1px),
-    var(--diagram-surface);
-  background-size: auto, 22px 22px, 22px 22px, auto;
-}
-
-.tutorial-stage-card figcaption {
-  display: flex;
-  min-height: 112px;
-  flex-direction: column;
-  gap: 5px;
-  padding: 13px 14px 15px;
-}
-
-.tutorial-stage-card figcaption strong {
-  color: var(--tech-ink);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.tutorial-stage-card figcaption span {
-  color: var(--tech-muted);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.55;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .tutorial-algorithm-player {
@@ -1433,10 +1572,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .tutorial-stage-gallery.is-3-up {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .tutorial-algorithm-player {
     grid-template-columns: 1fr;
   }
@@ -1546,61 +1681,84 @@
     font-size: 12px;
   }
 
-  .tutorial-stage-figure {
-    grid-template-columns: 118px minmax(0, 1fr);
-    gap: 15px;
-    margin-right: -5px;
-    margin-left: -5px;
-    border-radius: 15px;
-    padding: 14px;
+  .tutorial-cube-routes {
+    --route-caption: calc(3.2em + 4px);
+    font-size: clamp(12px, 3vw, 14px);
   }
 
-  .tutorial-stage-cube {
-    min-height: 112px;
+  .route-position > span {
+    min-height: 3.2em;
   }
 
-  .tutorial-stage-cube-render {
-    min-height: 112px;
+  .cube-route {
+    --route-gap-limit: 25vw;
   }
 
-  .tutorial-stage-figure figcaption strong {
+  .cube-route[data-columns="2"] {
+    --route-gap-limit: clamp(136px, 38vw, 245px);
+  }
+
+  .cube-route:has(.route-formula) {
+    grid-auto-rows: minmax(124px, 1fr);
+  }
+
+  .route-formula {
+    font-size: clamp(13px, 3.5vw, 16px);
+  }
+
+  .route-separator {
+    display: block;
+    font-size: 0;
+  }
+
+  .route-cube svg {
+    stroke-width: 1.5;
+  }
+
+  .route-arrows > div > span {
     font-size: 16px;
   }
 
-  .tutorial-stage-figure figcaption span {
-    font-size: 12px;
-    line-height: 1.55;
+  .tutorial-stage-cube {
+    width: min(262px, 100%);
   }
 
-  .tutorial-stage-gallery {
-    gap: 10px;
-    margin-right: -5px;
-    margin-left: -5px;
+  .tutorial-stage-cube path {
+    display: none;
   }
 
-  .tutorial-stage-card {
-    border-radius: 14px;
+  .tutorial-stage-figure figcaption {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 6px;
+    font-size: clamp(12px, 3.5vw, 15px);
   }
 
-  .tutorial-stage-card-visual {
-    min-height: 150px;
+  .tutorial-stage-figure figcaption div,
+  .tutorial-stage-figure figcaption div:first-child {
+    position: static;
+    width: auto;
+    text-align: center;
   }
 
-  .tutorial-stage-card figcaption {
-    min-height: 116px;
-    padding: 10px;
+  .tutorial-stage-figure strong {
+    font-size: 16px;
   }
 
-  .tutorial-stage-card figcaption strong {
-    font-size: 12px;
+  .tutorial-stage-figure strong::before {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--stage-marker);
+    vertical-align: 0.12em;
+    content: "";
   }
 
-  .tutorial-stage-card figcaption span {
-    font-size: 10px;
-  }
-
-  .tutorial-stage-gallery.is-3-up .tutorial-stage-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+  .tutorial-stage-figure div:last-child > strong::before {
+    background: var(--stage-marker-secondary);
   }
 
   .tutorial-algorithm-player {
@@ -1674,4 +1832,50 @@
   .formula-keypad-btn {
     transition: none;
   }
+}
+
+.tutorial-edge-alignment {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  width: min(420px, 100%);
+  margin: 24px auto;
+  text-align: center;
+  font-size: clamp(13px, 2vw, 15px);
+}
+
+.tutorial-edge-alignment figure {
+  margin: 0;
+}
+
+.tutorial-edge-alignment .tutorial-cross-focus {
+  width: min(110px, 80%);
+  margin: 0 auto 8px;
+}
+
+.tutorial-cross-focus {
+  display: grid;
+  width: min(120px, 100%);
+  margin: 20px auto;
+}
+
+.tutorial-cross-focus > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.tutorial-top-cross {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr 0.65fr) 1fr;
+  align-items: center;
+  width: min(480px, 100%);
+  margin: 20px auto;
+  text-align: center;
+  font-size: clamp(16px, 3vw, 24px);
+  color: var(--tech-ink-2);
+}
+
+.tutorial-top-cross img {
+  width: 100%;
+  min-width: 0;
 }

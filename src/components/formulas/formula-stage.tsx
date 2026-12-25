@@ -405,6 +405,7 @@ export function FormulaStage({
     if (!fingerMode) {
       stopPlayback();
       if (practiceActiveRef.current) resetPractice();
+      notify("warning", t("指法数据还在校对中，部分动作可能有误，请见谅"), "formula-fingertricks");
     }
     onFingerModeChange(!fingerMode);
   }
@@ -856,7 +857,7 @@ export function FormulaStage({
         {t("指法")}
         <span className="formula-hero-tag finger-beta">{t("测试")}</span>
         <input type="checkbox" role="switch" className="ui-setting-switch" checked={fingerMode}
-          disabled={practiceActive || connectionState === "connecting"} onChange={toggleFingering} />
+          disabled={connectionState === "connecting"} onChange={toggleFingering} />
       </label>
     )}
   </>;

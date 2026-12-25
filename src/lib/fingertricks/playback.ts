@@ -21,6 +21,7 @@ export interface PlaybackStep {
 }
 
 export interface PlaybackFrame {
+  leftOnly?: boolean;
   stepIndex: number;
   turnProgress: number; // 0..1, held at zero during the approach
   hands: Record<Side, HandPose>;

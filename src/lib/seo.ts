@@ -5,14 +5,14 @@ export const SITE_URL = "https://www.lifang.io";
 
 export const formulaLibrary = {
   zh: {
-    title: "魔方公式库",
-    shareTitle: "三阶魔方公式库，F2L、OLL、PLL 公式与 3D 动画演示｜立方",
-    description: "按图查找三阶魔方 CFOP 公式，浏览 41 种 F2L、57 种 OLL 和 21 种 PLL 情形。逐步播放转动动画，选择适合自己的手法并跟练。",
+    title: "三阶魔方公式大全｜CFOP 公式与 3D 指法教程",
+    shareTitle: "三阶魔方公式大全｜CFOP 公式与 3D 指法教程｜立方",
+    description: "按图查找三阶魔方 CFOP 公式，浏览 41 种 F2L、57 种 OLL 和 21 种 PLL 情形。慢放 3D 双手指法动画，逐步跟练并记录用时。",
   },
   en: {
-    title: "Rubik's Cube Algorithm Library",
-    shareTitle: "3×3 Cube Algorithms with 3D Demos – F2L, OLL & PLL | LiFang.io",
-    description: "Browse 41 F2L, 57 OLL and 21 PLL cases by diagram. Play algorithms move by move, compare alternatives and practice your preferred solutions.",
+    title: "3×3 Rubik's Cube Algorithms & 3D Finger Tricks",
+    shareTitle: "3×3 Rubik's Cube Algorithms & 3D Finger Tricks | LiFang.io",
+    description: "Browse 41 F2L, 57 OLL and 21 PLL cases by diagram. Watch 3D finger tricks in slow motion, compare algorithms and practice online.",
   },
 };
 
