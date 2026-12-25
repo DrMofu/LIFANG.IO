@@ -284,8 +284,11 @@ function CfopTrainerClient() {
       initialGyroQuaternion,
       initialFacelets: initialState?.facelets,
       initialMoves: initialState?.moves,
-      onDisplayOrientationChange: () => setViewResetEnabled(!isDefaultDisplayState(api.getDisplayState())),
+      onDisplayOrientationChange: () => {
+        if (api) setViewResetEnabled(!isDefaultDisplayState(api.getDisplayState()));
+      },
     });
+    if (!api) return;
     cubeApiRef.current = api;
     if (!initialState) renderTrainerCubeFacelets(currentFaceletsRef.current);
     return () => {

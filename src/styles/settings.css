@@ -334,6 +334,12 @@
   padding: 6px;
 }
 
+.settings-archive-select-wrap .settings-color-option > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .settings-palette-menu {
   position: absolute;
   inset: calc(100% + 8px) 0 auto;

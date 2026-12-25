@@ -17,31 +17,35 @@ import {
   type CubeRenderMaxFps,
 } from "@/lib/cube/cube-appearance";
 import {
+  CONSOLE_LOGGING_SETTINGS_KEY,
   DEFAULT_CONSOLE_LOGGING_SETTINGS,
-  saveConsoleLoggingSettings,
   type ConsoleLoggingSettingKey,
   type ConsoleLoggingSettings,
 } from "@/lib/settings/console-logging";
-import { saveAverageTimeSettings, type AverageTimeMethod, type AverageTimeSettings } from "@/lib/records/average-time";
+import { AVERAGE_TIME_SETTINGS_KEY, normalizeAverageTimeSettings, type AverageTimeMethod, type AverageTimeSettings } from "@/lib/records/average-time";
 import { FORMULA_CATALOG, getFormulaVariantKeys } from "@/lib/formulas/formulas-data";
+import { prepareArchiveUpdate } from "@/lib/records/archive-write";
 import {
+  CUBE_HISTORY_KEY,
+  DAILY_LEVELS_KEY,
+  DAILY_PRACTICE_SECONDS_KEY,
+  getActiveStatisticsArchiveId,
   getArchiveScopedStorageKey,
   loadDailyPracticeSeconds,
   normalizeDailyLevelEntry,
+  normalizeDailyPracticeEntries,
   normalizeSolveHistoryEntry,
-  saveDailyLevels,
-  saveDailyPracticeSeconds,
-  saveSolveHistory,
   type CfopPhaseMetrics,
   type DailyLevelEntry,
   type DailyLevelSolve,
   type DailyPracticeEntry,
   type F2lSubphaseMetrics,
   type SolveHistoryEntry,
+  type StatisticsArchive,
 } from "@/lib/records/solve-history";
 import {
+  PRACTICE_INSPECTION_SETTINGS_KEY,
   normalizePracticeInspectionSettings,
-  savePracticeInspectionSettings,
   type PracticeInspectionMode,
   type PracticeInspectionSettings,
 } from "@/lib/training/practice-inspection";
@@ -271,16 +275,6 @@ export function readScopedJson(key: string, fallback: unknown) {
   }
 }
 
-function writeScopedJson(key: string, value: unknown) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(getArchiveScopedStorageKey(key), JSON.stringify(value));
-}
-
-function writeScopedRaw(key: string, value: string) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(getArchiveScopedStorageKey(key), value);
-}
-
 function isScopedFormulaDataKey(key: string) {
   return FORMULA_SCOPED_DATA_KEYS.some((baseKey) => key === baseKey || key.startsWith(`${baseKey}:`));
 }
@@ -452,7 +446,7 @@ function parseCompactDailyLevel(value: unknown): DailyLevelEntry | null {
 }
 
 function serializeCompactDailyPractice(entry: DailyPracticeEntry): CompactDailyPracticeTuple {
-  return [entry.localDate, Math.max(0, Math.round(entry.seconds)), entry.updatedAt];
+  return [entry.localDate, entry.seconds, entry.updatedAt];
 }
 
 function parseCompactDailyPractice(value: unknown): DailyPracticeEntry | null {
@@ -470,7 +464,7 @@ function parseCompactDailyPractice(value: unknown): DailyPracticeEntry | null {
   }
   return {
     localDate,
-    seconds: Math.round(seconds),
+    seconds,
     updatedAt,
   };
 }
@@ -690,7 +684,7 @@ export function cleanupDeprecatedFormulaLocalStorage(): DeprecatedFormulaDataCle
   return result;
 }
 
-export function writeFormulaExportData(formulas: FormulaExportData) {
+function formulaStorageValues(formulas: FormulaExportData) {
   const stats = Object.fromEntries(
     formulas.stats.map(([key, count, times, bestMs, todayKey, todayCount]) => [
       key,
@@ -703,11 +697,21 @@ export function writeFormulaExportData(formulas: FormulaExportData) {
       },
     ]),
   );
-  writeScopedJson(FORMULA_FAVS_KEY, formulas.favorites);
-  writeScopedJson(FORMULA_LEARNING_STATUS_KEY, Object.fromEntries(formulas.learning));
-  writeScopedJson(FORMULA_STATS_KEY, stats);
-  writeScopedJson(FORMULA_STATE_KEY, transferableFormulaState(formulas.state));
-  writeScopedRaw(FORMULA_FOCUS_MODE_KEY, formulas.focusMode ? "1" : "0");
+  return {
+    [FORMULA_FAVS_KEY]: JSON.stringify(formulas.favorites),
+    [FORMULA_LEARNING_STATUS_KEY]: JSON.stringify(Object.fromEntries(formulas.learning)),
+    [FORMULA_STATS_KEY]: JSON.stringify(stats),
+    [FORMULA_STATE_KEY]: JSON.stringify(transferableFormulaState(formulas.state)),
+    [FORMULA_FOCUS_MODE_KEY]: formulas.focusMode ? "1" : "0",
+  };
+}
+
+export function writeFormulaExportData(formulas: FormulaExportData) {
+  if (typeof window === "undefined") return;
+  const id = getActiveStatisticsArchiveId();
+  for (const [key, value] of Object.entries(formulaStorageValues(formulas))) {
+    window.localStorage.setItem(getArchiveScopedStorageKey(key, id), value);
+  }
 }
 
 function isAverageTimeMethod(value: unknown): value is AverageTimeMethod {
@@ -790,30 +794,26 @@ function parsePreferencesExportData(value: unknown): PreferencesExportData | nul
   };
 }
 
-export function writePreferencesExportData(preferences: PreferencesExportData) {
-  writeScopedJson(CUBE_APPEARANCE_KEY, preferences.appearance.orientation);
-  writeScopedJson(CUBE_STYLE_KEY, preferences.appearance.style);
-  writeScopedJson(CUBE_COLOR_PALETTE_KEY, preferences.appearance.palette);
-  writeScopedJson(CUBE_RENDER_FPS_KEY, preferences.appearance.fps);
-  writeScopedJson(CUBE_BACK_FACE_PROJECTION_KEY, preferences.appearance.backFaceProjection);
-  writeScopedJson(CUBE_BACK_FACE_PROJECTION_DISTANCE_KEY, preferences.appearance.backFaceProjectionDistance);
-  saveAverageTimeSettings({
-    method: preferences.practice.average[0],
-    sampleSize: preferences.practice.average[1],
-    trimBest: preferences.practice.average[2],
-    trimWorst: preferences.practice.average[3],
-  });
-  savePracticeInspectionSettings({
-    mode: preferences.practice.inspection[0],
-    seconds: preferences.practice.inspection[1],
-  });
-  writeScopedJson(PRACTICE_GYRO_DISABLED_KEY, preferences.practice.gyroDisabled);
-  saveConsoleLoggingSettings(
-    CONSOLE_SETTING_KEYS.reduce<ConsoleLoggingSettings>(
-      (settings, key, index) => ({ ...settings, [key]: preferences.console[index] === true }),
-      { ...DEFAULT_CONSOLE_LOGGING_SETTINGS },
-    ),
+function preferenceStorageValues(preferences: PreferencesExportData) {
+  const { appearance, practice } = preferences;
+  const [method, sampleSize, trimBest, trimWorst] = practice.average;
+  const [mode, seconds] = practice.inspection;
+  const logging = CONSOLE_SETTING_KEYS.reduce<ConsoleLoggingSettings>(
+    (settings, key, index) => ({ ...settings, [key]: preferences.console[index] === true }),
+    { ...DEFAULT_CONSOLE_LOGGING_SETTINGS },
   );
+  return {
+    [CUBE_APPEARANCE_KEY]: JSON.stringify(appearance.orientation),
+    [CUBE_STYLE_KEY]: JSON.stringify(appearance.style),
+    [CUBE_COLOR_PALETTE_KEY]: JSON.stringify(appearance.palette),
+    [CUBE_RENDER_FPS_KEY]: JSON.stringify(appearance.fps),
+    [CUBE_BACK_FACE_PROJECTION_KEY]: JSON.stringify(appearance.backFaceProjection),
+    [CUBE_BACK_FACE_PROJECTION_DISTANCE_KEY]: JSON.stringify(appearance.backFaceProjectionDistance),
+    [AVERAGE_TIME_SETTINGS_KEY]: JSON.stringify(normalizeAverageTimeSettings({ method, sampleSize, trimBest, trimWorst })),
+    [PRACTICE_INSPECTION_SETTINGS_KEY]: JSON.stringify(normalizePracticeInspectionSettings({ mode, seconds })),
+    [PRACTICE_GYRO_DISABLED_KEY]: JSON.stringify(practice.gyroDisabled),
+    [CONSOLE_LOGGING_SETTINGS_KEY]: JSON.stringify(logging),
+  };
 }
 
 export function buildPreferencesExportData(args: {
@@ -917,30 +917,22 @@ export function parseUserDataImport(parsed: unknown): ParsedUserDataImport | nul
   };
 }
 
-export function applyUserDataImport(imported: ParsedUserDataImport) {
-  saveSolveHistory(imported.history);
-  saveDailyLevels(imported.dailyLevels);
-  saveDailyPracticeSeconds(imported.dailyPractice);
-  writeFormulaExportData(imported.formulas);
-  writePreferencesExportData(imported.preferences);
-  return {
-    history: imported.history,
-    dailyLevels: imported.dailyLevels,
-    dailyPractice: imported.dailyPractice,
-    hasFormulaData: hasFormulaExportData(imported.formulas),
-    averageSettings: {
-      method: imported.preferences.practice.average[0],
-      sampleSize: imported.preferences.practice.average[1],
-      trimBest: imported.preferences.practice.average[2],
-      trimWorst: imported.preferences.practice.average[3],
-    } satisfies AverageTimeSettings,
-    inspectionSettings: normalizePracticeInspectionSettings({
-      mode: imported.preferences.practice.inspection[0],
-      seconds: imported.preferences.practice.inspection[1],
-    }),
-    consoleLoggingSettings: CONSOLE_SETTING_KEYS.reduce<ConsoleLoggingSettings>(
-      (settings, key, index) => ({ ...settings, [key]: imported.preferences.console[index] === true }),
-      { ...DEFAULT_CONSOLE_LOGGING_SETTINGS },
-    ),
-  };
+export function prepareUserDataImport(imported: ParsedUserDataImport, archive: StatisticsArchive, updatedAt: string | null) {
+  return prepareArchiveUpdate(archive, {
+    [CUBE_HISTORY_KEY]: JSON.stringify(imported.history),
+    [DAILY_LEVELS_KEY]: JSON.stringify(imported.dailyLevels),
+    [DAILY_PRACTICE_SECONDS_KEY]: JSON.stringify(normalizeDailyPracticeEntries(imported.dailyPractice)),
+    ...formulaStorageValues(imported.formulas),
+    ...preferenceStorageValues(imported.preferences),
+    [USER_DATA_PACKAGE_UPDATED_AT_KEY]: updatedAt ?? new Date().toISOString(),
+  });
+}
+
+export function prepareStatisticsClear(archive: StatisticsArchive) {
+  return prepareArchiveUpdate(archive, {
+    [CUBE_HISTORY_KEY]: "[]",
+    [DAILY_LEVELS_KEY]: "[]",
+    [DAILY_PRACTICE_SECONDS_KEY]: "[]",
+    [USER_DATA_PACKAGE_UPDATED_AT_KEY]: new Date().toISOString(),
+  });
 }

@@ -94,6 +94,7 @@ export function TutorialAlgorithmPlayer({
       },
       onFirstRender: () => setReady(true),
     });
+    if (!api) return;
     apiRef.current = api;
     setCubeApi(api);
 

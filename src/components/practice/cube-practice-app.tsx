@@ -200,7 +200,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const solveStartRef = useRef(0);
   const solveClockRef = useRef(new CubePracticeClock());
   const splitTurnsRef = useRef<Partial<Record<CfopPhaseKey | keyof LiveF2lSubphaseMetrics, TimedTurn>>>({});
-  const solveStartedAtEpochRef = useRef(0);
   const solveMsRef = useRef(result?.ms ?? 0);
   const solveMoveCountRef = useRef(result?.moveCount ?? 0);
   const solveTimelineMovesRef = useRef<string[]>([]);
@@ -456,7 +455,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       suppressSolvedTrailingMoveUntilRef.current = 0;
       const start = performance.now();
       solveStartRef.current = start;
-      solveStartedAtEpochRef.current = Date.now();
       solveMsRef.current = 0;
       solveMoveCountRef.current = initialMove ? turnCounterRef.current.push(initialMove) : 0;
       solveClockRef.current.reset(initialMove ? null : start);
@@ -499,13 +497,16 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
 
   const commitSolveHistory = useCallback((next: SolveHistoryEntry[]) => {
     historyRef.current = next;
-    touchLocalUserDataPackageUpdatedAt();
-    saveSolveHistory(next);
+    if (saveSolveHistory(next, archiveId)) {
+      touchLocalUserDataPackageUpdatedAt(new Date(), archiveId);
+    } else {
+      notify("warning", t("成绩变更未能保存到本地，请检查浏览器权限和剩余空间。"), "history-storage");
+    }
     setHistory(next);
-  }, []);
+  }, [archiveId, notify, t]);
 
   const appendAndCommitSolveHistory = useCallback((entry: SolveHistoryEntry, completedDailyTestId: string | null = null) => {
-    const appended = prependSolveHistoryEntry(historyRef.current, entry, loadSolveHistory());
+    const appended = prependSolveHistoryEntry(historyRef.current, entry, loadSolveHistory(archiveId));
     const next = completedDailyTestId
       ? appended.map((candidate) =>
           candidate.dailyTest?.id === completedDailyTestId
@@ -514,7 +515,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         )
       : appended;
     commitSolveHistory(next);
-  }, [commitSolveHistory]);
+  }, [archiveId, commitSolveHistory]);
 
   const markCfopTimes = useCallback((milestones: CfopMilestones, turn: TimedTurn) => {
     const elapsed = turn.hardwareMs ?? (turn.recovered ? null : turn.localMs);
@@ -566,7 +567,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       const recordingSource = solveSourceRef.current;
       const scored = recordingSource === "smart-cube"
         ? solveClockRef.current.finish(end)
-        : solveMsRef.current || Math.max(0, performance.now() - solveStartRef.current);
+        : Math.max(0, performance.now() - solveStartRef.current);
       const elapsed = scored ?? solveClockRef.current.displayElapsed(performance.now());
       if (scored === null) {
         notify("warning", t("本次计时数据异常，成绩未保存，请重新练习"), "solve-timing");
@@ -672,11 +673,16 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       const dailyTestComplete = Boolean(activeDailyTest && nextDailySolves.length >= DAILY_TEST_TARGET);
 
       if (scored !== null) appendAndCommitSolveHistory(historyEntry, dailyTestComplete && activeDailyTest ? activeDailyTest.id : null);
-      if (recordingSource === "timer" && solveStartedAtEpochRef.current > 0) {
-        addDailyPracticeDuration(solveStartedAtEpochRef.current, entryTs);
+      if (recordingSource === "timer") {
+        addDailyPracticeDuration(entryTs - elapsed, entryTs, archiveId);
       }
 
       if (dailyTestComplete) endDailyTest();
+      if (recordingSource === "timer" && practiceModeRef.current === "scramble") {
+        const nextScramble = generateScramble(SCRAMBLE_LENGTH);
+        scrambleRef.current = nextScramble;
+        setScramble(nextScramble);
+      }
       if (source === "auto" && recordingSource === "smart-cube") {
         autoNextStartRef.current = faceletsRef.current;
         forceNextVisualFaceletsSyncRef.current = true;
@@ -694,11 +700,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
             beginAutoNextScrambleRef.current();
           }, AUTO_NEXT_SCRAMBLE_DELAY_MS);
         }
-        if (recordingSource === "timer" && entryMode === "scramble") {
-          const nextScramble = generateScramble(SCRAMBLE_LENGTH);
-          scrambleRef.current = nextScramble;
-          setScramble(nextScramble);
-        }
         return;
       }
 
@@ -714,8 +715,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         };
         setDailyLevels((prev) => {
           const next = [completedLevel, ...prev.filter((entry) => entry.localDate !== completedLevel.localDate)];
-          touchLocalUserDataPackageUpdatedAt();
-          saveDailyLevels(next);
+          touchLocalUserDataPackageUpdatedAt(new Date(), archiveId);
+          saveDailyLevels(next, archiveId);
           return next;
         });
         setDailyTestResult(completedLevel);
@@ -739,10 +740,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
             }
             beginAutoNextScrambleRef.current();
           }, AUTO_NEXT_SCRAMBLE_DELAY_MS);
-        } else {
-          const nextScramble = generateScramble(SCRAMBLE_LENGTH);
-          scrambleRef.current = nextScramble;
-          setScramble(nextScramble);
         }
       }
     },
@@ -822,7 +819,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     solveClockRef.current.reset();
     splitTurnsRef.current = {};
     solveTimelineMovesRef.current = [];
-    solveStartedAtEpochRef.current = 0;
     setManualFallbackNotice(false);
     setPhase("idle");
     setScramble(nextScramble);
@@ -1076,6 +1072,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         setViewResetEnabled(displayState ? !isDefaultDisplayState(displayState) : false);
       },
     });
+    if (!api) return;
     const container = cubeMountRef.current;
     const flushDisplayState = () => displayStateSave.flush();
     container.addEventListener("pointerup", flushDisplayState);

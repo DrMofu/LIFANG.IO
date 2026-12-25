@@ -11,6 +11,7 @@ import { loadGlove } from "@/lib/fingertricks/assets";
 import { describeFingers, describeGrip } from "@/lib/fingertricks/describe";
 import { createPlayer } from "@/lib/fingertricks/player";
 import { loadFingertricks, type PlaybackProvider } from "@/lib/fingertricks/playback";
+import { followFormulaStep } from "./formula-panel";
 import { FingerSpeedMenu, FingerTimeline, useFingertrickSpeed } from "./fingertrick-controls";
 import type { FormulaVariantItem } from "@/lib/formulas/formula-case-model";
 
@@ -152,11 +153,7 @@ export function FingertrickStage({
 
   useEffect(() => {
     const row = current.current;
-    if (!row || row.closest("[inert]")) return;
-    const list = row.parentElement!;
-    const bounds = list.getBoundingClientRect(), rect = row.getBoundingClientRect();
-    if (rect.top < bounds.top) list.scrollTop += rect.top - bounds.top;
-    if (rect.bottom > bounds.bottom) list.scrollTop += rect.bottom - bounds.bottom;
+    if (row?.parentElement) return followFormulaStep(row.parentElement, row);
   }, [index, smallScreen, player]);
 
   function playStep(i: number) {

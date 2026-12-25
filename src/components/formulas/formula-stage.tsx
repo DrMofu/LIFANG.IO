@@ -126,7 +126,6 @@ export function FormulaStage({
   const { notify, dismiss } = useNotification();
   const smallScreen = useSyncExternalStore(subscribeSmallFormulaLayout, isSmallFormulaLayout, serverSmallFormulaLayout);
   const cubeMountRef = useRef<HTMLDivElement | null>(null);
-  const algorithmScrollRef = useRef<HTMLDivElement | null>(null);
   const cubeApiRef = useRef<SmartCubeApi | null>(null);
   const playingRef = useRef(false);
   const playRunRef = useRef(0);
@@ -180,24 +179,6 @@ export function FormulaStage({
   const [researchMoves, setResearchMoves] = useState<string[]>([]);
   const [playbackActive, setPlaybackActive] = useState(false);
   const [viewResetEnabled, setViewResetEnabled] = useState(false);
-
-  useEffect(() => {
-    if (!smallScreen || researchMode) return;
-    const index = playbackActive
-      ? playbackStatus.findIndex((status) => status !== "correct")
-      : practiceActive ? practiceIndex : -1;
-    if (index < 0) return;
-    const container = algorithmScrollRef.current;
-    const token = container?.querySelectorAll<HTMLElement>(".algo-tok").item(index);
-    if (!container || !token) return;
-    const bounds = container.getBoundingClientRect();
-    const target = token.getBoundingClientRect();
-    if (target.top >= bounds.top + 8 && target.bottom <= bounds.bottom - 8) return;
-    container.scrollTo({
-      top: container.scrollTop + target.top - bounds.top - (container.clientHeight - target.height) / 2,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-    });
-  }, [smallScreen, researchMode, practiceActive, practiceIndex, playbackActive, playbackStatus]);
 
   const { connectionState, subscribeMove, subscribeFacelets } = useCubeConnection();
   const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
@@ -554,9 +535,10 @@ export function FormulaStage({
       cameraDistanceRange: distanceRange,
       sceneOffset,
       onDisplayOrientationChange: () => {
-        setViewResetEnabled(!matchesDisplayState(api.getDisplayState(), displayState));
+        if (api) setViewResetEnabled(!matchesDisplayState(api.getDisplayState(), displayState));
       },
     });
+    if (!api) return;
     cubeApiRef.current = api;
     if (!researchModeRef.current) setPreviewStartStateEffect();
     api.setLowerLayerDimmed(canUseFocusMode && lowerLayerHiddenRef.current);
@@ -824,7 +806,8 @@ export function FormulaStage({
             )}
           </div>
         ) : (
-          <FormulaSteps algo={displayAlgo} scrollRef={algorithmScrollRef} showTriggers={active.sourceCat !== "triggers"}
+          <FormulaSteps algo={displayAlgo} showTriggers={active.sourceCat !== "triggers"}
+            followIndex={smallScreen && playbackActive ? Math.max(0, playbackStatus.lastIndexOf("correct")) : undefined}
             onPlayStep={onPlayStep} status={playbackActive ? playbackStatus : practiceStatus}
             activeIndex={fingerIndex ?? (!playbackActive && practiceActive ? practiceIndex : undefined)} />
         )}

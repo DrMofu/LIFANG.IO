@@ -57,7 +57,15 @@ type SystemNotificationContextValue = {
 
 const SystemNotificationContext = createContext<SystemNotificationContextValue | null>(null);
 
-const PAST_RELEASES = [
+const RELEASES = [
+  {
+    version: NOTICE.version,
+    changes: [
+      "新增 3D 指法演示",
+      "调整每日测试界面和结果面板",
+      "适配各种主流魔方",
+    ],
+  },
   {
     version: "v0.2.2",
     changes: [
@@ -227,6 +235,7 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     dialog.showModal();
+    dialog.focus({ preventScroll: true });
     return () => {
       dialog.close();
       document.body.style.overflow = previousOverflow;
@@ -234,26 +243,8 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
   }, []);
 
   useLayoutEffect(() => {
-    if (expanded) {
-      moreRef.current?.scrollIntoView({ block: "start" });
-      return;
-    }
-
-    // Fit the whole cover on short screens without clipping the footer.
-    const dialog = dialogRef.current!;
-    const fitCover = () => {
-      const available = window.innerHeight - 24;
-      dialog.style.setProperty("--notice-scale", String(Math.min(1, available / dialog.offsetHeight)));
-    };
-    fitCover();
-    const observer = new ResizeObserver(fitCover);
-    observer.observe(dialog);
-    window.addEventListener("resize", fitCover);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", fitCover);
-      dialog.style.removeProperty("--notice-scale");
-    };
+    if (expanded) moreRef.current?.scrollIntoView({ block: "start" });
+    else dialogRef.current?.scrollTo(0, 0);
   }, [expanded]);
 
   return (
@@ -284,7 +275,7 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
             </button>
           ))}
         </div>
-        <button type="button" className="system-notice-close" aria-label={t("关闭系统通知")} autoFocus onClick={onClose}>
+        <button type="button" className="system-notice-close" aria-label={t("关闭系统通知")} onClick={onClose}>
           <X size={22} aria-hidden />
         </button>
       </header>
@@ -326,7 +317,7 @@ function ReleaseHistory() {
   const { t } = useLanguage();
   return (
     <>
-      {PAST_RELEASES.map(entry => (
+      {RELEASES.map(entry => (
         <article key={entry.version} className="system-notice-release">
           <strong>{entry.version}</strong>
           <ul>

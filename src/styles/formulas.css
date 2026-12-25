@@ -1118,7 +1118,7 @@
 
   .lf-tech-app:has(.practice-mobile-panels) .fm-grid {
     min-height: 0;
-    grid-template-rows: minmax(0, 1fr) clamp(280px, 38dvh, 320px);
+    grid-template-rows: minmax(0, 1fr) min(clamp(280px, 38dvh, 320px), max(64px, 100dvh - 292px));
     gap: 8px;
     margin: 0;
     padding: 8px 12px max(12px, env(safe-area-inset-bottom));
@@ -1151,7 +1151,16 @@
   .lf-tech-app .practice-mobile-slide,
   .lf-tech-app .practice-mobile-slide > .ui-info-panel { height: 100%; min-height: 0; }
 
-  .lf-tech-app .practice-mobile-slide .formula-main-section { height: 100%; margin: 0; gap: 8px; }
+  .lf-tech-app .practice-mobile-slide > .ui-info-panel {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+  }
+  .lf-tech-app .practice-mobile-slide :is(.algo-display, .finger-steps, .formula-keypad) {
+    touch-action: pan-y;
+  }
+  .lf-tech-app .practice-mobile-slide .finger-steps { min-height: 52px; }
+  .lf-tech-app .practice-mobile-slide .formula-main-section { height: 100%; min-height: 216px; margin: 0; gap: 8px; }
   .lf-tech-app .practice-mobile-slide .algo-display {
     flex: 1 1 0;
     min-height: 0;
@@ -1491,6 +1500,6 @@ button.algo-tok:is(:hover, :focus-visible) {
   .fm-stage .finger-switch { top: 0; }
   html[lang="en"] .fm-stage .finger-switch { gap: 4px; padding-inline: 6px; }
   html[lang="en"] .fm-stage .fm-mobile-choose { padding-inline: 6px; }
-  .finger-viewport { inset: 46px 0 100px; }
+  .finger-viewport { inset: clamp(0px, 100cqh - 220px, 46px) 0 96px; }
   .lf-tech-app .finger-player { padding-block: 2px 6px; }
 }

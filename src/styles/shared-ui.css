@@ -334,21 +334,12 @@ html[lang="en"] .ui-section-kicker {
   scrollbar-width: none;
   overscroll-behavior: contain;
   border: 1px solid rgb(210 228 255 / 0.65);
+  outline: none;
   border-radius: 30px;
   color: var(--notice-ink);
   background: var(--tech-panel);
   box-shadow: 0 32px 90px -24px rgb(6 24 57 / 0.45);
   animation: systemNoticeDialogIn 180ms ease-out;
-}
-
-.system-notice-dialog:has(.system-notice-more[aria-expanded="false"]) {
-  overflow: clip;
-  max-height: none;
-  top: 50%;
-  bottom: auto;
-  margin-block: 0;
-  translate: 0 -50%;
-  scale: var(--notice-scale, 1);
 }
 
 .system-notice-dialog::backdrop {
@@ -720,7 +711,18 @@ a.notice-community:hover { text-decoration: underline; }
     border-radius: var(--tech-radius-lg);
   }
 
-  .system-notice-head { color: var(--notice-ink); gap: 4px; padding-right: 10px; }
+  .system-notice-head {
+    position: sticky;
+    top: 0;
+    color: var(--notice-ink);
+    background: #f2f7ff;
+    gap: 4px;
+    padding-right: 10px;
+  }
+  .system-notice-head :is(.system-notice-close, .system-notice-language button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .system-notice-brand { gap: 5px; }
   .system-notice-language button { font-size: 13px; }
   .system-notice-language button[aria-pressed="true"] { color: var(--notice-accent); }
@@ -896,4 +898,16 @@ a.notice-community:hover { text-decoration: underline; }
   color: var(--label-secondary);
   font-size: 12px;
   font-weight: 500;
+}
+
+.cube-unavailable {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  text-align: center;
+  color: var(--tech-muted);
+  font: 500 var(--ui-type-sm)/1.5 var(--font-ui);
+  pointer-events: none;
 }

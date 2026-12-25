@@ -33,20 +33,17 @@ import {
 } from "@/lib/cube/cube-appearance";
 import { CUBE_STYLES } from "@/lib/cube/cube-style";
 import { mountSmartCube, type SmartCubeApi } from "@/lib/cube/smart-cube";
+import { ArchiveChangedError, ArchiveRollbackError, prepareArchiveDeletion } from "@/lib/records/archive-write";
 import {
   emitStatisticsArchiveChange,
   createStatisticsArchive,
   DEFAULT_STATISTICS_ARCHIVE_ID,
-  deleteStatisticsArchive,
   getActiveStatisticsArchive,
   loadDailyLevels,
   loadDailyPracticeSeconds,
   loadSolveHistory,
   loadStatisticsArchives,
   renameStatisticsArchive,
-  saveDailyLevels,
-  saveDailyPracticeSeconds,
-  saveSolveHistory,
   setActiveStatisticsArchive,
   subscribeStatisticsArchiveChange,
   type DailyLevelEntry,
@@ -82,7 +79,6 @@ import {
   type CloudSnapshotMetadata,
 } from "@/lib/account/cloud-sync";
 import {
-  applyUserDataImport,
   buildUserDataExportPayload,
   cleanupDeprecatedFormulaLocalStorage,
   cleanupFormulaRecordSpeedData,
@@ -91,9 +87,10 @@ import {
   hasFormulaExportData,
   isNewerTimestamp,
   parseUserDataImport,
+  prepareStatisticsClear,
+  prepareUserDataImport,
   readFormulaExportData,
   touchLocalUserDataPackageUpdatedAt,
-  type ParsedUserDataImport,
   type UserDataExportPayload,
 } from "@/lib/account/user-data-package";
 
@@ -190,6 +187,7 @@ function SettingsContent() {
   const [cloudLoading, setCloudLoading] = useState(Boolean(user && supabase && !initialCloudSnapshot));
   const [cloudActionPending, setCloudActionPending] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const importArchiveRef = useRef<StatisticsArchive | null>(null);
   const cubeMountRef = useRef<HTMLDivElement | null>(null);
   const cubeApiRef = useRef<SmartCubeApi | null>(null);
 
@@ -323,22 +321,10 @@ function SettingsContent() {
     return getLocalUserDataPackageUpdatedAt() ?? getPayloadTimestamp(payload);
   }
 
-  function applyImportedUserData(imported: ParsedUserDataImport) {
-    const applied = applyUserDataImport(imported);
-    setHistory(applied.history);
-    setDailyLevels(applied.dailyLevels);
-    setDailyPractice(applied.dailyPractice);
-    setHasFormulaData(applied.hasFormulaData);
-    setOrientation(imported.preferences.appearance.orientation);
-    setCubeStyle(imported.preferences.appearance.style);
-    setColorPaletteId(imported.preferences.appearance.palette);
-    setRenderMaxFps(imported.preferences.appearance.fps);
-    setBackFaceProjectionEnabled(imported.preferences.appearance.backFaceProjection);
-    setBackFaceProjectionDistance(imported.preferences.appearance.backFaceProjectionDistance);
-    setAverageSettings(applied.averageSettings);
-    setInspectionSettings(applied.inspectionSettings);
-    setConsoleLoggingSettings(applied.consoleLoggingSettings);
-    emitStatisticsArchiveChange();
+  function archiveErrorMessage(error: unknown) {
+    if (error instanceof ArchiveChangedError) return t("存档已变化，操作已取消。请重新确认存档。");
+    if (error instanceof ArchiveRollbackError) return t("无法完整恢复原数据，请先检查并导出当前存档。");
+    return t("本地存储空间不足或不可用，未更改存档。请检查浏览器权限或释放空间后重试。");
   }
 
   function handleTopChange(top: CubeColor) {
@@ -477,6 +463,7 @@ function SettingsContent() {
     if (!supabase || !user || cloudActionPending) return;
     setCloudActionPending(true);
     let task = startTask(t("cloud.reading"), "cloud-download");
+    let restoring = false;
     try {
       const snapshot = await loadCloudSnapshot(supabase);
       if (!snapshot) {
@@ -498,6 +485,8 @@ function SettingsContent() {
         return;
       }
       const cloudTimestamp = getCloudSnapshotTimestamp(snapshot);
+      restoring = true;
+      const commit = prepareUserDataImport(imported, activeStatisticsArchive, cloudTimestamp ?? getPayloadTimestamp(snapshot.payload));
       const localPayload = buildCurrentUserDataPayload();
       const localTimestamp = getLocalPackageTimestamp(localPayload);
       const confirmMessage = isNewerTimestamp(localTimestamp, cloudTimestamp)
@@ -507,11 +496,10 @@ function SettingsContent() {
       const confirmed = (await requestDialog({ title: t("从云端恢复"), message: `${t("当前存档")}: ${activeArchiveName}\n${confirmMessage}`, confirmLabel: t("从云端恢复"), danger: true })) !== null;
       if (!confirmed) return;
       task = startTask(t("cloud.restoring"), "cloud-download");
-      applyImportedUserData(imported);
-      touchLocalUserDataPackageUpdatedAt(cloudTimestamp ?? getPayloadTimestamp(snapshot.payload) ?? new Date());
+      await commit();
       finishTask(task, "success", t(`已从云端恢复到${activeArchiveName}。`));
-    } catch {
-      finishTask(task, "error", t("恢复失败，请稍后重试。"));
+    } catch (error) {
+      finishTask(task, "error", restoring ? archiveErrorMessage(error) : t("恢复失败，请稍后重试。"));
     } finally {
       finishTask(task);
       setCloudActionPending(false);
@@ -535,6 +523,7 @@ function SettingsContent() {
   }
 
   function triggerImport() {
+    importArchiveRef.current = activeStatisticsArchive;
     fileInputRef.current?.click();
   }
 
@@ -559,59 +548,59 @@ function SettingsContent() {
 
   async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    const archive = importArchiveRef.current;
+    importArchiveRef.current = null;
     event.target.value = "";
-    if (!file) return;
+    if (!file || !archive) return;
+    let parsed: unknown;
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const imported = parseUserDataImport(parsed);
-      if (!imported) {
-        flashStatus("error", t("文件格式不对，应为 v3 用户数据导出 JSON。"));
-        return;
-      }
-      const importedHasFormulaData = hasFormulaExportData(imported.formulas);
-      if (imported.history.length === 0 && imported.dailyLevels.length === 0 && imported.dailyPractice.length === 0 && !importedHasFormulaData) {
-        flashStatus("error", t("文件中没有可识别的记录。"));
-        return;
-      }
-      const confirmed = (await requestDialog({ title: t("导入到当前存档"), message: `${file.name}\n${t(`将以文件中的用户数据覆盖${activeArchiveName}中的练习数据、公式数据和设置偏好。是否继续？`)}`, confirmLabel: t("导入到当前存档"), danger: true })) !== null;
-      if (!confirmed) return;
-      applyImportedUserData(imported);
-      touchLocalUserDataPackageUpdatedAt(getPayloadTimestamp(parsed as UserDataExportPayload) ?? new Date());
-      flashStatus("success", t(`已导入用户数据包到${activeArchiveName}。`));
+      parsed = JSON.parse(await file.text());
     } catch {
       flashStatus("error", t("解析失败：不是有效的 JSON 文件。"));
-    }
-  }
-
-  async function clearLocalStatisticsData() {
-    if (history.length === 0 && dailyLevels.length === 0 && dailyPractice.length === 0) return;
-    const confirmed = (await requestDialog({ title: t("清空当前存档"), message: t(`确定要清空${activeArchiveName}的 ${history.length} 条复原记录、${dailyLevels.length} 天水平测试和 ${dailyPractice.length} 天练习时长？此操作无法撤销。`), confirmLabel: t("清空当前存档"), danger: true })) !== null;
-    if (!confirmed) return;
-    saveSolveHistory([]);
-    saveDailyLevels([]);
-    saveDailyPracticeSeconds([]);
-    setHistory([]);
-    setDailyLevels([]);
-    setDailyPractice([]);
-    touchLocalUserDataPackageUpdatedAt();
-    flashStatus("success", t(`已清空${activeArchiveName}的统计数据。`));
-  }
-
-  async function deleteCurrentStatisticsArchive() {
-    if (activeArchiveId === DEFAULT_STATISTICS_ARCHIVE_ID) return;
-    const confirmed = (await requestDialog({ title: t("删除当前存档"), message: t(`确定要删除${activeArchiveName}？此操作会删除该存档内的统计数据，无法撤销。`), confirmLabel: t("删除当前存档"), danger: true })) !== null;
-    if (!confirmed) return;
-    const nextArchive = deleteStatisticsArchive(activeArchiveId);
-    flashStatus("success", t(`已删除${activeArchiveName}，并切换到${nextArchive.name}。`));
-  }
-
-  function handleArchiveDangerAction() {
-    if (activeArchiveId === DEFAULT_STATISTICS_ARCHIVE_ID) {
-      clearLocalStatisticsData();
       return;
     }
-    deleteCurrentStatisticsArchive();
+    const imported = parseUserDataImport(parsed);
+    if (!imported) {
+      flashStatus("error", t("文件格式不对，应为 v3 用户数据导出 JSON。"));
+      return;
+    }
+    if (!imported.history.length && !imported.dailyLevels.length && !imported.dailyPractice.length && !hasFormulaExportData(imported.formulas)) {
+      flashStatus("error", t("文件中没有可识别的记录。"));
+      return;
+    }
+    try {
+      const commit = prepareUserDataImport(imported, archive, getPayloadTimestamp(parsed as UserDataExportPayload));
+      const name = t(archive.name);
+      const confirmed = await requestDialog({
+        title: t("导入到当前存档"),
+        message: `${file.name}\n${t(`将以文件中的用户数据覆盖${name}中的练习数据、公式数据和设置偏好。是否继续？`)}`,
+        confirmLabel: t("导入到当前存档"), danger: true,
+      });
+      if (confirmed === null) return;
+      await commit();
+      flashStatus("success", t(`已导入用户数据包到${name}。`));
+    } catch (error) {
+      flashStatus("error", archiveErrorMessage(error));
+    }
+  }
+
+  async function handleArchiveDangerAction() {
+    const clear = activeArchiveId === DEFAULT_STATISTICS_ARCHIVE_ID;
+    if (clear && !history.length && !dailyLevels.length && !dailyPractice.length) return;
+    try {
+      const commit = clear ? prepareStatisticsClear(activeStatisticsArchive) : prepareArchiveDeletion(activeStatisticsArchive);
+      const title = clear ? t("清空当前存档") : t("删除当前存档");
+      const message = clear
+        ? t(`确定要清空${activeArchiveName}的 ${history.length} 条复原记录、${dailyLevels.length} 天水平测试和 ${dailyPractice.length} 天练习时长？此操作无法撤销。`)
+        : t(`确定要删除${activeArchiveName}？此操作会删除该存档内的统计数据，无法撤销。`);
+      if (await requestDialog({ title, message, confirmLabel: title, danger: true }) === null) return;
+      await commit();
+      flashStatus("success", clear
+        ? t(`已清空${activeArchiveName}的统计数据。`)
+        : t(`已删除${activeArchiveName}，并切换到${getActiveStatisticsArchive().name}。`));
+    } catch (error) {
+      flashStatus("error", archiveErrorMessage(error));
+    }
   }
 
   function updateAverageSettings(nextSettings: AverageTimeSettings) {

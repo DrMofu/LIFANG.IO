@@ -67,6 +67,7 @@ export function HomeLandingApp() {
       },
       autoRotateDegPerSecond: 4,
     });
+    if (!api) return;
     cubeApiRef.current = api;
     restoreVisualCubeState(api);
 

@@ -155,6 +155,7 @@ export function TutorialStaticCube(props: TutorialStaticCubeProps) {
                 queueMicrotask(releaseRenderer);
               },
             });
+            if (!api) releaseRenderer();
           } catch {
             releaseRenderer();
           }

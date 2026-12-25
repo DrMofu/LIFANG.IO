@@ -971,6 +971,7 @@
 }
 
 .practice-focus-app .manual-timer-stage {
+  grid-template-rows: minmax(0, 1fr) auto;
   position: absolute;
   inset: 26px 4% 20px;
   z-index: 4;
@@ -995,17 +996,14 @@
 }
 
 .practice-focus-app .manual-timer-cancel {
-  position: absolute;
-  bottom: 16px;
-  left: 50%;
+  justify-self: center;
   width: auto;
-  min-height: 32px;
+  min-height: var(--ui-control-size);
   padding: 0 16px;
-  transform: translateX(-50%);
 }
 
 .practice-focus-app .manual-timer-content {
-  transform: translateY(-38px);
+  transform: translateY(clamp(-38px, 110px - 30dvh, 0px));
 }
 
 .practice-focus-app .manual-timer-value {
@@ -1079,12 +1077,13 @@
 }
 
 .practice-timer {
-  --time-size: clamp(72px, 7.5vw, 108px);
+  --time-size: min(clamp(72px, 7.5vw, 108px), 18dvh);
+  pointer-events: none;
   --tps-space: clamp(64px, 18cqi, 108px);
   position: relative;
   display: grid;
   align-items: center;
-  height: calc(var(--time-size) * 0.9);
+  min-height: calc(var(--time-size) * 0.9);
 }
 
 .t-display,
@@ -1181,6 +1180,7 @@
 }
 
 .timer-controls {
+  position: relative;
   --timer-button-width: 260px;
   gap: 8px;
   display: grid;
@@ -1859,7 +1859,7 @@
   }
 
   .practice-focus-app:not(.manual-timer-mode) .practice-stage {
-    grid-template-rows: minmax(0, 1fr) 124px;
+    grid-template-rows: minmax(0, 1fr) clamp(82px, 100dvh - 330px, 130px);
   }
 
   .practice-focus-app .practice-mobile-actions {
@@ -1882,7 +1882,7 @@
   }
 
   .practice-timer {
-    --time-size: min(19vw, 86px);
+    --time-size: min(19vw, clamp(32px, 100dvh - 384px, 86px));
   }
 
   .practice-focus-app :not(.free-readout) > .t-unit { display: none; }
@@ -1897,7 +1897,11 @@
   }
 
   .practice-focus-app .stage-bottom-stack {
-    max-height: min(30dvh, 40cqh);
+    max-height: min(30dvh, 56cqh);
+  }
+
+  .stage-bottom-stack .scramble-stage-hint {
+    padding-block: clamp(4px, 10dvh - 34px, 16px);
   }
 
   .stage-bottom-stack .sh-head-scramble {
@@ -1986,7 +1990,14 @@
     padding-block: 8px;
   }
 
-  .practice-focus-app .practice-mobile-panels { height: 204px; }
+  .practice-focus-app .practice-mobile-panels { height: clamp(60px, 100dvh - 280px, 204px); }
+  .practice-focus-app .practice-mobile-slide > .ui-info-panel {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+  }
+  .practice-focus-app.manual-timer-focused :is(.practice-mobile-panels, .stage-bottom-stack, .practice-mobile-gear) { display: none; }
+  .practice-focus-app.manual-timer-focused .manual-timer-stage { grid-row: 1 / -1; }
   .practice-focus-app .practice-mobile-slide,
   .practice-focus-app .practice-mobile-slide > .ui-info-panel { height: 100%; }
 
@@ -2014,7 +2025,7 @@
   }
 
   .practice-mobile-panels .daily-test-card:has(.dt-records) {
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(118px, 1fr);
     row-gap: 0;
     padding-block: 6px;
   }
@@ -2052,7 +2063,7 @@
     display: grid;
     height: 100%;
     grid-template-columns: minmax(96px, 0.84fr) minmax(0, 1.16fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(116px, 1fr);
     gap: 6px var(--stat-gutter);
     opacity: 1;
   }
@@ -2180,18 +2191,18 @@
     container-type: size;
   }
 
-  .practice-focus-app .manual-timer-surface { padding: 12px; }
+  .practice-focus-app .manual-timer-surface { padding: 0 12px; }
   .practice-focus-app .manual-timer-content { transform: none; }
-  .practice-focus-app .manual-timer-value { --time-size: min(20vw, 50cqh, 100px); }
-  .practice-focus-app .manual-timer-status { margin-top: 16px; font-size: 12px; }
+  .practice-focus-app .manual-timer-value { --time-size: min(20vw, 45cqh, 100px); }
+  .practice-focus-app .manual-timer-status { margin-top: min(16px, 8cqh); font-size: 12px; }
   .practice-focus-app .manual-timer-surface.phase-done .manual-timer-status { visibility: hidden; }
 
   .practice-focus-app.manual-timer-mode .practice-mobile-gear {
+    grid-row: 1;
     margin-right: 12px;
   }
 
   .practice-focus-app.manual-timer-mode .stage-bottom-stack {
-    grid-row: 3;
     margin-inline: 12px;
   }
 }

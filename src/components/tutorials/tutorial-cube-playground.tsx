@@ -78,6 +78,7 @@ export function TutorialCubePlayground() {
       defaultDisplayState: CUBE_CAMERA_PRESETS.formulas.displayState,
       wheelZoomEnabled: false,
     });
+    if (!api) return;
     cubeApiRef.current = api;
     setCubeApi(api);
 

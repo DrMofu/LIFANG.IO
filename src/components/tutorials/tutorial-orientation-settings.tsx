@@ -44,7 +44,7 @@ export function TutorialOrientationSettings() {
     });
     cubeRef.current = cube;
     return () => {
-      cube.dispose();
+      cube?.dispose();
       cubeRef.current = null;
     };
   }, [cubeStyle, faceColors, orientation]);

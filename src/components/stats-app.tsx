@@ -10,6 +10,7 @@ import {
 import {
   getDailyLevelExcludedSolveIndexes,
   getLocalDateKey,
+  summarizePracticeTime,
   loadDailyLevels,
   loadDailyPracticeSecondsWithPendingSession,
   loadSolveHistory,
@@ -127,7 +128,6 @@ type ChartSize = { width: number; height: number };
 const HEATMAP_TIP_WIDTH = 178;
 const HEATMAP_TIP_MARGIN = 12;
 const HEATMAP_FULL_SECONDS = 60 * 60;
-const HEATMAP_ESTIMATED_SECONDS_PER_SOLVE = 2 * 60;
 const HEATMAP_MIN_WEEKS = 16;
 const HEATMAP_TABLET_CELL_SIZE = 18;
 const HEATMAP_DESKTOP_CELL_SIZE = 22;
@@ -198,19 +198,10 @@ function fmtMoveCount(moves: number | undefined) {
   return typeof moves === "number" && Number.isFinite(moves) ? `${moves}步` : MISSING_HISTORY_VALUE;
 }
 
-function fmtPracticeMinutes(seconds: number) {
-  if (seconds <= 0) return "0 分钟";
-  if (seconds < 60) return "< 1 分钟";
-  return `${Math.round(seconds / 60)} 分钟`;
-}
-
-function fmtPracticeMinutesCompact(seconds: number) {
-  if (seconds <= 0) return "0分钟";
-  if (seconds < 60) return "<1分钟";
-  return `${Math.round(seconds / 60)}分钟`;
-}
-
-function fmtPracticeDuration(seconds: number) {
+function fmtPracticeDuration(seconds: number, format: "total" | "day" | "compact") {
+  if (seconds > 0 && seconds < 60) return seconds < 0.005 ? "<0.01s" : fmtShort(seconds * 1000);
+  if (format === "day") return `${Math.round(seconds / 60)} 分钟`;
+  if (format === "compact") return `${Math.round(seconds / 60)}分钟`;
   const totalMinutes = Math.round(seconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
@@ -488,7 +479,8 @@ function StatsContent() {
   const [heatmapTip, setHeatmapTip] = useState<HeatmapTip | null>(null);
   const [dailyLevelTip, setDailyLevelTip] = useState<DailyLevelTip | null>(null);
   const [isDailyHistoryOpen, setIsDailyHistoryOpen] = useState(false);
-  const dailyHistoryCloseRef = useRef<HTMLButtonElement | null>(null);
+  const dailyHistoryDialogRef = useRef<HTMLDialogElement>(null);
+  const dailyHistoryTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     function refreshArchiveData() {
@@ -648,20 +640,19 @@ function StatsContent() {
 
   const practiceSummary = useMemo(() => {
     const days = new Map<string, number>();
-    const practiceSecondsByDate = new Map(dailyPractice.map((entry) => [entry.localDate, entry.seconds]));
     history.forEach((entry) => {
       const date = new Date(entry.ts);
       const key = getLocalDateKey(date);
       days.set(key, (days.get(key) || 0) + 1);
     });
-    const total = history.length;
-    const practiceDates = new Set([...days.keys(), ...practiceSecondsByDate.keys()]);
-    const totalPracticeSeconds = Array.from(practiceDates).reduce((sum, key) => (
-      sum + (practiceSecondsByDate.get(key) ?? (days.get(key) || 0) * HEATMAP_ESTIMATED_SECONDS_PER_SOLVE)
-    ), 0);
-    const activeDays = days.size;
-    return { days, practiceSecondsByDate, activeDays, total, totalPracticeSeconds };
+    return { days, activeDays: days.size, total: history.length, ...summarizePracticeTime(history, dailyPractice) };
   }, [dailyPractice, history]);
+
+  function practiceDuration(seconds: number, format: "total" | "day" | "compact", date?: string) {
+    const estimated = date ? practiceSummary.estimated.has(date) : practiceSummary.estimated.size > 0;
+    const value = t(fmtPracticeDuration(seconds, format));
+    return estimated && !value.startsWith("<") ? `≈${value}` : value;
+  }
 
   const heatmap = useMemo(() => {
     const { days, practiceSecondsByDate } = practiceSummary;
@@ -679,7 +670,7 @@ function StatsContent() {
         const isFuture = date > today;
         const count = isFuture ? 0 : days.get(key) || 0;
         const practiceSeconds = isFuture ? undefined : practiceSecondsByDate.get(key);
-        const heatSeconds = practiceSeconds ?? count * HEATMAP_ESTIMATED_SECONDS_PER_SOLVE;
+        const heatSeconds = practiceSeconds ?? 0;
         return { date, count, practiceSeconds: practiceSeconds ?? null, heatSeconds, isFuture };
       });
     });
@@ -816,32 +807,37 @@ function StatsContent() {
         const index = dailyEntries.findIndex((entry) => current.entry.id === entry.id);
         const entry = dailyEntries[index];
         const target = dailyLevelChartRef.current?.querySelector<SVGCircleElement>(`[data-point-index="${index}"]`);
-        return entry && target ? { ...current, entry, ...getChartTipPosition(target, "daily") } : null;
+        if (!entry || !target || event.type === "resize") return null;
+        const rect = target.getBoundingClientRect();
+        if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) return null;
+        return { ...current, entry, ...getChartTipPosition(target, "daily") };
       });
     }
 
+    function dismissOutsideChart(event: PointerEvent) {
+      if (!dailyLevelChartRef.current?.contains(event.target as Node)) setDailyLevelTip(null);
+    }
+    window.addEventListener("pointerdown", dismissOutsideChart, true);
     window.addEventListener("scroll", refreshDailyLevelTipPosition, true);
     window.addEventListener("resize", refreshDailyLevelTipPosition);
     return () => {
+      window.removeEventListener("pointerdown", dismissOutsideChart, true);
       window.removeEventListener("scroll", refreshDailyLevelTipPosition, true);
       window.removeEventListener("resize", refreshDailyLevelTipPosition);
     };
   }, [dailyLevelTipEntryId, dailyEntries, dailyLevelChartRef]);
 
-  useEffect(() => {
-    if (!isDailyHistoryOpen) return;
+  useLayoutEffect(() => {
+    const dialog = dailyHistoryDialogRef.current;
+    const trigger = dailyHistoryTriggerRef.current;
+    if (!isDailyHistoryOpen || !dialog) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    dailyHistoryCloseRef.current?.focus();
-
-    function closeDailyHistoryOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setIsDailyHistoryOpen(false);
-    }
-
-    window.addEventListener("keydown", closeDailyHistoryOnEscape);
+    dialog.showModal();
     return () => {
+      dialog.close();
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeDailyHistoryOnEscape);
+      trigger?.focus({ preventScroll: true });
     };
   }, [isDailyHistoryOpen]);
 
@@ -1245,6 +1241,7 @@ function StatsContent() {
                     type="button"
                     className="ui-setting-action dl-history-open"
                     aria-haspopup="dialog"
+                    ref={dailyHistoryTriggerRef}
                     aria-expanded={isDailyHistoryOpen}
                     onClick={() => { setDailyLevelTip(null); setIsDailyHistoryOpen(true); }}
                   >
@@ -1348,14 +1345,20 @@ function StatsContent() {
               document.body,
             )}
             {isDailyHistoryOpen && createPortal(
-              <div className="dl-history-backdrop" onMouseDown={() => setIsDailyHistoryOpen(false)}>
-                <section
-                  className="dl-history-dialog ui-info-panel"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="daily-history-title"
-                  onMouseDown={(event) => event.stopPropagation()}
-                >
+              <dialog ref={dailyHistoryDialogRef} className="dl-history-backdrop" aria-labelledby="daily-history-title"
+                onCancel={() => setIsDailyHistoryOpen(false)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Tab") return;
+                  const stops = event.currentTarget.querySelectorAll<HTMLElement>("button, [tabindex='0']");
+                  const first = stops[0];
+                  const last = stops[stops.length - 1];
+                  if (event.target !== (event.shiftKey ? first : last)) return;
+                  event.preventDefault();
+                  (event.shiftKey ? last : first).focus();
+                }}
+                onClick={(event) => { if (event.target === event.currentTarget) setIsDailyHistoryOpen(false); }}
+              >
+                <section className="dl-history-dialog ui-info-panel">
                   <div className="dl-history-dialog-head">
                     <div>
                       <div className="ui-section-title-line">
@@ -1365,7 +1368,7 @@ function StatsContent() {
                       <p><span className="metric-value">{dailyLevelRows.length}</span> {t("天测试")}</p>
                     </div>
                     <button
-                      ref={dailyHistoryCloseRef}
+                      autoFocus
                       type="button"
                       className="dl-history-close"
                       aria-label={t("关闭")}
@@ -1377,7 +1380,7 @@ function StatsContent() {
                   {dailyLevelRows.length === 0 ? (
                     <div className="dl-history-empty">{t("暂无每日测试数据")}</div>
                   ) : (
-                    <div className="dl-history-table-wrap">
+                    <div className="dl-history-table-wrap" tabIndex={0} role="region" aria-labelledby="daily-history-title">
                       <table className="dl-history-table">
                         <thead>
                           <tr>
@@ -1413,7 +1416,7 @@ function StatsContent() {
                     </div>
                   )}
                 </section>
-              </div>,
+              </dialog>,
               document.body,
             )}
           </div>
@@ -1429,7 +1432,7 @@ function StatsContent() {
               <div className="st-heat-summary" aria-label={t("全部历史练习摘要")}>
                 <span>{t("活跃天数")}{" "}<b className="metric-value">{practiceSummary.activeDays}</b></span>
                 <span>{t("练习次数")}{" "}<b className="metric-value">{practiceSummary.total}</b></span>
-                <span>{t("训练总时长")}{" "}<b><MetricText>{t(fmtPracticeDuration(practiceSummary.totalPracticeSeconds))}</MetricText></b></span>
+                <span>{t("训练总时长")}{" "}<b><MetricText>{practiceDuration(practiceSummary.totalPracticeSeconds, "total")}</MetricText></b></span>
               </div>
             </div>
             <div className="hm-panel">
@@ -1441,7 +1444,7 @@ function StatsContent() {
                   </span>
                   <span className="hm-focus-k">
                     {t("今日练习时长")}
-                    <span className="hm-focus-v"><MetricText>{t(fmtPracticeMinutesCompact(heatmap.todayPracticeSeconds))}</MetricText></span>
+                    <span className="hm-focus-v"><MetricText>{practiceDuration(heatmap.todayPracticeSeconds, "compact", todayLocalDate)}</MetricText></span>
                   </span>
                 </div>
                 <div className="st-legend hm-legend" aria-label={t("热力图颜色图例")}>
@@ -1500,7 +1503,7 @@ function StatsContent() {
               <b>{heatmapTip.count}</b>
               <em>{heatmapTip.count > 0 ? t("次练习") : t("暂无练习")}</em>
               {heatmapTip.practiceSeconds != null ? (
-                <small className="hm-tip-duration">{t("练习时长")}{" "}<MetricText>{t(fmtPracticeMinutes(heatmapTip.practiceSeconds))}</MetricText></small>
+                <small className="hm-tip-duration">{t("练习时长")}{" "}<MetricText>{practiceDuration(heatmapTip.practiceSeconds, "day", heatmapTip.dateLabel)}</MetricText></small>
               ) : null}
             </div>
           ), document.body)}

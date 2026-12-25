@@ -71,7 +71,7 @@ export const PRACTICE_PENDING_SESSION_KEY = "cube-practice-pending-session";
 export const STATISTICS_ARCHIVES_KEY = "cube-stat-archives";
 export const ACTIVE_STATISTICS_ARCHIVE_KEY = "cube-active-stat-archive";
 export const STATISTICS_ARCHIVE_CHANGE_EVENT = "cube-stat-archive-change";
-const ARCHIVE_SCOPED_STORAGE_KEYS = [
+export const ARCHIVE_SCOPED_STORAGE_KEYS = [
   CUBE_HISTORY_KEY,
   DAILY_LEVELS_KEY,
   DAILY_PRACTICE_SECONDS_KEY,
@@ -288,26 +288,6 @@ export function renameStatisticsArchive(id: string, name: string) {
   return getActiveStatisticsArchiveId() === id ? nextArchive : getActiveStatisticsArchive();
 }
 
-export function deleteStatisticsArchive(id: string) {
-  if (typeof window === "undefined" || id === DEFAULT_STATISTICS_ARCHIVE_ID) return getActiveStatisticsArchive();
-  const archives = loadStatisticsArchives();
-  const archive = archives.find((candidate) => candidate.id === id);
-  if (!archive) return getActiveStatisticsArchive();
-
-  const nextArchives = archives.filter((candidate) => candidate.id !== id);
-  saveStatisticsArchives(nextArchives);
-  try {
-    ARCHIVE_SCOPED_STORAGE_KEYS.forEach((key) => {
-      window.localStorage.removeItem(getArchiveScopedStorageKey(key, id));
-    });
-    window.localStorage.setItem(ACTIVE_STATISTICS_ARCHIVE_KEY, DEFAULT_STATISTICS_ARCHIVE_ID);
-  } catch {
-    // Local storage can be unavailable in private contexts.
-  }
-  emitStatisticsArchiveChange();
-  return DEFAULT_STATISTICS_ARCHIVE;
-}
-
 export function subscribeStatisticsArchiveChange(handler: () => void) {
   if (typeof window === "undefined") return () => {};
 
@@ -410,16 +390,17 @@ export function prependSolveHistoryEntry(
 
 // Load, import and prepend normalize incoming rows once. Keep unchanged rows
 // and the array shared with the practice view when committing edits.
-export function saveSolveHistory(history: SolveHistoryEntry[]) {
-  if (typeof window === "undefined") return;
+export function saveSolveHistory(history: SolveHistoryEntry[], archiveId?: string) {
+  if (typeof window === "undefined") return false;
   try {
-    const storageKey = getArchiveScopedStorageKey(CUBE_HISTORY_KEY);
+    const storageKey = getArchiveScopedStorageKey(CUBE_HISTORY_KEY, archiveId);
     const raw = JSON.stringify(history);
     window.localStorage.setItem(storageKey, raw);
     solveHistoryCache = { storageKey, raw, value: history };
     emitStatisticsArchiveChange();
+    return true;
   } catch {
-    // Local storage can be unavailable in private contexts; the in-memory state still works.
+    return false;
   }
 }
 
@@ -506,10 +487,10 @@ export function normalizeDailyLevelEntry(value: unknown): DailyLevelEntry | null
   };
 }
 
-export function saveDailyLevels(levels: DailyLevelEntry[]) {
+export function saveDailyLevels(levels: DailyLevelEntry[], archiveId?: string) {
   if (typeof window === "undefined") return;
   try {
-    const storageKey = getArchiveScopedStorageKey(DAILY_LEVELS_KEY);
+    const storageKey = getArchiveScopedStorageKey(DAILY_LEVELS_KEY, archiveId);
     const normalized = levels.map(normalizeDailyLevelEntry).filter((entry): entry is DailyLevelEntry => entry !== null);
     const raw = JSON.stringify(normalized);
     window.localStorage.setItem(storageKey, raw);
@@ -535,7 +516,7 @@ function normalizeDailyPracticeEntry(value: unknown): DailyPracticeEntry | null 
   }
   return {
     localDate: candidate.localDate,
-    seconds: Math.max(0, Math.round(candidate.seconds)),
+    seconds: candidate.seconds,
     updatedAt: candidate.updatedAt,
   };
 }
@@ -599,20 +580,24 @@ export function clearPendingPracticeSession() {
   }
 }
 
+export function normalizeDailyPracticeEntries(entries: DailyPracticeEntry[]) {
+  const byDate = new Map<string, DailyPracticeEntry>();
+  entries.forEach((entry) => {
+    const normalized = normalizeDailyPracticeEntry(entry);
+    if (!normalized) return;
+    const existing = byDate.get(normalized.localDate);
+    if (!existing || normalized.updatedAt >= existing.updatedAt) {
+      byDate.set(normalized.localDate, normalized);
+    }
+  });
+  return Array.from(byDate.values()).sort((left, right) => left.localDate.localeCompare(right.localDate));
+}
+
 export function saveDailyPracticeSeconds(entries: DailyPracticeEntry[], archiveId?: string) {
   if (typeof window === "undefined") return;
   try {
-    const byDate = new Map<string, DailyPracticeEntry>();
-    entries.forEach((entry) => {
-      const normalized = normalizeDailyPracticeEntry(entry);
-      if (!normalized) return;
-      const existing = byDate.get(normalized.localDate);
-      if (!existing || normalized.updatedAt >= existing.updatedAt) {
-        byDate.set(normalized.localDate, normalized);
-      }
-    });
     const storageKey = getArchiveScopedStorageKey(DAILY_PRACTICE_SECONDS_KEY, archiveId);
-    const normalized = Array.from(byDate.values()).sort((left, right) => left.localDate.localeCompare(right.localDate));
+    const normalized = normalizeDailyPracticeEntries(entries);
     const raw = JSON.stringify(normalized);
     window.localStorage.setItem(storageKey, raw);
     dailyPracticeCache = { storageKey, raw, value: normalized };
@@ -634,7 +619,7 @@ function addPracticeDurationToEntries(entries: DailyPracticeEntry[], startMs: nu
   let cursor = startMs;
   while (cursor < endMs) {
     const segmentEnd = Math.min(endMs, nextLocalMidnightMs(cursor));
-    const seconds = Math.round((segmentEnd - cursor) / 1000);
+    const seconds = (segmentEnd - cursor) / 1000;
     if (seconds > 0) {
       const localDate = getLocalDateKey(new Date(cursor));
       additions.set(localDate, (additions.get(localDate) ?? 0) + seconds);
@@ -648,11 +633,40 @@ function addPracticeDurationToEntries(entries: DailyPracticeEntry[], startMs: nu
     const existing = byDate.get(localDate);
     byDate.set(localDate, {
       localDate,
-      seconds: (existing?.seconds ?? 0) + seconds,
+      seconds: Math.round(((existing?.seconds ?? 0) + seconds) * 1_000_000) / 1_000_000,
       updatedAt,
     });
   });
   return Array.from(byDate.values());
+}
+
+// Older archives can lack all or part of a day's session time. Use the
+// recorded solves as a lower bound, without writing estimates to the archive.
+export function summarizePracticeTime(history: SolveHistoryEntry[], dailyPractice: DailyPracticeEntry[]) {
+  const practiceSecondsByDate = new Map(dailyPractice.map(entry => [entry.localDate, entry.seconds]));
+  const solvedMs = new Map<string, number>();
+  const estimated = new Set<string>();
+  for (const { ts, ms } of history) {
+    if (!Number.isFinite(ms) || ms <= 0 || !Number.isFinite(ts)) continue;
+    const date = new Date(ts);
+    const endKey = getLocalDateKey(date);
+    const midnight = date.setHours(0, 0, 0, 0);
+    const previous = Math.max(0, ms - (ts - midnight));
+    if (previous > 0) {
+      const startKey = getLocalDateKey(new Date(ts - ms));
+      solvedMs.set(startKey, (solvedMs.get(startKey) ?? 0) + previous);
+    }
+    solvedMs.set(endKey, (solvedMs.get(endKey) ?? 0) + ms - previous);
+  }
+  for (const [key, ms] of solvedMs) {
+    const measured = practiceSecondsByDate.get(key);
+    if (measured == null || ms > measured * 1000 + 1) {
+      practiceSecondsByDate.set(key, ms / 1000);
+      estimated.add(key);
+    }
+  }
+  const totalPracticeSeconds = Array.from(practiceSecondsByDate.values()).reduce((a, b) => a + b, 0);
+  return { practiceSecondsByDate, estimated, totalPracticeSeconds };
 }
 
 export function loadDailyPracticeSecondsWithPendingSession(archiveId = getActiveStatisticsArchiveId()) {

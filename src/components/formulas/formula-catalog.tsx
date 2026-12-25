@@ -62,6 +62,11 @@ function groupCases(items: FormulaCaseItem[], cat: FormulaViewKey) {
   return [{ label: "", items }];
 }
 
+// Parentheses group moves visually. Case distinguishes wide and single-layer turns.
+function searchMoves(text: string) {
+  return text.replace(/[\s()（）]/g, "").replace(/[’‘′]/g, "'");
+}
+
 type CatalogProps = FormulaPreviewData & {
   prerender: boolean;
   cases: FormulaCaseItem[];
@@ -93,6 +98,7 @@ export function FormulaCatalog({
   const { cat, statusFilter, showFavOnly, ollShapeFilter } = page;
   const groups = useMemo(() => {
     const query = search.trim().toLowerCase();
+    const moves = searchMoves(search);
     const favoriteOnly = cat === "favorites" || showFavOnly;
     const items = cases.flatMap((item) => {
       if (cat !== "favorites" && item.sourceCat !== cat) return [];
@@ -102,14 +108,22 @@ export function FormulaCatalog({
       const variants = item.variants.filter((variant) =>
         (!favoriteOnly || favorites.includes(variant.key)) &&
         (statusFilter === "all" || getFormulaLearningStatus(learning, variant.key) === statusFilter) &&
-        (matches || [variant.name, variant.description, variant.algo].some((part) =>
-          part && (part.toLowerCase().includes(query) || t(part).toLowerCase().includes(query)))),
+        (matches || (moves && searchMoves(variant.algo).includes(moves)) ||
+          [variant.name, variant.description].some((part) =>
+            part && (part.toLowerCase().includes(query) || t(part).toLowerCase().includes(query)))),
       );
-      // When filtering by status, the badge and the method opened must agree.
       if (!variants.length) return [];
-      return [statusFilter === "all" ? item : { ...item, variants }];
+      // Apply preferences only within the matching methods, prioritizing complete algorithms.
+      const exact = moves ? variants.filter((variant) => searchMoves(variant.algo) === moves) : [];
+      return [{ ...item, variants: exact.length ? exact : variants }];
     });
-    return items.length ? groupCases(items, cat) : [];
+    const groups = items.length ? groupCases(items, cat) : [];
+    if (moves) {
+      const exact = (item: FormulaCaseItem) => searchMoves(item.variants[0].algo) === moves;
+      for (const group of groups) group.items.sort((a, b) => Number(exact(b)) - Number(exact(a)));
+      groups.sort((a, b) => Number(exact(b.items[0])) - Number(exact(a.items[0])));
+    }
+    return groups;
   }, [cases, cat, favorites, learning, ollShapeFilter, search, showFavOnly, statusFilter, t]);
 
   function select(method: FormulaVariantItem) {

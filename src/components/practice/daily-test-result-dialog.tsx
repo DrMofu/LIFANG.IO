@@ -53,10 +53,10 @@ export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResu
     const container = cubeRef.current;
     if (!canvas || !container) return;
     let cancelled = false;
-    let api: SmartCubeApi | undefined;
+    let api: SmartCubeApi | null = null;
     function release() {
       api?.dispose();
-      api = undefined;
+      api = null;
     }
 
     void loadPosterAssets().then((logo) => {
@@ -80,6 +80,7 @@ export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResu
           }
         },
       });
+      if (!api && !cancelled) setStatus("error");
     }).catch(() => {
       if (!cancelled) setStatus("error");
     });

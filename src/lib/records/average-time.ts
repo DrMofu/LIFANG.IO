@@ -29,7 +29,7 @@ function clampInteger(value: unknown, fallback: number, min: number, max: number
   return Math.min(max, Math.max(min, Math.trunc(numberValue)));
 }
 
-function normalizeAverageTimeSettings(value: unknown): AverageTimeSettings {
+export function normalizeAverageTimeSettings(value: unknown): AverageTimeSettings {
   if (!value || typeof value !== "object") return DEFAULT_AVERAGE_TIME_SETTINGS;
   const candidate = value as Partial<AverageTimeSettings>;
   const method: AverageTimeMethod =

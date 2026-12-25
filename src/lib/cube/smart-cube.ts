@@ -584,7 +584,7 @@ export type SmartCubeOptions = {
 export function mountSmartCube(
   container: HTMLDivElement,
   options: SmartCubeOptions = {},
-): SmartCubeApi {
+): SmartCubeApi | null {
   const colors: Record<CubeFace, string> = {
     U: options.faceColors?.U ?? FACE_COLORS.U,
     D: options.faceColors?.D ?? FACE_COLORS.D,
@@ -734,11 +734,23 @@ export function mountSmartCube(
   }
   applyCameraOrbit();
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: true,
-    preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
-  });
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
+    });
+  } catch {
+    const message = document.createElement("span");
+    message.className = "cube-unavailable";
+    message.textContent = document.documentElement.lang.startsWith("en")
+      ? "3D view unavailable. Enable WebGL and reload."
+      : "无法显示 3D 魔方，请启用 WebGL 后刷新。";
+    container.replaceChildren(message);
+    return null;
+  }
+  container.querySelector?.(".cube-unavailable")?.remove();
   // Update once before projection tests, then reuse the same matrices for drawing.
   scene.matrixWorldAutoUpdate = false;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
