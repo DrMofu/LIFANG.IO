@@ -45,6 +45,8 @@ import { RollingTps } from "@/lib/records/tps";
 import {
   SMART_CUBE_BRANDS,
   connectSmartCube,
+  type CubeAddressRetry,
+  type PairingPhase,
   type SmartCubeBrandId,
   type SmartCubeCommand,
   type SmartCubeConnection,
@@ -57,6 +59,9 @@ export type ConnectionState = "disconnected" | "connecting" | "connected" | "err
 export type ConnectionInfo = {
   deviceName: string;
   deviceMAC?: string;
+  pairingPhase?: PairingPhase;
+  addressRetry?: CubeAddressRetry;
+  pairedDevice?: BluetoothDevice;
   canReset: boolean;
   hardwareName: string;
   hardwareVersion: string;
@@ -136,7 +141,7 @@ type CubeConnectionContextValue = {
   setSelectedCubeBrand(brandId: SmartCubeBrandId): void;
   openConnectionPrompt(): void;
   closeConnectionPrompt(): void;
-  connectRealCube(brandId?: SmartCubeBrandId): Promise<boolean>;
+  connectRealCube(brandId?: SmartCubeBrandId, retry?: CubeAddressRetry): Promise<boolean>;
   disconnectCube(): Promise<void>;
   requestBattery(options?: RequestBatteryOptions): Promise<void>;
   requestFacelets(): Promise<void>;
@@ -669,6 +674,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
 
   const closeConnectionPrompt = useCallback(() => {
     if (connectionState === "connecting") return;
+    setConnectionInfo(EMPTY_INFO);
     hideConnectionPrompt();
   }, [connectionState, hideConnectionPrompt]);
 
@@ -766,7 +772,10 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   }, [hideConnectionPrompt, resetSessionState]);
 
   const pairingRef = useRef(false);
-  const connectRealCube = useCallback(async (brandId: SmartCubeBrandId = SMART_CUBE_BRANDS[0].id) => {
+  const connectRealCube = useCallback(async (
+    brandId: SmartCubeBrandId = SMART_CUBE_BRANDS[0].id,
+    retry?: CubeAddressRetry,
+  ) => {
     if (pairingRef.current || connRef.current) return false;
     selectBrand(brandId);
     showConnectionPrompt();
@@ -786,8 +795,13 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     setConnectionInfo(EMPTY_INFO);
     setTelemetry(EMPTY_TELEMETRY);
 
+    let selected = retry?.device;
     try {
-      const conn = await connectSmartCube(brandId);
+      const conn = await connectSmartCube(brandId, {
+        retry,
+        onDeviceSelected: device => { selected = device; },
+        onPhase: pairingPhase => setConnectionInfo(prev => ({ ...prev, pairingPhase })),
+      });
       connRef.current = conn;
       latestGyroRef.current = null;
       lastMovesRef.current = [];
@@ -795,6 +809,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
         ...EMPTY_INFO,
         deviceName: conn.deviceName,
         deviceMAC: conn.deviceMAC,
+        pairedDevice: selected,
         canReset: !!conn.resetCubeState,
         protocol: conn.protocol,
         error: null,
@@ -904,11 +919,12 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       return true;
     } catch (error) {
       if (consoleLoggingRef.current.enabled) console.warn("[LI-FANG Cube] Connection failed", error);
-      await disconnectCube();
+      if (connRef.current) await disconnectCube();
       setConnectionState("error");
       setConnectionInfo({
         ...EMPTY_INFO,
         error: errorMessage(error),
+        addressRetry: selected ? { device: selected, macAddress: retry?.macAddress } : undefined,
       });
       showConnectionPrompt();
       return false;

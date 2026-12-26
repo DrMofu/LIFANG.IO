@@ -2391,21 +2391,26 @@ async function connectGanCube(customMacAddressProvider) {
 }
 
 const STORAGE_PREFIX = 'smartcube-ble-mac:';
-function getCachedMacForDevice(device) {
-    if (typeof localStorage === 'undefined') {
+/** Accept six complete octets, with consistent separators or none. */
+function normalizeMacAddress(input) {
+    const address = input.trim().replace(/：/g, ':');
+    if (!/^[\da-f]{12}$/i.test(address) && !/^[\da-f]{2}([:-]|\s+)[\da-f]{2}(?:\1[\da-f]{2}){4}$/i.test(address)) {
         return null;
     }
+    const hex = address.replace(/[:\s-]/g, '').toUpperCase();
+    if (hex === '000000000000' || hex === 'FFFFFFFFFFFF')
+        return null;
+    return hex.match(/../g).join(':');
+}
+function getCachedMacForDevice(device) {
     try {
-        return localStorage.getItem(STORAGE_PREFIX + device.id);
+        return normalizeMacAddress(localStorage.getItem(STORAGE_PREFIX + device.id) ?? '');
     }
     catch {
         return null;
     }
 }
 function setCachedMacForDevice(device, mac) {
-    if (typeof localStorage === 'undefined') {
-        return;
-    }
     try {
         localStorage.setItem(STORAGE_PREFIX + device.id, mac);
     }
@@ -2414,14 +2419,12 @@ function setCachedMacForDevice(device, mac) {
     }
 }
 function removeCachedMacForDevice(device) {
-    if (typeof localStorage === 'undefined') {
-        return;
-    }
     try {
         localStorage.removeItem(STORAGE_PREFIX + device.id);
+        return true;
     }
     catch {
-        /* ignore */
+        return false;
     }
 }
 function mergeManufacturerDataInto(acc, mf) {
@@ -2451,17 +2454,13 @@ function hasGanName(device) {
  * Merges all packets until timeout: the first BLE advertisement often has an empty
  * manufacturerData map; MAC-bearing data appears on later frames.
  */
-async function waitForManufacturerData(device, timeoutMs = 5000, ready) {
+async function waitForManufacturerData(device, timeoutMs = 5000, ready, onUnavailable) {
     if (typeof device.watchAdvertisements !== 'function') {
         return null;
     }
-    const name = (device.name || '').trim();
-    /** MoYu32-style names rarely expose useful MF in the picker; keep connect snappy. */
-    const emptyFirstAdvExit = name.startsWith('WCU_');
     return new Promise((resolve) => {
         const abortController = new AbortController();
         const merged = new Map();
-        let sawAdvertisement = false;
         let finished = false;
         const cleanup = () => {
             device.removeEventListener('advertisementreceived', onAdvEvent);
@@ -2479,25 +2478,26 @@ async function waitForManufacturerData(device, timeoutMs = 5000, ready) {
         const onAdvEvent = (evt) => {
             const adv = evt;
             mergeManufacturerDataInto(merged, adv.manufacturerData ?? null);
-            const isFirstAdv = !sawAdvertisement;
-            sawAdvertisement = true;
             const data = merged;
             if (merged.size > 0 && (!ready || ready(data))) {
                 finish(data);
-                return;
-            }
-            if (emptyFirstAdvExit && isFirstAdv) {
-                finish(null);
             }
         };
         const maxTimer = setTimeout(() => {
             finish(merged.size > 0 ? merged : null);
         }, timeoutMs);
         device.addEventListener('advertisementreceived', onAdvEvent);
-        device.watchAdvertisements({ signal: abortController.signal }).catch(() => {
-            clearTimeout(maxTimer);
+        const unavailable = () => {
+            if (!finished)
+                onUnavailable?.();
             finish(null);
-        });
+        };
+        try {
+            device.watchAdvertisements({ signal: abortController.signal }).catch(unavailable);
+        }
+        catch {
+            unavailable();
+        }
     });
 }
 /** GAN-style MAC from manufacturer data (last 6 bytes, reversed order in payload). */
@@ -2524,7 +2524,7 @@ function macFromGanManufacturerData(mf) {
     for (let i = 1; i <= 6; i++) {
         mac.push(dataView.getUint8(dataView.byteLength - i).toString(16).toUpperCase().padStart(2, '0'));
     }
-    return mac.join(':');
+    return normalizeMacAddress(mac.join(':'));
 }
 
 const protocolRegistry = [];
@@ -2674,11 +2674,10 @@ async function connectGanDevice(device, macProvider, context) {
         const gen1Conn = await GanGen1CubeConnection.create(device);
         return new GanSmartCubeConnection(gen1Conn, '', GAN_GEN1_PROTOCOL, GAN_GEN1_CAPABILITIES);
     }
-    let mac = null;
-    if (context?.advertisementManufacturerData) {
+    let mac = context?.macAddress ?? getCachedMacForDevice(device);
+    if (!mac && context?.advertisementManufacturerData) {
         mac = macFromGanManufacturerData(context.advertisementManufacturerData);
     }
-    mac = mac || getCachedMacForDevice(device);
     if (!mac && macProvider) {
         const r = await macProvider(device, false);
         if (r) {
@@ -2807,27 +2806,6 @@ function findCharacteristic(characteristics, uuid) {
         }
     }
     return null;
-}
-async function waitForAdvertisements(device, timeoutMs = 5000) {
-    if (typeof device.watchAdvertisements !== 'function') {
-        return null;
-    }
-    return new Promise((resolve) => {
-        const abortController = new AbortController();
-        const onAdvEvent = (evt) => {
-            device.removeEventListener('advertisementreceived', onAdvEvent);
-            abortController.abort();
-            resolve(evt.manufacturerData);
-        };
-        const onAbort = () => {
-            device.removeEventListener('advertisementreceived', onAdvEvent);
-            abortController.abort();
-            resolve(null);
-        };
-        device.addEventListener('advertisementreceived', onAdvEvent);
-        device.watchAdvertisements({ signal: abortController.signal }).catch(onAbort);
-        setTimeout(onAbort, timeoutMs);
-    });
 }
 function extractMacFromManufacturerData(mfData, cicList, reversedByteOrder = true) {
     if (!mfData)
@@ -4604,7 +4582,13 @@ async function probeMoyu32Mac(device, mac, options) {
         }
     };
     readChrct.addEventListener('characteristicvaluechanged', onNotify);
-    await readChrct.startNotifications();
+    try {
+        await readChrct.startNotifications();
+    }
+    catch (error) {
+        readChrct.removeEventListener('characteristicvaluechanged', onNotify);
+        throw error;
+    }
     const sendCmd = async (cmd) => {
         const t = Array(20).fill(0);
         t[0] = cmd;
@@ -4704,41 +4688,25 @@ const ENABLE_GYRO_PAYLOAD = Object.freeze([
 ]);
 const BASE_KEY = [21, 119, 58, 92, 103, 14, 45, 31, 23, 103, 42, 19, 155, 103, 82, 87];
 const BASE_IV = [17, 35, 38, 37, 134, 42, 44, 59, 85, 6, 127, 49, 126, 103, 33, 87];
-/**
- * Parse 6 MAC octets from a manufacturer data DataView into canonical `aa:bb:…` form.
- * When length >= 8, the first two bytes are treated as company ID and skipped; the next six
- * are the cube address in LSB-first wire order (reversed into display order), matching key derivation.
- */
-function moyu32MacColonFromManufacturerDataView(dv) {
-    const n = dv.byteLength;
-    if (n < 6) {
-        return null;
-    }
-    const skipCid = n >= 8 ? 2 : 0;
-    if (n < skipCid + 6) {
-        return null;
-    }
-    const parts = [];
-    for (let i = 0; i < 6; i++) {
-        parts.push((dv.getUint8(skipCid + 5 - i) + 0x100).toString(16).slice(1));
-    }
-    return parts.join(':');
+// WCU broadcasts use 0x0000 for unbound cubes and 0xXX00 for common
+// account prefixes. Chromium before 130 could not deserialize ID zero.
+// https://github.com/cs0x7f/cstimer/blob/master/src/js/hardware/moyu32cube.js
+function moyuCompanyIds() {
+    const version = typeof navigator !== 'undefined' && /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);
+    const start = version && Number(version[1]) < 130 ? 1 : 0;
+    return Array.from({ length: 256 - start }, (_, i) => (i + start) << 8);
 }
-function parseMoyu32MacFromMf(mfData) {
-    if (!mfData) {
+const MOYU_COMPANY_IDS = moyuCompanyIds();
+function parseMoyu32MacFromMf(data) {
+    // The account prefix may vary on Bluefy. Prefer known IDs, then try
+    // any other entries supplied by the browser for this selected device.
+    if (!data)
         return null;
-    }
-    if (mfData instanceof DataView) {
-        return moyu32MacColonFromManufacturerDataView(mfData);
-    }
-    for (const id of mfData.keys()) {
-        const dataView = mfData.get(id);
-        if (dataView) {
-            const mac = moyu32MacColonFromManufacturerDataView(dataView);
-            if (mac) {
-                return mac;
-            }
-        }
+    const ids = Array.from(data.keys()).sort((x, y) => Number(MOYU_COMPANY_IDS.includes(y)) - Number(MOYU_COMPANY_IDS.includes(x)));
+    for (const id of ids) {
+        const mac = normalizeMacAddress(extractMacFromManufacturerData(data, [id], false) ?? '');
+        if (mac)
+            return mac;
     }
     return null;
 }
@@ -5134,8 +5102,7 @@ class Moyu32Connection {
     }
 }
 async function connectMoyu32Device(device, macProvider, context) {
-    let mac = parseMoyu32MacFromMf(context?.advertisementManufacturerData ?? null);
-    mac = mac || getCachedMacForDevice(device);
+    let mac = context?.macAddress ?? getCachedMacForDevice(device) ?? parseMoyu32MacFromMf(context?.advertisementManufacturerData ?? null);
     if (!mac && macProvider) {
         const r = await macProvider(device, false);
         if (r) {
@@ -5143,7 +5110,7 @@ async function connectMoyu32Device(device, macProvider, context) {
         }
     }
     if (!mac) {
-        const mfData = await waitForAdvertisements(device, context?.enableAddressSearch ? 8000 : 5000);
+        const mfData = await waitForManufacturerData(device, context?.enableAddressSearch ? 8000 : 5000, data => !!parseMoyu32MacFromMf(data));
         mac = parseMoyu32MacFromMf(mfData);
     }
     if (!mac && context?.enableAddressSearch) {
@@ -5184,6 +5151,9 @@ async function connectMoyu32Device(device, macProvider, context) {
 const moyu32Protocol = {
     nameFilters: [{ namePrefix: '^S' }, { namePrefix: 'WCU_' }, { namePrefix: 'WCU_MY3' }],
     optionalServices: [SERVICE_UUID$1],
+    optionalManufacturerData: MOYU_COMPANY_IDS,
+    filterByManufacturer: false,
+    hasAddressData: data => !!parseMoyu32MacFromMf(data),
     matchesDevice(device) {
         const name = device.name || '';
         return name.startsWith('^S') || name.startsWith('WCU_') || name.startsWith('WCU_MY3');
@@ -5289,7 +5259,13 @@ async function probeQiYiMac(device, mac, options) {
         }
     };
     chrct.addEventListener('characteristicvaluechanged', onNotify);
-    await chrct.startNotifications();
+    try {
+        await chrct.startNotifications();
+    }
+    catch (error) {
+        chrct.removeEventListener('characteristicvaluechanged', onNotify);
+        throw error;
+    }
     const wake = () => {
         if (stopped) {
             return;
@@ -5304,7 +5280,10 @@ async function probeQiYiMac(device, mac, options) {
     const iv = setInterval(wake, 100);
     wake();
     await new Promise((resolve) => {
-        const maxTimer = setTimeout(() => resolve(), timeoutMs);
+        const maxTimer = setTimeout(() => {
+            clearInterval(poll);
+            resolve();
+        }, timeoutMs);
         const poll = setInterval(() => {
             if (ok || options?.signal?.aborted) {
                 clearInterval(poll);
@@ -5705,11 +5684,10 @@ function parseQiYiMacFromMf(mfData) {
     if (!mfData) {
         return null;
     }
-    return extractMacFromManufacturerData(mfData, QIYI_CIC_LIST, true);
+    return normalizeMacAddress(extractMacFromManufacturerData(mfData, QIYI_CIC_LIST, true) ?? '');
 }
 async function connectQiYiDevice(device, macProvider, context) {
-    let mac = parseQiYiMacFromMf(context?.advertisementManufacturerData ?? null);
-    mac = mac || getCachedMacForDevice(device);
+    let mac = context?.macAddress ?? getCachedMacForDevice(device) ?? parseQiYiMacFromMf(context?.advertisementManufacturerData ?? null);
     if (!mac && macProvider) {
         const r = await macProvider(device, false);
         if (r) {
@@ -5717,7 +5695,7 @@ async function connectQiYiDevice(device, macProvider, context) {
         }
     }
     if (!mac) {
-        const mfData = await waitForAdvertisements(device, context?.enableAddressSearch ? 8000 : 5000);
+        const mfData = await waitForManufacturerData(device, context?.enableAddressSearch ? 8000 : 5000, data => !!parseQiYiMacFromMf(data));
         mac = parseQiYiMacFromMf(mfData);
     }
     if (!mac) {
@@ -5767,6 +5745,7 @@ const qiyiProtocol = {
         { namePrefix: "XMD-TornadoV4-i" }
     ],
     optionalServices: [SERVICE_UUID],
+    hasAddressData: data => !!parseQiYiMacFromMf(data),
     optionalManufacturerData: QIYI_CIC_LIST,
     matchesDevice(device) {
         const name = device.name || '';
@@ -5966,7 +5945,7 @@ function buildRequestDeviceOptions(protocols, mode, extras) {
     for (const f of extraScanFiltersForKnownDeviceName(extras?.deviceName)) {
         filters.push(f);
     }
-    for (const companyIdentifier of cics) {
+    for (const companyIdentifier of mergeManufacturerCompanyIds(protocols.filter(p => p.filterByManufacturer !== false))) {
         filters.push({
             manufacturerData: [{ companyIdentifier }],
         });
@@ -6062,7 +6041,7 @@ function resolveProtocolByGatt(protocols, serviceUuids, device) {
  * event-type checks are insufficient. Validate sticker counts and geometry for the reported size.
  */
 function isMacCacheProofEvent(e) {
-    if (e.type !== 'FACELETS') {
+    if (e.type !== 'FACELETS' || e.source === 'moves' || e.source === 'cache') {
         return false;
     }
     return e.facelets.length === 24
@@ -6187,16 +6166,29 @@ async function connectSmartCube(arg) {
         // leak other brands into a manually restricted device picker.
         requestOptions.filters = prefixes.map(namePrefix => ({ namePrefix }));
     }
-    opts.onStatus?.('Select your cube…');
-    const device = await navigator.bluetooth.requestDevice(requestOptions);
+    const macAddress = opts.macAddress === undefined ? undefined : normalizeMacAddress(opts.macAddress);
+    if (macAddress === null || (macAddress && !opts.device)) {
+        throw new Error('A valid MAC address and selected device are required for manual pairing');
+    }
+    if (!opts.device)
+        opts.onStatus?.('Select your cube…');
+    const device = opts.device ?? await navigator.bluetooth.requestDevice(requestOptions);
     if (prefixes && !prefixes.some(prefix => device.name?.startsWith(prefix))) {
         throw new Error("Unsupported cube for this brand");
     }
-    opts.onStatus?.('Reading advertisements…');
-    // GANs may stop advertising once GATT is connected. Give a first-time
-    // connection its original pre-GATT window, returning on the first usable MAC.
-    const needsGanMac = hasGanName(device) && !opts.macAddressProvider && !getCachedMacForDevice(device);
-    const advertisementManufacturerData = await waitForManufacturerData(device, needsGanMac ? 10000 : opts.enableAddressSearch ? 8000 : 2500, needsGanMac ? data => !!macFromGanManufacturerData(data) : undefined);
+    opts.onDeviceSelected?.(device);
+    const cached = getCachedMacForDevice(device);
+    const hint = protocols.find(p => p.matchesDevice(device));
+    const needsGanMac = hasGanName(device) && !opts.macAddressProvider && !cached;
+    let scanUnavailable = typeof device.watchAdvertisements !== 'function';
+    let advertisementManufacturerData = null;
+    if (!macAddress && !scanUnavailable) {
+        // Some cubes stop advertising after GATT connects. Only extend the
+        // window for a first-time address lookup, never for unrelated brands.
+        opts.onStatus?.('Reading advertisements…');
+        const extended = opts.enableAddressSearch && !cached && !!hint?.hasAddressData;
+        advertisementManufacturerData = await waitForManufacturerData(device, needsGanMac ? 10000 : extended ? 8000 : 2500, needsGanMac ? data => !!macFromGanManufacturerData(data) : hint?.hasAddressData, () => { scanUnavailable = true; });
+    }
     opts.onStatus?.('Connecting…');
     const serviceUuids = await collectPrimaryServiceUuids(device);
     const protocol = resolveProtocolByGatt(protocols, serviceUuids, device);
@@ -6210,6 +6202,7 @@ async function connectSmartCube(arg) {
         throw new Error("Selected device doesn't match any registered smartcube protocol");
     }
     const context = {
+        macAddress,
         serviceUuids,
         advertisementManufacturerData,
         enableAddressSearch: opts.enableAddressSearch === true,
@@ -6227,6 +6220,9 @@ async function connectSmartCube(arg) {
         catch {
             /* ignore */
         }
+        if (scanUnavailable && e instanceof Error && /Unable to determine .*MAC address/.test(e.message)) {
+            throw new Error(e.message + ' Bluetooth advertisement monitoring unavailable.');
+        }
         throw e;
     }
     if (conn.deviceMAC) {
@@ -6239,17 +6235,14 @@ async function connectSmartCube(arg) {
             takeInitial = await verifyPromise;
         }
         catch (e) {
-            if (e instanceof TimeoutError) {
+            if (e instanceof TimeoutError && !macAddress && cached && cached === normalizeMacAddress(conn.deviceMAC)) {
                 removeCachedMacForDevice(device);
             }
-            try {
-                device.gatt?.disconnect();
-            }
-            catch {
-                /* ignore */
-            }
+            // Release the driver's notification listeners before reusing the
+            // same BluetoothDevice. A link drop alone may leave old handlers.
+            await conn.disconnect().catch(() => device.gatt?.disconnect());
             if (e instanceof TimeoutError) {
-                throw new Error('Timed out waiting for cube data. Check the Bluetooth MAC address and try again.');
+                throw new Error('Timed out waiting for a valid cube state during verification.');
             }
             throw e;
         }
@@ -6259,4 +6252,4 @@ async function connectSmartCube(arg) {
     return withIdleReads(conn);
 }
 
-export { GanTimerState, connectGanCube, connectGanTimer, connectSmartCube, cubeTimestampCalcSkew, cubeTimestampLinearFit, getCachedMacForDevice, getRegisteredProtocols, makeTime, makeTimeFromTimestamp, now, registerProtocol, removeCachedMacForDevice, to2x2Facelets$1 as to2x2Facelets, toKociembaFacelets };
+export { GanTimerState, connectGanCube, connectGanTimer, connectSmartCube, cubeTimestampCalcSkew, cubeTimestampLinearFit, getCachedMacForDevice, getRegisteredProtocols, makeTime, makeTimeFromTimestamp, normalizeMacAddress, now, registerProtocol, removeCachedMacForDevice, to2x2Facelets$1 as to2x2Facelets, toKociembaFacelets };

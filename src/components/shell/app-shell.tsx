@@ -3,6 +3,7 @@
 import { type FocusEvent, type ReactNode, type SetStateAction, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Unlink } from "lucide-react";
+import { getCachedMacForDevice, removeCachedMacForDevice } from "@/lib/connection/smart-cube-connection";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -793,6 +794,8 @@ function ConnectionActivity() {
 }
 
 function DeviceDetails({ info }: { info: ConnectionInfo }) {
+  const [hasSavedAddress] = useState(() => !!info.pairedDevice && !!getCachedMacForDevice(info.pairedDevice));
+  const [cleared, setCleared] = useState<boolean | null>(null);
   const { t } = useLanguage();
   return (
     <>
@@ -805,6 +808,16 @@ function DeviceDetails({ info }: { info: ConnectionInfo }) {
         <TopInfoRow label={t("connection.field.softwareVersion")} value={info.softwareVersion} />
         <TopInfoRow label={t("connection.field.productDate")} value={info.productDate} />
       </div>
+      {info.deviceMAC && hasSavedAddress && (
+        <div aria-live="polite">
+          {cleared ? <span>{t("connection.mac.forgot")}</span> : (
+            <button className="pairing-forget" type="button" onClick={() => {
+              if (info.pairedDevice) setCleared(removeCachedMacForDevice(info.pairedDevice));
+            }}>{t("connection.mac.forget")}</button>
+          )}
+          {cleared === false && <span role="alert">{t("connection.mac.forgetFailed")}</span>}
+        </div>
+      )}
     </>
   );
 }

@@ -2,6 +2,7 @@ import { filter, map, share, type Observable } from "rxjs";
 import {
   connectSmartCube as connectBluetoothCube,
   cubeTimestampCalcSkew,
+  removeCachedMacForDevice,
   type SmartCubeConnection as BluetoothConnection,
 } from "smartcube-web-bluetooth";
 import type { ClientEnvironment } from "./client-environment";
@@ -119,12 +120,42 @@ function createSession(connection: BluetoothConnection): SmartCubeConnection {
   };
 }
 
-export async function connectSmartCube(brandId: SmartCubeBrandId = "auto"): Promise<SmartCubeConnection> {
+export { getCachedMacForDevice, normalizeMacAddress, removeCachedMacForDevice } from "smartcube-web-bluetooth";
+
+export type CubeAddressRetry = { device: BluetoothDevice; macAddress?: string };
+export type PairingPhase = "reading" | "connecting" | "testing" | "verifying";
+
+export async function connectSmartCube(
+  brandId: SmartCubeBrandId = "auto",
+  options: {
+    retry?: CubeAddressRetry;
+    onDeviceSelected?: (device: BluetoothDevice) => void;
+    onPhase?: (phase: PairingPhase) => void;
+  } = {},
+): Promise<SmartCubeConnection> {
   const brand = SMART_CUBE_BRANDS.find(option => option.id === brandId);
   if (!brand) throw new Error("Unsupported cube brand");
-  const connection = await connectBluetoothCube(brand.prefixes ? { namePrefixes: brand.prefixes } : undefined);
+  const { retry, onDeviceSelected, onPhase } = options;
+  const unsupportedSize = /^(gan(?:251ui|ic251)(?:[_-]|$)|WCU_MY22_)/i;
+  if (retry && retry.macAddress === undefined) removeCachedMacForDevice(retry.device);
+  const connection = await connectBluetoothCube({
+    namePrefixes: brand.prefixes,
+    device: retry?.device,
+    macAddress: retry?.macAddress,
+    onDeviceSelected(device) {
+      if (unsupportedSize.test(device.name ?? "")) throw new Error("Unsupported cube size");
+      onDeviceSelected?.(device);
+    },
+    enableAddressSearch: true,
+    onStatus(message) {
+      if (message.startsWith("Reading advertisements")) onPhase?.("reading");
+      else if (message.startsWith("Connecting")) onPhase?.("connecting");
+      else if (message.startsWith("Testing address")) onPhase?.("testing");
+      else if (message.startsWith("Verifying connection")) onPhase?.("verifying");
+    },
+  });
   // LiFang's renderer and practice sessions require 54 stickers.
-  if (/^(gan(?:251ui|ic251)(?:[_-]|$)|WCU_MY22_)/i.test(connection.deviceName)) {
+  if (unsupportedSize.test(connection.deviceName)) {
     await connection.disconnect();
     throw new Error("Unsupported cube size");
   }
@@ -141,7 +172,9 @@ export function classifyCubeConnectionError(message: string, environment?: Clien
   }
   if (/SecurityError|NotAllowedError|permission|access denied/i.test(message)) return "permission";
   if (environment?.status === "unavailable" || /Bluetooth (?:adapter )?(?:is )?not available|Bluetooth is turned off/i.test(message)) return "unavailable";
-  if (/Unable to determine .*MAC address|check the Bluetooth MAC address/i.test(message)) return "mac";
+  if (/advertisement monitoring unavailable/i.test(message)) return "advertisements";
+  if (/Timed out waiting for (a valid cube state|cube data)|check the Bluetooth MAC address/i.test(message)) return "verification";
+  if (/Unable to determine .*MAC address/i.test(message)) return "mac";
   if (/unsupported cube|wrong or unsupported|doesn't match any registered smartcube protocol|Can't find target BLE services|no (?:characteristics?|services?) matching/i.test(message)) return "device";
   if (/NetworkError|GATT|startNotifications|Bluetooth.*(connect|service)|connection is closed/i.test(message)) return "bluetooth";
   if (/NotFoundError|User cancel+ed|No device selected/i.test(message)) return "selection";

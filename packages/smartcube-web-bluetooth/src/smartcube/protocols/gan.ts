@@ -188,11 +188,10 @@ async function connectGanDevice(
         return new GanSmartCubeConnection(gen1Conn, '', GAN_GEN1_PROTOCOL, GAN_GEN1_CAPABILITIES);
     }
 
-    let mac: string | null = null;
-    if (context?.advertisementManufacturerData) {
+    let mac = context?.macAddress ?? getCachedMacForDevice(device);
+    if (!mac && context?.advertisementManufacturerData) {
         mac = macFromGanManufacturerData(context.advertisementManufacturerData);
     }
-    mac = mac || getCachedMacForDevice(device);
     if (!mac && macProvider) {
         const r = await macProvider(device, false);
         if (r) {

@@ -6,7 +6,7 @@ import './protocols/moyu32';
 import './protocols/qiyi';
 export type { SmartCubeEvent, SmartCubeEventMessage, SmartCubeMoveEvent, SmartCubeFaceletsEvent, SmartCubeGyroEvent, SmartCubeBatteryEvent, SmartCubeProtocolInfo, SmartCubeHardwareEvent, SmartCubeDisconnectEvent, SmartCubeCommand, SmartCubeCapabilities, SmartCubeConnection } from './types';
 export { connectSmartCube } from './connect';
-export { getCachedMacForDevice, removeCachedMacForDevice } from './attachment/address-hints';
+export { normalizeMacAddress, getCachedMacForDevice, removeCachedMacForDevice } from './attachment/address-hints';
 export type { SmartCubeProtocol, SmartCubeNameFilter, AttachmentContext, ConnectSmartCubeOptions, DeviceSelectionMode } from './protocol';
 export { registerProtocol, getRegisteredProtocols } from './protocol';
 //# sourceMappingURL=index.d.ts.map

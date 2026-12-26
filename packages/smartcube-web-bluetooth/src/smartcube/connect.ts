@@ -7,6 +7,7 @@ import {
     getCachedMacForDevice,
     hasGanName,
     macFromGanManufacturerData,
+    normalizeMacAddress,
     removeCachedMacForDevice,
     setCachedMacForDevice,
     waitForManufacturerData,
@@ -22,7 +23,7 @@ import { getRegisteredProtocols } from './protocol';
  * event-type checks are insufficient. Validate sticker counts and geometry for the reported size.
  */
 function isMacCacheProofEvent(e: SmartCubeEvent): boolean {
-    if (e.type !== 'FACELETS') {
+    if (e.type !== 'FACELETS' || e.source === 'moves' || e.source === 'cache') {
         return false;
     }
     return e.facelets.length === 24
@@ -160,22 +161,34 @@ export async function connectSmartCube(
         // leak other brands into a manually restricted device picker.
         requestOptions.filters = prefixes.map(namePrefix => ({ namePrefix }));
     }
-    opts.onStatus?.('Select your cube…');
-
-    const device = await navigator.bluetooth.requestDevice(requestOptions);
+    const macAddress = opts.macAddress === undefined ? undefined : normalizeMacAddress(opts.macAddress);
+    if (macAddress === null || (macAddress && !opts.device)) {
+        throw new Error('A valid MAC address and selected device are required for manual pairing');
+    }
+    if (!opts.device) opts.onStatus?.('Select your cube…');
+    const device = opts.device ?? await navigator.bluetooth.requestDevice(requestOptions);
     if (prefixes && !prefixes.some(prefix => device.name?.startsWith(prefix))) {
         throw new Error("Unsupported cube for this brand");
     }
 
-    opts.onStatus?.('Reading advertisements…');
-    // GANs may stop advertising once GATT is connected. Give a first-time
-    // connection its original pre-GATT window, returning on the first usable MAC.
-    const needsGanMac = hasGanName(device) && !opts.macAddressProvider && !getCachedMacForDevice(device);
-    const advertisementManufacturerData = await waitForManufacturerData(
-        device,
-        needsGanMac ? 10_000 : opts.enableAddressSearch ? 8000 : 2500,
-        needsGanMac ? data => !!macFromGanManufacturerData(data) : undefined
-    );
+    opts.onDeviceSelected?.(device);
+    const cached = getCachedMacForDevice(device);
+    const hint = protocols.find(p => p.matchesDevice(device));
+    const needsGanMac = hasGanName(device) && !opts.macAddressProvider && !cached;
+    let scanUnavailable = typeof device.watchAdvertisements !== 'function';
+    let advertisementManufacturerData: BluetoothManufacturerData | null = null;
+    if (!macAddress && !scanUnavailable) {
+        // Some cubes stop advertising after GATT connects. Only extend the
+        // window for a first-time address lookup, never for unrelated brands.
+        opts.onStatus?.('Reading advertisements…');
+        const extended = opts.enableAddressSearch && !cached && !!hint?.hasAddressData;
+        advertisementManufacturerData = await waitForManufacturerData(
+            device,
+            needsGanMac ? 10_000 : extended ? 8000 : 2500,
+            needsGanMac ? data => !!macFromGanManufacturerData(data) : hint?.hasAddressData,
+            () => { scanUnavailable = true; }
+        );
+    }
 
     opts.onStatus?.('Connecting…');
     const serviceUuids = await collectPrimaryServiceUuids(device);
@@ -192,6 +205,7 @@ export async function connectSmartCube(
     }
 
     const context = {
+        macAddress,
         serviceUuids,
         advertisementManufacturerData,
         enableAddressSearch: opts.enableAddressSearch === true,
@@ -208,6 +222,9 @@ export async function connectSmartCube(
         } catch {
             /* ignore */
         }
+        if (scanUnavailable && e instanceof Error && /Unable to determine .*MAC address/.test(e.message)) {
+            throw new Error(e.message + ' Bluetooth advertisement monitoring unavailable.');
+        }
         throw e;
     }
     if (conn.deviceMAC) {
@@ -222,17 +239,15 @@ export async function connectSmartCube(
             if (!opts.signal?.aborted) requestFreshStateForMacVerify(conn);
             takeInitial = await verifyPromise;
         } catch (e) {
-            if (e instanceof TimeoutError) {
+            if (e instanceof TimeoutError && !macAddress && cached && cached === normalizeMacAddress(conn.deviceMAC)) {
                 removeCachedMacForDevice(device);
             }
-            try {
-                device.gatt?.disconnect();
-            } catch {
-                /* ignore */
-            }
+            // Release the driver's notification listeners before reusing the
+            // same BluetoothDevice. A link drop alone may leave old handlers.
+            await conn.disconnect().catch(() => device.gatt?.disconnect());
             if (e instanceof TimeoutError) {
                 throw new Error(
-                    'Timed out waiting for cube data. Check the Bluetooth MAC address and try again.'
+                    'Timed out waiting for a valid cube state during verification.'
                 );
             }
             throw e;

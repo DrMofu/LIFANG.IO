@@ -4,7 +4,7 @@ import { ModeOfOperation } from 'aes-js';
 import { SmartCubeConnection, SmartCubeEvent, SmartCubeCommand, SmartCubeCapabilities, SmartCubeProtocolInfo, MacAddressProvider } from '../types';
 import type { AttachmentContext } from '../attachment/types';
 import { normalizeUuid } from '../attachment/normalize-uuid';
-import { getCachedMacForDevice } from '../attachment/address-hints';
+import { getCachedMacForDevice, normalizeMacAddress, waitForManufacturerData } from '../attachment/address-hints';
 import { buildMoyu32MacCandidatesFromName } from '../attachment/mac-candidates';
 import { probeMoyu32Mac } from '../attachment/mac-probe-moyu32';
 import { SmartCubeProtocol, registerProtocol } from '../protocol';
@@ -12,7 +12,7 @@ import { CubieCube } from '../cubie-cube';
 import { inferSingleMissingMove, PendingSnapshot, readCube } from '../recovery';
 import { parse2x2Facelets, to2x2Facelets } from '../facelets-2x2';
 import { decodeMoyuMoveHistory } from './moyu32-move-history';
-import { now, findCharacteristic, waitForAdvertisements } from '../ble-utils';
+import { now, findCharacteristic, extractMacFromManufacturerData } from '../ble-utils';
 import { writeGattCharacteristicValue } from '../../gatt-characteristic-write';
 
 const SERVICE_UUID = '0783b03e-7735-b5a0-1760-a305d2795cb0';
@@ -27,42 +27,25 @@ const ENABLE_GYRO_PAYLOAD = Object.freeze([
 const BASE_KEY = [21, 119, 58, 92, 103, 14, 45, 31, 23, 103, 42, 19, 155, 103, 82, 87];
 const BASE_IV = [17, 35, 38, 37, 134, 42, 44, 59, 85, 6, 127, 49, 126, 103, 33, 87];
 
-/**
- * Parse 6 MAC octets from a manufacturer data DataView into canonical `aa:bb:…` form.
- * When length >= 8, the first two bytes are treated as company ID and skipped; the next six
- * are the cube address in LSB-first wire order (reversed into display order), matching key derivation.
- */
-function moyu32MacColonFromManufacturerDataView(dv: DataView): string | null {
-    const n = dv.byteLength;
-    if (n < 6) {
-        return null;
-    }
-    const skipCid = n >= 8 ? 2 : 0;
-    if (n < skipCid + 6) {
-        return null;
-    }
-    const parts: string[] = [];
-    for (let i = 0; i < 6; i++) {
-        parts.push((dv.getUint8(skipCid + 5 - i) + 0x100).toString(16).slice(1));
-    }
-    return parts.join(':');
+// WCU broadcasts use 0x0000 for unbound cubes and 0xXX00 for common
+// account prefixes. Chromium before 130 could not deserialize ID zero.
+// https://github.com/cs0x7f/cstimer/blob/master/src/js/hardware/moyu32cube.js
+function moyuCompanyIds(): number[] {
+    const version = typeof navigator !== 'undefined' && /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);
+    const start = version && Number(version[1]) < 130 ? 1 : 0;
+    return Array.from({ length: 256 - start }, (_, i) => (i + start) << 8);
 }
 
-function parseMoyu32MacFromMf(mfData: BluetoothManufacturerData | DataView | null): string | null {
-    if (!mfData) {
-        return null;
-    }
-    if (mfData instanceof DataView) {
-        return moyu32MacColonFromManufacturerDataView(mfData);
-    }
-    for (const id of mfData.keys()) {
-        const dataView = mfData.get(id);
-        if (dataView) {
-            const mac = moyu32MacColonFromManufacturerDataView(dataView);
-            if (mac) {
-                return mac;
-            }
-        }
+const MOYU_COMPANY_IDS = moyuCompanyIds();
+
+function parseMoyu32MacFromMf(data: BluetoothManufacturerData | null): string | null {
+    // The account prefix may vary on Bluefy. Prefer known IDs, then try
+    // any other entries supplied by the browser for this selected device.
+    if (!data) return null;
+    const ids = Array.from(data.keys()).sort((x, y) => Number(MOYU_COMPANY_IDS.includes(y)) - Number(MOYU_COMPANY_IDS.includes(x)));
+    for (const id of ids) {
+        const mac = normalizeMacAddress(extractMacFromManufacturerData(data, [id], false) ?? '');
+        if (mac) return mac;
     }
     return null;
 }
@@ -488,8 +471,7 @@ async function connectMoyu32Device(
     macProvider?: MacAddressProvider,
     context?: AttachmentContext
 ): Promise<SmartCubeConnection> {
-    let mac = parseMoyu32MacFromMf(context?.advertisementManufacturerData ?? null);
-    mac = mac || getCachedMacForDevice(device);
+    let mac = context?.macAddress ?? getCachedMacForDevice(device) ?? parseMoyu32MacFromMf(context?.advertisementManufacturerData ?? null);
     if (!mac && macProvider) {
         const r = await macProvider(device, false);
         if (r) {
@@ -498,7 +480,7 @@ async function connectMoyu32Device(
     }
 
     if (!mac) {
-        const mfData = await waitForAdvertisements(device, context?.enableAddressSearch ? 8000 : 5000);
+        const mfData = await waitForManufacturerData(device, context?.enableAddressSearch ? 8000 : 5000, data => !!parseMoyu32MacFromMf(data));
         mac = parseMoyu32MacFromMf(mfData);
     }
 
@@ -545,6 +527,9 @@ async function connectMoyu32Device(
 const moyu32Protocol: SmartCubeProtocol = {
     nameFilters: [{ namePrefix: '^S' }, { namePrefix: 'WCU_' }, { namePrefix: 'WCU_MY3' }],
     optionalServices: [SERVICE_UUID],
+    optionalManufacturerData: MOYU_COMPANY_IDS,
+    filterByManufacturer: false,
+    hasAddressData: data => !!parseMoyu32MacFromMf(data),
 
     matchesDevice(device: BluetoothDevice): boolean {
         const name = device.name || '';

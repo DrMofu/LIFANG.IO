@@ -484,7 +484,7 @@
 }
 
 .pairing-brand select,
-.pairing-actions input {
+.top-connect-prompt input {
   display: block;
   width: 100%;
   min-height: var(--ui-control-size);
@@ -506,11 +506,59 @@
   }
 }
 
-.pairing-brand select:focus-visible {
+.pairing-brand select:focus-visible,
+.top-connect-prompt input:focus-visible {
   border-color: rgb(var(--tech-blue-rgb) / 0.62);
   box-shadow: 0 0 0 3px rgb(var(--tech-blue-rgb) / 0.1);
   outline: none;
 }
+
+.pairing-address { text-align: left; }
+.pairing-address h2 { padding-right: 32px; }
+.pairing-address-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 22px 0 8px;
+  font-weight: 600;
+}
+
+.pairing-address-label span,
+.pairing-address p:not(#top-connect-prompt-intro) {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--label-secondary);
+  font-weight: 400;
+}
+
+.pairing-address input {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.pairing-address input[aria-invalid="true"] { border-color: var(--danger); }
+.pairing-address p#cube-mac-error { color: var(--danger-ink); }
+
+.pairing-retry button,
+.pairing-forget {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--ui-control-size);
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--tech-blue);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pairing-actions .pairing-retry { flex-wrap: wrap; gap: 0 12px; }
 
 .pairing-environment {
   display: flex;

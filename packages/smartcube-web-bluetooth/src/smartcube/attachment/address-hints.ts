@@ -2,21 +2,26 @@ import * as ganDef from '../../gan-cube-definitions';
 
 const STORAGE_PREFIX = 'smartcube-ble-mac:';
 
-export function getCachedMacForDevice(device: BluetoothDevice): string | null {
-    if (typeof localStorage === 'undefined') {
+/** Accept six complete octets, with consistent separators or none. */
+export function normalizeMacAddress(input: string): string | null {
+    const address = input.trim().replace(/：/g, ':');
+    if (!/^[\da-f]{12}$/i.test(address) && !/^[\da-f]{2}([:-]|\s+)[\da-f]{2}(?:\1[\da-f]{2}){4}$/i.test(address)) {
         return null;
     }
+    const hex = address.replace(/[:\s-]/g, '').toUpperCase();
+    if (hex === '000000000000' || hex === 'FFFFFFFFFFFF') return null;
+    return hex.match(/../g)!.join(':');
+}
+
+export function getCachedMacForDevice(device: BluetoothDevice): string | null {
     try {
-        return localStorage.getItem(STORAGE_PREFIX + device.id);
+        return normalizeMacAddress(localStorage.getItem(STORAGE_PREFIX + device.id) ?? '');
     } catch {
         return null;
     }
 }
 
 export function setCachedMacForDevice(device: BluetoothDevice, mac: string): void {
-    if (typeof localStorage === 'undefined') {
-        return;
-    }
     try {
         localStorage.setItem(STORAGE_PREFIX + device.id, mac);
     } catch {
@@ -24,14 +29,12 @@ export function setCachedMacForDevice(device: BluetoothDevice, mac: string): voi
     }
 }
 
-export function removeCachedMacForDevice(device: BluetoothDevice): void {
-    if (typeof localStorage === 'undefined') {
-        return;
-    }
+export function removeCachedMacForDevice(device: BluetoothDevice): boolean {
     try {
         localStorage.removeItem(STORAGE_PREFIX + device.id);
+        return true;
     } catch {
-        /* ignore */
+        return false;
     }
 }
 
@@ -74,19 +77,16 @@ export function hasGanName(device: BluetoothDevice): boolean {
 export async function waitForManufacturerData(
     device: BluetoothDevice,
     timeoutMs = 5000,
-    ready?: (data: BluetoothManufacturerData) => boolean
+    ready?: (data: BluetoothManufacturerData) => boolean,
+    onUnavailable?: () => void
 ): Promise<BluetoothManufacturerData | null> {
     if (typeof device.watchAdvertisements !== 'function') {
         return null;
     }
-    const name = (device.name || '').trim();
-    /** MoYu32-style names rarely expose useful MF in the picker; keep connect snappy. */
-    const emptyFirstAdvExit = name.startsWith('WCU_');
 
     return new Promise<BluetoothManufacturerData | null>((resolve) => {
         const abortController = new AbortController();
         const merged = new Map<number, DataView>();
-        let sawAdvertisement = false;
         let finished = false;
 
         const cleanup = (): void => {
@@ -107,16 +107,10 @@ export async function waitForManufacturerData(
         const onAdvEvent = (evt: Event): void => {
             const adv = evt as BluetoothAdvertisingEvent;
             mergeManufacturerDataInto(merged, adv.manufacturerData ?? null);
-            const isFirstAdv = !sawAdvertisement;
-            sawAdvertisement = true;
 
             const data = merged as unknown as BluetoothManufacturerData;
             if (merged.size > 0 && (!ready || ready(data))) {
                 finish(data);
-                return;
-            }
-            if (emptyFirstAdvExit && isFirstAdv) {
-                finish(null);
             }
         };
 
@@ -125,10 +119,15 @@ export async function waitForManufacturerData(
         }, timeoutMs);
 
         device.addEventListener('advertisementreceived', onAdvEvent);
-        device.watchAdvertisements({ signal: abortController.signal }).catch(() => {
-            clearTimeout(maxTimer);
+        const unavailable = () => {
+            if (!finished) onUnavailable?.();
             finish(null);
-        });
+        };
+        try {
+            device.watchAdvertisements({ signal: abortController.signal }).catch(unavailable);
+        } catch {
+            unavailable();
+        }
     });
 }
 
@@ -156,5 +155,5 @@ export function macFromGanManufacturerData(mf: BluetoothManufacturerData | DataV
     for (let i = 1; i <= 6; i++) {
         mac.push(dataView.getUint8(dataView.byteLength - i).toString(16).toUpperCase().padStart(2, '0'));
     }
-    return mac.join(':');
+    return normalizeMacAddress(mac.join(':'));
 }

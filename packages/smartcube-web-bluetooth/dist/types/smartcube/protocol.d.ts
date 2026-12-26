@@ -10,6 +10,9 @@ interface SmartCubeProtocol {
     nameFilters: SmartCubeNameFilter[];
     optionalServices: string[];
     optionalManufacturerData?: number[];
+    /** Some company IDs are shared with unrelated devices. Request access without broadening discovery. */
+    filterByManufacturer?: boolean;
+    hasAddressData?: (data: BluetoothManufacturerData) => boolean;
     matchesDevice(device: BluetoothDevice): boolean;
     /**
      * Higher scores win when choosing a driver from primary service UUIDs.

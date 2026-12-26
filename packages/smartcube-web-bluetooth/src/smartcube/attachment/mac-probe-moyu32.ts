@@ -60,7 +60,12 @@ export async function probeMoyu32Mac(
     };
 
     readChrct.addEventListener('characteristicvaluechanged', onNotify);
-    await readChrct.startNotifications();
+    try {
+        await readChrct.startNotifications();
+    } catch (error) {
+        readChrct.removeEventListener('characteristicvaluechanged', onNotify);
+        throw error;
+    }
 
     const sendCmd = async (cmd: number): Promise<void> => {
         const t = Array(20).fill(0);

@@ -3,13 +3,13 @@ import { ModeOfOperation } from 'aes-js';
 import { SmartCubeConnection, SmartCubeEvent, SmartCubeCommand, SmartCubeCapabilities, SmartCubeProtocolInfo, MacAddressProvider } from '../types';
 import type { AttachmentContext } from '../attachment/types';
 import { normalizeUuid } from '../attachment/normalize-uuid';
-import { getCachedMacForDevice } from '../attachment/address-hints';
+import { getCachedMacForDevice, normalizeMacAddress, waitForManufacturerData } from '../attachment/address-hints';
 import { buildQiYiMacCandidatesFromName } from '../attachment/mac-candidates';
 import { probeQiYiMac } from '../attachment/mac-probe-qiyi';
 import { SmartCubeProtocol, registerProtocol } from '../protocol';
 import { CubieCube, SOLVED_FACELET } from '../cubie-cube';
 import { inferSingleMissingMove, PendingSnapshot, readCube } from '../recovery';
-import { now, findCharacteristic, waitForAdvertisements, extractMacFromManufacturerData } from '../ble-utils';
+import { now, findCharacteristic, extractMacFromManufacturerData } from '../ble-utils';
 import { writeGattCharacteristicValue } from '../../gatt-characteristic-write';
 
 const UUID_SUFFIX = '-0000-1000-8000-00805f9b34fb';
@@ -435,7 +435,7 @@ function parseQiYiMacFromMf(mfData: BluetoothManufacturerData | DataView | null)
     if (!mfData) {
         return null;
     }
-    return extractMacFromManufacturerData(mfData, QIYI_CIC_LIST, true);
+    return normalizeMacAddress(extractMacFromManufacturerData(mfData, QIYI_CIC_LIST, true) ?? '');
 }
 
 async function connectQiYiDevice(
@@ -443,8 +443,7 @@ async function connectQiYiDevice(
     macProvider?: MacAddressProvider,
     context?: AttachmentContext
 ): Promise<SmartCubeConnection> {
-    let mac = parseQiYiMacFromMf(context?.advertisementManufacturerData ?? null);
-    mac = mac || getCachedMacForDevice(device);
+    let mac = context?.macAddress ?? getCachedMacForDevice(device) ?? parseQiYiMacFromMf(context?.advertisementManufacturerData ?? null);
     if (!mac && macProvider) {
         const r = await macProvider(device, false);
         if (r) {
@@ -453,7 +452,7 @@ async function connectQiYiDevice(
     }
 
     if (!mac) {
-        const mfData = await waitForAdvertisements(device, context?.enableAddressSearch ? 8000 : 5000);
+        const mfData = await waitForManufacturerData(device, context?.enableAddressSearch ? 8000 : 5000, data => !!parseQiYiMacFromMf(data));
         mac = parseQiYiMacFromMf(mfData);
     }
 
@@ -510,6 +509,7 @@ const qiyiProtocol: SmartCubeProtocol = {
         { namePrefix: "XMD-TornadoV4-i" }
     ],
     optionalServices: [SERVICE_UUID],
+    hasAddressData: data => !!parseQiYiMacFromMf(data),
     optionalManufacturerData: QIYI_CIC_LIST,
 
     matchesDevice(device: BluetoothDevice): boolean {

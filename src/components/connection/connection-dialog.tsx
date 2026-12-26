@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { detectClientEnvironment, type ClientEnvironment } from "@/lib/connection/client-environment";
-import { classifyCubeConnectionError, isSmartCubeBrandId } from "@/lib/connection/smart-cube-connection";
+import { classifyCubeConnectionError, isSmartCubeBrandId, normalizeMacAddress, type CubeAddressRetry } from "@/lib/connection/smart-cube-connection";
 import { getFaceHexColors, HARDWARE_ORIENTATION } from "@/lib/cube/cube-appearance";
 import { useCubeConnection } from "./cube-connection-provider";
 
@@ -78,6 +78,68 @@ function CopyAddress({ bluefy }: { bluefy: boolean }) {
   );
 }
 
+function AddressRecovery({ retry, failure, chrome }: {
+  retry: CubeAddressRetry;
+  failure: string;
+  chrome: boolean;
+}) {
+  const { t } = useLanguage();
+  const { selectedCubeBrand, connectRealCube } = useCubeConnection();
+  const [address, setAddress] = useState(retry.macAddress ?? "");
+  const [invalid, setInvalid] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const { device } = retry;
+
+  return (
+    <>
+      <form className="pairing-body pairing-address" id="pairing-address" onSubmit={event => {
+        event.preventDefault();
+        const macAddress = normalizeMacAddress(address);
+        if (!macAddress) {
+          setInvalid(true);
+          input.current?.focus();
+          return;
+        }
+        void connectRealCube(selectedCubeBrand, { device, macAddress });
+      }}>
+        <h2 id="top-connect-prompt-title">{t(`connection.failure.${failure}`)}</h2>
+        <p id="top-connect-prompt-intro" role="alert">{t(`connection.failure.${failure}Help`)}</p>
+        <div className="pairing-address-label">
+          <label htmlFor="cube-mac">{t("connection.mac.manual")}</label>
+          <span dir="auto">{device.name}</span>
+        </div>
+        <input id="cube-mac" ref={input} value={address} autoComplete="off" autoCapitalize="characters" autoCorrect="off"
+          spellCheck={false} dir="ltr" placeholder="AA:BB:CC:DD:EE:FF" enterKeyHint="go"
+          aria-invalid={invalid} aria-describedby={invalid ? "cube-mac-error" : "cube-mac-save"}
+          onChange={event => { setAddress(event.target.value); setInvalid(false); }} />
+        {invalid && <p id="cube-mac-error" role="alert">{t("connection.mac.invalid")}</p>}
+        <p id="cube-mac-save">{t("connection.mac.save")}</p>
+        <details className="pairing-help">
+          <summary>{t("connection.mac.find")}</summary>
+          <p>{t("connection.mac.findHelp")}</p>
+          <p>{t("connection.failure.otherConnectionHelp")}</p>
+          {chrome && failure !== "verification" && (
+            <>
+              <p>{t("connection.failure.chromeFlagsCheck")}</p>
+              <code>chrome://flags/#enable-experimental-web-platform-features</code>
+              <p>{t("connection.failure.chromeFlagsHelp")}</p>
+            </>
+          )}
+        </details>
+      </form>
+      <footer className="pairing-actions">
+        <button type="submit" form="pairing-address" className={buttonClass}>{t("connection.mac.connect")}</button>
+        <div className="pairing-retry">
+          <button type="button" onClick={() => void connectRealCube(selectedCubeBrand, { device })}>
+            <RefreshCw size={16} aria-hidden />{t("connection.mac.refresh")}
+          </button>
+          <button type="button" onClick={() => void connectRealCube(selectedCubeBrand)}>{t("connection.reselect")}</button>
+        </div>
+      </footer>
+    </>
+  );
+}
+
 export function ConnectionDialog() {
   const { t } = useLanguage();
   const {
@@ -90,9 +152,13 @@ export function ConnectionDialog() {
   const failure = !connecting && connectionInfo.error
     ? classifyCubeConnectionError(connectionInfo.error, environment)
     : null;
+  const recovery = failure === "mac" || failure === "verification" || failure === "advertisements"
+    || (failure === "bluetooth" && (connectionInfo.addressRetry?.macAddress
+      || connectionInfo.error?.includes("during cube verification")));
   const warning = failure && failure !== "selection";
   const brand = cubeBrands.find(({ id }) => id === selectedCubeBrand)!;
-  const intro = failure ? `connection.failure.${failure}Help`
+  const intro = connecting && connectionInfo.pairingPhase ? "connection.phase.wake"
+    : failure ? `connection.failure.${failure}Help`
     : brand.id === "auto" ? "connection.autoIntro" : "connection.pairingIntro";
   const action = failure === "selection" || failure === "device" ? "connection.reselect"
     : failure ? "connection.failure.retry" : "connection.startPairing";
@@ -114,73 +180,67 @@ export function ConnectionDialog() {
         <button type="button" className="system-notice-close" aria-label={t("connection.cancelPairing")}
           onClick={closeConnectionPrompt}><X size={21} /></button>
       )}
-      <div className="pairing-body" key={failure ?? "pairing"}>
-        <div className="pairing-visual">
-          {warning
-            ? <Image src="/connection/pairing-error.png" fill alt="" unoptimized loading="eager" />
-            : <PairingCube />}
-        </div>
-        <div role={warning ? "alert" : "status"}>
-          <h2 id="top-connect-prompt-title">{t(failure ? `connection.failure.${failure}` : "connection.pairingTitle")}</h2>
-          <p id="top-connect-prompt-intro">
-            {t(intro).replace("{brand}", brand.id === "xiaomi" ? "Mi Smart Magic Cube" : t(brand.label))}
-          </p>
-        </div>
-        <div className="ui-setting-row pairing-brand">
-          <label htmlFor="top-connect-brand">{t("connection.cubeBrand")}</label>
-          <div>
-            <select id="top-connect-brand" value={selectedCubeBrand} disabled={connecting}
-              onChange={({ target }) => {
-                if (isSmartCubeBrandId(target.value)) setSelectedCubeBrand(target.value);
-              }}>
-              {cubeBrands.map(({ id, label }) => <option key={id} value={id}>{t(label)}</option>)}
-            </select>
-            <ChevronDown aria-hidden size={20} />
-          </div>
-        </div>
-        <div className="pairing-environment">
-          {environment?.os && <span>{environment.os}</span>}
-          {environment?.browser && <span>{environment.browser}</span>}
-        </div>
-        {failure === "selection" && (
-          <details className="pairing-help">
-            <summary>{t("connection.failure.wake")}</summary>
-            <p>{t(brand.id === "gan" ? "connection.failure.wakeHelp" : "connection.failure.genericWakeHelp")}</p>
-          </details>
-        )}
-        {failure === "mac" && (
-          <details className="pairing-help">
-            <summary>{t("connection.failure.more")}</summary>
-            <p>{t("connection.failure.otherConnectionHelp")}</p>
-            {environment?.browser.includes("Chrome") && (
-              <>
-                <p>{t("connection.failure.chromeFlagsCheck")}</p>
-                <code>chrome://flags/#enable-experimental-web-platform-features</code>
-                <p>{t("connection.failure.chromeFlagsHelp")}</p>
-              </>
+      {recovery && connectionInfo.addressRetry && failure ? (
+        <AddressRecovery retry={connectionInfo.addressRetry} failure={failure}
+          chrome={!!environment?.browser.includes("Chrome")} />
+      ) : (
+        <>
+          <div className="pairing-body" key={failure ?? "pairing"}>
+            <div className="pairing-visual">
+              {warning
+                ? <Image src="/connection/pairing-error.png" fill alt="" unoptimized loading="eager" />
+                : <PairingCube />}
+            </div>
+            <div role={warning ? "alert" : "status"}>
+              <h2 id="top-connect-prompt-title">{t(failure ? `connection.failure.${failure}` : "connection.pairingTitle")}</h2>
+              <p id="top-connect-prompt-intro">
+                {t(intro).replace("{brand}", brand.id === "xiaomi" ? "Mi Smart Magic Cube" : t(brand.label))}
+              </p>
+            </div>
+            <div className="ui-setting-row pairing-brand">
+              <label htmlFor="top-connect-brand">{t("connection.cubeBrand")}</label>
+              <div>
+                <select id="top-connect-brand" value={selectedCubeBrand} disabled={connecting}
+                  onChange={({ target }) => {
+                    if (isSmartCubeBrandId(target.value)) setSelectedCubeBrand(target.value);
+                  }}>
+                  {cubeBrands.map(({ id, label }) => <option key={id} value={id}>{t(label)}</option>)}
+                </select>
+                <ChevronDown aria-hidden size={20} />
+              </div>
+            </div>
+            <div className="pairing-environment">
+              {environment?.os && <span>{environment.os}</span>}
+              {environment?.browser && <span>{environment.browser}</span>}
+            </div>
+            {failure === "selection" && (
+              <details className="pairing-help">
+                <summary>{t("connection.failure.wake")}</summary>
+                <p>{t(brand.id === "gan" ? "connection.failure.wakeHelp" : "connection.failure.genericWakeHelp")}</p>
+              </details>
             )}
-          </details>
-        )}
-      </div>
-      <footer className="pairing-actions">
-        {connecting ? (
-          <div role="status">
-            <LoaderCircle className="app-notice-spinner" size={24} aria-hidden />
-            {t("connection.waitingForPairing")}
           </div>
-        ) : failure === "bluefy" || failure === "unsupported" ? (
-          <CopyAddress bluefy={failure === "bluefy"} />
-        ) : failure === "insecure" ? (
-          <a className={buttonClass} href={location.href.replace(/^http:/, "https:")}>
-            {t("connection.openSecure")} <ExternalLink size={18} />
-          </a>
-        ) : (
-          <button type="button" className={buttonClass} onClick={() => void connectRealCube(selectedCubeBrand)}>
-            {failure && <RefreshCw size={20} aria-hidden />}
-            {t(action)}
-          </button>
-        )}
-      </footer>
+          <footer className="pairing-actions">
+            {connecting ? (
+              <div role="status">
+                <LoaderCircle className="app-notice-spinner" size={24} aria-hidden />
+                {t(connectionInfo.pairingPhase ? "connection.phase." + connectionInfo.pairingPhase : "connection.waitingForPairing")}
+              </div>
+            ) : failure === "bluefy" || failure === "unsupported" ? (
+              <CopyAddress bluefy={failure === "bluefy"} />
+            ) : failure === "insecure" ? (
+              <a className={buttonClass} href={location.href.replace(/^http:/, "https:")}>
+                {t("connection.openSecure")} <ExternalLink size={18} />
+              </a>
+            ) : (
+              <button type="button" className={buttonClass} onClick={() => void connectRealCube(selectedCubeBrand)}>
+                {failure && <RefreshCw size={20} aria-hidden />}
+                {t(action)}
+              </button>
+            )}
+          </footer>
+        </>
+      )}
     </dialog>
   );
 }

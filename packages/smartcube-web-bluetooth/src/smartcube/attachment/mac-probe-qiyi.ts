@@ -108,7 +108,12 @@ export async function probeQiYiMac(
     };
 
     chrct.addEventListener('characteristicvaluechanged', onNotify);
-    await chrct.startNotifications();
+    try {
+        await chrct.startNotifications();
+    } catch (error) {
+        chrct.removeEventListener('characteristicvaluechanged', onNotify);
+        throw error;
+    }
 
     const wake = (): void => {
         if (stopped) {
@@ -125,7 +130,10 @@ export async function probeQiYiMac(
     wake();
 
     await new Promise<void>((resolve) => {
-        const maxTimer = setTimeout(() => resolve(), timeoutMs);
+        const maxTimer = setTimeout(() => {
+            clearInterval(poll);
+            resolve();
+        }, timeoutMs);
         const poll = setInterval(() => {
             if (ok || options?.signal?.aborted) {
                 clearInterval(poll);

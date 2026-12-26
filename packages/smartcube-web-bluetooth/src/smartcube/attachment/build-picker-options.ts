@@ -59,7 +59,7 @@ export function buildRequestDeviceOptions(
         filters.push(f);
     }
 
-    for (const companyIdentifier of cics) {
+    for (const companyIdentifier of mergeManufacturerCompanyIds(protocols.filter(p => p.filterByManufacturer !== false))) {
         filters.push({
             manufacturerData: [{ companyIdentifier }],
         });
