@@ -31,7 +31,7 @@ import { getInitialCubeVisualState } from "@/lib/cube/cube-visual-state";
 import { isFreeScrambleReady } from "@/lib/cube/free-scramble";
 import { solveFacelets } from "@/lib/cube/cubing-solver";
 import { PendingMoveQueue } from "@/lib/cube/pending-move-queue";
-import { mountSmartCube,type CubeFace,type CubeQuaternion,type SmartCubeApi } from "@/lib/cube/smart-cube";
+import { mountSmartCube,type CubeQuaternion,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { readFormulaLearningStatuses,type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
 import { calculateAverageTime,describeAverageTimeSettings,loadAverageTimeSettings,trimmedMean,type AverageTimeSettings,} from "@/lib/records/average-time";
@@ -46,23 +46,12 @@ import { getPracticeInspectionDurationMs,loadPracticeInspectionSettings,type Pra
 import { formatCurrentSolveTps, type SolveTimelineRecord } from "@/lib/training/practice-model";
 import { DAILY_TEST_TARGET,F2L_SUBPHASES,toHistoryCfopMetrics,toHistoryF2lSubphaseMetrics,type CfopPhaseKey,type CurrentPracticeResult,type DailyTestRun,type LiveCfopMetrics,type LiveF2lSubphaseMetrics,type ManualTimerArmState,type Phase,type SmartSolveStatus } from "@/lib/training/practice-model";
 import { PRACTICE_CUBE_CAMERA_PRESET,isDefaultDisplayState,loadPracticeDisplayState,loadPracticeFormulaRecognitionEnabled,loadPracticeUiPreferences,savePracticeDisplayState,savePracticeFormulaRecognitionEnabled,savePracticeUiPreferences,type PracticeMode,type TimingMode,} from "@/lib/training/practice-preferences";
+import { generateScramble } from "@/lib/training/random-scramble";
+import { generateDailyScrambles } from "@/lib/training/daily-scramble";
 import { initialProgress, nextScrambleMove } from "@/lib/training/scramble-guide";
 import { startScrambleSession } from "@/lib/training/scramble-session";
 import { fmtTime } from "@/lib/utils/format";
 import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent } from "react";
-
-const SCRAMBLE_MOVES: CubeFace[] = ["U", "D", "L", "R", "F", "B"];
-
-const SCRAMBLE_AXES: Record<CubeFace, "ud" | "lr" | "fb"> = {
-  U: "ud",
-  D: "ud",
-  L: "lr",
-  R: "lr",
-  F: "fb",
-  B: "fb",
-};
-
-const SCRAMBLE_LENGTH = 20;
 
 const AUTO_NEXT_SCRAMBLE_DELAY_MS = 350;
 
@@ -107,49 +96,6 @@ function getYesterdayDailyTestDateKey() {
   const date = new Date();
   date.setDate(date.getDate() - 1);
   return getLocalDateKey(date);
-}
-
-const INITIAL_SCRAMBLE = [
-  "R",
-  "U'",
-  "F",
-  "L'",
-  "D",
-  "R'",
-  "U",
-  "F",
-  "U",
-  "L",
-  "F'",
-  "D'",
-  "F'",
-  "R",
-  "U'",
-  "D",
-  "L'",
-  "D",
-  "R'",
-  "F",
-];
-
-function randomMove(prev: string | null) {
-  let face: CubeFace;
-  do {
-    face = SCRAMBLE_MOVES[Math.floor(Math.random() * SCRAMBLE_MOVES.length)];
-  } while (prev && SCRAMBLE_AXES[prev[0] as CubeFace] === SCRAMBLE_AXES[face]);
-  const dir = ["", "'", "2"][Math.floor(Math.random() * 3)];
-  return face + dir;
-}
-
-function generateScramble(len = SCRAMBLE_LENGTH) {
-  const out: string[] = [];
-  let prev: string | null = null;
-  for (let i = 0; i < len; i++) {
-    const move = randomMove(prev);
-    out.push(move);
-    prev = move;
-  }
-  return out;
 }
 
 export function CubePracticeApp() {
@@ -208,7 +154,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const [completedSolveTimeline, setCompletedSolveTimeline] = useState<SolveTimelineRecord | null>(result?.timeline ?? null);
   const turnCounterRef = useRef(new TurnCounter());
   const gyroDisabledRef = useRef(gyroDisabled);
-  const scrambleRef = useRef<string[]>(INITIAL_SCRAMBLE);
   const guideSessionRef = useRef<ReturnType<typeof startScrambleSession> | null>(null);
   const pendingAutoNextScrambleMovesRef = useRef<{ move: string; serial?: number }[]>([]);
   const autoNextStartRef = useRef<string | null>(null);
@@ -227,6 +172,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const highestF2lSolvedSlotCountRef = useRef(0);
   const historyRef = useRef(history);
   const dailyTestRef = useRef<DailyTestRun | null>(null);
+  useEffect(() => () => { dailyTestRef.current = null; }, []);
   const lastFaceletsRequestRef = useRef(0);
   const faceletsRef = useRef<string | null>(null);
   const isConnectedRef = useRef(false);
@@ -260,8 +206,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>(loadDailyLevels);
   const [dailyTest, setDailyTest] = useState<DailyTestRun | null>(null);
   const [averageSettings, setAverageSettings] = useState<AverageTimeSettings>(loadAverageTimeSettings);
-  const [scramble, setScramble] = useState(INITIAL_SCRAMBLE);
-  const [progress, setProgress] = useState(() => initialProgress(INITIAL_SCRAMBLE));
+  const [progress, setProgress] = useState(() => initialProgress([]));
   const [smartSolveStatus, setSmartSolveStatus] = useState<SmartSolveStatus>("idle");
 
   const [historyCfopTip, setHistoryCfopTip] = useState<HistoryCfopTip | null>(null);
@@ -282,6 +227,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     subscribeFacelets,
     getVisualState,
   } = useCubeConnection();
+  const [practiceScramble, setPracticeScramble] = useState(generateScramble);
+  const advanceScramble = useCallback(() => setPracticeScramble(generateScramble()), []);
+  const scramble = dailyTest ? dailyTest.scrambles[dailyTest.solves.length] : practiceScramble;
   const freePracticeActive = practiceMode === "free" && timingMode === "smart-cube"
     && connectionState === "connected" && smartSolveStatus === "idle";
   const freeClock = useMemo(() => createFreePracticeClock(setFreeDisplay, requestFacelets, isFreeScrambleReady), [requestFacelets]);
@@ -338,10 +286,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     setAverageSettings(loadAverageTimeSettings());
     setInspectionSettings(loadPracticeInspectionSettings());
   }), [archiveId]);
-
-  useEffect(() => {
-    scrambleRef.current = scramble;
-  }, [scramble]);
 
   const clearSolveTick = useCallback(() => {
     if (tickRef.current) {
@@ -680,10 +624,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       }
 
       if (dailyTestComplete) endDailyTest();
-      if (recordingSource === "timer" && practiceModeRef.current === "scramble") {
-        const nextScramble = generateScramble(SCRAMBLE_LENGTH);
-        scrambleRef.current = nextScramble;
-        setScramble(nextScramble);
+      if (!activeDailyTest && recordingSource === "timer" && practiceModeRef.current === "scramble") {
+        advanceScramble();
       }
       if (source === "auto" && recordingSource === "smart-cube") {
         autoNextStartRef.current = faceletsRef.current;
@@ -745,7 +687,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         }
       }
     },
-    [appendAndCommitSolveHistory, archiveId, clearAutoNextScrambleTimer, clearPendingAutoNextScrambleMoves, clearSolveTick, endDailyTest, notify, requestBattery, requestFacelets, t, updateSolveMs],
+    [advanceScramble, appendAndCommitSolveHistory, archiveId, clearAutoNextScrambleTimer, clearPendingAutoNextScrambleMoves, clearSolveTick, endDailyTest, notify, requestBattery, requestFacelets, t, updateSolveMs],
   );
 
   const startSolving = useCallback(
@@ -801,7 +743,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   }, [clearSmartSolveFaceletsWait]);
 
   const resetAttempt = useCallback((
-    nextScramble = scramble,
+    nextScramble: string[] = [],
     options: { preservePostSolveMoveGate?: boolean; preserveAutoNextScrambleMoves?: boolean } = {},
   ) => {
     resetMoveGuide();
@@ -814,7 +756,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     if (!options.preservePostSolveMoveGate) clearPostSolveMoveGate();
     if (!options.preserveAutoNextScrambleMoves) clearPendingAutoNextScrambleMoves();
     phaseRef.current = "idle";
-    scrambleRef.current = nextScramble;
     forceNextVisualFaceletsSyncRef.current = false;
     suppressSolvedTrailingMoveUntilRef.current = 0;
     solveStartRef.current = 0;
@@ -823,7 +764,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     solveTimelineMovesRef.current = [];
     setManualFallbackNotice(false);
     setPhase("idle");
-    setScramble(nextScramble);
     setProgress(initialProgress(nextScramble));
     setInspectMs(inspectionDurationMs ?? 0);
   }, [
@@ -837,7 +777,6 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     flushVisualPendingMove,
     inspectionDurationMs,
     resetMoveGuide,
-    scramble,
   ]);
 
   const cancelCurrentAttempt = useCallback(() => {
@@ -1212,6 +1151,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     ) {
       return;
     }
+    if (practiceModeRef.current === "scramble" && !scramble) return;
     manualTimerArmStateRef.current = "holding";
     setManualTimerArmState("holding");
     manualTimerArmRef.current = setTimeout(() => {
@@ -1220,7 +1160,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       manualTimerArmStateRef.current = "ready";
       setManualTimerArmState("ready");
     }, MANUAL_TIMER_ARM_MS);
-  }, [clearManualTimerArm, finishSolve]);
+  }, [clearManualTimerArm, finishSolve, scramble]);
 
   const releaseManualTimerHold = useCallback(() => {
     if (timingModeRef.current !== "timer") return;
@@ -1439,10 +1379,14 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   }
 
   function startScrambleAttempt(preservePostSolveMoveGate: boolean) {
-    if (!isConnectedRef.current) return;
+    if (!isConnectedRef.current || timingModeRef.current !== "smart-cube") return;
+    // The first daily guide can start before React renders the prepared run.
+    const run = dailyTestRef.current;
+    const moves = run ? run.scrambles[run.solves.length] : practiceScramble;
+    if (!moves) return;
     warmInspectionAudio();
-    const nextScramble = generateScramble(SCRAMBLE_LENGTH);
-    resetAttempt(nextScramble, {
+    if (!run) advanceScramble();
+    resetAttempt(moves, {
       preservePostSolveMoveGate,
       preserveAutoNextScrambleMoves: preservePostSolveMoveGate,
     });
@@ -1450,7 +1394,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     phaseRef.current = "scrambling";
     const start = preservePostSolveMoveGate ? autoNextStartRef.current : getFacelets();
     const startFacelets = start ? hardwareFaceletsToDisplayFacelets(start, orientation) : null;
-    const session = beginMoveGuide(nextScramble, startFacelets, "scramble");
+    const session = beginMoveGuide(moves, startFacelets, "scramble");
     for (const { move, serial } of pendingAutoNextScrambleMovesRef.current) session.turn(move, serial);
     clearPendingAutoNextScrambleMoves();
     void requestFacelets();
@@ -1468,7 +1412,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     beginAutoNextScrambleRef.current = beginAutoNextScramble;
   });
 
-  function startDailyLevelTest(localDate = getLocalDateKey(), retryId?: string) {
+  async function startDailyLevelTest(localDate = getLocalDateKey(), retryId?: string) {
     if (timingModeRef.current === "smart-cube" && !isConnected) return;
     const existing = dailyLevels.find((entry) => entry.localDate === localDate);
     if (retryId ? existing?.id !== retryId : !!existing) return;
@@ -1481,6 +1425,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       id: `daily-${localDate}-${Date.now()}`,
       localDate,
       previousPracticeMode: practiceModeRef.current,
+      scrambles: [],
       solves: [],
     };
     clearFreeTimers();
@@ -1506,18 +1451,29 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     dailyTestRef.current = run;
     setDailyTest(run);
     if (retryId) setDailyTestResult(null);
-    if (timingModeRef.current === "smart-cube") {
-      beginScramble();
-    } else {
-      const nextScramble = generateScramble(SCRAMBLE_LENGTH);
-      resetAttempt(nextScramble);
+    resetAttempt();
+    if (timingModeRef.current === "smart-cube") warmInspectionAudio();
+    let scrambles: string[][];
+    try {
+      scrambles = await generateDailyScrambles(run.localDate, DAILY_TEST_TARGET);
+    } catch {
+      if (dailyTestRef.current !== run) return;
+      endDailyTest();
+      notify("error", t("每日测试打乱生成失败，请重新开始。"), "daily-scramble");
+      return;
     }
+    if (dailyTestRef.current !== run) return;
+    const ready = { ...run, scrambles };
+    dailyTestRef.current = ready;
+    setDailyTest(ready);
+    if (timingModeRef.current === "smart-cube") beginScramble();
   }
 
   function changePracticeMode(nextMode: PracticeMode) {
     if (practiceMode === nextMode || dailyTest || smartSolveBusy || phase === "solving") return;
 
     clearFreeTimers();
+    if (timingModeRef.current === "timer" && nextMode === "free") advanceScramble();
     practiceModeRef.current = nextMode;
     setPracticeMode(nextMode);
     savePracticeUiPreferences(nextMode, timingModeRef.current);
@@ -1541,10 +1497,11 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       timingModeRef.current = "timer";
       setTimingMode("timer");
       savePracticeUiPreferences(practiceModeRef.current, "timer");
-      resetAttempt(practiceModeRef.current === "scramble" ? generateScramble(SCRAMBLE_LENGTH) : scrambleRef.current);
+      resetAttempt();
       return;
     }
 
+    if (practiceModeRef.current === "scramble") advanceScramble();
     manualTimerOverrideRef.current = false;
     timingModeRef.current = "smart-cube";
     setTimingMode("smart-cube");
@@ -1553,9 +1510,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   }
 
   function refreshManualScramble() {
+    if (dailyTestRef.current) return;
     if (timingModeRef.current !== "timer" || phaseRef.current === "solving" || manualTimerArmStateRef.current !== "idle") return;
-    const nextScramble = generateScramble(SCRAMBLE_LENGTH);
-    resetAttempt(nextScramble);
+    advanceScramble();
+    resetAttempt();
   }
 
   function handleManualTimerPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -1660,6 +1618,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const canSwitchMode = !dailyTest && !smartSolveBusy && phase !== "solving";
   const canSwitchTimingMode = !dailyTest && !smartSolveBusy && phase !== "solving" && manualTimerArmState === "idle";
   const manualScrambleVisible = isManualTimer && practiceMode === "scramble";
+  const scrambleLoading = !scramble;
   const canStartDailyTestSession = (isManualTimer || isConnected) && !dailyTest && !smartSolveBusy && (canStartDailyTestFromScramble || canStartDailyTestFromFree);
   const showYesterdayMakeupTest = !todayDailyLevel && !yesterdayDailyLevel;
   const manualTimerPhaseLabel = manualFallbackNotice && phase === "solving"
@@ -1895,9 +1854,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
                     </button>
                   )}
                   {isConnected && !smartSolveVisible && practiceMode === "scramble" && (phase === "idle" || phase === "done") && (
-                    <button className="practice-btn practice-btn-primary" onClick={beginScramble} disabled={smartSolveBusy}>
+                    <button className="practice-btn practice-btn-primary" onClick={beginScramble} disabled={smartSolveBusy || scrambleLoading}>
                       <span>
-                        {t(showKeyboardHints ? "开始打乱 · 按 SPACE" : "开始打乱")}
+                        {scrambleLoading ? t("正在生成打乱…") : t(showKeyboardHints ? "开始打乱 · 按 SPACE" : "开始打乱")}
                       </span>
                     </button>
                   )}
@@ -1934,10 +1893,10 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
               <div className="stage-bottom-stack" inert={isManualTimerFocused}>
                 <PracticeScramblePanel
                   mode="manual"
-                  moves={scramble}
+                  moves={scramble ?? []}
                   dailyProgress={dailyTest ? dailyTestProgress : null}
                   dailyTarget={DAILY_TEST_TARGET}
-                  changeDisabled={manualTimerArmState !== "idle"}
+                  changeDisabled={scrambleLoading || manualTimerArmState !== "idle"}
                   onChange={refreshManualScramble}
                 />
               </div>

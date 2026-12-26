@@ -1,30 +1,5 @@
-@font-face {
-  font-family: Inter;
-  src: url("/fonts/inter-latin.woff2") format("woff2");
-  font-weight: 400 900;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "JetBrains Mono";
-  src: url("/fonts/jetbrains-mono-latin-600.woff2") format("woff2");
-  font-weight: 600;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "LiFang Timer";
-  src: url("/fonts/lifang-timer.woff2") format("woff2");
-  font-weight: 700;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "LiFang Timer";
-  src: url("/fonts/lifang-timer-800.woff2") format("woff2");
-  font-weight: 800;
-  font-display: swap;
-}
+/* Generated from public/fonts by next.config.ts before dev and production builds. */
+@import "./fonts.generated.css";
 
 :root {
   --font-ui: Inter, system-ui, sans-serif;

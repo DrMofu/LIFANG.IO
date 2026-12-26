@@ -78,6 +78,7 @@ export type DailyTestRun = {
   id: string;
   localDate: string;
   previousPracticeMode: PracticeMode;
+  scrambles: string[][];
   solves: DailyLevelSolve[];
 };
 

@@ -8,7 +8,7 @@
       "algos": [
         {
           "id": "pll-h-1",
-          "name": "推荐",
+          "name": "公式一",
           "algo": "(M2 U M2) U2 (M2 U M2)"
         },
         {
@@ -40,10 +40,36 @@
           "facelets": "UUUUUUUUUFRFRRRRRRLBLFFFFFFDDDDDDDDDBLBLLLLLLRFRBBBBBB"
         },
         {
-          "id": "pll-z-2",
+          "id": "pll-z-3",
           "name": "公式二",
-          "algo": "R' U' R2 U (R U R' U') R U R U' R U' R' U2",
-          "facelets": "UUUUUUUUURFRRRRRRRFRFFFFFFFDDDDDDDDDLBLLLLLLLBLBBBBBBB"
+          "algo": "(M2 U M2 U) (M' U2 M2 U2 M')",
+          "facelets": "UUUUUUUUULBLRRRRRRBLBFFFFFFDDDDDDDDDRFRLLLLLLFRFBBBBBB",
+          "arrows": [
+            [
+              1,
+              3
+            ],
+            [
+              5,
+              7
+            ]
+          ]
+        },
+        {
+          "id": "pll-z-2",
+          "name": "单手",
+          "algo": "(R' U' R2 U) (R U R' U') (R U R U') (R U' R' U2)",
+          "facelets": "UUUUUUUUURFRRRRRRRFRFFFFFFFDDDDDDDDDLBLLLLLLLBLBBBBBBB",
+          "arrows": [
+            [
+              1,
+              3
+            ],
+            [
+              5,
+              7
+            ]
+          ]
         }
       ],
       "arrows": [

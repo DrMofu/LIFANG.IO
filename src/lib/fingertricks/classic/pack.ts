@@ -3,13 +3,15 @@ import type { PlaybackStep, Digit, Side } from "../playback";
 
 type Grip = { start: number; end: number; clip: number };
 type Light = [Side, Digit][];
-type Stroke = { L: number[][]; progress: number[]; release: number };
+type Stroke = { L: number[][]; progress: number[]; lead?: number; seconds?: number; release: number };
 export type LeftRoute = {
   leftOnly: true;
   steps: (PlaybackStep & { grips: []; contact: number })[];
   stride: number;
   seconds: number;
   R: Stroke;
+  "R'"?: Stroke;
+  U?: Stroke;
   "U'": Stroke;
 };
 export type Route = {

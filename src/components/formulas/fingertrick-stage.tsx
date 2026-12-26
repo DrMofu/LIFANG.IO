@@ -175,7 +175,7 @@ export function FingertrickStage({
   const panel = (
     <div className="practice-card ui-info-panel finger-panel">
       <div className="practice-title-line">
-        <h2 className="practice-card-title">{active.key === "pll-h:pll-h-2" ? (locale === "zh" ? "左手指法" : "Left hand") : t("指法")}</h2>
+        <h2 className="practice-card-title">{(active.key === "pll-h:pll-h-2" || active.key === "pll-z:pll-z-2") ? (locale === "zh" ? "左手指法" : "Left hand") : t("指法")}</h2>
         {smallScreen ? <strong>{t(active.caseName)}</strong> : <span className="practice-kicker">FINGERTRICKS</span>}
         {steps && <>
           <span className="finger-position">{index + 1} / {steps.length}</span>

@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Only versioned production requests can be reused across releases.
@@ -97,5 +97,25 @@ const nextConfig: NextConfig = {
     return config;
   },
 };
+
+// Ship the small WOFF2 subsets in the initial, content-hashed CSS. No font
+// request or client-side readiness gate is needed after the first paint.
+function buildFontStylesheet() {
+  // Regenerate the UI subsets with tools/font-subsets/build.py when the source fonts change.
+  const faces = [
+    ["Inter", "400 900", "inter-ui"],
+    ["JetBrains Mono", "600", "jetbrains-mono-ui-600"],
+    ["LiFang Timer", "700", "lifang-timer"],
+    ["LiFang Timer", "800", "lifang-timer-800"],
+  ];
+  const css = faces.map(([family, weight, file]) => {
+    const data = readFileSync(join(__dirname, "public", "fonts", `${file}.woff2`), "base64");
+    return `@font-face{font-family:"${family}";font-weight:${weight};font-display:block;src:url("data:font/woff2;base64,${data}") format("woff2")}`;
+  }).join("\n");
+  const output = join(__dirname, "src", "styles", "fonts.generated.css");
+  if (!existsSync(output) || readFileSync(output, "utf8") !== css) writeFileSync(output, css);
+}
+
+buildFontStylesheet();
 
 export default nextConfig;

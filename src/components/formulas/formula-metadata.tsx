@@ -65,7 +65,6 @@ export function FormulaMetadata({ path, route }: { path: string; route?: Formula
   const shareTitle = zh ? `${title}｜立方` : `${title} | LiFang.io`;
   return (
     <>
-      <link rel="preload" href="/fonts/lifang-timer.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       <title>{shareTitle}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={canonical} />

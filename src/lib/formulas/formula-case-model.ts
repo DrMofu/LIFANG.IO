@@ -66,7 +66,7 @@ export function normalizeFormulaCase(item: FormulaItem, sourceCat: FormulaKey): 
     caseName: item.name,
     triggerGroup: item.triggerGroup?.name,
     caseImage: item.image,
-    caseArrows: item.arrows,
+    caseArrows: variant.arrows ?? item.arrows,
     sourceCat,
   }));
   return { ...item, sourceCat, variants };

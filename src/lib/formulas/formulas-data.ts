@@ -22,6 +22,7 @@ type RawFormulaVariant = {
   description?: unknown;
   algo?: unknown;
   facelets?: unknown;
+  arrows?: unknown;
 };
 
 type RawFormulaCategory = {
@@ -94,6 +95,7 @@ export type FormulaVariant = {
   description?: string;
   algo: string;
   facelets?: string;
+  arrows?: FormulaArrow[];
 };
 
 type FormulaCategory = {
@@ -116,12 +118,14 @@ function normalizeVariant(raw: unknown, index: number): FormulaVariant | null {
   const variant = raw as RawFormulaVariant;
   if (typeof variant.algo !== "string") return null;
   const facelets = normalizeFacelets(variant.facelets);
+  const arrows = normalizeArrows(variant.arrows);
   return {
     id: typeof variant.id === "string" && variant.id ? variant.id : `v${index + 1}`,
     name: typeof variant.name === "string" && variant.name ? variant.name : `公式 ${index + 1}`,
     ...(typeof variant.description === "string" && variant.description ? { description: variant.description } : {}),
     algo: variant.algo,
     ...(facelets ? { facelets } : {}),
+    ...(arrows ? { arrows } : {}),
   };
 }
 

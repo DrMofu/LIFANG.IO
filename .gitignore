@@ -10,3 +10,4 @@ src/lib/cube-visual-state.test.ts
 src/lib/formula-time-distribution.test.ts
 
 supabase/
+src/styles/fonts.generated.css

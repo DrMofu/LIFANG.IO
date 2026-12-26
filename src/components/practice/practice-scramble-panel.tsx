@@ -58,7 +58,7 @@ export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
               {props.dailyProgress !== null && <div className="sh-counter metric-value">
                 <span className="sh-counter-num">{props.dailyProgress + 1}</span><span className="sh-counter-sep">/</span><span className="sh-counter-total">{props.dailyTarget}</span>
               </div>}
-              <button className="sh-cancel" onClick={props.onChange} disabled={props.changeDisabled} aria-label={t("更换打乱公式")}>{t("换一条")}</button>
+              {props.dailyProgress === null && <button className="sh-cancel" onClick={props.onChange} disabled={props.changeDisabled} aria-label={t("更换打乱公式")}>{t("换一条")}</button>}
             </>
           ) : !remaining.length && !corrections.length && !confirming ? (
             <span className="sh-counter">{t("状态同步")}</span>
@@ -69,6 +69,7 @@ export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
           )}
         </div>
       </div>
+      {props.mode === "manual" && !total && <span className="sh-counter">{t("正在生成打乱…")}</span>}
       <div className="sh-grid" ref={grid}>
         {completed.map((move, index) => (
           <AlgorithmStepToken key={index} move={move} index={index} status="correct" />
