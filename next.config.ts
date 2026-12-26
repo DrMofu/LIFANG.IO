@@ -84,6 +84,10 @@ const nextConfig: NextConfig = {
     });
   },
   webpack(config) {
+    // Invalidate cached CSS when the media query transform changes.
+    if (config.cache?.type === "filesystem") {
+      config.cache.buildDependencies.postcss = [join(__dirname, "postcss.config.mjs")];
+    }
     // cubing/search intentionally uses runtime module resolution and a Worker fallback graph.
     config.ignoreWarnings = [
       ...(config.ignoreWarnings ?? []),

@@ -1,3 +1,5 @@
+import pll from "../../data/formulas/pll.json" with { type: "json" };
+
 type RouteNode = {
   id: string;
   label: string;
@@ -34,6 +36,16 @@ function record(value: unknown): value is Record<string, unknown> {
 function text(value: unknown, name: string) {
   if (typeof value !== "string" || !value.trim()) invalid(`expected non-empty ${name}`);
   return value.trim();
+}
+
+function readMove(value: unknown, id: string) {
+  if (!record(value)) return text(value, `${id}.move`);
+  const variantId = text(value.pll, `${id}.move.pll`);
+  for (const item of pll.items) {
+    const variant = item.algos.find(entry => entry.id === variantId);
+    if (variant) return variant.algo;
+  }
+  return invalid(`${id}: unknown PLL variant "${variantId}"`);
 }
 
 function sticker(value: unknown, id: string) {
@@ -83,7 +95,7 @@ export function parseCubeRoutes(config: Record<string, unknown>): CubeRoutes {
       highlight: [...new Set((Array.isArray(marks) ? marks : [marks]).map(mark => sticker(mark, id)))],
       cameraLatitude: angle(entry.cameraLatitude, latitude, id),
       cameraLongitude: angle(entry.cameraLongitude, longitude, id),
-      move: entry.move === undefined ? undefined : text(entry.move, `${id}.move`),
+      move: entry.move === undefined ? undefined : readMove(entry.move, id),
       next: entry.next === undefined ? undefined : text(entry.next, `${id}.next`),
     };
     nodes.set(id, node);

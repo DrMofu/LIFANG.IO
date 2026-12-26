@@ -1,307 +1,355 @@
 "use client";
 
-import { useState } from "react";
-import { useClientReady } from "@/lib/browser/client-ready";
-import { useLanguage } from "@/components/i18n/language-provider";
-import recognitionData from "@/data/tutorials/pll-six-sticker-recognition.json";
-import { FormulaCubeImage } from "@/components/cube/formula-cube-image";
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
+import type { Locale } from "@/lib/i18n/i18n";
 import {
-  DEFAULT_COLOR_PALETTE_ID,
-  DEFAULT_ORIENTATION,
-  getFaceHexColors,
-} from "@/lib/cube/cube-appearance";
+  caseLabel, descriptions, features, groups, index, searchViews, shapes, terms, type Term,
+} from "@/lib/tutorials/pll-recognition";
+import { CaseEntry, frontTitle, PatternTables, Reading } from "./tutorial-pll-diagrams";
+import { TutorialContentsHeading, TutorialContentsList } from "./tutorial-table-of-contents";
+import "@/styles/tutorial-pll.css";
 
-const ENGLISH_COPY: Record<string, string> = {
-  "车灯（headlight）": "Headlights",
-  "同一面两端角贴同色，中间棱贴颜色不同。": "The two corner stickers on one face match, while the edge sticker between them is a different color.",
-  "3×1 色块": "3×1 block",
-  "同一面的角、棱、角三格同色。": "The corner, edge, and corner stickers on one face all match.",
-  "内侧 2×1 色块": "Inner 2×1 block",
-  "相邻同色格贴着两面接缝；图中正面右两格组成内侧块。": "Two matching adjacent stickers sit next to the seam between the faces. Here, the right two stickers on the front face form the inner block.",
-  "外侧 2×1 色块": "Outer 2×1 block",
-  "相邻同色格远离两面接缝；图中正面左两格组成外侧块。": "Two matching adjacent stickers sit away from the seam between the faces. Here, the left two stickers on the front face form the outer block.",
-  "书挡（bookend）": "Bookends",
-  "六格最左和最右的角贴同色。": "The corner stickers at the far left and far right of the six-sticker view match.",
-  "棋盘（checkerboard）": "Checkerboard",
-  "两种不同颜色连续交替。": "Two different colors alternate in a consecutive sequence.",
-  "角块置换": "Corner permutation",
-  "颜色数量": "Number of colors",
-  "可见特征": "Visible features",
-  "六格编码": "Six-sticker code",
-  "PLL 情景目录": "PLL case catalog",
-  "标签筛选": "Filter by tags",
-  "清除筛选": "Clear filters",
-  "角块置换、颜色数量各选一项；可见特征可多选，结果需同时满足已选条件。": "Select one corner permutation and one color count. You can select multiple visible features; results must match every selected condition.",
-  "全部": "All",
-  "没有同时满足这些标签的情景，试着取消其中一个标签。": "No views match all these tags. Try deselecting a tag.",
-  "显示全部情景": "Show all views",
-  "车灯": "Headlights",
-  "同一面两端角贴同色，中间棱贴颜色不同；三格同色那一面不计入车灯。": "The two corner stickers on one face match, but the edge sticker between them differs. A solid three-sticker bar does not count as headlights.",
-  "书挡": "Bookends",
-  "六格最左与最右的角贴同色。": "The corner stickers at the far left and far right of the six-sticker view match.",
-  "2×1 色块": "2×1 block",
-  "同一面恰有连续两格同色，第三格颜色不同；三格同色内部的两格不计入。": "Exactly two adjacent stickers on one face match, and the third differs. Pairs within a solid three-sticker bar do not count.",
-  "同一面的三格全部同色。": "All three stickers on one face match.",
-  "4 格棋盘": "4-sticker checkerboard",
-  "最长的连续双色交替片段为四格，可跨越两面接缝。": "The longest consecutive sequence alternating between two colors is four stickers long. It can cross the seam between the faces.",
-  "5 格棋盘": "5-sticker checkerboard",
-  "最长的连续双色交替片段为五格，不再标注 4 格棋盘。": "The longest consecutive sequence alternating between two colors is five stickers long. The 4-sticker tag is omitted.",
-  "6 格棋盘": "6-sticker checkerboard",
-  "六格由两种不同颜色连续交替组成，不再标注 4 格和 5 格棋盘。": "All six stickers alternate between two different colors. The 4-sticker and 5-sticker tags are omitted.",
-  "2 种颜色": "2 colors",
-  "全部六格恰好有两种颜色。": "There are exactly two colors across all six stickers.",
-  "3 种颜色": "3 colors",
-  "全部六格恰好有三种颜色。": "There are exactly three colors across all six stickers.",
-  "4 种颜色": "4 colors",
-  "全部六格恰好有四种颜色。": "There are exactly four colors across all six stickers.",
-  "EPLL · 角块归位": "EPLL · Corners solved",
-  "四个角块的相对位置正确，允许整体差一个 U 层调整；包含 PLL skip。": "All four corners are correctly positioned relative to each other, possibly requiring a U-layer adjustment. Includes PLL skip.",
-  "Diag CP · 对角换角": "Diag CP · Diagonal corner swap",
-  "调整 U 层后，需要交换一对对角的角块。": "After adjusting the U layer, a pair of diagonally opposite corners needs to be swapped.",
-  "Adj CP · 邻角换角": "Adj CP · Adjacent corner swap",
-  "调整 U 层后，需要交换一对相邻的角块。": "After adjusting the U layer, a pair of adjacent corners needs to be swapped."
-};
-
-function usePllCopy() {
-  const { locale } = useLanguage();
-  return { locale, t: (text: string) => locale === "en" ? ENGLISH_COPY[text] ?? text : text };
-}
-
-type PllCubeDiagramProps = {
-  facelets: string;
-  label: string;
-  highlightedFacelets?: number[];
-  compact?: boolean;
-};
-
-const TUTORIAL_FACE_COLORS = getFaceHexColors(DEFAULT_ORIENTATION, DEFAULT_COLOR_PALETTE_ID);
-const VISIBLE_SIDE_FACELETS = [18, 19, 20, 9, 10, 11] as const;
-
-const FEATURE_CARDS = [
-  {
-    title: "车灯（headlight）",
-    note: "同一面两端角贴同色，中间棱贴颜色不同。",
-    stickers: ["F", "B", "F", "R", "L", "R"],
-    marked: [0, 2],
-  },
-  {
-    title: "3×1 色块",
-    note: "同一面的角、棱、角三格同色。",
-    stickers: ["F", "F", "F", "R", "B", "R"],
-    marked: [0, 1, 2],
-  },
-  {
-    title: "内侧 2×1 色块",
-    note: "相邻同色格贴着两面接缝；图中正面右两格组成内侧块。",
-    stickers: ["F", "R", "R", "B", "B", "F"],
-    marked: [1, 2],
-  },
-  {
-    title: "外侧 2×1 色块",
-    note: "相邻同色格远离两面接缝；图中正面左两格组成外侧块。",
-    stickers: ["F", "F", "R", "B", "L", "F"],
-    marked: [0, 1],
-  },
-  {
-    title: "书挡（bookend）",
-    note: "六格最左和最右的角贴同色。",
-    stickers: ["F", "B", "R", "B", "R", "F"],
-    marked: [0, 5],
-  },
-  {
-    title: "棋盘（checkerboard）",
-    note: "两种不同颜色连续交替。",
-    stickers: ["F", "R", "F", "R", "F", "R"],
-    marked: [0, 1, 2, 3, 4, 5],
-  },
-] as const;
-
-function faceletsFromVisibleStickers(stickers: readonly string[]) {
-  const facelets = Array<string>(54).fill("X");
-  for (let index = 0; index < 9; index += 1) facelets[index] = "U";
-  VISIBLE_SIDE_FACELETS.forEach((faceletIndex, index) => {
-    facelets[faceletIndex] = stickers[index] ?? "X";
-  });
-  return facelets.join("");
-}
-
-function highlightedVisibleFacelets(marked: readonly number[] | undefined) {
-  return marked?.map((index) => VISIBLE_SIDE_FACELETS[index]).filter((index) => index !== undefined) ?? [];
-}
-
-function PllCubeDiagram({
-  facelets,
-  label,
-  highlightedFacelets = [],
-  compact = false,
-}: PllCubeDiagramProps) {
-  const ready = useClientReady();
-  return (
-    <div className={`tutorial-pll-cube${compact ? " is-compact" : ""}`}>
-      {ready ? (
-        <FormulaCubeImage
-          className="tutorial-pll-cube-image"
-          facelets={facelets}
-          faceColors={TUTORIAL_FACE_COLORS}
-          title={label}
-          displayMode="last-layer"
-          highlightedFacelets={highlightedFacelets}
-        />
-      ) : (
-        <svg className="tutorial-pll-cube-image" viewBox="0 0 100 66" aria-hidden="true" />
-      )}
-    </div>
-  );
-}
-
-function FeatureGallery() {
-  const { t } = usePllCopy();
-  return (
-    <div className="tutorial-pll-feature-grid">
-      {FEATURE_CARDS.map((card) => (
-        <figure className="tutorial-pll-feature-card" key={card.title}>
-          <PllCubeDiagram
-            facelets={faceletsFromVisibleStickers(card.stickers)}
-            label={t(card.title)}
-            highlightedFacelets={highlightedVisibleFacelets("marked" in card ? card.marked : undefined)}
-          />
-          <figcaption>
-            <strong>{t(card.title)}</strong>
-            <span>{t(card.note)}</span>
-          </figcaption>
-        </figure>
-      ))}
-    </div>
-  );
-}
-
-const TAGS_BY_ID = new Map(recognitionData.tags.map((tag) => [tag.id, tag]));
-const SCENARIOS = recognitionData.cases.flatMap((item) =>
-  item.scenarios.map((scenario) => ({ ...scenario, caseId: item.id, name: item.name })),
-);
-const FILTER_GROUPS = [
-  { id: "corners", label: "角块置换" },
-  { id: "colors", label: "颜色数量" },
-  { id: "pattern", label: "可见特征" },
+const chapters = [
+  { id: "reading", zh: "六格读法", en: "Reading the six stickers" },
+  { id: "features", zh: "特征图解", en: "Visual glossary" },
+  { id: "patterns", zh: "图案对照", en: "Pattern index" },
+  ...shapes.map(shape => ({ id: "front-" + shape, zh: frontTitle(shape, "zh"), en: frontTitle(shape, "en") })),
 ];
+const firstTable = "front-bar";
+type Location = { hash: string; top?: number };
+type Display = "plain" | "colors" | "code";
 
-function StickerStrip({ code }: { code: string }) {
-  const { t } = usePllCopy();
+function Directory({ active, locale, label }: { active: string; locale: Locale; label: string }) {
+  const zh = locale === "zh";
+  const nav = useRef<HTMLElement>(null);
+  const headings = chapters.map(chapter => ({ id: chapter.id, title: chapter[locale] }));
+  useLayoutEffect(() => {
+    nav.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }, [active]);
   return (
-    <div className="tutorial-pll-strip" role="img" aria-label={`${t("六格编码")} ${code}`}>
-      {[...code].map((face, index) => (
-        <span
-          key={index}
-          data-face={face}
-          style={{ backgroundColor: TUTORIAL_FACE_COLORS[face as keyof typeof TUTORIAL_FACE_COLORS] }}
-          aria-hidden="true"
-        >
-          {face}
-        </span>
-      ))}
-    </div>
+    <nav ref={nav} aria-label={label} className="pll-directory">
+      <TutorialContentsList headings={headings} activeId={active} />
+      <strong>{zh ? "PLL 索引" : "PLL index"}</strong>
+      <div className="pll-index">
+        {index.map(item => (
+          <a key={item.id} href={"#" + item.id} className={active === item.id ? "is-active" : undefined}
+            aria-current={active === item.id ? "location" : undefined}>
+            {caseLabel(item, locale)}
+          </a>
+        ))}
+      </div>
+    </nav>
   );
 }
 
-function CaseCatalog() {
-  const { locale, t } = usePllCopy();
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const filteredScenarios = SCENARIOS.filter((scenario) => selectedTags.every((tag) => scenario.tags.includes(tag)));
-  const caseCount = new Set(filteredScenarios.map((scenario) => scenario.caseId)).size;
+function FilterOptions({ locale, selected, toggle, display, setDisplay }: {
+  locale: Locale; selected: Term[]; toggle: (value: Term[]) => void;
+  display: Display; setDisplay: (value: Display) => void;
+}) {
+  const zh = locale === "zh";
+  return (
+    <>
+      {groups.map(({ zh: label, en, options, single }) => (
+        <fieldset key={label}>
+          <legend>{zh ? label : en}</legend>
+          <div>
+            {options.map(term => {
+              const checked = selected.includes(term);
+              const others = single ? selected.filter(id => !options.includes(id)) : selected;
+              return (
+                <button key={term} type="button" aria-pressed={checked}
+                  onClick={() => toggle(checked ? selected.filter(id => id !== term) : [...others, term])}>
+                  {terms[term][locale]}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+      <fieldset>
+        <legend>{zh ? "贴纸标注" : "Sticker labels"}</legend>
+        <div>
+          {(["plain", "colors", "code"] as const).map((value, i) => (
+            <button type="button" key={value} aria-pressed={value === display} onClick={() => setDisplay(value)}>
+              {(zh ? ["仅颜色", "色名", "六格编码"] : ["None", "Color initials", "Six-sticker code"])[i]}
+            </button>
+          ))}
+        </div>
+        {display === "code" && <p>{zh ? "按图中配色，F 绿、R 橙、B 蓝、L 红。可直接搜索六格编码。"
+          : "F is green, R orange, B blue and L red. Search any six-letter code."}</p>}
+      </fieldset>
+    </>
+  );
+}
 
-  function toggleTag(tag: string) {
-    setSelectedTags((current) => current.includes(tag)
-      ? current.filter((value) => value !== tag)
-      : [...current, tag]);
+function searchHash(query: string, filters: Term[]) {
+  if (!query && !filters.length) return "";
+  const params = new URLSearchParams({ q: query });
+  filters.forEach(term => params.append("tag", term));
+  return params.toString();
+}
+
+function readLocation(): Location {
+  const fragment = window.location.hash.slice(1);
+  const legacy: Record<string, string> = {
+    "section-常见特征": "features", "section-common-features": "features",
+    "section-pll-目录": "patterns", "section-pll-case-catalog": "patterns",
+  };
+  const alias = fragment.startsWith("section-") && legacy[new URLSearchParams("id=" + fragment).get("id") ?? ""];
+  return { hash: alias || fragment || firstTable, top: window.history.state?.pllTop };
+}
+
+export function TutorialPllRecognition({ locale, title, contentsLabel, backLink, children }: {
+  locale: Locale; title: string; contentsLabel: string; backLink: ReactNode; children: ReactNode;
+}) {
+  const zh = locale === "zh";
+  const reader = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLDialogElement>(null);
+  const options = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [page, setPage] = useState<Location>({ hash: firstTable });
+  const [section, setSection] = useState(firstTable);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [display, setDisplay] = useState<Display>("plain");
+  const searching = page.hash.startsWith("q=");
+  const params = new URLSearchParams(searching ? page.hash : "");
+  const query = params.get("q") ?? "";
+  const selected = params.getAll("tag").filter((key): key is Term => Object.hasOwn(terms, key));
+  const { results, words, required, item: match } = searchViews(query, selected);
+  const item = searching ? match : index.find(entry => entry.id === page.hash);
+  const lookup = searching || Boolean(item);
+  const active = lookup ? item?.id ?? "" : section;
+  const count = new Set(results.map(view => view.id)).size;
+  const summary = zh ? count + " 种情形，" + results.length + " 个视角"
+    : count + (count === 1 ? " case, " : " cases, ") + results.length + (results.length === 1 ? " view" : " views");
+  const searchLabel = zh ? "搜索 PLL 或特征" : "Search PLL or features";
+  const placeholder = searchOpen || searching ? (zh ? "搜索" : "Search") : (zh ? searchLabel : "PLL or feature");
+  const filterLabel = zh ? "更多筛选" : "More filters";
+  const close = zh ? "关闭" : "Close";
+
+  useLayoutEffect(() => {
+    let frame = 0;
+    function restore() {
+      setPage(readLocation());
+      setSearchOpen(false);
+      menu.current?.close();
+      options.current?.close();
+    }
+    function afterHistoryChange() {
+      // Wait for the browser's fragment scroll before restoring a row within the section.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(restore);
+    }
+    restore();
+    window.addEventListener("popstate", afterHistoryChange);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", afterHistoryChange);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const root = reader.current;
+    if (!root) return;
+    const target = document.getElementById(page.hash) ?? document.getElementById(firstTable);
+    const inset = () => root.getBoundingClientRect().top;
+    if (page.top !== undefined || lookup || !target) {
+      root.scrollTop = page.top ?? 0;
+    } else {
+      root.scrollTop += target.getBoundingClientRect().top - inset();
+    }
+    if (lookup) return;
+    const sections = Array.from(root.querySelectorAll<HTMLElement>(":scope > section[id]"));
+    let width = root.clientWidth;
+    let height = root.clientHeight;
+    let anchor = sections[0];
+    let offset = 0;
+    const update = () => {
+      if (width !== root.clientWidth || height !== root.clientHeight) return;
+      const top = inset();
+      const current = sections.filter(node => node.getBoundingClientRect().top <= top + 70).at(-1) ?? sections[0];
+      setSection(current.id);
+      anchor = current;
+      if (current.getBoundingClientRect().top < top - 100) {
+        const rows = current.querySelectorAll<HTMLElement>("tbody tr, .pll-feature");
+        anchor = Array.from(rows).find(row => row.getBoundingClientRect().bottom > top + 50) ?? current;
+      }
+      offset = anchor.getBoundingClientRect().top - top;
+    };
+    update();
+    const resize = new ResizeObserver(() => {
+      if (width === root.clientWidth && height === root.clientHeight) return;
+      width = root.clientWidth;
+      height = root.clientHeight;
+      root.scrollTop += anchor.getBoundingClientRect().top - inset() - offset;
+    });
+    resize.observe(root);
+    root.addEventListener("scroll", update, { passive: true });
+    return () => {
+      resize.disconnect();
+      root.removeEventListener("scroll", update);
+    };
+  }, [page, lookup]);
+
+  // The article scrolls inside the site shell. Save that offset, including the exact row
+  // the reader left, and keep typing in the search field to one browser history entry.
+  function navigate(hash: string, replace = false, top?: number) {
+    const current = { hash: lookup ? page.hash : section, top: reader.current?.scrollTop ?? 0 };
+    const origin = lookup ? window.history.state?.pllOrigin : current;
+    if (!replace) window.history.replaceState({ ...window.history.state, pllTop: current.top }, "");
+    const state = { pllTop: top, pllOrigin: origin };
+    if (replace) window.history.replaceState(state, "", "#" + hash);
+    else window.history.pushState(state, "", "#" + hash);
+    setPage({ hash, top });
   }
 
-  function selectGroupTag(group: string, tag: string) {
-    setSelectedTags((current) => {
-      const otherTags = current.filter((value) => TAGS_BY_ID.get(value)?.group !== group);
-      return tag ? [...otherTags, tag] : otherTags;
+  function returnToArticle(keepInput = false) {
+    const origin: Location = window.history.state?.pllOrigin ?? { hash: firstTable };
+    navigate(origin.hash, true, origin.top);
+    setSearchOpen(keepInput);
+  }
+
+  function search(value: string, tags = selected, keepInput = false) {
+    const hash = searchHash(value, tags);
+    if (hash) navigate(hash, searching);
+    else if (searching) returnToArticle(keepInput);
+  }
+
+  function follow(event: MouseEvent<HTMLElement>) {
+    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!anchor) return;
+    event.preventDefault();
+    menu.current?.close();
+    setSearchOpen(false);
+    navigate(anchor.hash.slice(1));
+    requestAnimationFrame(() => {
+      const target = document.getElementById(anchor.hash.slice(1)) ?? reader.current;
+      target?.focus({ preventScroll: true });
     });
   }
 
+  const directory = <Directory active={active} locale={locale} label={contentsLabel} />;
+  const back = lookup
+    ? <button type="button" className="pll-link" onClick={() => returnToArticle()}><ChevronLeft size={18} />{title}</button>
+    : section === "reading" ? backLink
+    : <a href="#reading" className="pll-link"><ChevronLeft size={18} />{title}</a>;
+  const conflict = required.includes("bar") && required.includes("checker-6");
   return (
-    <section className="tutorial-pll-catalog" aria-label={t("PLL 情景目录")}>
-      <div className="tutorial-pll-filters">
-        <div className="tutorial-pll-filter-header">
-          <strong>{t("标签筛选")}</strong>
-          <button type="button" onClick={() => setSelectedTags([])} disabled={selectedTags.length === 0}>
-            {t("清除筛选")}
+    <div className="tutorial-article-layout pll-guide" data-display={display} onClick={follow}>
+      <aside className="tutorial-toc pll-tools ui-info-panel" data-search={searchOpen || searching}>
+        <TutorialContentsHeading label={contentsLabel} />
+        <div className="pll-toolbar">
+          {back}
+          <button type="button" aria-label={searchLabel} onClick={() => {
+            setSearchOpen(true);
+            requestAnimationFrame(() => input.current?.focus());
+          }}><Search size={18} /></button>
+        </div>
+        <div className="pll-search">
+          <Search size={16} aria-hidden="true" />
+          <input ref={input} aria-label={searchLabel} type="search" placeholder={placeholder} value={query}
+            autoComplete="off" spellCheck={false} enterKeyHint="search"
+            onChange={event => search(event.target.value, selected, true)}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Escape") {
+                event.preventDefault();
+                if (searching) returnToArticle();
+                setSearchOpen(false);
+              }
+              if (event.key === "Enter") event.currentTarget.blur();
+            }} />
+          {(searchOpen || searching) && <button type="button" aria-label={zh ? "清空搜索" : "Clear search"}
+            onClick={() => {
+              if (searching) returnToArticle();
+              setSearchOpen(false);
+            }}><X size={16} /></button>}
+          <button className="pll-filter-trigger" type="button" aria-label={filterLabel} title={filterLabel} aria-haspopup="dialog"
+            data-filtered={selected.length > 0} onClick={() => options.current?.showModal()}>
+            <SlidersHorizontal size={16} />
           </button>
         </div>
-        <p id="pll-filter-help">{t("角块置换、颜色数量各选一项；可见特征可多选，结果需同时满足已选条件。")}</p>
-        {FILTER_GROUPS.map((group) => {
-          const multiple = group.id === "pattern";
-          const tags = recognitionData.tags.filter((tag) => tag.group === group.id);
-          const options = multiple ? tags : [{ id: "", label: "全部", description: "" }, ...tags];
-          return (
-            <fieldset key={group.id} aria-describedby="pll-filter-help">
-              <legend>{t(group.label)}</legend>
-              <div className="tutorial-pll-tag-options">
-                {options.map((tag) => (
-                  <label
-                    className="tutorial-pll-filter-option"
-                    key={tag.id}
-                    data-tooltip={tag.description ? t(tag.description) : undefined}
-                  >
-                    <input
-                      type={multiple ? "checkbox" : "radio"}
-                      name={`pll-filter-${group.id}`}
-                      value={tag.id}
-                      checked={tag.id ? selectedTags.includes(tag.id) : !tags.some((option) => selectedTags.includes(option.id))}
-                      aria-controls="pll-catalog-results"
-                      onChange={() => multiple ? toggleTag(tag.id) : selectGroupTag(group.id, tag.id)}
-                    />
-                    {t(tag.label)}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          );
-        })}
-      </div>
-      <p className="tutorial-pll-result-count" role="status" aria-live="polite" aria-atomic="true">
-        {locale === "en"
-          ? `${caseCount} PLL ${caseCount === 1 ? "case" : "cases"} · ${filteredScenarios.length} ${filteredScenarios.length === 1 ? "view" : "views"}`
-          : `${caseCount} 个 PLL 类别 · ${filteredScenarios.length} 种情景`}
-      </p>
-      <div id="pll-catalog-results">
-        {filteredScenarios.length > 0 ? (
-          <div className="tutorial-pll-scenario-grid">
-            {filteredScenarios.map((scenario) => (
-              <figure className="tutorial-pll-scenario-card" key={scenario.code}>
-                <figcaption>{scenario.name}</figcaption>
-                <PllCubeDiagram
-                  facelets={faceletsFromVisibleStickers([...scenario.code])}
-                  label={`${scenario.name} · ${scenario.code}`}
-                  compact
-                />
-                <StickerStrip code={scenario.code} />
-                <ul className="tutorial-pll-scenario-tags" aria-label={locale === "en" ? `All tags for ${scenario.code}` : `${scenario.code} 的全部标签`}>
-                  {scenario.tags.map((id) => (
-                    <li key={id} data-tooltip={t(TAGS_BY_ID.get(id)?.description ?? "")} data-selected={selectedTags.includes(id)}>
-                      {t(TAGS_BY_ID.get(id)?.label ?? "")}
-                    </li>
-                  ))}
-                </ul>
-              </figure>
-            ))}
-          </div>
-        ) : (
-          <div className="tutorial-pll-empty">
-            <p>{t("没有同时满足这些标签的情景，试着取消其中一个标签。")}</p>
-            <button type="button" onClick={() => setSelectedTags([])}>{t("显示全部情景")}</button>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
+        <button type="button" className="pll-menu-trigger" aria-haspopup="dialog" onClick={() => menu.current?.showModal()}>
+          {zh ? "目录" : "Contents"}
+        </button>
+        {directory}
+      </aside>
 
-export function TutorialPllRecognition({ group }: { group: string }) {
-  if (group === "features") return <FeatureGallery />;
-  if (group === "catalog") return <CaseCatalog />;
-  throw new Error(`Unknown PLL recognition group: ${group}`);
+      <div className="tutorial-article">
+        <div className="pll-back">
+          {lookup ? back : backLink}
+          {!lookup && section !== "reading" && <>
+            <ChevronRight size={14} aria-hidden="true" />
+            <a href="#reading">{title}</a>
+          </>}
+        </div>
+        <div className="tutorial-article-surface">
+          <article ref={reader} className="pll-reader" tabIndex={-1} aria-label={title}>
+            {item ? <CaseEntry item={item} locale={locale} /> : searching ? (
+              <div className="pll-results">
+                <h1>{zh ? "检索结果" : "Search results"}</h1>
+                <p role="status">{summary}</p>
+                <div className="pll-conditions">
+                  {words.map((word, i) => (
+                    <button type="button" key={i} aria-label={(zh ? "移除 " : "Remove ") + word}
+                      onClick={() => search(words.filter((_, j) => j !== i).join(" "))}>
+                      {word}<X size={14} />
+                    </button>
+                  ))}
+                  {selected.map(term => (
+                    <button type="button" key={term} aria-label={(zh ? "移除 " : "Remove ") + terms[term][locale]}
+                      onClick={() => search(query, selected.filter(id => id !== term))}>
+                      {terms[term][locale]}<X size={14} />
+                    </button>
+                  ))}
+                </div>
+                {features.filter(id => required.includes(id)).map(id => (
+                  <p key={id}><strong>{terms[id][locale]}</strong>　{descriptions[id][locale]}</p>
+                ))}
+                {results.length > 0 ? <PatternTables rows={results} locale={locale} /> :
+                  <p>{conflict ? (zh ? "六格交替时没有连续同色格，无法同时出现整条。" : "A six-sticker checkerboard has no adjacent matches, so it cannot contain a bar.")
+                    : (zh ? "没有匹配的视角。可以移除一个条件，或搜索 PLL 名称。" : "No matching views. Remove a filter or search by PLL name.")}</p>}
+              </div>
+            ) : (
+              <>
+                <Reading locale={locale} title={title}>{children}</Reading>
+                <PatternTables locale={locale} />
+              </>
+            )}
+          </article>
+        </div>
+      </div>
+
+      <dialog className="pll-dialog" ref={menu} aria-label={zh ? "目录" : "Contents"}
+        onClick={e => { if (e.target === e.currentTarget) menu.current?.close(); }}>
+        <div>
+          <div className="pll-split">
+            {backLink}
+            <button type="button" aria-label={close} onClick={() => menu.current?.close()}><X size={20} /></button>
+          </div>
+          <div className="tutorial-toc">
+            <TutorialContentsHeading label={contentsLabel} />
+            {directory}
+          </div>
+        </div>
+      </dialog>
+      <dialog className="pll-dialog" ref={options} aria-label={filterLabel}
+        onClick={e => { if (e.target === e.currentTarget) options.current?.close(); }}>
+        <div>
+          <div className="pll-split">
+            <strong>{filterLabel}</strong>
+            <button type="button" aria-label={close} onClick={() => options.current?.close()}><X size={20} /></button>
+          </div>
+          <FilterOptions locale={locale} selected={selected} display={display} setDisplay={setDisplay}
+            toggle={tags => search(query, tags)} />
+          <div className="pll-split">
+            <button type="button" onClick={() => search("", [])}>{zh ? "清空条件" : "Clear all"}</button>
+            <button type="button" className="pll-done" onClick={() => options.current?.close()}>{summary}</button>
+          </div>
+        </div>
+      </dialog>
+    </div>
+  );
 }

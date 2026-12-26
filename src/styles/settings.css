@@ -81,8 +81,7 @@
 
 .settings-card-body-data,
 .settings-card-body-cloud,
-.settings-card-body-console,
-.settings-card-body-other {
+.settings-card-body-console {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -91,10 +90,6 @@
 
 .settings-card-console .settings-card-body-console {
   gap: 8px;
-}
-
-.settings-card-body-other {
-  gap: 16px;
 }
 
 .settings-setting-group {
@@ -747,18 +742,90 @@
 }
 
 @media (width <= 1240px) {
-  .settings-main {
-    grid-template-columns: 1fr;
-    padding-right: 22px;
-    padding-left: 22px;
+  .settings-card-appearance,
+  .settings-card-other {
+    grid-column: 1 / -1;
   }
 
-  .settings-card-appearance,
-  .settings-card-archive,
-  .settings-card-other,
   .settings-card-cloud,
-  .settings-debug-block {
-    grid-column: 1 / -1;
+  .settings-card-archive {
+    grid-column: auto;
+  }
+
+  .settings-inline-select-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width > 700px) and (width <= 1240px) {
+  .settings-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    padding-inline: 22px;
+  }
+
+  .settings-controls {
+    gap: 8px;
+    padding-block: 0;
+  }
+
+  .settings-projection-box {
+    gap: 0;
+    margin-top: 0;
+    padding-top: 8px;
+  }
+
+  .settings-card-body-other {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 14px;
+  }
+
+  .settings-setting-group {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  /* Language and theme share the same width as the frame rate selector. */
+  .settings-setting-group:nth-child(n + 3) {
+    grid-column: span 2;
+  }
+
+  .settings-inline-select-row {
+    gap: 6px;
+  }
+
+  .settings-card-body-other .ui-setting-segments > button {
+    padding-inline: 5px;
+  }
+
+  .settings-card-body-cloud,
+  .settings-card-body-data {
+    gap: 8px;
+  }
+
+  .settings-cloud-actions:has(button + button),
+  .settings-data-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings-palette-trigger {
+    padding: 4px 32px 4px 12px;
+  }
+
+  .settings-color-select-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+
+  .settings-data-actions {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .settings-danger-actions {
+    --setting-divider-margin: 0px;
+    --setting-divider-padding: 8px;
   }
 }
 
@@ -768,6 +835,7 @@
   }
 
   .settings-main {
+    grid-template-columns: minmax(0, 1fr);
     overflow: visible;
     padding: 10px 10px 0;
   }
@@ -825,7 +893,6 @@
 
   .settings-inline-select-row {
     align-items: stretch;
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .settings-render-fps-segmented,

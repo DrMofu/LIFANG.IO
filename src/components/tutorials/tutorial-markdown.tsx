@@ -11,14 +11,13 @@ import {
   TutorialSolveFlow,
   TutorialTopCrossFocus,
   TutorialTopCrossFlow,
-  TutorialTopEdgeAlignment,
+  TutorialTopCornerAlignment,
   type TutorialCubeStageProps,
   type TutorialFlowStep,
 } from "@/components/tutorials/tutorial-cube-stage";
 import { TutorialCubeRoutes } from "@/components/tutorials/tutorial-cube-routes";
 import { parseCubeRoutes } from "@/lib/tutorials/cube-routes";
 import { TutorialNotationGallery } from "@/components/tutorials/tutorial-notation-gallery";
-import { TutorialPllRecognition } from "@/components/tutorials/tutorial-pll-recognition";
 import { getTutorialHeadings, toTutorialHeadingId } from "@/lib/tutorials/tutorial-headings";
 
 type TutorialWidgetProps = Record<string, string>;
@@ -32,9 +31,8 @@ const TUTORIAL_WIDGETS: Record<string, TutorialWidgetRenderer> = {
   "cube-playground": () => <TutorialCubePlayground />,
   "top-cross-focus": () => <TutorialTopCrossFocus />,
   "top-cross-flow": () => <TutorialTopCrossFlow />,
-  "top-edge-alignment": () => <TutorialTopEdgeAlignment />,
+  "top-corner-alignment": () => <TutorialTopCornerAlignment />,
   "notation-gallery": ({ group }) => <TutorialNotationGallery group={group} />,
-  "pll-recognition": ({ group }) => <TutorialPllRecognition group={group} />,
 };
 
 function parseWidgetObject(source: string | undefined): Record<string, unknown> {

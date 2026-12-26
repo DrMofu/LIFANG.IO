@@ -118,21 +118,24 @@ export function TutorialSolveFlow({ steps }: { steps: TutorialFlowStep[] }) {
 const TOP_CROSS = "xuxuuuxux";
 const CROSS_STEPS = ["xxxxuxxxx", "xuxuuxxxx", "xxxuuuxxx", TOP_CROSS];
 
-export function TutorialTopEdgeAlignment() {
+export function TutorialTopCornerAlignment() {
   const { faceColors } = useCubeAppearance();
 
   return (
-    <div className="tutorial-edge-alignment">
-      {["相对", "相邻"].map((label, index) => (
+    <div className="tutorial-corner-alignment">
+      {["两角相邻", "两角相对"].map((label, index) => (
         <figure key={label}>
           <div className="tutorial-cross-focus">
             <FormulaTopViewImage faceOnly transparentBackground facelets={TOP_CROSS} faceColors={faceColors} />
             <svg viewBox="0 0 120 120" fill="none" stroke="var(--stage-marker)" strokeWidth="4" aria-hidden="true">
-              <circle cx="60" cy="20" r="12" />
-              <circle cx={index === 0 ? 60 : 100} cy={index === 0 ? 100 : 60} r="12" />
+              <circle cx="20" cy="20" r="12" />
+              <circle cx="100" cy={index === 0 ? 20 : 100} r="12" />
             </svg>
           </div>
-          <figcaption>{label}，{index === 0 ? "前后对齐" : "后右对齐"}</figcaption>
+          <figcaption>
+            <strong>{label}</strong>
+            {index === 0 ? "只转 " : "做一次公式，再转 "}<code>U&apos;</code>
+          </figcaption>
         </figure>
       ))}
     </div>

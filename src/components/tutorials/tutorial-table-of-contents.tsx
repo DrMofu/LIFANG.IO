@@ -3,6 +3,40 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { TutorialHeading } from "@/lib/tutorials/tutorial-headings";
 
+export function TutorialContentsHeading({ label }: { label: string }) {
+  return (
+    <div className="ui-section-head">
+      <div className="ui-section-title-line">
+        <div className="ui-section-title">{label}</div>
+        <span className="ui-section-kicker" aria-hidden="true">CONTENTS</span>
+      </div>
+    </div>
+  );
+}
+
+export function TutorialContentsList({ headings, activeId, onSelect }: {
+  headings: TutorialHeading[];
+  activeId: string;
+  onSelect?: (event: MouseEvent<HTMLAnchorElement>, id: string) => void;
+}) {
+  return (
+    <ol>
+      {headings.map(({ id, title }) => (
+        <li key={id}>
+          <a
+            href={`#${id}`}
+            className={activeId === id ? "is-active" : undefined}
+            aria-current={activeId === id ? "location" : undefined}
+            onClick={onSelect && ((event) => onSelect(event, id))}
+          >
+            {title}
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function TutorialTableOfContents({
   headings,
   label,
@@ -95,21 +129,8 @@ export function TutorialTableOfContents({
 
   return (
     <nav ref={navRef} className="tutorial-toc ui-info-panel" aria-label={label}>
-      <div className="ui-section-head"><div className="ui-section-title-line"><div className="ui-section-title">{label}</div><span className="ui-section-kicker" aria-hidden="true">CONTENTS</span></div></div>
-      <ol>
-        {headings.map(({ id, title }) => (
-          <li key={id}>
-            <a
-              href={`#${id}`}
-              className={activeId === id ? "is-active" : undefined}
-              aria-current={activeId === id ? "location" : undefined}
-              onClick={(event) => handleSectionClick(event, id)}
-            >
-              {title}
-            </a>
-          </li>
-        ))}
-      </ol>
+      <TutorialContentsHeading label={label} />
+      <TutorialContentsList headings={headings} activeId={activeId} onSelect={handleSectionClick} />
     </nav>
   );
 }

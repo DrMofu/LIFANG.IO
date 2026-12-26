@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppFooter, AppTopbar } from "@/components/shell/app-shell";
 import { TutorialMarkdown } from "@/components/tutorials/tutorial-markdown";
+import { TutorialPllRecognition } from "@/components/tutorials/tutorial-pll-recognition";
 import { TutorialTableOfContents } from "@/components/tutorials/tutorial-table-of-contents";
 import { LANGUAGE_TAGS, localizedPath, type Locale } from "@/lib/i18n/i18n";
 import { localizedMetadata, siteUrl } from "@/lib/seo";
@@ -40,6 +41,16 @@ export async function TutorialArticlePage({ params, locale }: ArticlePageProps &
   const copy = locale === "en"
     ? { back: "Back to tutorials", tableOfContents: "On this page" }
     : { back: "返回教程", tableOfContents: "文章目录" };
+  const backLink = (
+    <Link href={localizedPath("/articles", locale)} className="tutorial-back-link">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="m12.5 4-6 6 6 6" />
+      </svg>
+      {copy.back}
+    </Link>
+  );
+  const content = <TutorialMarkdown markdown={tutorial.markdown} />;
+  const isPllGuide = tutorial.slug === "pll-six-sticker-recognition";
 
   return (
     <div className="app tutorial-app">
@@ -55,28 +66,26 @@ export async function TutorialArticlePage({ params, locale }: ArticlePageProps &
         }} />
       )}
       <AppTopbar />
-      <main className="tutorial-scroll">
-        <div className="tutorial-article-layout">
-          <TutorialTableOfContents headings={headings} label={copy.tableOfContents} />
-
-          <article className="tutorial-article">
-            <Link href={localizedPath("/articles", locale)} className="tutorial-back-link">
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="m12.5 4-6 6 6 6" />
-              </svg>
-              {copy.back}
-            </Link>
-
-            <div className="tutorial-article-surface">
-              <header className="tutorial-article-header">
-                <h1>{tutorial.title}</h1>
-                <p>{tutorial.description}</p>
-              </header>
-
-              <TutorialMarkdown markdown={tutorial.markdown} />
-            </div>
-          </article>
-        </div>
+      <main className={isPllGuide ? "tutorial-scroll pll-scroll" : "tutorial-scroll"}>
+        {isPllGuide ? (
+          <TutorialPllRecognition title={tutorial.title} locale={locale} backLink={backLink} contentsLabel={copy.tableOfContents}>
+            {content}
+          </TutorialPllRecognition>
+        ) : (
+          <div className="tutorial-article-layout">
+            <TutorialTableOfContents headings={headings} label={copy.tableOfContents} />
+            <article className="tutorial-article">
+              {backLink}
+              <div className="tutorial-article-surface">
+                <header className="tutorial-article-header">
+                  <h1>{tutorial.title}</h1>
+                  <p>{tutorial.description}</p>
+                </header>
+                {content}
+              </div>
+            </article>
+          </div>
+        )}
       </main>
       <AppFooter />
     </div>

@@ -57,7 +57,7 @@
 
 <!-- tutorial-widget:cube-stage {"check":"底棱侧色与中心对齐","facelets":"XXXXUXXXXXXXXRXXRXXXXXFXXFXXDXDDDXDXXXXXLXXLXXXXXBXXBX","cameraLatitude":-28,"left":{"title":"底面十字","content":"四颗底棱与中心同色","x":127,"y":132,"lineY":133},"right":{"title":"四个侧面","content":"底棱与各自的中心同色","x":185,"y":112,"lineY":61}} -->
 
-把小花的四颗棱块逐一转动到底层，同时确定对齐各自的侧面。
+把小花的四颗棱块逐一转动到底层，且对齐各自的侧面。
 
 <!-- tutorial-widget:cube-routes
 {
@@ -216,128 +216,98 @@
 }
 -->
 
-## 第六步：顶层棱块归位
+## 第六步：顶层角块归位
 
-<!-- tutorial-widget:cube-stage {"check":"顶棱侧色与中心对齐","facelets":"XUXUUUXUXXRXRRRRRRXFXFFFFFFDDDDDDDDDXLXLLLLLLXBXBBBBBB","left":{"title":"顶面","content":"保留完整的十字","x":128,"y":52,"lineY":44},"right":{"title":"四个侧面","content":"顶棱与各自的中心同色","x":185,"y":94,"lineY":111}} -->
+<!-- tutorial-widget:cube-stage {"check":"三色对应中心，朝向不限","facelets":"UUUUUUFUFUFRRRRRRRLLRFFFFFFDDDDDDDDDLRULLLLLLBBBBBBBBB","left":{"title":"看位置","content":"三种颜色对应三个中心块","x":150,"y":42,"lineY":46},"right":{"title":"不看朝向","content":"顶色可以朝向侧面","x":162,"y":106,"lineY":122}} -->
 
-看每个侧面最上排的中间一格，和下面的中心块同色就算对齐。若对齐的顶棱少于两颗，每次转一下 `U`，直到有两颗或四颗对齐。四颗都对齐就直接进入第七步。
+任选一颗顶角，转动顶层，直到它的三种颜色和旁边三个中心块的颜色一样。暂时不用管顶棱。
 
-保持顶面朝上，水平转动**整个魔方**，把已经对齐的两颗顶棱摆到蓝圈标出的位置。从上往下看，图的下方是朝向你的正面。
+比如上图左后方的角块，带有顶面`face:U`、左面`face:L`和后面`face:B`这三种颜色，就算归位了。顶色贴纸不一定要朝上。
 
-<!-- tutorial-widget:top-edge-alignment -->
+再看另外三颗。**四颗都归位**就进入第七步。**只有一颗归位**，就水平转动整个魔方，把它放在**俯视图的左上角**，也就是离你较远的左后方。
+
+接下来用 [PLL 的 Aa 公式一](/formulas/pll/aa-perm)。开头的 `x'` 是把整个魔方往自己这边翻，让原来的顶面朝向你。最后的 `x` 再把它翻回去。
 
 <!-- tutorial-widget:cube-routes
 {
-  "title": "相对的两颗顶棱对齐",
-  "caption": "情况一：两颗相对。把对齐的两颗放在前面和后面，做完公式，前面和右面就对齐了。",
+  "title": "固定左后上角，循环移动另外三颗顶角",
+  "cameraLatitude": 60,
+  "cameraLongitude": 0,
   "nodes": [
-    {"id": "start", "label": "前后对齐", "facelets": "XUXUUUXUXXFXBBBBBBXRXRRRRRRDDDDDDDDDXBXFFFFFFXLXLLLLLL", "highlight": "F2", "move": "R U R' U R U2 R'", "next": "done"},
-    {"id": "done", "label": "前右对齐", "facelets": "XUXUUUXUXXBXBBBBBBXRXRRRRRRDDDDDDDDDXLXFFFFFFXFXLLLLLL", "highlight": ["F2", "R2"]}
+    {"id": "start", "label": "固定左后角", "facelets": "UUFUUUUUFLFRRRRRRRBLUFFFFFFDDDDDDDDDLRRLLLLLLUBBBBBBBB", "highlight": "U1", "move": {"pll": "pll-aa-1"}, "next": "done"},
+    {"id": "done", "label": "四角归位", "facelets": "UUUUUUFUFUFRRRRRRRLLRFFFFFFDDDDDDDDDLRULLLLLLBBBBBBBBB", "highlight": "U1"}
   ]
 }
 -->
 
-此时水平转动整个魔方，让原来的前面朝右、右面朝后，就变成了情况二。
+做完后，蓝框里的角块还在原位，另外三颗顶角循环换位。如果仍然只有一颗归位，保持握法不变，再做一次。
+
+**如果恰好两颗归位**，先把其中一颗放在左后方。从上往下看，蓝圈表示已经归位的顶角。
+
+<!-- tutorial-widget:top-corner-alignment -->
+
+这样就只剩一颗归位。水平转动整个魔方，把这颗顶角放在左后方，再做一次 Aa 公式。
+
+## 第七步：翻正顶层角块
+
+<!-- tutorial-widget:cube-stage {"check":"顶面同色，四角对齐","facelets":"UUUUUUUUURFRRRRRRRFLFFFFFFFDDDDDDDDDLRLLLLLLLBBBBBBBBB","left":{"title":"整个顶面","content":"九格都与中心同色","x":150,"y":86,"lineY":46},"right":{"title":"四个侧面","content":"顶排两端与中心同色","x":162,"y":106,"lineY":122}} -->
+
+上一步，四颗顶角都到了正确的位置，但有的还歪着。从上往下看，哪个角和中心格`face:U`颜色不一样，就把它翻正。如果顶面已经同色，直接进入第八步。
+
+**先挑一颗来翻。** 保持顶面朝上，水平转动整个魔方，让这颗角块来到靠近你的右上角，也就是下图蓝框的位置。记住正对着你的中心块，接下来一直让它朝向你。
+
+**先做两遍，再看一眼。** 在这颗角块上找到和顶面中心同色的贴纸`face:U`，记住它在哪一面。把 `R' D' R D` 连做 2 遍。四个动作做完才算一遍，别漏掉最后一个 `D`。
+
+如果贴纸原来在**右面**，做完 2 遍就朝上了。这颗已经翻好了，停在这里。
 
 <!-- tutorial-widget:cube-routes
 {
-  "title": "相邻的两颗顶棱对齐",
-  "caption": "情况二：两颗相邻。把对齐的两颗放在后面和右面，做完公式再转 U，四颗顶棱就都对齐了。",
+  "title": "顶色朝右时做两组",
   "nodes": [
-    {"id": "start", "label": "后右对齐", "facelets": "XUXUUUXUXXRXRRRRRRXLXFFFFFFDDDDDDDDDXFXLLLLLLXBXBBBBBB", "highlight": "R2", "move": "R U R' U R U2 R'", "next": "align"},
-    {"id": "align", "label": "调整顶层", "facelets": "XUXUUUXUXXFXRRRRRRXLXFFFFFFDDDDDDDDDXBXLLLLLLXRXBBBBBB", "move": "U", "next": "done"},
-    {"id": "done", "label": "四棱对齐", "facelets": "XUXUUUXUXXRXRRRRRRXFXFFFFFFDDDDDDDDDXLXLLLLLLXBXBBBBBB", "highlight": ["F2", "R2"]}
+    {"id": "start", "label": "顶色朝右", "facelets": "UUUUUUFUFUFRRRRRRRLLRFFFFFFDDDDDDDDDLRULLLLLLBBBBBBBBB", "highlight": "R1", "move": "(R' D' R D) * 2", "next": "done"},
+    {"id": "done", "label": "顶色朝上", "facelets": "UUUUUUFUURFRRRRDBDLLFFFDFFRDDFDDDLFBLRULLLBLLBBBBBBRRD", "highlight": "U9"}
   ]
 }
 -->
 
-## 第七步：顶层角块归位
-
-<!-- tutorial-widget:cube-stage {"check":"三色对应中心，朝向不限","facelets":"UUUUUUFUFURRRRRRRRLFRFFFFFFDDDDDDDDDLLULLLLLLBBBBBBBBB","left":{"title":"核对位置","content":"角块的三种颜色与周围三个中心块的颜色相同","x":150,"y":86,"lineY":46},"right":{"title":"暂不管朝向","content":"顶色贴纸可以朝向侧面","x":162,"y":106,"lineY":122}} -->
-
-以上图的右前上角为例，这颗角块有顶面`face:U`、正面`face:F`和右面`face:R`这三种颜色，所以位置正确。用同样的方法检查另外三颗顶角。
-
-如果四颗都在正确的位置，直接进入第八步。检查和摆位时只转动整个魔方，**不要单独转动顶层**。
+如果贴纸原来在**正对你的这一面**，做完 2 遍后它会转到右面。再做 2 遍，一共 4 遍，它就朝上了。
 
 <!-- tutorial-widget:cube-routes
 {
-  "title": "找到位置正确的顶角",
-  "caption": "情况一：没有一颗位置正确。任选一个侧面朝前，做一次公式。图中左前上角的位置就对了。",
+  "title": "顶色朝前时做四组",
   "nodes": [
-    {"id": "start", "label": "都未归位", "facelets": "UURUUUUULBBBBBBBBBFRURRRRRRDDDDDDDDDRFLFFFFFFULFLLLLLL", "cameraLongitude": -35, "move": "U R U' L' U R' U' L", "next": "done"},
-    {"id": "done", "label": "左前角归位", "facelets": "BULUUUFULBBFBBBBBBURURRRRRRDDDDDDDDDRFRFFFFFFULULLLLLL", "highlight": ["U7", "F1", "L3"], "cameraLongitude": -35}
+    {"id": "start", "label": "顶色朝前", "facelets": "UUUUUUUUFLLFRRRDBDLRUFFDFFRDDFDDDLFBBBBLLLBLLRFRBBBRRD", "highlight": "F3", "move": "(R' D' R D) * 4", "next": "done"},
+    {"id": "done", "label": "顶色朝上", "facelets": "UUUUUUUUUFLFRRRRRRLRLFFFFFFDDDDDDDDDBBBLLLLLLRFRBBBBBB", "highlight": "U9"}
   ]
 }
 -->
 
-找到一颗位置正确的顶角，水平转动整个魔方，把它放在右前上方。
+**换下一颗时，只转最上面一层。** 下面两层看起来可能乱了，先别去修。让刚才的中心块继续朝向你，把下一颗歪着的角块转到同一个右上角。比如要把左前方那颗移过来，只需转一下 `U'`。
+
+每换一颗，都在这个位置重复上面的做法。等顶面九格都同色了，下面两层也会恢复原样。
+
+最后，转动顶层，让正面最上排的左右两格都和正面中心块同色。中间那一格如果颜色不同，留到第八步再处理。
+
+## 第八步：顶层棱块归位
+
+<!-- tutorial-widget:cube-stage {"check":"六个面各自同色","facelets":"UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB","left":{"title":"四颗顶棱","content":"侧面颜色与各自的中心同色","x":114,"y":94,"lineY":55},"right":{"title":"六个面","content":"每面九格都同色","x":185,"y":120,"lineY":122}} -->
+
+看四个侧面最上排的中间一格。和下面的中心块同色，就算这颗顶棱归位了。四颗都归位，魔方就复原了。
+
+这一步用 [PLL 的 Ub 公式二](/formulas/pll/ub-perm)，只转右面 `R` 和顶面 `U`。
+
+**有一颗归位**，水平转动整个魔方，把它放在下图蓝框标出的后方。
+
+**一颗都没归位**，任选一个侧面朝前，先做一次下面的公式，再把归位的那颗摆到后面。
 
 <!-- tutorial-widget:cube-routes
 {
-  "title": "保持右前角不动",
-  "caption": "情况二：只有一颗位置正确。右前上角保持原位，另外三颗顶角循环换位。",
+  "title": "固定后面的顶棱，循环移动另外三颗顶棱",
   "nodes": [
-    {"id": "start", "label": "右前角归位", "facelets": "LULUUUBUFURURRRRRRRFRFFFFFFDDDDDDDDDULULLLLLLBBFBBBBBB", "highlight": ["U9", "R1", "F3"], "move": "U R U' L' U R' U' L", "next": "done"},
-    {"id": "done", "label": "四角归位", "facelets": "UUUUUUFUFURRRRRRRRLFRFFFFFFDDDDDDDDDLLULLLLLLBBBBBBBBB", "highlight": ["U9", "R1", "F3"]}
+    {"id": "start", "label": "后面已对齐", "facelets": "UUUUUUUUURFRRRRRRRFLFFFFFFFDDDDDDDDDLRLLLLLLLBBBBBBBBB", "highlight": "U2", "move": {"pll": "pll-ub-2"}, "next": "done"},
+    {"id": "done", "label": "四棱归位", "facelets": "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB", "highlight": ["F2", "R2"]}
   ]
 }
 -->
 
-如果做完后仍然只有右前上角的位置正确，保持握法不变，再做一次相同的公式。
-
-## 第八步：翻正顶层角块
-
-<!-- tutorial-widget:cube-stage {"check":"六个面各自同色","facelets":"UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB","left":{"title":"四个顶角","content":"顶色贴纸都朝上","x":150,"y":86,"lineY":47},"right":{"title":"六个面","content":"每面九格都与中心同色","x":185,"y":120,"lineY":127}} -->
-
-水平转动整个魔方，把一颗顶色`face:U`贴纸没有朝上的角块放在右前上方。从现在起，**始终让同一个面朝前**。
-
-重复 `R' D' R D`，直到右前上角的顶色贴纸朝上。贴纸朝右时做两组，朝前时做四组。每组都要做完最后一个 `D`。
-
-<!-- tutorial-widget:cube-routes
-{
-  "title": "翻正第一颗顶角",
-  "caption": "第一颗：顶色贴纸朝右，连续做两组。",
-  "nodes": [
-    {"id": "start", "label": "顶色朝右", "facelets": "UUUUUUFUFURRRRRRRRLFRFFFFFFDDDDDDDDDLLULLLLLLBBBBBBBBB", "highlight": "R1", "move": "(R' D' R D) * 2", "next": "done"},
-    {"id": "done", "label": "顶色朝上", "facelets": "UUUUUUFUURRRRRRDBDLFFFFDFFRDDFDDDLFBLLULLLBLLBBBBBBRRD", "highlight": "U9"}
-  ]
-}
--->
-
-这时前两层会暂时被打乱，先不用管。**只转动顶层**，把下一颗需要翻正的角块送到右前上方。
-
-<!-- tutorial-widget:cube-routes
-{
-  "title": "移动下一颗顶角",
-  "cameraLongitude": -35,
-  "caption": "从左前方看，转 U' 后，这颗角块的顶色贴纸从左面转到正面。",
-  "nodes": [
-    {"id": "start", "label": "左前上角", "facelets": "UUUUUUFUURRRRRRDBDLFFFFDFFRDDFDDDLFBLLULLLBLLBBBBBBRRD", "highlight": "L3", "move": "U'", "next": "done"},
-    {"id": "done", "label": "右前上角", "facelets": "UUUUUUUUFLFFRRRDBDLLUFFDFFRDDFDDDLFBBBBLLLBLLRRRBBBRRD", "highlight": "F3"}
-  ]
-}
--->
-
-<!-- tutorial-widget:cube-routes
-{
-  "title": "翻正第二颗顶角",
-  "caption": "第二颗：顶色贴纸朝前，连续做四组。",
-  "nodes": [
-    {"id": "start", "label": "顶色朝前", "facelets": "UUUUUUUUFLFFRRRDBDLLUFFDFFRDDFDDDLFBBBBLLLBLLRRRBBBRRD", "highlight": "F3", "move": "(R' D' R D) * 4", "next": "done"},
-    {"id": "done", "label": "顶色朝上", "facelets": "UUUUUUUUUFFFRRRRRRLLLFFFFFFDDDDDDDDDBBBLLLLLLRRRBBBBBB", "highlight": "U9"}
-  ]
-}
--->
-
-如果还有顶色贴纸朝向侧面，继续用同样的方法逐颗翻正。等整个顶面同色后，转动顶层，让四个侧面与各自的中心块对齐。
-
-<!-- tutorial-widget:cube-routes
-{
-  "title": "对齐顶层",
-  "caption": "图中最后转一次 U，魔方就复原了。",
-  "nodes": [
-    {"id": "start", "label": "侧面未对齐", "facelets": "UUUUUUUUUFFFRRRRRRLLLFFFFFFDDDDDDDDDBBBLLLLLLRRRBBBBBB", "highlight": ["F2", "R2"], "move": "U", "next": "done"},
-    {"id": "done", "label": "复原完成", "facelets": "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB", "highlight": ["F2", "R2"]}
-  ]
-}
--->
+做完后如果还有三颗没归位，保持握法不变，再做一次。这时六个面就各自同色了。
