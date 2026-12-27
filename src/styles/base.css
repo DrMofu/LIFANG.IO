@@ -39,6 +39,10 @@ body.scrollbar-scrolling::-webkit-scrollbar-thumb:hover {
   background-color: rgb(var(--tech-blue-rgb) / 0.86);
 }
 
+html {
+  overscroll-behavior-y: none;
+}
+
 html,
 body {
   height: 100%;

@@ -18,9 +18,9 @@ export function SiteVisitors({ children }: { children: ReactNode }) {
     let active = true;
     const isSettings = withoutLocale(pathname) === "/settings";
     let entered = false;
-    async function refresh() {
+    async function refresh(event?: Event) {
       if (document.visibilityState !== "visible") return;
-      const visit = await recordDailyVisit();
+      const visit = await recordDailyVisit(event?.type === "online");
       if (!active || !isSettings) return;
       // Visibility and connectivity changes may record a new day, but never poll counts.
       if (entered && !visit) return;

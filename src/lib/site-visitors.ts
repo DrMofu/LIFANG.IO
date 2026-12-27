@@ -17,13 +17,39 @@ export function isVisitorCounts(value: unknown): value is VisitorCounts {
     && Number.isSafeInteger(total) && total >= today;
 }
 
+const VISITOR_ID_KEY = "lifang-site-visitor-id";
 const VISIT_KEY = "lifang-site-visit";
 const COUNTS_KEY = "lifang-site-visitor-counts";
 const CACHE_MS = 5 * 60_000;
 let pendingRead: Promise<VisitorCounts | null> | undefined;
 let confirmedDay: string | undefined;
 let pending: Promise<VisitorCounts | null> | undefined;
+const RETRY_DELAYS = [5_000, 30_000, 120_000, 300_000];
+let retryIndex = 0;
 let retryAfter = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+const memory = new Map<string, string>();
+
+// Accessing storage itself can throw, and a readable store may be full.
+function readVisit(key: string) {
+  for (const name of ["localStorage", "sessionStorage"] as const) {
+    try {
+      const value = globalThis[name].getItem(key);
+      if ((key === VISIT_KEY && value === visitDay()) || isVisitToken(value)) return value;
+    } catch { /* Try the next store. */ }
+  }
+  return memory.get(key) ?? null;
+}
+
+function saveVisit(key: string, value: string) {
+  for (const name of ["localStorage", "sessionStorage"] as const) {
+    try {
+      globalThis[name].setItem(key, value);
+      return;
+    } catch { /* Try the next store. */ }
+  }
+  memory.set(key, value);
+}
 
 // Shanghai uses UTC+8. The database determines the actual day of the visit.
 export function visitDay(now = Date.now()) {
@@ -59,15 +85,17 @@ export function loadSettingsVisitorCounts(supabase: SupabaseClient) {
 }
 
 async function submitVisit() {
-  const stored = localStorage.getItem(VISIT_KEY);
+  const stored = readVisit(VISIT_KEY);
+  // Older clients kept an unconfirmed token in the day marker until the POST succeeded.
+  const visitorId = readVisit(VISITOR_ID_KEY);
+  const token = visitorId ?? (isVisitToken(stored) ? stored : crypto.randomUUID());
+  if (!visitorId) saveVisit(VISITOR_ID_KEY, token);
+
   if (stored === visitDay()) {
     confirmedDay = stored;
     return null;
   }
 
-  // Persist the token before sending. A lost response can then be retried safely.
-  const token = isVisitToken(stored) ? stored : crypto.randomUUID();
-  localStorage.setItem(VISIT_KEY, token);
   const response = await fetch("/api/visitors", {
     method: "POST",
     headers: { "X-Visit-Token": token },
@@ -80,23 +108,55 @@ async function submitVisit() {
   const data: unknown = await response.json();
   if (!isVisitorCounts(data)) throw new Error("Invalid visitor counts");
   confirmedDay = data.day;
-  if (confirmedDay === visitDay()) localStorage.setItem(VISIT_KEY, confirmedDay);
+  if (confirmedDay === visitDay()) saveVisit(VISIT_KEY, confirmedDay);
   cacheCounts(data);
   return data;
 }
 
-export async function recordDailyVisit() {
-  if (!isSiteHost(location.host) || confirmedDay === visitDay()) return null;
-  if (pending) return pending;
-  if (Date.now() < retryAfter) return null;
+async function submitWithLock() {
+  let started = false;
+  try {
+    if (navigator.locks) {
+      return await navigator.locks.request(VISIT_KEY, () => {
+        started = true;
+        return submitVisit();
+      });
+    }
+  } catch (error) {
+    // A storage policy can also block Web Locks. Never replay a failed fetch here.
+    if (started) throw error;
+  }
+  return submitVisit();
+}
 
-  // Serialize the first visit across tabs, including generation of the retry token.
+export async function recordDailyVisit(reconnected = false): Promise<VisitorCounts | null> {
+  if (!isSiteHost(location.host) || confirmedDay === visitDay()) return null;
+  if (pending) {
+    const result = await pending;
+    // An online event can arrive before the offline request has rejected.
+    if (reconnected && !result && retryAfter && !pending) return recordDailyVisit(true);
+    return result;
+  }
+  if (!reconnected && Date.now() < retryAfter) return null;
+  clearTimeout(retryTimer);
+  if (reconnected) retryIndex = 0;
+
+  // Serialize the first visit across tabs, including creation of the persistent browser ID.
   pending = (async () => {
     try {
-      return await (navigator.locks ? navigator.locks.request(VISIT_KEY, submitVisit) : submitVisit());
+      const result = await submitWithLock();
+      retryIndex = retryAfter = 0;
+      return result;
     } catch {
-      // Unavailable storage or network must never block practice or cause a request per route.
-      retryAfter = Date.now() + 60_000;
+      const delay = RETRY_DELAYS[retryIndex];
+      retryAfter = Date.now() + (delay ?? 300_000);
+      if (delay !== undefined) {
+        retryIndex++;
+        retryTimer = setTimeout(() => {
+          retryAfter = 0;
+          if (document.visibilityState === "visible") return recordDailyVisit();
+        }, delay);
+      }
       return null;
     }
   })().finally(() => { pending = undefined; });

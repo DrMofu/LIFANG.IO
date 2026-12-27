@@ -1429,16 +1429,6 @@
   top: calc(100% + 8px);
   right: -2px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-  width: min(260px, calc(100vw - 76px));
-  border: 1px solid rgb(var(--tech-blue-rgb) / 0.18);
-  border-radius: 12px;
-  background:
-    radial-gradient(circle at 20% 0, rgb(var(--selection-start-rgb) / 0.11), transparent 46%),
-    var(--tech-floating-panel);
-  box-shadow: 0 18px 42px rgb(var(--popover-shadow-rgb) / 0.16), inset 0 1px 0 rgb(var(--surface-rgb) / 0.82);
-  padding: 8px;
   opacity: 0;
   pointer-events: none;
   transform: translateY(-4px) scale(0.98);
@@ -1484,63 +1474,49 @@
   font-weight: 500;
 }
 
-.practice-focus-app .f2l-subphase-popover::before,
-.practice-focus-app .solve-formula-popover::before {
-  position: absolute;
-  top: -6px;
-  right: 22px;
-  width: 10px;
-  height: 10px;
-  border-top: 1px solid rgb(var(--tech-blue-rgb) / 0.18);
-  border-left: 1px solid rgb(var(--tech-blue-rgb) / 0.18);
-  background: var(--tech-floating-panel);
-  content: "";
-  transform: rotate(45deg);
-}
-
 .practice-focus-app .solve-phase-card-f2l:is(:hover, :focus, :focus-within) .f2l-subphase-popover,
 .practice-focus-app .solve-phase-card:is(:hover, :focus-within) .solve-formula-popover {
   opacity: 1;
   transform: translateY(0) scale(1);
 }
 
-.practice-focus-app .f2l-subphase-popover > span {
-  min-width: 0;
-  border: 1px solid rgb(var(--tech-blue-rgb) / 0.12);
-  border-radius: 8px;
-  background: rgb(var(--tech-blue-soft-rgb) / 0.5);
-  padding: 5px 2px;
-  line-height: 1.25;
+.practice-focus-app .f2l-subphase-popover {
+  width: min(284px, 100cqi);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 10px 6px;
   text-align: center;
-}
-
-.practice-focus-app .f2l-subphase-popover strong,
-.practice-focus-app .f2l-subphase-popover em,
-.practice-focus-app .f2l-subphase-popover b {
-  display: block;
-  overflow: hidden;
-  margin: 0;
   font-size: 13px;
-  font-style: normal;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
 }
 
-.practice-focus-app .f2l-subphase-popover strong {
+.f2l-subphase-popover > span {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+
+.f2l-subphase-popover strong {
   color: var(--detail-heading);
+  font-weight: 600;
 }
 
-.practice-focus-app .f2l-subphase-popover em {
-  font-family: var(--font-data);
-  font-weight: var(--data-weight);
-  margin-top: 3px;
+.f2l-subphase-popover em {
+  padding: 2px 4px;
   color: var(--subphase-ink);
+  font-family: var(--font-data);
+  font-size: var(--phase-value-size, 19px);
+  font-weight: var(--data-weight);
+  font-style: normal;
 }
 
-.practice-focus-app .f2l-subphase-popover b {
-  margin-top: 2px;
+.f2l-subphase-popover .is-longest {
+  border-radius: 999px;
+  background: var(--tech-blue-soft);
+}
+
+.f2l-subphase-popover b {
   color: var(--subphase-label);
+  font-weight: 500;
 }
 
 .practice-focus-app .practice-summary-history {
@@ -1825,7 +1801,6 @@
 @media (width <= 700px) {
   body:has(.practice-focus-app) {
     overflow: hidden;
-    overscroll-behavior-y: none;
   }
 
   .practice-focus-app .footbar,
@@ -2182,12 +2157,6 @@
     bottom: calc(100% + 8px);
   }
 
-  .practice-mobile-panels :is(.f2l-subphase-popover, .solve-formula-popover)::before {
-    top: auto;
-    bottom: -6px;
-    transform: rotate(225deg);
-  }
-
   .practice-focus-app .manual-timer-stage {
     position: relative;
     inset: auto;
@@ -2257,16 +2226,8 @@
 }
 
 .practice-focus-app .solve-phase-card-oll .solve-formula-popover {
-  --oll-popover-surface: var(--oll-preview);
-  background: var(--oll-popover-surface);
   right: auto;
   left: 0;
-}
-
-.practice-focus-app .solve-phase-card-oll .solve-formula-popover::before {
-  background: var(--oll-popover-surface);
-  right: auto;
-  left: 22px;
 }
 
 .practice-focus-app .solve-phase-card:is(:hover, :focus-within) .solve-formula-popover {

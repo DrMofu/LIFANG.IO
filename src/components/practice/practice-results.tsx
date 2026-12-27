@@ -9,17 +9,17 @@ import type { SnapshotStore } from "@/lib/browser/snapshot-store";
 import { SolveRecordDetails } from "@/components/records/solve-record-details";
 import { type CubeFace } from "@/lib/cube/smart-cube";
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
+import { f2lSubphaseMetricDelta } from "@/lib/records/phase-metrics";
 import { type SolveHistoryEntry } from "@/lib/records/solve-history";
 import { calculateTps,formatTps } from "@/lib/records/tps";
 import type { SolveTimelineRecord } from "@/lib/training/practice-model";
 import {
-  F2L_SUBPHASES, fmtSolveDate, formatCurrentSolveTps, formatF2lSubphaseMoveDelta, formatF2lSubphaseTimeDelta,
+  F2L_SUBPHASES, fmtSolveDate, formatCurrentSolveTps, formatF2lSubphaseMoveDelta,
   formatPhaseMoveDelta, formatPhaseTimeDelta, toHistoryCfopMetrics, toHistoryF2lSubphaseMetrics,
   type DailyTestRun, type LiveCfopMetrics, type LiveF2lSubphaseMetrics, type Phase,
 } from "@/lib/training/practice-model";
 import { fmtSeconds, fmtShort } from "@/lib/utils/format";
-import type { RefObject } from "react";
-import { type CSSProperties } from "react";
+import { type CSSProperties, type RefObject, useRef } from "react";
 import { createPortal } from "react-dom";
 
 type PracticeHistoryPanelProps = {
@@ -57,6 +57,18 @@ export function PracticeHistoryPanel({
   onOpenHistory,
   historyCfopTip, }: PracticeHistoryPanelProps) {
   const { t } = useLanguage();
+  const historyTipRef = useRef<HTMLDivElement>(null);
+
+  function moveHistoryArrow(x: number, y: number) {
+    const tip = historyTipRef.current;
+    if (!tip || !historyCfopTip) return;
+    const sideways = historyCfopTip.placement === "right";
+    const offset = sideways ? y - historyCfopTip.top : x - historyCfopTip.left;
+    const size = sideways ? tip.offsetHeight : tip.offsetWidth;
+    tip.style.setProperty(sideways ? "--tip-arrow-top" : "--tip-arrow-left",
+      `${Math.min(size - 22, Math.max(22, offset))}px`);
+  }
+
   return (
     <div className="stats practice-stats ui-info-panel" inert={!!dailyTest}>
       <div className="practice-card-head">
@@ -103,6 +115,7 @@ export function PracticeHistoryPanel({
                     if (event.target === event.currentTarget) showHistoryCfopTip(event.currentTarget, entry, historyNumber);
                   }}
                   onMouseEnter={(event) => showHistoryCfopTip(event.currentTarget, entry, historyNumber, { x: event.clientX, y: event.clientY })}
+                  onMouseMove={(event) => moveHistoryArrow(event.clientX, event.clientY)}
                   onMouseLeave={() => onCloseHistoryTip()}
                 >
                   <span className="hr-i">#{String(historyNumber).padStart(3, "0")}</span>
@@ -134,6 +147,7 @@ export function PracticeHistoryPanel({
         </button>
         {historyCfopTip && createPortal((
           <div
+            ref={historyTipRef}
             className={`stats-cfop-floating-tip practice-cfop-floating-tip tip-${historyCfopTip.placement}`}
             role="tooltip"
             style={{
@@ -199,11 +213,13 @@ export function PracticeScorePanel({
   solveFormulas,
   formulaTopViewFaceColors,
 }: PracticeScorePanelProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const times = toHistoryCfopMetrics(cfopTimes);
   const moves = toHistoryCfopMetrics(cfopMoves);
   const f2lTimes = toHistoryF2lSubphaseMetrics(f2lSubTimes);
   const f2lMoves = toHistoryF2lSubphaseMetrics(f2lSubMoves);
+  const pairTimes = F2L_SUBPHASES.map(({ key }) => f2lSubphaseMetricDelta(times, f2lTimes, key));
+  const longest = pairTimes.every(time => time !== null) ? Math.max(...pairTimes) : 0;
   const stages = ["cross", "f2l", "oll", "pll"] as const;
   const activeStage = phase === "solving" ? stages.find((key) => cfopTimes[key] === null) : null;
 
@@ -244,8 +260,10 @@ export function PracticeScorePanel({
                 <div id={tooltipId} className="f2l-subphase-popover" role="tooltip" aria-label={t("F2L 子阶段用时和步数")}>
                   {F2L_SUBPHASES.map(({ key: subphase }, index) => (
                     <span key={subphase}>
-                      <strong>{index + 1}/4</strong>
-                      <em>{formatF2lSubphaseTimeDelta(times, f2lTimes, subphase)}</em>
+                      <strong>{locale === "en" ? `Pair ${index + 1}` : `第${index + 1}对`}</strong>
+                      <em className={longest > 0 && pairTimes[index] === longest ? "is-longest" : undefined}>
+                        {fmtShort(pairTimes[index])}
+                      </em>
                       <b><MetricText>{t(formatF2lSubphaseMoveDelta(moves, f2lMoves, subphase))}</MetricText></b>
                     </span>
                   ))}

@@ -80,6 +80,11 @@
   --swatch-line: #afbed5;
   --shadow-rgb: 45 78 128;
   --popover-shadow-rgb: 35 61 105;
+  --floating-panel-bg: #f7fafe;
+  --floating-panel-border: #c1d6fb;
+  --floating-panel-radius: 14px;
+  --floating-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95),
+    0 2px 5px rgb(var(--tech-blue-rgb) / 0.04), 0 12px 32px rgb(var(--tech-blue-rgb) / 0.1);
   --menu-shadow: rgba(36, 52, 84, 0.16);
   --backdrop-rgb: 20 34 62;
   --mask-rgb: 0 0 0;
@@ -146,7 +151,6 @@
   --surface-raised-rgb: 247 251 255;
   --nav-line: rgba(220, 230, 246, 0.9);
   --connect-backdrop: rgba(22, 40, 70, 0.2);
-  --connect-shadow: rgba(29, 55, 96, 0.28);
   --connect-close-hover: rgba(222, 234, 252, 0.96);
   --connect-control-line: rgba(196, 213, 238, 0.96);
   --footer-ink: #9aa8bf;
@@ -184,7 +188,6 @@
   --history-track: rgba(220, 230, 245, 0.7);
   --timer-badge: #1d62de;
   --history-label: #7285a2;
-  --oll-preview: #f5f8ff;
 
   /* 公式与专项 */
   --rotation-line: #cdddf5;
@@ -347,6 +350,10 @@
   --swatch-line: var(--kicker);
   --shadow-rgb: 0 0 0;
   --popover-shadow-rgb: var(--shadow-rgb);
+  --floating-panel-bg: var(--tech-floating-panel);
+  --floating-panel-border: rgb(var(--menu-line-rgb));
+  --floating-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 2px 5px rgb(var(--shadow-rgb) / 0.12), 0 12px 32px rgb(var(--shadow-rgb) / 0.28);
   --menu-shadow: rgb(0 0 0 / 0.5);
   --backdrop-rgb: 0 0 0;
   --dialog-backdrop: rgb(0 0 0 / 0.64);
@@ -409,7 +416,6 @@
   --surface-raised-rgb: 23 23 24;
   --nav-line: var(--tech-line);
   --connect-backdrop: var(--dialog-backdrop);
-  --connect-shadow: var(--menu-shadow);
   --connect-close-hover: var(--surface-menu);
   --connect-control-line: var(--tech-line);
   --footer-ink: #90959a;
@@ -442,7 +448,6 @@
   --history-track: var(--tech-line);
   --timer-badge: var(--tech-blue);
   --history-label: var(--tech-muted);
-  --oll-preview: var(--surface-light);
 
   /* 公式、专项与虚拟键盘 */
   --rotation-line: var(--tech-line);

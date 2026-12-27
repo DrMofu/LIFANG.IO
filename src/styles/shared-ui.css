@@ -1,3 +1,16 @@
+/* 成绩、公式详情与连接浮窗 */
+.stats-dl-floating-tip,
+.stats-heatmap-tip,
+.stats-cfop-floating-tip,
+.f2l-subphase-popover,
+.solve-formula-popover,
+.top-connect-prompt {
+  border: 1px solid var(--floating-panel-border);
+  border-radius: var(--floating-panel-radius);
+  background: var(--floating-panel-bg);
+  box-shadow: var(--floating-panel-shadow);
+}
+
 .cube-inline-face {
   display: inline-flex;
   align-items: center;
@@ -320,7 +333,7 @@ html[lang="en"] .ui-section-kicker {
 }
 
 :root:has(.system-notice-dialog[open]) {
-  overscroll-behavior: none;
+  overscroll-behavior-x: none;
 }
 
 .system-notice-dialog {

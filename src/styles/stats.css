@@ -473,47 +473,47 @@
   pointer-events: none;
 }
 
-/* ── 每日能力水平悬停 tooltip ── */
-.stats-dl-floating-tip {
+/* 成绩与统计浮窗 */
+.stats-dl-floating-tip,
+.stats-heatmap-tip,
+.stats-cfop-floating-tip {
   position: fixed;
   z-index: 1000;
-  display: flex;
-  width: 204px;
-  flex-direction: column;
-  gap: 6px;
-  border: 1px solid rgb(var(--menu-line-rgb) / 0.96);
-  border-radius: 14px;
-  background:
-    radial-gradient(circle at 18% 0%, rgb(var(--selection-start-rgb) / 0.1), transparent 42%),
-    var(--tech-floating-panel);
-  box-shadow: 0 20px 52px rgb(var(--popover-shadow-rgb) / 0.16), inset 0 1px 0 rgb(var(--surface-rgb) / 0.88);
-  color: var(--tech-ink);
-  padding: 10px;
   pointer-events: none;
-  animation: statsTipIn 0.14s ease-out;
 }
 
-.stats-dl-floating-tip::after {
+:is(.stats-dl-floating-tip, .stats-cfop-floating-tip)::after {
   position: absolute;
   left: var(--tip-arrow-left, 50%);
-  width: 11px;
-  height: 11px;
-  border: 1px solid rgb(var(--menu-line-rgb) / 0.96);
-  background: var(--tech-floating-panel);
+  width: 12px;
+  height: 12px;
+  border: inherit;
+  background: inherit;
   content: "";
   transform: translateX(-50%) rotate(45deg);
 }
 
-.stats-dl-floating-tip.tip-above::after {
-  bottom: -6px;
+:is(.stats-dl-floating-tip, .stats-cfop-floating-tip).tip-above::after {
+  bottom: -7px;
   border-top: 0;
   border-left: 0;
 }
 
-.stats-dl-floating-tip.tip-below::after {
-  top: -6px;
+:is(.stats-dl-floating-tip, .stats-cfop-floating-tip).tip-below::after {
+  top: -7px;
   border-right: 0;
   border-bottom: 0;
+}
+
+/* ── 每日能力水平悬停 tooltip ── */
+.stats-dl-floating-tip {
+  display: flex;
+  width: 204px;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--tech-ink);
+  padding: 10px;
+  animation: statsTipIn 0.14s ease-out;
 }
 
 .dl-tip-head {
@@ -623,46 +623,14 @@
 }
 
 .stats-cfop-floating-tip {
-  position: fixed;
-  z-index: 1000;
   display: flex;
   width: 286px;
   max-width: calc(100vw - 28px);
   flex-direction: column;
   gap: 7px;
-  border: 1px solid rgb(var(--menu-line-rgb) / 0.96);
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 18% 0%, rgb(var(--selection-start-rgb) / 0.12), transparent 42%),
-    var(--tech-floating-panel);
-  box-shadow: 0 24px 60px rgb(var(--popover-shadow-rgb) / 0.18), inset 0 1px 0 rgb(var(--surface-rgb) / 0.86);
   color: var(--tech-ink);
   padding: 13px;
-  pointer-events: none;
   animation: statsTipIn 0.14s ease-out;
-}
-
-.stats-cfop-floating-tip::after {
-  position: absolute;
-  left: var(--tip-arrow-left, 50%);
-  width: 12px;
-  height: 12px;
-  border: 1px solid rgb(var(--menu-line-rgb) / 0.96);
-  background: var(--tech-floating-panel);
-  content: "";
-  transform: translateX(-50%) rotate(45deg);
-}
-
-.stats-cfop-floating-tip.tip-above::after {
-  bottom: -7px;
-  border-top: 0;
-  border-left: 0;
-}
-
-.stats-cfop-floating-tip.tip-below::after {
-  top: -7px;
-  border-right: 0;
-  border-bottom: 0;
 }
 
 .stats-cfop-floating-tip .hcf-head {
@@ -763,7 +731,7 @@
 .stats-cfop-floating-tip .hcf-total {
   margin-top: 2px;
   border: 1px solid rgb(var(--tech-blue-rgb) / 0.16);
-  background: linear-gradient(180deg, var(--surface-light), rgb(var(--tech-blue-soft-rgb) / 0.7));
+  background: transparent;
 }
 
 .stats-cfop-floating-tip .hcf-total span,
@@ -1848,23 +1816,14 @@
 }
 
 .stats-heatmap-tip {
-  position: fixed;
-  z-index: 1000;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   width: 178px;
   max-width: calc(100vw - 24px);
   align-items: baseline;
   gap: 3px 10px;
-  border: 1px solid rgb(var(--menu-line-rgb) / 0.96);
-  border-radius: 14px;
-  background:
-    radial-gradient(circle at 18% 0%, rgb(var(--selection-start-rgb) / 0.12), transparent 42%),
-    var(--tech-floating-panel);
-  box-shadow: 0 16px 42px rgb(var(--popover-shadow-rgb) / 0.16), inset 0 1px 0 rgb(var(--surface-rgb) / 0.86);
   color: var(--tech-muted);
   padding: 10px 12px;
-  pointer-events: none;
 }
 
 .stats-heatmap-tip > span {

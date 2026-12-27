@@ -60,8 +60,9 @@ export function HomeLandingApp() {
       maxFps: renderMaxFps,
       showBackFaceProjection: backFaceProjectionEnabled,
       backFaceProjectionDistance: getInitialProjectionDistance(),
+      fitToViewport: true,
       initialDisplayState: {
-        cameraDistance: 9,
+        cameraDistance: 7,
         cameraLatitude: 23,
         cameraLongitude: 35,
       },
