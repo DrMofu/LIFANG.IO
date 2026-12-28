@@ -2,8 +2,8 @@ import type { Locale } from "../i18n/i18n";
 import type { Shape, View } from "./pll-recognition";
 
 export const introductions = {
-  bar: { zh: "左侧三格同色。先看右侧的图案，如果是车灯，再看右侧中格的对色在哪一侧。", en: "Look at the pattern to the right of the 3×1 block. For headlights, find which side has the color opposite the middle sticker." },
-  headlight: { zh: "遇到双车灯，先数六格的颜色。两色是 Z，三色是 Ua 或 Ub，四色是 H 或 Z。", en: "With headlights on both sides, count the colors. Two means Z, three means Ua or Ub, four means H or Z." },
+  bar: { zh: "左侧三格同色。右侧有车灯时，比较右侧中格与两端的颜色。", en: "With a 3×1 block on the left and headlights on the right, compare the right middle with both ends on the right." },
+  headlight: { zh: "遇到双车灯，先数六格的颜色。两色是 Z，三色是 Ua 或 Ub。四色时看最后两格，对色是 H，邻色是 Z。", en: "With headlights on both sides, count the colors. Two means Z, three means Ua or Ub. With four colors, check the last two stickers. Opposite colors mean H, adjacent colors mean Z." },
   inner: { zh: "左侧靠近接缝的两格同色。两侧都是内侧两格时，三色是 Aa 或 Ab，四色是 V。", en: "The left pair touches the seam. With two inner pairs, three colors means Aa or Ab and four means V." },
   outer: { zh: "左侧远离接缝的两格同色。如果右侧也是外侧两格，就是 Y。", en: "The left pair sits away from the seam. Two outer pairs identify Y." },
   mixed: { zh: "左侧三格各异。如果右侧也三格各异，先比较最左格和最右格，判断有没有书挡。", en: "The left side has three different colors. If the right side does too, compare the two outermost stickers for bookends." },
@@ -41,7 +41,7 @@ export type RecognitionLink = {
 const oppositeColors = (a: string, b: string) => ["FB", "BF", "LR", "RL"].includes(a + b);
 const leftEnds: Focus = [[0, 1], [1, 2]];
 const rightEnds: Focus = [[3, 4], [4, 5]];
-const bothEnds = [...leftEnds, ...rightEnds];
+const lastTwo: Focus = [[4, 5]];
 
 function patternLinks(code: string) {
   const links: RecognitionLink[] = [];
@@ -83,8 +83,27 @@ function annotate(code: string, focus: Focus, patterns = patternLinks(code)) {
   return { mark: [...new Set(focus.flat())], links };
 }
 
-// The table already shows both shapes. Index entries and the enlarged diagram also need them in the caption.
-export function cue({ code, front: left, right, matches }: View, locale: Locale) {
+// Ua follows the four consecutive views in the lesson. Keep its captions and arcs together.
+function uaCue(code: string, locale: Locale) {
+  function caption(focus: Focus, zh: string, en: string) {
+    const description = locale === "zh" ? zh : en;
+    const text = locale === "zh" ? zh.replaceAll("\n", "，") + "。" : en.replaceAll("\n", ". ") + ".";
+    return { text, description, ...annotate(code, focus) };
+  }
+  if (code === "FBFRRR") return caption(leftEnds,
+    "左侧有车灯且中格与两端互为对色\n右侧三格同色",
+    "Headlights on the left\nEdge vs. corners on the left: Opposite\n3×1 block on the right");
+  if (code === "FFFRBR") return caption(rightEnds,
+    "左侧三格同色\n右侧有车灯且中格与两端互为邻色",
+    "3×1 block on the left\nHeadlights on the right\nEdge vs. corners on the right: Adjacent");
+  const opposite = oppositeColors(code[4], code[5]);
+  return caption(lastTwo,
+    "左起四格棋盘，两侧都有车灯\n最后两格互为" + (opposite ? "对色" : "邻色"),
+    "4-sticker checkerboard from the left\nHeadlights on both sides\nLast two stickers: " + (opposite ? "Opposite" : "Adjacent"));
+}
+
+export function cue({ id, code, front: left, right, matches }: View, locale: Locale) {
+  if (id === "pll-ua") return uaCue(code, locale);
   const zh = locale === "zh";
   const t = (cn: string, en: string) => zh ? cn : en;
   const opposite = (i: number, j: number) => oppositeColors(code[i], code[j]);
@@ -92,14 +111,17 @@ export function cue({ code, front: left, right, matches }: View, locale: Locale)
   const links = patternLinks(code);
   const bookends = links.some(link => link.kind === "bookend");
   const checker = links.find(link => link.kind === "checker");
+  if (checker?.from === 0 && checker.to === 5) {
+    const text = t("六格棋盘", "6-sticker checkerboard");
+    return { text, description: text, mark: [0, 1, 2, 3, 4, 5], links: [checker] };
+  }
   const count = three ? t("三色", "Three colors") : matches.has("colors-2") ? t("两色", "Two colors") : t("四色", "Four colors");
   const shape = patternSentence(left, right, locale);
   const shared: string[] = [];
   if (bookends) shared.push(t("首尾同色，形成书挡", "The outermost stickers match, forming bookends"));
   if (checker) {
     const { from, to } = checker;
-    if (to - from === 5) shared.push(t("两色交替，形成六格棋盘", "The two colors alternate in a 6-sticker checkerboard"));
-    else if (to - from === 4) shared.push(from === 0
+    if (to - from === 4) shared.push(from === 0
       ? t("前五格形成五格棋盘", "The first five form a 5-sticker checkerboard")
       : t("后五格形成五格棋盘", "The last five form a 5-sticker checkerboard"));
     else shared.push(t(["前四格", "中间四格", "后四格"][from] + "形成四格棋盘",
@@ -141,9 +163,15 @@ export function cue({ code, front: left, right, matches }: View, locale: Locale)
         : t("右侧中格与左侧两端同色", "The right middle matches the left ends");
       return note(code[1] === code[5] ? [[1, 4], 3, 5] : [0, 2, [1, 4]], match, middles);
     }
-    return note(bothEnds, opposite(0, 1)
-      ? t("每侧的中格都与两端互为对色", "On each side, the middle sticker is opposite both ends in color")
-      : t("每侧的中格都与两端互为邻色", "On each side, the middle sticker is adjacent in color to both ends"));
+    const pattern = t("双车灯，六格共四色", "Headlights on both sides · Four colors");
+    const relation = opposite(4, 5)
+      ? t("最后两格互为对色", "Last two stickers: Opposite")
+      : t("最后两格互为邻色", "Last two stickers: Adjacent");
+    return {
+      text: zh ? pattern + "，" + relation + "。" : pattern + ". " + relation + ".",
+      description: pattern + "\n" + relation,
+      ...annotate(code, lastTwo, links),
+    };
   }
 
   if (left === "mixed" && right === "mixed") {
@@ -236,9 +264,9 @@ export const comparisons = [
     example("Gc", "FRBLLF", [[1, 4]], "橙和红是对色。", "Orange and red are opposite colors."),
     example("Gd", "FLRBBF", [[1, 4]], "红和蓝是邻色。", "Red and blue are adjacent colors."),
   ),
-  compare("四色双车灯，比较每侧的中格与两端。", "With four colors and headlights on both sides, compare each middle sticker with its own ends.",
-    example("H", "FBFRLR", bothEnds, "两侧都是对色。左侧蓝与绿相对，右侧红与橙相对。", "Blue and green on the left and red and orange on the right are opposite colors."),
-    example("Z", "FLFRBR", bothEnds, "两侧都是邻色。左侧红与绿相邻，右侧蓝与橙相邻。", "Red and green on the left and blue and orange on the right are adjacent colors."),
+  compare("双车灯，六格共四色。看最后两格。", "With headlights on both sides and four colors, check the last two stickers.",
+    example("H", "FBFRLR", lastTwo, "最后两格互为对色。", "The last two stickers are opposite colors."),
+    example("Z", "FLFRBR", lastTwo, "最后两格互为邻色。", "The last two stickers are adjacent colors."),
   ),
   compare("左侧三格同色，看右侧的同色块。", "With a left 3×1 block, look at the pair on the right.",
     example("Ja", "FFFRRB", [3, 4], "右侧两格同色，紧靠接缝。", "The inner pair touches the seam."),
@@ -267,7 +295,7 @@ export const comparisons = [
     example("T", "FRRBFB", [[0, 4]], "两处都是绿色，六格共三色。", "Both are green. Three colors in total."),
   ),
   compare("左侧三格同色，右侧两端同色。看右侧中格。", "A 3×1 block on the left and matching ends on the right. Check the right middle.",
-    example("Ua", "FFFRBR", [0, [1, 4], 2], "蓝色中格与左侧的绿色互为对色。", "The blue middle is opposite the left 3×1 block."),
+    example("Ua", "FFFRBR", rightEnds, "右侧中格与两端互为邻色。", "The right middle and both ends on the right are adjacent colors."),
     example("Ub", "FFFRLR", rightEnds, "红色中格与右侧两端互为对色。", "The red middle is opposite the ends on the right."),
     example("PLL skip", "FFFRRR", [3, 4, 5], "中格和两端同色，两侧都是三格同色。", "The middle matches both ends, giving two 3×1 blocks."),
   ),
@@ -275,8 +303,8 @@ export const comparisons = [
     example("Ua", "FBFRRR", leftEnds, "蓝色中格与左侧两端互为对色。", "The blue middle is opposite the left ends."),
     example("Ub", "FLFRRR", [3, [1, 4], 5], "红色中格与右侧的橙色互为对色。", "The red middle is opposite the right 3×1 block."),
   ),
-  compare("三色双车灯，比较右侧中格和左侧两端。", "Headlights on both sides, three colors. Compare the right middle with the left ends.",
-    example("Ua", "FRFRBR", [0, 2, 4], "右侧中格是蓝色，与左侧两端异色。", "The blue middle differs from the green left ends."),
-    example("Ub", "FBFRFR", [0, 2, 4], "右侧中格和左侧两端都是绿色。", "The right middle and the left ends are all green."),
+  compare("两侧都有车灯，看四格棋盘从哪一侧开始。", "With headlights on both sides, check which side starts the 4-sticker checkerboard.",
+    example("Ua", "FRFRBR", [[4, 5]], "左起四格棋盘，最后两格互为邻色。", "4-sticker checkerboard from the left. The last two stickers are adjacent colors."),
+    example("Ub", "FBFRFR", [2, 3, 4, 5], "右起四格棋盘。", "4-sticker checkerboard from the right."),
   ),
 ];

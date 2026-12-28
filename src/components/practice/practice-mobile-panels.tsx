@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
 
 export function PracticeMobileDialog({ title, kicker, children, onClose, restoreFocus = true }: { title: string; kicker?: string; children: ReactNode; onClose: () => void; restoreFocus?: boolean }) {
@@ -63,7 +63,8 @@ export function PracticeMobilePanels({ panels, overlay, disabled, onChange }: {
     setPage({ ...page, hasOverlay, previous: null, direction: null });
   }
   const index = Math.min(page.index, panels.length - 1);
-  const changePage = (direction: "left" | "right") => {
+  const changePage = (direction: "left" | "right", click?: MouseEvent<HTMLButtonElement>) => {
+    if (click && click.detail > 0) click.currentTarget.blur();
     if (panels.length < 2 || overlay || disabled) return;
     onChange?.();
     setPage({ ...page, index: (index + (direction === "left" ? 1 : panels.length - 1)) % panels.length, previous: index, direction });
@@ -112,11 +113,11 @@ export function PracticeMobilePanels({ panels, overlay, disabled, onChange }: {
       ))}
       {!overlay && <>
         <button type="button" className="practice-mobile-arrow practice-mobile-arrow-prev"
-          aria-label={t("上一信息面板")} disabled={panels.length < 2 || disabled} onClick={() => changePage("right")}>
+          aria-label={t("上一信息面板")} disabled={panels.length < 2 || disabled} onClick={(event) => changePage("right", event)}>
           <svg width="12" height="28" viewBox="0 0 12 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 3-6 11 6 11" /></svg>
         </button>
         <button type="button" className="practice-mobile-arrow practice-mobile-arrow-next"
-          aria-label={t("下一信息面板")} disabled={panels.length < 2 || disabled} onClick={() => changePage("left")}>
+          aria-label={t("下一信息面板")} disabled={panels.length < 2 || disabled} onClick={(event) => changePage("left", event)}>
           <svg width="12" height="28" viewBox="0 0 12 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 3 6 11-6 11" /></svg>
         </button>
       </>}

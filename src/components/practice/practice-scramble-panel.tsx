@@ -70,7 +70,7 @@ export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
         </div>
       </div>
       {props.mode === "manual" && !total && <span className="sh-counter">{t("正在生成打乱…")}</span>}
-      <div className="sh-grid" ref={grid}>
+      <div className={props.mode === "solve" ? "sh-grid" : "sh-grid scramble-moves"} ref={grid}>
         {completed.map((move, index) => (
           <AlgorithmStepToken key={index} move={move} index={index} status="correct" />
         ))}

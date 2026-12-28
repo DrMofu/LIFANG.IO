@@ -515,18 +515,68 @@
     --algorithm-step-gap: 4px;
   }
 
-  .lf-practice-app .stage-hint .algo-tok {
-    width: 30px;
-    height: 36px;
-    font-size: 12px;
-  }
-
   .lf-practice-app .scramble-stage-hint .algo-tok-index {
     display: none;
   }
 
-  .lf-practice-app .scramble-stage-hint .algo-tok {
+  .scramble-stage-hint .sh-grid:not(.scramble-moves) .algo-tok {
+    width: 30px;
+    height: 36px;
     padding: 4px;
+    font-size: 12px;
+  }
+
+  .lf-practice-app .scramble-stage-hint .scramble-moves {
+    container-type: inline-size;
+    width: 100%;
+  }
+
+  .scramble-moves:has(> :nth-child(21)) {
+    --moves-per-line: 11;
+  }
+
+  .lf-practice-app .scramble-moves .algo-tok {
+    width: max(1.6em, 100% / var(--moves-per-line, 10));
+    height: 29px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+    font-size: clamp(14px, 5.55cqi, 17px);
+  }
+
+  .scramble-moves .algo-tok::before { display: none; }
+
+  .scramble-moves .move-token {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    gap: .025em;
+    font-weight: 700;
+  }
+
+  .scramble-moves .move-token-suffix {
+    position: static;
+    min-width: 0;
+    font-size: 1em;
+  }
+
+  .scramble-moves .move-token-prime-mark {
+    font-size: 1.15em;
+    transform: translateY(-.06em);
+  }
+
+  .scramble-moves .algo-tok.done,
+  .scramble-moves .algo-tok.partial .move-token-face {
+    color: var(--success-ink);
+  }
+
+  .scramble-moves .next .move-token {
+    font-weight: 900;
+    box-shadow: 0 2px currentColor;
   }
 }
 
@@ -851,13 +901,23 @@
   gap: 12px;
 }
 
-.practice-focus-app :is(.practice-settings-panel, .trainer-settings-panel) {
+.practice-focus-app :is(.practice-settings-panel, .trainer-settings-panel, .scramble-preview-panel) {
   --setting-choice-gap: 4px;
   --setting-stack-gap: 0px;
   --setting-divider-padding: 8px;
   --setting-divider-margin: 0px;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
+}
+
+.scramble-preview-panel .practice-settings-fields {
+  justify-items: center;
+}
+
+.scramble-preview-net {
+  width: 100%;
+  max-width: 258px;
+  margin-block: 6px 2px;
 }
 
 .practice-settings-toggle {
@@ -1904,6 +1964,7 @@
   }
 
   .practice-mobile-arrow {
+    -webkit-tap-highlight-color: transparent;
     position: absolute;
     top: 50%;
     z-index: 1;
@@ -1981,6 +2042,19 @@
   .practice-focus-app.manual-timer-focused .manual-timer-stage { grid-row: 1 / -1; }
   .practice-focus-app .practice-mobile-slide,
   .practice-focus-app .practice-mobile-slide > .ui-info-panel { height: 100%; }
+
+  .practice-mobile-panels .scramble-preview-panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 8px;
+    padding-block: 12px;
+  }
+
+  .practice-mobile-panels .scramble-preview-net {
+    place-self: center;
+    height: 100%;
+    margin: 0;
+  }
 
   .practice-mobile-panels .practice-score-panel.ui-info-panel {
     padding-bottom: 6px;

@@ -133,8 +133,8 @@ export function frontTitle(shape: Shape, locale: Locale) {
 const examples = [
   { id: "bar", code: "FFFRLB", mark: [0, 1, 2] },
   { id: "headlight", code: "FFFRBR", mark: [3, 5] },
-  { id: "opposite", code: "FBFRLR", mark: [0, 1, 2] },
-  { id: "adjacent", code: "FLFRBR", mark: [0, 1, 2] },
+  { id: "opposite", code: "FBFRLR", mark: [4, 5] },
+  { id: "adjacent", code: "FLFRBR", mark: [4, 5] },
   { id: "block-2", code: "FFRBBF", mark: [0, 1, 3, 4] },
   { id: "inner", code: "FFFRRB", mark: [3, 4] },
   { id: "outer", code: "FFFRBB", mark: [4, 5] },
@@ -151,10 +151,9 @@ function Glossary({ locale }: Props) {
     const kind = ["bar", "block-2", "inner", "outer"].includes(id) ? "block"
       : id.startsWith("checker-") ? "checker" : id;
     const relation = id === "opposite" || id === "adjacent";
-    const links: RecognitionLink[] = relation
-      ? [{ kind: id, from: 0, to: 1 }, { kind: id, from: 1, to: 2 }]
-      : kind === "headlight" || kind === "bookend" || kind === "checker"
-        ? [{ kind, from: mark[0], to: mark[mark.length - 1] }] : [];
+    const links: RecognitionLink[] = kind === "opposite" || kind === "adjacent" ||
+      kind === "headlight" || kind === "bookend" || kind === "checker"
+      ? [{ kind, from: mark[0], to: mark[mark.length - 1] }] : [];
     const title = (relation ? relations[id] : terms[id])[locale];
     const description = relation ? relations[id].description : descriptions[id];
     const content = <>
@@ -187,7 +186,7 @@ function Axis({ shape, side, locale }: Props & { shape: Shape; side: "front" | "
 export const Reading = memo(function Reading({ locale, title, children }: ReadingProps) {
   const zh = locale === "zh";
   const ua = views.find(view => view.code === "FFFRBR")!;
-  const { mark, links } = cue(ua, locale);
+  const { text, mark, links } = cue(ua, locale);
   return (
     <>
       <section id="reading" className="tutorial-markdown" tabIndex={-1}>
@@ -202,15 +201,13 @@ export const Reading = memo(function Reading({ locale, title, children }: Readin
             <Pair code={ua.code} locale={locale} mark={mark} links={links} />
             <span>{zh ? "左侧" : "Left"}</span><span>{zh ? "右侧" : "Right"}</span>
           </div>
-          <figcaption><PllCaseLink item={ua} locale={locale} /><PllText>{zh
-            ? "左侧三格同色，右侧是车灯。右侧中格的蓝与左侧的绿互为对色。"
-            : "A 3×1 block on the left and headlights on the right. The blue middle on the right is opposite the green block."}</PllText></figcaption>
+          <figcaption><PllCaseLink item={ua} locale={locale} /><PllText>{text}</PllText></figcaption>
         </figure>
         <p>{zh ? "黑框标出要看的格子。彩色连线与标签同色，虚线连接左右两侧要配对的同色格。"
           : "Black outlines highlight the stickers to check. Colored lines match the labels. Dashed lines connect matching stickers across the two sides."}</p>
         <p><PllText>{zh
-          ? "还原后，位于相对两面的颜色叫对色，位于相邻两面的颜色叫邻色。图中绿色与蓝色相对，橙色与红色相对。"
-          : "On a solved cube, opposite colors face away from each other. Adjacent colors share an edge. Here green faces away from blue, and orange from red."}</PllText></p>
+          ? "看两种颜色的中心块。位于相对面就是对色，位于相邻面就是邻色。图中蓝色与橙色互为邻色。"
+          : "Check the centers. Opposite faces give opposite colors. Faces that share an edge give adjacent colors, like blue and orange here."}</PllText></p>
       </section>
       <section id="features" className="tutorial-markdown" tabIndex={-1}>
         <h2>{zh ? "特征图解" : "Visual glossary"}</h2>
@@ -321,10 +318,13 @@ export const PatternTables = memo(function PatternTables({ locale, rows = views 
   </>;
 });
 
-export function CaseEntry({ item, locale }: Props & { item: PllCase }) {
+export function CaseEntry({ item, locale }: Props & { item: typeof index[number] }) {
   const zh = locale === "zh";
   const { id, name } = item;
-  const entryViews = views.filter(view => view.id === id);
+  // The index groups by shape, but Ua is taught one quarter turn at a time.
+  const entryViews = id === "pll-ua"
+    ? item.scenarios.map(({ code }) => views.find(view => view.code === code)!)
+    : views.filter(view => view.id === id);
   if (id === "pll-z") entryViews.sort((a, b) => Number(b.matches.has("checker-6")) - Number(a.matches.has("checker-6")));
   const related = comparisons.filter(group => group.names.includes(name));
   return (

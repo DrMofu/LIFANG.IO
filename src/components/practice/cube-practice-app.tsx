@@ -11,6 +11,7 @@ import { DailyTestResultDialog } from "@/components/practice/daily-test-result-d
 import { PracticeMobileDialog,PracticeMobilePanels,PracticeSettingsButton } from "@/components/practice/practice-mobile-panels";
 import { PracticeDailyTestPanel,PracticeRecognitionPanel,PracticeSettingsPanel } from "@/components/practice/practice-panels";
 import { PracticeHistoryPanel,PracticeScorePanel,type HistoryCfopTip } from "@/components/practice/practice-results";
+import { PracticeScramblePreview } from "@/components/practice/practice-scramble-preview";
 import { PracticeScramblePanel } from "@/components/practice/practice-scramble-panel";
 import { useHistoryPreview } from "@/components/practice/use-history-preview";
 import { useInspectionAudio } from "@/components/practice/use-inspection-audio";
@@ -1712,6 +1713,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     historyCfopTip={historyCfopTip}
   />
   );
+  const scramblePreview = manualScrambleVisible && scramble?.length ? (
+    <PracticeScramblePreview moves={scramble} faceColors={faceColors} isSmallScreen={isSmallScreen} />
+  ) : null;
   const scorePanel = isManualTimer ? null : (
     <PracticeScorePanel
     solveTime={solveTime}
@@ -1742,6 +1746,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
           {!isSmallScreen && dailyPanel}
 
           {!isSmallScreen && settingsPanel}
+          {!isSmallScreen && scramblePreview}
 
           {!isSmallScreen && recognitionPanel}
 
@@ -1765,7 +1770,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         </section>
         </div>
 
-        {isSmallScreen && <PracticeMobilePanels key={`${timingMode}-${formulaRecognitionEnabled}`} panels={isManualTimer ? [statsPanel, dailyPanel] : [...(recognitionPanel ? [recognitionPanel] : []), scorePanel, dailyPanel, statsPanel]}
+        {isSmallScreen && <PracticeMobilePanels key={`${timingMode}-${formulaRecognitionEnabled}`} panels={isManualTimer ? [statsPanel, ...(scramblePreview ? [scramblePreview] : []), dailyPanel] : [...(recognitionPanel ? [recognitionPanel] : []), scorePanel, dailyPanel, statsPanel]}
           overlay={guidePanel} disabled={isManualTimerFocused}
           onChange={() => setHistoryCfopTip(null)} />}
 

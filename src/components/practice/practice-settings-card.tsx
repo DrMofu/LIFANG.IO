@@ -18,12 +18,38 @@ function keepToggleKeysLocal(event: KeyboardEvent<HTMLButtonElement>) {
 
 export function PracticeSettingsCard({ page, isSmallScreen, summary, inert, children }: PracticeSettingsCardProps) {
   const { t } = useLanguage();
+  return (
+    <PracticeCollapsibleCard
+      className={`${page}-settings-panel`}
+      title={t(page === "practice" ? "练习设置" : "专项设置")}
+      kicker="SETTINGS"
+      storageKey={`cube-${page}-settings-collapsed`}
+      hideToggle={isSmallScreen}
+      summary={summary}
+      inert={inert}
+    >
+      {children}
+    </PracticeCollapsibleCard>
+  );
+}
+
+export function PracticeCollapsibleCard({
+  className, title, kicker, storageKey, hideToggle, summary, inert, children,
+}: {
+  className: string;
+  title: string;
+  kicker: string;
+  storageKey: string;
+  hideToggle?: boolean;
+  summary?: [string, string];
+  inert?: boolean;
+  children: ReactNode;
+}) {
   const bodyId = useId();
   const body = useRef<HTMLDivElement>(null);
-  const storageKey = `cube-${page}-settings-collapsed`;
   const [collapsed, setCollapsed] = useState(() => {
     try {
-      return !isSmallScreen && window.localStorage.getItem(storageKey) === "1";
+      return !hideToggle && window.localStorage.getItem(storageKey) === "1";
     } catch {
       return false;
     }
@@ -44,15 +70,15 @@ export function PracticeSettingsCard({ page, isSmallScreen, summary, inert, chil
   }
 
   return (
-    <div className={`practice-control-panel ${page}-settings-panel ui-info-panel`} inert={inert}>
-      {!isSmallScreen && (
+    <div className={`practice-control-panel ${className} ui-info-panel`} inert={inert}>
+      {!hideToggle && (
         <button
           type="button"
           className="practice-settings-toggle"
           aria-expanded={!collapsed}
           aria-controls={bodyId}
           aria-labelledby={`${bodyId}-title`}
-          aria-describedby={collapsed ? `${bodyId}-summary` : undefined}
+          aria-describedby={collapsed && summary ? `${bodyId}-summary` : undefined}
           onKeyDown={keepToggleKeysLocal}
           onKeyUp={keepToggleKeysLocal}
           onClick={(event) => {
@@ -62,14 +88,14 @@ export function PracticeSettingsCard({ page, isSmallScreen, summary, inert, chil
           }}
         >
           <span className="practice-title-line">
-            <span className="practice-card-title" id={`${bodyId}-title`}>{t(page === "practice" ? "练习设置" : "专项设置")}</span>
-            <span className="practice-kicker" aria-hidden="true">SETTINGS</span>
+            <span className="practice-card-title" id={`${bodyId}-title`}>{title}</span>
+            <span className="practice-kicker" aria-hidden="true">{kicker}</span>
           </span>
           <ChevronDown size={20} strokeWidth={2.5} aria-hidden="true" />
-          <span className="practice-settings-summary" id={`${bodyId}-summary`} aria-hidden={!collapsed}>
+          {summary && <span className="practice-settings-summary" id={`${bodyId}-summary`} aria-hidden={!collapsed}>
             <span>{summary[0]}</span>
             <span>{summary[1]}</span>
-          </span>
+          </span>}
         </button>
       )}
       <div id={bodyId} ref={body} className="practice-settings-body" inert={collapsed}>

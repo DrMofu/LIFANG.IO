@@ -1198,11 +1198,39 @@
 }
 
 /* Fingertrick viewer and playback controls. */
-.fm-stage .finger-switch {
+.fm-stage > .finger-switch,
+.finger-toolbar {
   position: absolute;
   top: 14px;
   right: 14px;
   z-index: 8;
+}
+.finger-toolbar {
+  left: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 8px;
+}
+.finger-toolbar .finger-switch { order: 1; }
+.lf-tech-app .finger-toolbar .fm-mobile-choose { position: static; margin-right: auto; }
+.finger-mirror {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ui-control-size);
+  color: var(--tech-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.finger-toolbar .finger-mirror:is(:hover, [aria-pressed="true"]) {
+  color: var(--tech-blue);
+  background: var(--tech-blue-soft);
+  border-color: var(--tech-blue);
+}
+.fm-stage .finger-switch,
+.finger-toolbar .finger-mirror {
   gap: 6px;
   padding: 0 10px;
   white-space: nowrap;
@@ -1223,12 +1251,70 @@
 .finger-viewport {
   position: absolute;
   inset: 60px 0 148px;
+  display: flex;
+  flex-direction: column;
+  color: var(--tech-muted);
+}
+.finger-angle {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  cursor: grab;
+  user-select: none;
+}
+.finger-angle:active { cursor: grabbing; }
+.finger-angle[hidden] { display: none; }
+.finger-rear span, .finger-mirror-close {
+  position: absolute;
+  top: 0;
+  height: 34px;
   display: grid;
   place-items: center;
   color: var(--tech-muted);
 }
+.finger-rear span { left: 14px; font-size: 12px; font-weight: 600; pointer-events: none; }
+.finger-mirror-close {
+  right: 2px;
+  width: 34px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.finger-mirror-close:hover { color: var(--tech-blue); }
+@media (width > 700px) {
+  .finger-rear {
+    flex-grow: .82;
+    border-radius: var(--tech-radius-lg);
+    box-shadow: inset 0 0 0 1px var(--tech-line);
+    background: rgb(var(--tech-blue-rgb) / .04);
+  }
+}
+@media (width > 1240px) {
+  .finger-viewport:has(.finger-rear:not([hidden])) {
+    --mirror-inset: 16px;
+    top: calc(var(--ui-control-size) + 28px);
+  }
+  .finger-rear {
+    margin-inline: var(--mirror-inset);
+    box-shadow: inset 0 0 0 1px rgb(var(--tech-blue-rgb) / .32), 0 3px 10px rgb(var(--tech-blue-rgb) / .06);
+  }
+  .finger-rear span { color: var(--tech-ink-2); }
+  .finger-mirror-close {
+    top: 5px;
+    right: calc(var(--mirror-inset) + 6px);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    color: var(--tech-ink-2);
+    background: var(--tech-panel);
+    border: 1px solid var(--tech-line);
+  }
+  .finger-mirror-close:hover { color: var(--tech-blue); border-color: currentColor; }
+}
 .finger-load {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  justify-content: center;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1239,9 +1325,8 @@
   position: absolute;
   width: 100%;
   height: 100%;
-  cursor: grab;
+  pointer-events: none;
 }
-.finger-viewport canvas:active { cursor: grabbing; }
 
 .lf-tech-app .finger-player {
   width: min(100%, 440px);
@@ -1501,15 +1586,22 @@ button.algo-tok:not(.done):is(:hover, :focus-visible) {
 .finger-steps .done :is(.finger-driver, .finger-row > :first-child) { color: inherit; }
 
 @media (width <= 1240px) {
-  .fm-stage .finger-switch { top: 8px; right: 0; }
+  .fm-stage > .finger-switch, .finger-toolbar { top: 8px; right: 0; }
+  .finger-toolbar { left: 0; gap: 4px; }
   .finger-viewport { bottom: 116px; }
 }
 @media (width > 700px) and (width <= 1240px) {
   .finger-panel .practice-kicker { display: none; }
+  html[lang="en"] .finger-toolbar :is(.finger-switch, .finger-mirror) { padding-inline: 6px; gap: 4px; }
+  html[lang="en"] .finger-toolbar svg { display: none; }
 }
 @media (width <= 700px) {
   .finger-panel .practice-title-line { column-gap: 5px; }
-  .fm-stage .finger-switch { top: 0; }
+  .fm-stage > .finger-switch, .finger-toolbar { top: 0; }
+  .finger-toolbar .finger-mirror { padding-inline: 6px; }
+  .finger-toolbar .finger-mirror svg, .finger-toolbar .finger-switch svg { display: none; }
+  .fm-stage .finger-toolbar .finger-switch { gap: 4px; padding-inline: 6px; }
+  html[lang="en"] .finger-toolbar .finger-beta { display: none; }
   html[lang="en"] .fm-stage .finger-switch { gap: 4px; padding-inline: 6px; }
   html[lang="en"] .fm-stage .fm-mobile-choose { padding-inline: 6px; }
   .finger-viewport { inset: clamp(0px, 100cqh - 220px, 46px) 0 96px; }

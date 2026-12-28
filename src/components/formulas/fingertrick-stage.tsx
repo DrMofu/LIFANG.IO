@@ -1,7 +1,7 @@
 "use client";
 
-import { Hand, LoaderCircle, Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FlipHorizontal2, X, Hand, LoaderCircle, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { PracticeMobilePanels } from "@/components/practice/practice-mobile-panels";
@@ -31,12 +31,32 @@ type StageProps = {
   formulaPanel(index?: number, onPlayStep?: (index: number) => void, completed?: number): ReactNode;
 };
 
+const mirrorKeys = ["formula-fingertrick-mirror", "formula-fingertrick-mirror-mobile"];
+
+function useMirror(smallScreen: boolean) {
+  const [preferences, setPreferences] = useState(() => mirrorKeys.map(key => {
+    try { return localStorage.getItem(key) === "1"; }
+    catch { return false; }
+  }));
+  const index = smallScreen ? 1 : 0;
+  const enabled = preferences[index];
+  const toggle = useCallback(() => {
+    setPreferences(previous => previous.with(index, !enabled));
+    try { localStorage.setItem(mirrorKeys[index], enabled ? "0" : "1"); }
+    catch { /* Keep the preference for this session. */ }
+  }, [enabled, index]);
+  return [enabled, toggle] as const;
+}
+
 export function FingertrickStage({
   active, moves, provider = loadFingertricks, focus, smallScreen, topControls, viewResetButton, focusButton, formulaPanel,
 }: StageProps) {
   const { locale, t } = useLanguage();
   const { cubeStyle, faceColors, renderMaxFps } = useCubeAppearance();
   const canvas = useRef<HTMLCanvasElement>(null);
+  const frontArea = useRef<HTMLDivElement>(null);
+  const rearArea = useRef<HTMLDivElement>(null);
+  const [mirror, toggleMirror] = useMirror(smallScreen);
   const slider = useRef<HTMLInputElement>(null);
   const current = useRef<HTMLButtonElement>(null);
   const [attempt, setAttempt] = useState(0);
@@ -65,7 +85,7 @@ export function FingertrickStage({
         import("@/lib/fingertricks/view/scene"),
       ]);
       if (signal.aborted) return;
-      const view = await mountScene(canvas.current!, clip.steps, {
+      const view = await mountScene(canvas.current!, frontArea.current!, rearArea.current!, clip.steps, {
         style: cubeStyle, colors: faceColors, facelets: active.facelets, solvedStart: active.sourceCat === "triggers",
       }, glove, signal);
       if (!view || signal.aborted) return;
@@ -97,6 +117,10 @@ export function FingertrickStage({
     });
     return () => controller.abort();
   }, [request]);
+
+  useLayoutEffect(() => {
+    if (mirror) view?.resetRear();
+  }, [mirror, view]);
 
   useEffect(() => {
     view?.focus(focus);
@@ -147,6 +171,11 @@ export function FingertrickStage({
         event.preventDefault();
         return;
       }
+      if (event.key.toLowerCase() === "m") {
+        event.preventDefault();
+        toggleMirror();
+        return;
+      }
       if (event.key === "ArrowLeft") player.previous();
       else if (event.key === "ArrowRight") player.next();
       else if (space || event.key.toLowerCase() === "p") player.toggle();
@@ -156,7 +185,7 @@ export function FingertrickStage({
     }
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [player, view, redraw]);
+  }, [player, view, redraw, toggleMirror]);
 
   useEffect(() => {
     const row = current.current;
@@ -217,9 +246,24 @@ export function FingertrickStage({
   const formula = player ? formulaPanel(index, playStep, completed) : formulaPanel();
   return <>
     <div className="fm-stage finger-stage">
-      {topControls}
+      <div className="finger-toolbar">
+        {topControls}
+        <button type="button" className="finger-mirror" aria-pressed={mirror} aria-keyshortcuts="M"
+          aria-label={t("背面镜像")} title={t("背面镜像") + " (M)"} onClick={toggleMirror}>
+          <FlipHorizontal2 size={17} aria-hidden />{smallScreen && locale === "en" ? "Mirror" : t("背面镜像")}
+        </button>
+      </div>
       <div className="finger-viewport">
-        <canvas ref={canvas} aria-label={t("指法动画")} onDoubleClick={view?.reset} />
+        <canvas ref={canvas} aria-label={t("指法动画")} />
+        <div ref={rearArea} className="finger-angle finger-rear" hidden={!mirror} onDoubleClick={view?.resetRear}>
+          {mirror && !smallScreen && <span>{t("背面镜像")}</span>}
+        </div>
+        {mirror && !smallScreen && (
+          <button type="button" className="finger-mirror-close" aria-label={t("关闭背面镜像")} onClick={toggleMirror}>
+            <X size={16} />
+          </button>
+        )}
+        <div ref={frontArea} className="finger-angle" hidden={mirror && smallScreen} onDoubleClick={view?.resetFront} />
         {!player && (
           <div className="finger-load" role="status">
             {failed ? <>

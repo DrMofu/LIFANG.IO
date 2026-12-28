@@ -44,8 +44,8 @@ export const groups: { zh: string; en: string; single?: boolean; options: Term[]
 ];
 
 export const relations = {
-  opposite: { zh: "对色", en: "Opposite", description: { zh: "还原后位于相对两面，如绿和蓝。", en: "Colors on opposite faces of a solved cube, such as green and blue." } },
-  adjacent: { zh: "邻色", en: "Adjacent", description: { zh: "还原后位于相邻两面，如绿和红。", en: "Colors on neighboring faces of a solved cube, such as green and red." } },
+  opposite: { zh: "对色", en: "Opposite", description: { zh: "两色中心块位于相对面，如红和橙。", en: "The centers are on opposite faces, like red and orange." } },
+  adjacent: { zh: "邻色", en: "Adjacent", description: { zh: "两色中心块位于相邻面，如蓝和橙。", en: "The centers are on adjacent faces, like blue and orange." } },
 };
 
 export const descriptions = {

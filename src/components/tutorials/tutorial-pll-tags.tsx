@@ -19,6 +19,7 @@ const words = [...kinds.keys()].sort((a, b) => b.length - a.length);
 const tokens = new RegExp("(" + words.map(word => {
   if (word === "adjacent") return "\\badjacent\\b(?! swap)";
   if (word === "三格") return "三格(?=同色|$)";
+  if (word === "两格") return "(?<!最后)两格";
   return /^[a-z0-9]/.test(word) ? "\\b" + word + "\\b" : word;
 }).join("|") + ")", "i");
 
