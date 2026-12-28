@@ -542,11 +542,18 @@ html[lang="en"] .ui-section-kicker {
   width: 100%;
 }
 
+.notice-links {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .notice-community {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
   padding: 7px 12px;
   border: 1px solid #ffffff52;
   border-radius: 999px;
@@ -557,15 +564,24 @@ html[lang="en"] .ui-section-kicker {
   user-select: text;
 }
 
+.notice-community img { filter: invert(1); }
+
+a.notice-community {
+  align-self: center;
+  justify-content: center;
+  padding: 7px;
+  aspect-ratio: 1;
+}
+
 @media (width > 700px) {
-  .notice-community {
+  .notice-links {
     position: absolute;
     right: 2.5cqi;
     bottom: 2.5cqi;
   }
 }
 
-a.notice-community:hover { text-decoration: underline; }
+a.notice-community:hover { border-color: currentColor; }
 
 .system-notice-more {
   gap: 6px;
@@ -899,6 +915,7 @@ a.notice-community:hover { text-decoration: underline; }
   padding: 7px 11px;
   overflow: visible;
   overflow-wrap: anywhere;
+  text-wrap: balance;
   pointer-events: none;
   border: 1px solid var(--tech-line);
   border-radius: var(--tech-radius-sm);

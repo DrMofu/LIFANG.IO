@@ -96,13 +96,13 @@
         {
           "id": "pll-ua-2",
           "name": "公式二",
-          "algo": "(R U' R) (U R U R) (U' R' U' R2)",
+          "algo": "(R U' R U) (R U R U') (R' U' R2)",
           "facelets": "UUUUUUUUURLRRRRRRRFRFFFFFFFDDDDDDDDDLFLLLLLLLBBBBBBBBB"
         },
         {
           "id": "pll-ua-3",
           "name": "公式三",
-          "algo": "(R U R' U R' U') R2 (U' R' U R' U R)",
+          "algo": "(R U R' U) (R' U' R2 U') (R' U R' U R)",
           "facelets": "UUUUUUUUULFLRRRRRRBBBFFFFFFDDDDDDDDDRLRLLLLLLFRFBBBBBB"
         }
       ],

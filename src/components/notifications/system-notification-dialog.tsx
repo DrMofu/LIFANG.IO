@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import Image from "next/image";
-import { ArrowUpRight, ChevronDown, X } from "lucide-react";
+import { ChevronDown, Github, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { withoutLocale } from "@/lib/i18n/i18n";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -307,13 +307,19 @@ function SystemNotificationDialog({ onClose }: { onClose(): void }) {
               {t(expanded ? "收起" : "查看更多")}
               <ChevronDown size={18} aria-hidden />
             </button>
-            {locale === "zh" ? (
-              <span className="notice-community">QQ 群 {QQ_GROUP}</span>
-            ) : (
-              <a className="notice-community" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
-                Discord <ArrowUpRight size={16} aria-hidden />
+            <div className="notice-links">
+              {locale === "zh" ? (
+                <span className="notice-community">QQ群：{QQ_GROUP}</span>
+              ) : (
+                <a className="notice-community" aria-label="Discord" href={DISCORD_INVITE} target="_blank" rel="noreferrer">
+                  <Image src="/notices/discord.svg" width={20} height={20} alt="" unoptimized />
+                </a>
+              )}
+              <a className="notice-community" aria-label="GitHub"
+                href="https://github.com/DrMofu/LIFANG.IO" target="_blank" rel="noreferrer">
+                <Github size={20} aria-hidden />
               </a>
-            )}
+            </div>
           </footer>
         </section>
         <div id="system-notice-history" hidden={!expanded}>

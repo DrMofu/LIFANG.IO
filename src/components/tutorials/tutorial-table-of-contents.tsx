@@ -14,7 +14,8 @@ export function TutorialContentsHeading({ label }: { label: string }) {
   );
 }
 
-export function TutorialContentsList({ headings, activeId, onSelect }: {
+export function TutorialContentsList({ headings, activeId, onSelect, basePath = "" }: {
+  basePath?: string;
   headings: TutorialHeading[];
   activeId: string;
   onSelect?: (event: MouseEvent<HTMLAnchorElement>, id: string) => void;
@@ -24,7 +25,7 @@ export function TutorialContentsList({ headings, activeId, onSelect }: {
       {headings.map(({ id, title }) => (
         <li key={id}>
           <a
-            href={`#${id}`}
+            href={`${basePath}#${id}`}
             className={activeId === id ? "is-active" : undefined}
             aria-current={activeId === id ? "location" : undefined}
             onClick={onSelect && ((event) => onSelect(event, id))}

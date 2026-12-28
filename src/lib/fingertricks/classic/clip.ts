@@ -7,6 +7,15 @@ type Both<T> = Record<Side, T>;
 // quaternions (wrist, followed by three joints per finger, thumb first).
 // The remaining bind channels, translations and scales are constant.
 export type Curve = number[][];
+// One hand travels between successive uses. Normalized knot boundaries
+// alternate between transfers and turns of the opposite hand.
+export type HandBridge = { side: Side; from: number; phases: number[]; curve: Curve };
+// The layer turns inside the grip interval. Only the flicking hand
+// continues on a separate path until it rejoins the next movement.
+export type ParallelGrip = {
+  index: number; side: Side; offset: number; drive: number;
+  section: Section; resume?: Section; through?: boolean;
+};
 export type Section = {
   duration: number;
   stage: number;
@@ -50,13 +59,17 @@ function rotation(data: ArrayLike<number>, i: number, out: number[]) {
 }
 
 function decode(side: Side, section: Section, t: number, pose: Pose, scratch: Float64Array) {
-  const curve=section.hands[side];
+  decodeCurve(side,section.hands[side],t,pose,scratch,section.before?.[side],section.after?.[side]);
+}
+
+function decodeCurve(side: Side, curve: Curve, t: number, pose: Pose, scratch: Float64Array,
+  before?: number[], after?: number[]) {
   const end=curve.length-1;
   let data: ArrayLike<number> = curve[0];
   if(end) {
     const x=t*end, j=Math.min(end-1,Math.floor(x)), u=x-j;
-    const a=curve[j-1] ?? section.before?.[side];
-    const b=curve[j], c=curve[j+1], d=curve[j+2] ?? section.after?.[side];
+    const a=curve[j-1] ?? before;
+    const b=curve[j], c=curve[j+1], d=curve[j+2] ?? after;
     for (let k=0;k<b.length;k++) {
       scratch[k]=interpolate(b[k],c[k],a ? (c[k]-a[k])/2 : 0,d ? (d[k]-b[k])/2 : 0,u);
     }
@@ -66,6 +79,25 @@ function decode(side: Side, section: Section, t: number, pose: Pose, scratch: Fl
   rotation(data,3,pose.wrist.quaternion);
   const names=jointChannels[side];
   for(let i=0;i<names.length;i++) rotation(data,7+4*i,pose.joints[names[i]].quaternion);
+}
+
+// Apply the checked path after ordinary per-finger scheduling. The same
+// local phase works for random seeks and for a retimed comparison clock.
+export function bridgeSampler(bridges: HandBridge[] = []) {
+  if (!bridges.length) return <T extends Record<Side,Pose>>(frame:T) => frame;
+  const scratch=new Float64Array(67);
+  const poses={L:createPose("L"),R:createPose("R")};
+  return <T extends Record<Side,Pose>>(frame:T, index:number, turning:boolean, u:number):T=>{
+    for(const bridge of bridges){
+      const {side,from,phases}=bridge;
+      const k=2*(index-from-1)+Number(turning);
+      if(k<0 || k+1>=phases.length)continue;
+      const t=phases[k]+(phases[k+1]-phases[k])*u;
+      decodeCurve(side,bridge.curve,Math.min(1,Math.max(0,t)),poses[side],scratch);
+      frame={...frame,[side]:poses[side]};
+    }
+    return frame;
+  };
 }
 
 export function curveProgress(p: number[], t: number) {

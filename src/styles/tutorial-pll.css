@@ -1,19 +1,32 @@
-/* Keep the search and contents in place while the article scrolls. */
-.tutorial-scroll.pll-scroll {
-  overflow: clip;
-  padding-block: clamp(16px, 20dvh - 116px, 64px) 16px;
+/* Fragment navigation and restoring the previous row share the article scroll area. */
+.tutorial-scroll:has(> .pll-guide) {
+  overflow-anchor: none;
+  scroll-behavior: auto;
 }
 
-.tutorial-article-layout.pll-guide {
-  height: 100%;
-  grid-template-rows: minmax(0, 1fr);
-}
+.pll-guide { --pll-toolbar-height: 0px; }
 
-.pll-guide .tutorial-article, .pll-guide .tutorial-article-surface {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+/* design/recognition-tags.md */
+.pll-guide [data-recognition="headlight"] { --term-ink: #1658d6; }
+.pll-guide [data-recognition="opposite"] { --term-ink: #c41e30; }
+.pll-guide [data-recognition="adjacent"] { --term-ink: #08782b; }
+.pll-guide [data-recognition="bookend"] { --term-ink: #216078; }
+.pll-guide [data-recognition="block"] { --term-ink: #773bc0; }
+.pll-guide [data-recognition="checker"] { --term-ink: #8d5029; }
+.pll-term {
+  display: inline-block;
+  max-width: 100%;
+  margin-inline: 0.1em;
+  padding: 0.08em 0.36em;
+  border-radius: 0.35em;
+  background: var(--term-ink);
+  color: #fff;
+  font-size: 0.92em;
+  line-height: 1.35;
+  font-weight: 600;
+  text-align: center;
 }
+.pll-term:lang(zh) { display: inline; white-space: nowrap; }
 
 .pll-guide button,
 .pll-guide .pll-link,
@@ -43,7 +56,7 @@
   border-radius: var(--tech-radius-sm);
 }
 
-.pll-reader a:hover, .pll-back :is(a, button):hover { text-decoration: underline; text-underline-offset: 3px; }
+.pll-reader a:hover, .pll-back button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pll-guide svg:not(.pll-cube) { flex: none; }
 .pll-guide .pll-toolbar, .pll-guide .pll-menu-trigger,
 .pll-mobile-right, .pll-color, .pll-code { display: none; }
@@ -52,24 +65,16 @@
 .pll-back {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex: 0 0 42px;
   padding-bottom: 22px;
-  color: var(--tech-muted);
   font-size: 14px;
   font-weight: 600;
 }
 
-.pll-back > a:not(.tutorial-back-link) { color: inherit; }
-.pll-back > a:not(:hover) { text-decoration: none; }
 .pll-back .pll-link { min-height: 0; }
 
 .pll-guide .pll-tools {
-  position: static;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  max-height: calc(100% - 42px);
   overflow: hidden;
 }
 
@@ -102,7 +107,7 @@
 .pll-search button, .pll-toolbar button, .pll-guide .pll-menu-trigger { color: var(--article-ink); }
 .pll-search button:hover, .pll-filter-trigger[data-filtered="true"] { color: var(--tech-blue); }
 
-.pll-directory { overflow-y: auto; overscroll-behavior: contain; }
+.pll-directory { overflow-y: auto; }
 .pll-directory strong {
   display: block;
   margin: 14px 0 6px;
@@ -121,18 +126,18 @@
 .pll-dialog .tutorial-toc { display: block; position: static; max-height: none; margin-top: 12px; }
 
 .pll-reader {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-padding-top: 46px;
+  scroll-margin-top: var(--pll-toolbar-height);
   outline: none;
-  overflow-anchor: none;
   color: var(--article-ink);
   font-size: var(--ui-type-lg);
   line-height: 1.6;
 }
 
-.pll-reader section[tabindex="-1"] { outline: none; }
+.pll-reader section[tabindex="-1"] {
+  outline: none;
+  scroll-margin-top: calc(var(--pll-toolbar-height) + 24px);
+}
+.pll-reader > section:first-child { scroll-margin-top: 100px; }
 .pll-reader > section + section { margin-top: 54px; }
 .pll-reader section.tutorial-markdown > :first-child { margin-top: 0; }
 .pll-reader .tutorial-article-header p { margin: 17px 0 0; }
@@ -147,7 +152,13 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
-.pll-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Keep the sticker centers aligned with the SVG at every diagram size. */
+.pll-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 calc(100% * 12 / 158); }
+.pll-pair .pll-strip { grid-row: 2; gap: calc(100% * 4 / 73); }
+.pll-pair svg { grid-column: 1 / -1; width: 100%; }
+.pll-pair svg [data-recognition] { color: var(--term-ink, var(--tech-ink-2)); }
+.pll-over { grid-row: 1; align-self: end; }
+.pll-under { grid-row: 3; align-self: start; }
 .pll-strip > span {
   display: grid;
   place-items: center;
@@ -157,7 +168,7 @@
   color: var(--on-primary);
 }
 .pll-strip > [data-face="R"] { color: var(--tutorial-orange-ink); }
-.pll-strip > [data-mark] { box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 3px var(--tech-blue); }
+.pll-strip > [data-mark] { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px #000; }
 .pll-strip > [data-mark]:has(+ [data-mark]) { border-radius: 18% 6% 6% 18%; }
 .pll-strip > [data-mark] + [data-mark] { border-radius: 6% 18% 18% 6%; }
 .pll-guide[data-display="colors"] .pll-color,
@@ -177,7 +188,7 @@
   text-align: center;
 }
 .pll-table tr > :last-child { justify-items: start; padding-inline: 14px; text-align: left; }
-.pll-table thead { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.pll-table thead { position: sticky; top: var(--pll-toolbar-height); z-index: 1; background: var(--surface); }
 .pll-table thead th { padding-block: 10px; }
 .pll-table tbody th { background: none; }
 .pll-table tbody tr:last-child th { border-bottom: 0; }
@@ -202,12 +213,14 @@
   font-size: var(--ui-type-lg);
 }
 .pll-example > svg { justify-self: center; }
-.pll-example .pll-strip { margin-bottom: 6px; }
-.pll-example figcaption { grid-column: 1/-1; }
+.pll-example-strip { grid-column: -3 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+.pll-example-strip .pll-pair { grid-column: 1 / -1; }
+.pll-example figcaption { grid-column: 1/-1; text-wrap: balance; }
 .pll-example figcaption a { margin-right: 8px; }
 .pll-reader .pll-feature {
   display: grid;
-  grid-template-columns: 16% 158px 1fr 18px;
+  grid-template-columns: minmax(110px, 17%) 158px 1fr 18px;
+  align-items: center;
   gap: 4%;
   padding: 14px 8px;
   border-top: 1px solid var(--article-divider);
@@ -217,8 +230,14 @@
   line-height: 1.6;
 }
 .pll-feature strong { color: var(--tech-ink); }
-.pll-feature svg { color: var(--tech-blue); }
-.pll-feature:hover strong { color: var(--tech-blue-2); }
+.pll-feature > svg { color: var(--tech-blue); }
+.pll-glossary-diagram { min-height: 38px; display: grid; align-items: center; }
+.pll-glossary-diagram[data-recognition="bookend"] [data-face]:not([data-mark]) {
+  --sticker-mask: #d5d9df;
+  color: transparent;
+}
+
+a.pll-feature:hover strong { color: var(--tech-blue-2); }
 .pll-reader .pll-feature:hover { text-decoration: none; }
 .pll-matrix { table-layout: fixed; }
 .pll-matrix tr > :is(th, td) { padding: 0; text-align: center; vertical-align: middle; }
@@ -250,8 +269,23 @@
 .pll-entry-views figure:only-child { grid-column: 1/-1; }
 .pll-entry-views h2 { margin: 0 0 8px; color: var(--tech-ink-2); font-size: var(--ui-type-xl); }
 .pll-entry-views .pll-cube { width: min(100%, 178px); margin: auto; }
-.pll-entry-views .pll-pair { width: min(100%, 158px); margin: 8px auto 12px; }
-.pll-entry-views figcaption { text-align: center; }
+.pll-entry-views .pll-pair {
+  width: min(100%, 158px);
+  grid-template-rows: 21px auto minmax(18px, auto);
+  margin: 0 auto 6px;
+}
+.pll-entry-views figcaption, .pll-enlarged p {
+  white-space: pre-line;
+  text-align: center;
+  text-wrap: balance;
+}
+.pll-compare table { table-layout: fixed; }
+.pll-compare col:first-child { width: 64px; }
+.pll-compare tbody th { text-align: center; vertical-align: middle; background: transparent; }
+.pll-compare tbody tr:last-child th { border-bottom: 0; }
+.pll-compare-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.pll-compare-detail .pll-pair { max-width: 158px; }
+.pll-compare-detail > :last-child { flex: 1 1 14em; }
 .pll-results .pll-group { margin-top: 32px; }
 .pll-conditions, .pll-dialog fieldset div {
   display: flex;
@@ -296,19 +330,26 @@
 }
 
 @media (width <= 1240px) {
-  .tutorial-scroll.pll-scroll { padding-top: 0; }
-  .tutorial-article-layout.pll-guide { display: flex; flex-direction: column; gap: 0; }
+  .tutorial-article-layout.pll-guide { --pll-toolbar-height: 58px; padding-top: 0; }
   .app .pll-tools.ui-info-panel {
+    position: static;
     flex-direction: row;
-    align-self: stretch;
     align-items: center;
-    flex: none;
-    padding: 4px 0;
+    height: var(--pll-toolbar-height);
+    padding: 4px 0 10px;
     margin: 0;
     border: 0;
     background: none;
     box-shadow: none;
     border-radius: 0;
+  }
+  .app .pll-tools[data-pinned="true"] {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-block: 6px;
+    background: rgb(var(--surface-raised-rgb));
+    border-bottom: 1px solid var(--tech-line);
   }
   .pll-tools > :is(.pll-directory, .ui-section-head), .pll-back,
   .pll-tools[data-search="false"] .pll-search, .pll-tools[data-search="true"] .pll-toolbar { display: none; }
@@ -338,12 +379,13 @@
 }
 
 @media (width <= 700px) {
-  .tutorial-scroll.pll-scroll { padding-bottom: 12px; }
   .pll-reader > section + section { margin-top: 42px; }
-  .pll-reader .pll-example { grid-template-columns: 1fr 1fr; max-width: 194px; gap: 8px; margin: 14px auto; }
-  .pll-example .pll-cube { grid-column: 1/-1; width: 86%; }
+  .pll-reader .pll-example { grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px auto; }
+  .pll-example .pll-cube { grid-column: 1/-1; width: min(86%, 167px); }
+  .pll-example-strip { width: min(100%, 194px); justify-self: center; }
   .pll-example > svg:not(.pll-cube) { display: none; }
   .pll-reader .pll-feature { grid-template-columns: minmax(0, 1fr) min(55%, 152px) 18px; gap: 8px; padding: 12px 0; font-size: 14px; }
+  .pll-feature strong { overflow-wrap: anywhere; }
   .pll-feature > span:last-of-type { grid-area: 2 / 1 / auto / -1; }
   .pll-matrix tr > :is(th, td) { font-size: 13px; }
   .pll-axes span { font-size: var(--ui-type-sm); }
@@ -368,6 +410,5 @@
   .pll-entry-views { grid-template-columns: 1fr; }
   .pll-entry-views h2 { font-size: 17px; }
   .pll-entry-views .pll-cube { width: min(100%, 156px); }
-  .pll-guide[data-display="plain"] .pll-entry-views .pll-pair { display: none; }
   .pll-dialog > div { padding-inline: 14px; }
 }

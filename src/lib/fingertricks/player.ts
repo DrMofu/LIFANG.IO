@@ -24,11 +24,13 @@ export function createPlayer(clip: FingertrickClip) {
     clip, seek,
     get time() { return Math.min(cursor, duration); },
     get playing() { return playing; },
+    get stoppedOnStep() { return cursor === stopAt; },
     sample(): PlaybackFrame {
       return cursor > duration && clip.sampleRecovery
         ? clip.sampleRecovery(cursor === end ? recovery : cursor - duration) : clip.sample(cursor);
     },
     toggle() {
+      if (cursor === stopAt) stopAt = undefined;
       if (!playing && cursor === duration && !heldSeconds) cursor = 0;
       playing = !playing;
     },
@@ -51,7 +53,10 @@ export function createPlayer(clip: FingertrickClip) {
       if (!playing) return false;
       if (stopAt !== undefined) {
         cursor += elapsedSeconds * speed;
-        if (cursor >= stopAt) seek(stopAt);
+        if (cursor >= stopAt) {
+          cursor = stopAt;
+          playing = false;
+        }
         return true;
       }
 

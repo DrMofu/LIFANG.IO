@@ -21,8 +21,11 @@ const VISITOR_ID_KEY = "lifang-site-visitor-id";
 const VISIT_KEY = "lifang-site-visit";
 const COUNTS_KEY = "lifang-site-visitor-counts";
 const CACHE_MS = 5 * 60_000;
+const ACTIVITY_WINDOW_MS = 5 * 60_000;
+const BEIJING_OFFSET = 8 * 60 * 60_000;
 let pendingRead: Promise<VisitorCounts | null> | undefined;
 let confirmedDay: string | undefined;
+let attemptDay: string | undefined;
 let pending: Promise<VisitorCounts | null> | undefined;
 const RETRY_DELAYS = [5_000, 30_000, 120_000, 300_000];
 let retryIndex = 0;
@@ -53,7 +56,70 @@ function saveVisit(key: string, value: string) {
 
 // Shanghai uses UTC+8. The database determines the actual day of the visit.
 export function visitDay(now = Date.now()) {
-  return new Date(now + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return new Date(now + BEIJING_OFFSET).toISOString().slice(0, 10);
+}
+
+export function notifySolveTimerActivity() {
+  window.dispatchEvent(new Event("lifang-solve-timer"));
+}
+
+// Keep one Beijing-midnight timer. An idle tab waits for input instead of
+// treating a timer wake-up or a network change as a new visit.
+export function watchVisitDay(
+  refresh: (reconnected?: boolean) => void,
+  subscribeMove: (handler: () => void) => () => void,
+  lastActivity: { current: number },
+) {
+  const inputs = ["pointerdown", "keydown", "wheel", "touchstart", "lifang-solve-timer"];
+  const dayMs = 86_400_000;
+  const untilMidnight = (now: number) => dayMs - ((now + BEIJING_OFFSET) % dayMs);
+  let eligibleUntil = 0;
+  let timer: ReturnType<typeof setTimeout>;
+
+  function enterDay(now: number) {
+    eligibleUntil = now + untilMidnight(now);
+    refresh();
+  }
+
+  function schedule() {
+    const now = Date.now();
+    timer = setTimeout(() => {
+      const time = Date.now();
+      if (document.visibilityState === "visible" && time >= eligibleUntil
+        && time - lastActivity.current <= ACTIVITY_WINDOW_MS) enterDay(time);
+      schedule();
+    }, untilMidnight(now));
+  }
+
+  function activity() {
+    if (document.visibilityState !== "visible") return;
+    const now = Date.now();
+    lastActivity.current = now;
+    // Also handles the first input after sleep, before a delayed timer fires.
+    if (now >= eligibleUntil) enterDay(now);
+  }
+
+  function visible() {
+    if (document.visibilityState === "visible") enterDay(Date.now());
+  }
+
+  function online() {
+    if (document.visibilityState === "visible" && Date.now() < eligibleUntil) refresh(true);
+  }
+
+  visible();
+  schedule();
+  const unsubscribe = subscribeMove(activity);
+  for (const input of inputs) window.addEventListener(input, activity, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", visible);
+  window.addEventListener("online", online);
+  return () => {
+    clearTimeout(timer);
+    unsubscribe();
+    for (const input of inputs) window.removeEventListener(input, activity, { capture: true });
+    document.removeEventListener("visibilitychange", visible);
+    window.removeEventListener("online", online);
+  };
 }
 
 function cacheCounts(counts: VisitorCounts) {
@@ -130,16 +196,20 @@ async function submitWithLock() {
 }
 
 export async function recordDailyVisit(reconnected = false): Promise<VisitorCounts | null> {
-  if (!isSiteHost(location.host) || confirmedDay === visitDay()) return null;
+  const day = visitDay();
+  if (!isSiteHost(location.host) || confirmedDay === day) return null;
   if (pending) {
+    const previousDay = attemptDay;
     const result = await pending;
+    if (previousDay !== day && confirmedDay !== day) return recordDailyVisit(reconnected);
     // An online event can arrive before the offline request has rejected.
     if (reconnected && !result && retryAfter && !pending) return recordDailyVisit(true);
     return result;
   }
-  if (!reconnected && Date.now() < retryAfter) return null;
+  if (!reconnected && attemptDay === day && Date.now() < retryAfter) return null;
   clearTimeout(retryTimer);
-  if (reconnected) retryIndex = 0;
+  if (reconnected || attemptDay !== day) retryIndex = 0;
+  attemptDay = day;
 
   // Serialize the first visit across tabs, including creation of the persistent browser ID.
   pending = (async () => {
@@ -154,7 +224,7 @@ export async function recordDailyVisit(reconnected = false): Promise<VisitorCoun
         retryIndex++;
         retryTimer = setTimeout(() => {
           retryAfter = 0;
-          if (document.visibilityState === "visible") return recordDailyVisit();
+          if (document.visibilityState === "visible" && visitDay() === day) return recordDailyVisit();
         }, delay);
       }
       return null;

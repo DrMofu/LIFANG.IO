@@ -26,31 +26,31 @@
     },
     {
       "id": "block-2",
-      "label": "2×1 色块",
+      "label": "两格",
       "description": "同一面恰有连续两格同色，第三格颜色不同；三格同色内部的两格不计入。",
       "group": "pattern"
     },
     {
       "id": "block-3",
-      "label": "3×1 色块",
+      "label": "三格",
       "description": "同一面的三格全部同色。",
       "group": "pattern"
     },
     {
       "id": "checker-4",
-      "label": "4 格棋盘",
+      "label": "四格棋盘",
       "description": "最长的连续双色交替片段为四格，可跨越两面接缝。",
       "group": "pattern"
     },
     {
       "id": "checker-5",
-      "label": "5 格棋盘",
+      "label": "五格棋盘",
       "description": "最长的连续双色交替片段为五格，不再标注 4 格棋盘。",
       "group": "pattern"
     },
     {
       "id": "checker-6",
-      "label": "6 格棋盘",
+      "label": "六格棋盘",
       "description": "六格由两种不同颜色连续交替组成，不再标注 4 格和 5 格棋盘。",
       "group": "pattern"
     },

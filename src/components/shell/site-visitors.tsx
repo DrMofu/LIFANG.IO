@@ -1,16 +1,19 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useCubeConnection } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { withoutLocale } from "@/lib/i18n/i18n";
-import { loadSettingsVisitorCounts, recordDailyVisit, type VisitorCounts } from "@/lib/site-visitors";
+import { loadSettingsVisitorCounts, recordDailyVisit, watchVisitDay, type VisitorCounts } from "@/lib/site-visitors";
 
 const CountsContext = createContext<VisitorCounts | null | undefined>(undefined);
 
 export function SiteVisitors({ children }: { children: ReactNode }) {
   const { supabase } = useAuth();
+  const { subscribeMove } = useCubeConnection();
+  const lastActivity = useRef(0);
   const pathname = usePathname();
   const [counts, setCounts] = useState<VisitorCounts | null>();
 
@@ -18,9 +21,9 @@ export function SiteVisitors({ children }: { children: ReactNode }) {
     let active = true;
     const isSettings = withoutLocale(pathname) === "/settings";
     let entered = false;
-    async function refresh(event?: Event) {
+    async function refresh(reconnected = false) {
       if (document.visibilityState !== "visible") return;
-      const visit = await recordDailyVisit(event?.type === "online");
+      const visit = await recordDailyVisit(reconnected);
       if (!active || !isSettings) return;
       // Visibility and connectivity changes may record a new day, but never poll counts.
       if (entered && !visit) return;
@@ -29,15 +32,12 @@ export function SiteVisitors({ children }: { children: ReactNode }) {
       if (active) setCounts(data);
     }
 
-    void refresh();
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("online", refresh);
+    const stop = watchVisitDay(refresh, subscribeMove, lastActivity);
     return () => {
       active = false;
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("online", refresh);
+      stop();
     };
-  }, [pathname, supabase]);
+  }, [pathname, supabase, subscribeMove]);
 
   return <CountsContext.Provider value={counts}>{children}</CountsContext.Provider>;
 }

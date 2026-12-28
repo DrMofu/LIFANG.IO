@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Only versioned production requests can be reused across releases.
@@ -30,8 +30,17 @@ const legacyArticles = [
   { id: 3, slug: "pll-six-sticker-recognition", zh: "PLL 六格观察法", en: "Six-Sticker PLL Recognition" },
 ];
 
+// Keep filesystem access out of the request path.
+const tutorials = join(__dirname, "src/content/tutorials");
+const englishTutorials = readdirSync(tutorials, { withFileTypes: true })
+  .filter(entry => entry.isDirectory())
+  .map(entry => JSON.parse(readFileSync(join(tutorials, entry.name, "metadata.json"), "utf8")))
+  .filter(article => !article.draft && article.locales.en)
+  .map(article => article.slug);
+
 const nextConfig: NextConfig = {
   env: {
+    ENGLISH_TUTORIALS: englishTutorials.join(","),
     FINGERTRICK_MOTION: production ? motion.url : motion.name,
     FINGERTRICK_GLOVE: production ? glove.url : glove.name,
   },

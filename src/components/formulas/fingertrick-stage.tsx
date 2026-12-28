@@ -1,10 +1,9 @@
 "use client";
 
-import { Copy, Hand, LoaderCircle, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Hand, LoaderCircle, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { useNotification } from "@/components/notifications/notification-provider";
 import { PracticeMobilePanels } from "@/components/practice/practice-mobile-panels";
 import { isFormulaTextEntryTarget, isTextEntryTarget } from "@/lib/browser/keyboard-shortcuts";
 import { loadGlove } from "@/lib/fingertricks/assets";
@@ -14,6 +13,9 @@ import { loadFingertricks, type PlaybackProvider } from "@/lib/fingertricks/play
 import { followFormulaStep } from "./formula-panel";
 import { FingerSpeedMenu, FingerTimeline, useFingertrickSpeed } from "./fingertrick-controls";
 import type { FormulaVariantItem } from "@/lib/formulas/formula-case-model";
+
+// Match Lab's motion clock without scaling real-time pauses or frame limits.
+const MOTION_RATE_AT_1X = 0.5;
 
 type Player = ReturnType<typeof createPlayer>;
 type Viewer = NonNullable<Awaited<ReturnType<typeof import("@/lib/fingertricks/view/scene").mountScene>>>;
@@ -26,14 +28,13 @@ type StageProps = {
   topControls: ReactNode;
   viewResetButton(onClick: () => void): ReactNode;
   focusButton: ReactNode;
-  formulaPanel(index?: number, onPlayStep?: (index: number) => void): ReactNode;
+  formulaPanel(index?: number, onPlayStep?: (index: number) => void, completed?: number): ReactNode;
 };
 
 export function FingertrickStage({
   active, moves, provider = loadFingertricks, focus, smallScreen, topControls, viewResetButton, focusButton, formulaPanel,
 }: StageProps) {
   const { locale, t } = useLanguage();
-  const { notify } = useNotification();
   const { cubeStyle, faceColors, renderMaxFps } = useCubeAppearance();
   const canvas = useRef<HTMLCanvasElement>(null);
   const slider = useRef<HTMLInputElement>(null);
@@ -48,6 +49,8 @@ export function FingertrickStage({
   const failed = loaded?.request === request && !session;
   const [speed, setSpeed] = useFingertrickSpeed();
   const [index, setIndex] = useState(0);
+  const [completed, setCompleted] = useState(0);
+  const [stoppedOnStep, setStoppedOnStep] = useState(false);
   const [playing, setPlaying] = useState(false);
   const redraw = session?.redraw;
 
@@ -72,6 +75,10 @@ export function FingertrickStage({
         const frame = next.sample();
         view.draw(frame);
         setIndex(selected ?? frame.stepIndex);
+        // A parallel regrip can outlast its turn. Seeking back must undo completion.
+        const step = clip.steps[frame.stepIndex];
+        setCompleted(frame.stepIndex + Number(next.time >= (step.turnEnd ?? step.end)));
+        setStoppedOnStep(next.stoppedOnStep);
         setPlaying(next.playing);
         if (slider.current) {
           slider.current.valueAsNumber = next.time;
@@ -103,7 +110,7 @@ export function FingertrickStage({
     function tick(now: number) {
       if (!player?.playing) return;
       if (now > last && (!renderMaxFps || now - last >= 1000 / renderMaxFps - 1)) {
-        const changed = player.advance((now - last) / 1000, speed);
+        const changed = player.advance((now - last) / 1000, speed * MOTION_RATE_AT_1X);
         last = now;
         if (changed) redraw?.();
       }
@@ -162,29 +169,27 @@ export function FingertrickStage({
     redraw?.(i);
   }
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(player!.clip.steps.map(s => s.symbol).join(" "));
-      notify("success", t("指法已复制"), "formula-success");
-    } catch {
-      notify("error", t("复制失败，请重试"), "formula-error");
-    }
-  }
-
   const steps = player?.clip.steps;
+  const verified = player?.clip.verified;
   const panel = (
     <div className="practice-card ui-info-panel finger-panel">
       <div className="practice-title-line">
-        <h2 className="practice-card-title">{(active.key === "pll-h:pll-h-2" || active.key === "pll-z:pll-z-2") ? (locale === "zh" ? "左手指法" : "Left hand") : t("指法")}</h2>
-        {smallScreen ? <strong>{t(active.caseName)}</strong> : <span className="practice-kicker">FINGERTRICKS</span>}
-        {steps && <>
-          <span className="finger-position">{index + 1} / {steps.length}</span>
-          <button type="button" aria-label={t("复制指法")} onClick={copy}><Copy size={16} /></button>
-        </>}
+        <div className="finger-heading">
+          <h2 className="practice-card-title">{(active.key === "pll-h:pll-h-2" || active.key === "pll-z:pll-z-2") ? (locale === "zh" ? "左手指法" : "Left hand") : t("指法")}</h2>
+          {smallScreen ? <strong>{t(active.caseName)}</strong> : <span className="practice-kicker">FINGERTRICKS</span>}
+        </div>
+        {steps && (
+          <span className="formula-hero-tag finger-verification" data-verified={verified} tabIndex={0}
+            data-tooltip={t(verified ? "fingertricks.verifiedHint" : "fingertricks.pendingHint")}>
+            {t(verified ? "fingertricks.verified" : "fingertricks.pending")}
+          </span>
+        )}
       </div>
       <div className="finger-steps">
         {steps?.map((step, i) => (
           <button key={i} ref={i === index ? current : undefined} type="button" aria-current={i === index ? "step" : undefined}
+            className={i < completed ? "done" : undefined}
+            data-step-stop={i === index && stoppedOnStep || undefined}
             onClick={() => playStep(i)}>
             {step.symbol.split(" ").map(symbol => {
               const grip = symbol.startsWith("G(");
@@ -209,7 +214,7 @@ export function FingertrickStage({
       </div>
     </div>
   );
-  const formula = player ? formulaPanel(index, playStep) : formulaPanel();
+  const formula = player ? formulaPanel(index, playStep, completed) : formulaPanel();
   return <>
     <div className="fm-stage finger-stage">
       {topControls}

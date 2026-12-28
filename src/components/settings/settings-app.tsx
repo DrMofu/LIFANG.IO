@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Copy, Mail } from "lucide-react";
+import { DISCORD_INVITE, QQ_GROUP } from "@/lib/community";
 import settings from "@/settings.json";
 import { useSettingsPopover } from "./use-settings-popover";
 import { handleSettingMenuKeyDown, SettingNumber, SettingToggle } from "@/components/ui/setting-controls";
@@ -1129,16 +1130,16 @@ function SettingsContent() {
 const FEEDBACK_EMAIL = "mwhite@mwhitelab.com";
 
 function FeedbackMenu() {
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
   const { notify } = useNotification();
   const { open, setOpen, trigger, panel } = useSettingsPopover(190);
   const subject = encodeURIComponent(`LiFang.io ${settings.version} ${t("问题反馈")}`);
 
-  async function copyEmail() {
+  async function copyGroup() {
     try {
-      await navigator.clipboard.writeText(FEEDBACK_EMAIL);
+      await navigator.clipboard.writeText(QQ_GROUP);
       panel.current?.hidePopover();
-      notify("success", t("反馈邮箱已复制"));
+      notify("success", "QQ 群号已复制");
     } catch {
       notify("error", t("复制失败，请重试"));
     }
@@ -1162,9 +1163,16 @@ function FeedbackMenu() {
           onClick={() => panel.current?.hidePopover()}>
           {t("邮件反馈")} <Mail size={16} aria-hidden />
         </a>
-        <button type="button" className="settings-color-option" onClick={copyEmail}>
-          {t("复制反馈邮箱")} <Copy size={16} aria-hidden />
-        </button>
+        {locale === "zh" ? (
+          <button type="button" className="settings-color-option" onClick={copyGroup}>
+            QQ 群反馈 <Copy size={16} aria-hidden />
+          </button>
+        ) : (
+          <a className="settings-color-option" href={DISCORD_INVITE}
+            target="_blank" rel="noreferrer" onClick={() => panel.current?.hidePopover()}>
+            Discord feedback <ArrowUpRight size={16} aria-hidden />
+          </a>
+        )}
       </div>
     </div>
   );

@@ -9,34 +9,46 @@ import { LANGUAGE_TAGS, localizedPath, type Locale } from "@/lib/i18n/i18n";
 import { localizedMetadata, siteUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { getTutorial, getTutorials } from "@/lib/tutorials/tutorials";
+import { index, pllCasePath, pllCaseSlug, pllGuideSlug } from "@/lib/tutorials/pll-recognition";
+import { pllCaseCopy } from "@/lib/tutorials/pll-recognition-seo";
 import { getTutorialHeadings } from "@/lib/tutorials/tutorial-headings";
 
-export type ArticlePageProps = { params: Promise<{ id: string }> };
+export type ArticlePageProps = { params: Promise<{ id: string; caseSlug?: string }> };
 
 export async function articleParams(locale: Locale) {
   return (await getTutorials(locale)).map(({ slug }) => ({ id: slug }));
 }
 
-export async function articleMetadata({ params }: ArticlePageProps, locale: Locale): Promise<Metadata> {
-  const tutorial = await getTutorial((await params).id, locale);
+async function resolveArticle(params: ArticlePageProps["params"], locale: Locale) {
+  const { id, caseSlug } = await params;
+  const tutorial = await getTutorial(id, locale);
   if (!tutorial) notFound();
+  const isPllGuide = tutorial.slug === pllGuideSlug;
+  const item = caseSlug && isPllGuide ? index.find(item => pllCaseSlug(item.id) === caseSlug) : undefined;
+  if (caseSlug && !item) notFound();
+  const copy = item && pllCaseCopy(item.id, locale);
+  const path = item ? pllCasePath(item.id) : "/articles/" + tutorial.slug;
+  const headline = copy?.title ?? tutorial.searchTitle ?? tutorial.title;
+  const description = copy?.description ?? tutorial.searchDescription ?? tutorial.description;
+  return { tutorial, item, isPllGuide, path, headline, description };
+}
 
-  const shareTitle = tutorial.searchTitle ?? tutorial.title;
-  return localizedMetadata({
-    path: `/articles/${tutorial.slug}`,
-    locale,
-    title: tutorial.title,
-    shareTitle: locale === "zh" ? `${shareTitle}｜立方` : `${shareTitle} | LiFang.io`,
-    description: tutorial.searchDescription ?? tutorial.description,
+export async function articleMetadata({ params }: ArticlePageProps, locale: Locale): Promise<Metadata> {
+  const { tutorial, path, headline, description, isPllGuide } = await resolveArticle(params, locale);
+  const shareTitle = locale === "zh" ? headline + (isPllGuide ? " - 立方" : "｜立方") : headline + " | LiFang.io";
+  const metadata = localizedMetadata({
+    path, locale, title: tutorial.title, shareTitle, description,
     cover: tutorial.coverUrl,
     locales: tutorial.availableLocales,
     noIndex: tutorial.noIndex,
   });
+  // Keep the identifying pattern visible at the start of a narrow browser tab.
+  return isPllGuide ? { ...metadata, title: shareTitle } : metadata;
 }
 
 export async function TutorialArticlePage({ params, locale }: ArticlePageProps & { locale: Locale }) {
-  const tutorial = await getTutorial((await params).id, locale);
-  if (!tutorial) notFound();
+  const { tutorial, item, isPllGuide, path, headline, description } = await resolveArticle(params, locale);
+  const url = siteUrl(localizedPath(path, locale));
   const headings = getTutorialHeadings(tutorial.markdown);
   const copy = locale === "en"
     ? { back: "Back to tutorials", tableOfContents: "On this page" }
@@ -50,7 +62,6 @@ export async function TutorialArticlePage({ params, locale }: ArticlePageProps &
     </Link>
   );
   const content = <TutorialMarkdown markdown={tutorial.markdown} />;
-  const isPllGuide = tutorial.slug === "pll-six-sticker-recognition";
 
   return (
     <div className="app tutorial-app">
@@ -58,17 +69,27 @@ export async function TutorialArticlePage({ params, locale }: ArticlePageProps &
         <JsonLd data={{
           "@context": "https://schema.org",
           "@type": "Article",
-          headline: tutorial.title,
-          description: tutorial.searchDescription ?? tutorial.description,
+          headline: isPllGuide ? headline : tutorial.title,
+          description,
           inLanguage: LANGUAGE_TAGS[locale],
-          mainEntityOfPage: siteUrl(tutorial.href),
+          mainEntityOfPage: url,
+          ...(item && { isPartOf: { "@type": "Article", name: tutorial.title, url: siteUrl(tutorial.href) } }),
           image: siteUrl(tutorial.coverUrl),
         }} />
       )}
+      {item && !tutorial.noIndex && <JsonLd data={{
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: locale === "zh" ? "教程" : "Tutorials", item: siteUrl(localizedPath("/articles", locale)) },
+          { "@type": "ListItem", position: 2, name: tutorial.title, item: siteUrl(tutorial.href) },
+          { "@type": "ListItem", position: 3, name: headline, item: url },
+        ],
+      }} />}
       <AppTopbar />
-      <main className={isPllGuide ? "tutorial-scroll pll-scroll" : "tutorial-scroll"}>
+      <main className="tutorial-scroll">
         {isPllGuide ? (
-          <TutorialPllRecognition title={tutorial.title} locale={locale} backLink={backLink} contentsLabel={copy.tableOfContents}>
+          <TutorialPllRecognition caseId={item?.id} title={tutorial.title} locale={locale} backLink={backLink} contentsLabel={copy.tableOfContents}>
             {content}
           </TutorialPllRecognition>
         ) : (

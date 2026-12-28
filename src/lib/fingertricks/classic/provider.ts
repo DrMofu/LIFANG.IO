@@ -2,7 +2,7 @@ import { leftH } from "./left-h";
 import { MathUtils } from "three";
 import { assetLoader } from "../assets";
 import type { FingertrickClip, HandPose, PlaybackFrame, PlaybackProvider, PlaybackRequest, Transform } from "../playback";
-import { curveProgress, sectionSampler, type Section } from "./clip";
+import { bridgeSampler, curveProgress, sectionSampler, type Section } from "./clip";
 import { beatSampler, buildBeats, laneProgram, laneSampler, laneTime, transferTime } from "./lanes";
 import { openMotionPack, type MotionPack, type Route } from "./pack";
 import { preparationWindows, sampleParts, seconds, splitTurn } from "./preparation";
@@ -17,8 +17,11 @@ export const loadClassic: PlaybackProvider = async request => {
 
 function lights(step: Route["steps"][number], progress: number, time: number, baseRate: number) {
   const light: NonNullable<PlaybackFrame["light"]> = { L: {}, R: {} };
-  const strength = MathUtils.smoothstep(Math.min(time - step.contact, step.end - time), 0, .11 / baseRate);
-  const mix = step.relay ? MathUtils.smoothstep(progress, .45, .55) : 0;
+  const strength = MathUtils.smoothstep(Math.min(time - step.contact, (step.turnEnd ?? step.end) - time), 0, .11 / baseRate);
+  // A wrist has no contact sticker. Start the finger at the exact handoff.
+  const wrist = step.relay && !step.light.length;
+  if (wrist && progress < .5) return light;
+  const mix = wrist ? 1 : step.relay ? MathUtils.smoothstep(progress, .45, .55) : 0;
   for (const [side, digit] of step.light) light[side][digit] = strength * (1 - mix);
   for (const [side, digit] of step.relay ?? []) {
     light[side][digit] = (light[side][digit] ?? 0) + strength * mix;
@@ -57,11 +60,14 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
     if (outgoing) sections[sections.length - 1] = outgoing.exit;
     return splitTurn({ ...clip, sections });
   });
-  const breaks = steps.map(s => s.newRow || !!s.grips.length);
+  const breaks = steps.map(s => s.grips.length > 0);
   const windows = preparationWindows(route, turns, route.preparation);
   const beats = buildBeats(turns, windows, breaks);
   const program = laneProgram(beats, breaks, route.lanes ?? []);
   const sample = sectionSampler();
+  const changes = new Map(route.parallel?.map(p => [p.index, p]));
+  const overlay = sectionSampler();
+  const bridge = bridgeSampler(route.bridges);
   const read = beatSampler(beats, sample), mix = laneSampler(beats, program);
   const free = (parts: Section[], phase: number) => sampleParts(parts, seconds(parts) * phase, sample);
   const turnEnd = steps.at(-1)!.end;
@@ -88,6 +94,7 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
   }
 
   return {
+    verified: route.verified === true,
     steps: steps.map((step, i) => ({ ...step, phases: turns[i].clip.phases })),
     duration,
     sample(seconds) {
@@ -103,11 +110,28 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
       }
       const i = steps.findIndex(s => time <= s.end);
       const step = steps[i];
-      if (time < step.contact) return frame(i, 0, approach(i, time));
+      const change = changes.get(i);
+      if (change && time >= step.grips[0].start) {
+        const start = step.grips[0].start;
+        const pose = overlay(change.section, (time - start) / (step.end - start));
+        if (time < step.contact || time > step.turnEnd!) return frame(i, Number(time >= step.contact), pose);
+        const progress = curveProgress(turns[i].move.progress, (time - step.contact) / (step.turnEnd! - step.contact));
+        return frame(i, progress, pose, lights(step, progress, time, pack.baseRate));
+      }
+      const prior = changes.get(i - 1);
+      function resume(pose: PlaybackFrame["hands"]) {
+        if (!prior?.resume || (!prior.through && time >= step.contact)) return pose;
+        const u = (time - step.start) / ((prior.through ? step.end : step.contact) - step.start);
+        return { ...pose, [prior.side]: overlay(prior.resume, u)[prior.side] };
+      }
+      if (time < step.contact) {
+        const u = (time - step.start) / (step.contact - step.start);
+        return frame(i, 0, resume(bridge(approach(i, time), i, false, u)));
+      }
       const u = (time - step.contact) / (step.end - step.contact);
       const progress = curveProgress(turns[i].move.progress, u);
       const pose = mix(read(i, true, u), laneTime(beats[i], true, u));
-      return frame(i, progress, pose, lights(step, progress, time, pack.baseRate));
+      return frame(i, progress, resume(bridge(pose, i, true, u)), lights(step, progress, time, pack.baseRate));
     },
   };
 }

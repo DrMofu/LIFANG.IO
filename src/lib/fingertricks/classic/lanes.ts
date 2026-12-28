@@ -86,7 +86,7 @@ export function laneProgram(beats: Beat[], breaks: boolean[], records: number[])
     if (!b || lane<0 || lane>laneCount || ms<=0) throw Error("分指轨迹索引越界");
     if (lane===laneCount) {
       if (breaks[anchor] || !anchor || !lead || strength || cuts[anchor] || ms/1000 > b.gap*.25)
-        throw Error("分指排程不能压缩行间、换握或转层");
+        throw Error("分指排程不能压缩换握或转层");
       cuts[anchor] = ms/1000;
       continue;
     }
@@ -97,7 +97,7 @@ export function laneProgram(beats: Beat[], breaks: boolean[], records: number[])
       throw Error("分指轨迹超出动作范围");
     for (const [i, beat] of beats.entries()) {
       if (i && breaks[i] && (anchor >= i ? start < beat.start-1e-8 : end > beat.start+1e-8))
-        throw Error("分指轨迹跨越换行或换握");
+        throw Error("分指轨迹跨越换握");
       if ((beat.locks & bit) && start < beat.end-1e-8 && end > beat.start+1e-8)
         throw Error("分指轨迹占用发力关节");
     }

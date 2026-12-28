@@ -1,20 +1,30 @@
 import catalog from "../../data/tutorials/pll-six-sticker-recognition.json" with { type: "json" };
 import type { Locale } from "../i18n/i18n";
 
+export const pllGuideSlug = "pll-six-sticker-recognition";
+export const pllGuidePath = "/articles/" + pllGuideSlug;
+
+export function pllCaseSlug(id: string) {
+  return id === "pll-skip" ? "skip" : id.slice("pll-".length) + "-perm";
+}
+
+export function pllCasePath(id: string) {
+  return pllGuidePath + "/" + pllCaseSlug(id);
+}
+
 export const shapes = ["bar", "headlight", "inner", "outer", "mixed"] as const;
 export type Shape = typeof shapes[number];
-export const features = [...shapes, "bookend", "checker"] as const;
-export type Feature = typeof features[number];
+const patterns = [...shapes, "bookend", "checker"] as const;
 
 export const terms = {
-  bar: { zh: "整条", en: "Bar", aliases: ["三格同色", "3x1", "3x1色块", "block-3", "solid", "solidbar"] },
+  bar: { zh: "三格", en: "3×1 block", aliases: ["整条", "bar", "三格同色", "3x1", "3x1色块", "block-3", "solid", "solidbar"] },
   headlight: { zh: "车灯", en: "Headlights", aliases: ["headlight", "两端同色"] },
-  inner: { zh: "内侧两格", en: "Inner pair", aliases: ["内块", "内侧", "内侧2x1", "inner", "innerblock"] },
-  outer: { zh: "外侧两格", en: "Outer pair", aliases: ["外块", "外侧", "外侧2x1", "outer", "outerblock"] },
+  inner: { zh: "内侧两格", en: "Inner pair", aliases: ["内侧两格同色", "内块", "内侧", "内侧2x1", "inner", "innerblock"] },
+  outer: { zh: "外侧两格", en: "Outer pair", aliases: ["外侧两格同色", "外块", "外侧", "外侧2x1", "outer", "outerblock"] },
   mixed: { zh: "三格各异", en: "All different", aliases: ["各异", "三格不同", "全异", "mixed", "distinct"] },
   bookend: { zh: "书挡", en: "Bookends", aliases: ["bookend", "首尾同色"] },
   checker: { zh: "棋盘", en: "Checkerboard", aliases: ["交替", "checker"] },
-  "block-2": { zh: "2×1 色块", en: "2×1 block", aliases: ["2x1", "两格同色", "pair"] },
+  "block-2": { zh: "两格", en: "2×1 block", aliases: ["2×1 色块", "2x1", "两格同色", "pair"] },
   "checker-4": { zh: "四格棋盘", en: "4-sticker checkerboard", aliases: ["4格棋盘", "4checker"] },
   "checker-5": { zh: "五格棋盘", en: "5-sticker checkerboard", aliases: ["5格棋盘", "5checker"] },
   "checker-6": { zh: "六格棋盘", en: "6-sticker checkerboard", aliases: ["6格棋盘", "6checker"] },
@@ -27,21 +37,32 @@ export const terms = {
 };
 export type Term = keyof typeof terms;
 export const groups: { zh: string; en: string; single?: boolean; options: Term[] }[] = [
-  { zh: "可见特征", en: "Features", options: [...features, "block-2"] },
+  { zh: "可见特征", en: "Features", options: [...patterns, "block-2"] },
   { zh: "棋盘长度", en: "Checkerboard", single: true, options: ["checker-4", "checker-5", "checker-6"] },
   { zh: "颜色数量", en: "Colors", single: true, options: ["colors-2", "colors-3", "colors-4"] },
   { zh: "角块置换", en: "Corner permutation", single: true, options: ["epll", "diag-cp", "adj-cp"] },
 ];
 
+export const relations = {
+  opposite: { zh: "对色", en: "Opposite", description: { zh: "还原后位于相对两面，如绿和蓝。", en: "Colors on opposite faces of a solved cube, such as green and blue." } },
+  adjacent: { zh: "邻色", en: "Adjacent", description: { zh: "还原后位于相邻两面，如绿和红。", en: "Colors on neighboring faces of a solved cube, such as green and red." } },
+};
+
 export const descriptions = {
-  bar: { zh: "同一面三格同色，也叫 3×1 色块。", en: "All three stickers on a face match, forming a 3×1 block." },
-  headlight: { zh: "两端同色，中间不同。", en: "The two ends match and the middle sticker differs." },
-  inner: { zh: "同色的两格紧靠接缝，第三格不同。", en: "The matching pair touches the seam between the faces." },
-  outer: { zh: "同色的两格远离接缝，第三格不同。", en: "The matching pair sits away from the seam." },
-  mixed: { zh: "同一面三格颜色各不相同。", en: "All three stickers on a face have different colors." },
-  bookend: { zh: "六格最左和最右的两格同色。", en: "The far left and far right stickers of the six match." },
+  bar: { zh: "同一侧三格全部同色。", en: "All three stickers on one side match." },
+  headlight: { zh: "同一侧两端同色，中格异色。", en: "The two ends match and the middle sticker differs." },
+  inner: { zh: "靠近接缝的两格同色，第三格异色。", en: "The matching pair touches the seam between the two sides." },
+  outer: { zh: "远离接缝的两格同色，第三格异色。", en: "The matching pair sits away from the seam." },
+  mixed: { zh: "同一侧三格颜色各不相同。", en: "All three stickers on a face have different colors." },
+  bookend: { zh: "六格首尾同色。", en: "The far left and far right stickers of the six match." },
+  "block-2": { zh: "同一侧恰有相邻两格同色，第三格异色。", en: "Two neighboring stickers on one side match and the third differs." },
+  "checker-4": { zh: "两色连续交替，最长四格，可跨过接缝。", en: "Two colors alternate for exactly four stickers, even across the seam." },
+  "checker-5": { zh: "两色连续交替，最长五格。", en: "The longest alternating run spans five stickers." },
+  "checker-6": { zh: "两色交替贯穿六格。", en: "Two colors alternate across all six stickers." },
   checker: { zh: "两色连续交替，可跨过接缝。按最长的一段计算格数。", en: "Two colors alternate across four, five or six stickers. Count the longest run, including across the seam." },
 };
+
+export const features = Object.keys(descriptions) as (keyof typeof descriptions)[];
 
 function shape(edge: string, middle: string, seam: string): Shape {
   if (edge === seam) return middle === edge ? "bar" : "headlight";
@@ -80,6 +101,9 @@ for (const id of Object.keys(terms) as Term[]) {
   for (const word of [id, term.en, term.zh, ...term.aliases]) aliases.set(normalize(word), id);
 }
 
+// Older shared links use the cube face names. The article describes the diagram from left to right.
+const sidePrefix = /^(左侧|右侧|left|right|正面|右面|front)/;
+
 // Keep multi-word names and labels intact in the removable search chips.
 function queryWords(input: string) {
   const words = input.trim().split(/[\s,，、+]+/).filter(Boolean);
@@ -88,7 +112,7 @@ function queryWords(input: string) {
     let end = Math.min(i + 4, words.length);
     for (; end > i + 1; end--) {
       const key = normalize(words.slice(i, end).join(""));
-      if (findCase(key) || aliases.has(key.replace(/^(正面|front|右面|right)/, "")) || key === "doubleheadlights") break;
+      if (findCase(key) || aliases.has(key.replace(sidePrefix, "")) || key === "doubleheadlights") break;
     }
     phrases.push(words.slice(i, end).join(" "));
     i = end;
@@ -108,13 +132,15 @@ export function searchViews(query: string, filters: Term[] = []) {
   for (const word of words) {
     const key = normalize(word);
     const item = findCase(key);
-    const side = /^(正面|front|右面|right)/.exec(key)?.[0];
+    const side = sidePrefix.exec(key)?.[0];
     const term = aliases.get(key.slice(side?.length ?? 0));
     if (item) {
       results = results.filter(view => view.id === item.id);
     } else if (side && term) {
-      const face = side === "正面" || side === "front" ? "front" : "right";
-      results = results.filter(view => view[face] === term);
+      const face = side === "右侧" || side === "右面" || side === "right" ? "right" : "front";
+      results = results.filter(view => term === "block-2"
+        ? view[face] === "inner" || view[face] === "outer"
+        : view[face] === term);
     } else if (term) {
       required.push(term);
     } else if (key === "双车灯" || key === "doubleheadlights" || /^([两二双三四234]色)双车灯$/.test(key)) {

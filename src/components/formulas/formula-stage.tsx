@@ -765,7 +765,7 @@ export function FormulaStage({
     >{t("切换公式")}</button>
   );
 
-  function formulaPanel(fingerIndex?: number, onPlayStep?: (index: number) => void) {
+  function formulaPanel(fingerIndex?: number, onPlayStep?: (index: number) => void, completed = 0) {
     return (
       <FormulaPanel active={active} methods={methods} onMethodChange={onMethodChange}
         rotationOffset={fingerMode ? 0 : rotationOffset} learningStatus={learningStatus} onLearningStatusChange={onLearningStatusChange}
@@ -807,9 +807,13 @@ export function FormulaStage({
           </div>
         ) : (
           <FormulaSteps algo={displayAlgo} showTriggers={active.sourceCat !== "triggers"}
-            followIndex={smallScreen && playbackActive ? Math.max(0, playbackStatus.lastIndexOf("correct")) : undefined}
-            onPlayStep={onPlayStep} status={playbackActive ? playbackStatus : practiceStatus}
-            activeIndex={fingerIndex ?? (!playbackActive && practiceActive ? practiceIndex : undefined)} />
+            followIndex={fingerIndex ?? (smallScreen && playbackActive ? Math.max(0, playbackStatus.lastIndexOf("correct")) : undefined)}
+            onPlayStep={onPlayStep} status={fingerIndex !== undefined
+              ? algoMoves.map((_, i) => i < completed ? "correct" : "pending")
+              : playbackActive ? playbackStatus : practiceStatus}
+            activeIndex={fingerIndex !== undefined
+              ? (fingerIndex < completed ? undefined : fingerIndex)
+              : !playbackActive && practiceActive ? practiceIndex : undefined} />
         )}
         {researchMode && (
           <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={() => void copyResearchMoves()} disabled={researchMoves.length === 0}>{t("复制记录")}</button>

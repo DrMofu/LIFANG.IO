@@ -1,4 +1,5 @@
 import { sectionSampler, jointChannels, type Clip, type Section } from "./clip";
+import type { Side } from "../playback";
 import type { Route } from "./pack";
 
 export const seconds = (parts: Section[]) => parts.reduce((total, p) => total + p.duration, 0);
@@ -10,10 +11,17 @@ export function splitTurn(clip: Clip) {
   return { clip, before: parts.slice(0, i), move: parts[i], after: parts.slice(i + 1) };
 }
 
-function driver(clip: Clip) {
-  const drivers = clip.phases.flat();
+function driver(clip: Clip, previous?: { hand: Side; mask: number }) {
+  let drivers = clip.phases.flat();
   const hand = drivers[0]?.hand;
   if (!hand || drivers.some(d => d.hand !== hand)) return;
+  // Only the opposite hand can prepare a wrist-led relay as a whole.
+  // Keep the wrist out of the digit mask and never lend it to a same-hand reach.
+  const [first, ...rest] = clip.phases;
+  if (previous?.mask && previous.hand !== hand && first.length === 1 && first[0].digit === 0 &&
+      rest.length && rest.every(phase => phase.length && phase.every(d => d.digit > 0))) {
+    drivers = rest.flat();
+  }
   if (drivers.every(d => d.digit > 0))
     return { hand, mask: drivers.reduce((m, d) => m | (1 << (d.digit - 1)), 0) };
   if (drivers.every(d => !d.digit) && /^[RrLl]/.test(clip.turn)) return { hand, mask: 0 };
@@ -22,9 +30,9 @@ function driver(clip: Clip) {
 // Use the post-join splines. A wrist can already carry the previous release
 // or part of the next reach. Neither case is a stationary passive hand.
 export function handoff(base: Route, turns: ReturnType<typeof splitTurn>[], i: number) {
-  if (i < 1 || base.steps[i].newRow || base.steps[i].grips.length) return;
+  if (i < 1 || base.steps[i].grips.length) return;
   const a = turns[i - 1], b = turns[i];
-  const out = driver(a.clip), incoming = driver(b.clip);
+  const out = driver(a.clip), incoming = driver(b.clip, out);
   if (!out || !incoming?.mask || (!out.mask && a.after.length)) return;
   const H = out.hand, K = incoming.hand;
   const transfer = a.after.concat(b.before);

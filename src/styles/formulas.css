@@ -263,7 +263,9 @@
   white-space: nowrap;
 }
 .lf-tech-app .finger-switch .finger-beta,
+.lf-tech-app .finger-verification[data-verified="false"],
 .lf-tech-app .formula-hero-tag.status-learning { background: var(--learning-bg); color: var(--learning-ink); }
+.lf-tech-app .finger-verification[data-verified="true"],
 .lf-tech-app .formula-hero-tag.status-mastered { background: var(--mastered-bg); color: var(--mastered-ink); }
 [data-theme="dark"] .formula-hero-tag.status-mastered { box-shadow: inset 0 0 0 1px var(--success-line); }
 
@@ -1255,7 +1257,7 @@
   .lf-tech-app .finger-player { width: min(94%, 480px); }
 }
 button.algo-tok { cursor: pointer; font-family: inherit; }
-button.algo-tok:is(:hover, :focus-visible) {
+button.algo-tok:not(.done):is(:hover, :focus-visible) {
   border-color: var(--tech-blue);
   color: var(--tech-blue);
   background: var(--tech-blue-soft);
@@ -1405,7 +1407,7 @@ button.algo-tok:is(:hover, :focus-visible) {
   cursor: pointer;
   font: inherit;
 }
-.finger-transport button, .finger-panel .practice-title-line button {
+.finger-transport button {
   display: grid;
   place-items: center;
   padding: 0;
@@ -1453,9 +1455,10 @@ button.algo-tok:is(:hover, :focus-visible) {
   font-variant-numeric: tabular-nums;
 }
 .lf-tech-app .finger-panel { display: flex; flex-direction: column; gap: 8px; flex: 0 1 auto; min-height: 200px; }
-.lf-tech-app .finger-panel .practice-title-line { align-self: stretch; width: 100%; }
-.finger-position { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--tech-muted); }
-.finger-panel .practice-title-line button { flex: none; width: 28px; height: 28px; }
+.lf-tech-app .finger-panel .practice-title-line { align-self: stretch; align-items: center; flex-wrap: nowrap; width: 100%; }
+.finger-heading { display: flex; align-items: baseline; flex-wrap: wrap; min-width: 0; gap: 1px 6px; }
+.finger-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-tech-app .finger-verification { margin-left: auto; min-height: 22px; padding: 2px 7px; cursor: help; }
 .finger-steps { overflow-y: auto; overscroll-behavior: contain; }
 .finger-steps button {
   display: block;
@@ -1490,12 +1493,22 @@ button.algo-tok:is(:hover, :focus-visible) {
   color: var(--tech-blue);
   background: var(--tech-blue-soft);
 }
+.finger-steps button.done {
+  color: var(--success-ink);
+  background: transparent;
+}
+.finger-steps .done[data-step-stop] { background: var(--success-bg); }
+.finger-steps .done :is(.finger-driver, .finger-row > :first-child) { color: inherit; }
 
 @media (width <= 1240px) {
   .fm-stage .finger-switch { top: 8px; right: 0; }
   .finger-viewport { bottom: 116px; }
 }
+@media (width > 700px) and (width <= 1240px) {
+  .finger-panel .practice-kicker { display: none; }
+}
 @media (width <= 700px) {
+  .finger-panel .practice-title-line { column-gap: 5px; }
   .fm-stage .finger-switch { top: 0; }
   html[lang="en"] .fm-stage .finger-switch { gap: 4px; padding-inline: 6px; }
   html[lang="en"] .fm-stage .fm-mobile-choose { padding-inline: 6px; }

@@ -4,7 +4,7 @@ import { useLanguage } from "@/components/i18n/language-provider";
 import { useSettingsPopover } from "@/components/settings/use-settings-popover";
 import type { FingertrickClip } from "@/lib/fingertricks/playback";
 
-const speeds = [.1, .25, .5, .75, 1, 1.5, 2];
+const speeds = [.25, .5, .75, 1, 1.5, 2, 3];
 const SPEED_KEY = "formula-fingertrick-speed";
 
 export function useFingertrickSpeed() {

@@ -9,7 +9,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { localizedPath, withoutLocale } from "@/lib/i18n/i18n";
 import { type ConnectionInfo, useCubeConnection, useCubeTelemetry } from "@/components/connection/cube-connection-provider";
-import { useLanguage } from "@/components/i18n/language-provider";
+import { rememberLanguage, useLanguage } from "@/components/i18n/language-provider";
 import { useSystemNotification } from "@/components/notifications/system-notification-dialog";
 import { ConnectionDialog } from "@/components/connection/connection-dialog";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
@@ -464,11 +464,12 @@ function MobileNavigation({ compactNavigation = false }: { compactNavigation?: b
 }
 
 export function LanguageToggleButton() {
-  const { t, alternateHref } = useLanguage();
+  const { t, locale, alternateHref } = useLanguage();
 
   return (
     <Link
       href={alternateHref}
+      onNavigate={() => rememberLanguage(locale === "zh" ? "en" : "zh")}
       prefetch={withoutLocale(alternateHref).startsWith("/formulas/") ? false : null}
       className="ghost-link language-toggle"
       aria-label={t("nav.switchLanguage")}

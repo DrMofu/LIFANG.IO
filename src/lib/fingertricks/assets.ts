@@ -1,5 +1,5 @@
 // Brotli is decoded by HTTP. A static mirror can omit the encoding header,
-// in which case the bytes are neither an LFM1/LFG2 payload nor a gzip stream.
+// in which case the bytes are neither an LFM1/LFM2/LFG2 payload nor a gzip stream.
 async function readAsset(name: string, signal: AbortSignal): Promise<ArrayBuffer> {
   const response = await fetch("/fingertricks/" + name, { signal });
   if (!response.ok) throw Error("Failed to load " + name);
@@ -9,7 +9,7 @@ async function readAsset(name: string, signal: AbortSignal): Promise<ArrayBuffer
     const fallback = name.replace(/\.br(?=\?|$)/, ".gz");
     if (fallback !== name) {
       const magic = String.fromCharCode(...header.subarray(0, 4));
-      if (magic !== "LFM1" && magic !== "LFG2") return readAsset(fallback, signal);
+      if (magic !== "LFM1" && magic !== "LFM2" && magic !== "LFG2") return readAsset(fallback, signal);
     }
     return bytes;
   }

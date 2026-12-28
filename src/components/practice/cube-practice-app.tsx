@@ -1,4 +1,5 @@
 "use client";
+import { notifySolveTimerActivity } from "@/lib/site-visitors";
 import { useCubeConnection,type CubeFaceletsSignal,type CubeMoveSignal,} from "@/components/connection/cube-connection-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { CubeColorLegend } from "@/components/cube/cube-color-legend";
@@ -131,6 +132,12 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const [result] = useState(() => lastCompletedPracticeResult?.archiveId === archiveId ? lastCompletedPracticeResult : null);
   const [phase, setPhase] = useState<Phase>(result ? "done" : "idle");
   const phaseRef = useRef<Phase>(phase);
+  const solving = phase === "solving";
+  const wasSolving = useRef(solving);
+  useEffect(() => {
+    if (wasSolving.current !== solving) notifySolveTimerActivity();
+    wasSolving.current = solving;
+  }, [solving]);
   const { warmInspectionAudio, cancelInspectionAudio, playInspectionBeep, scheduleInspectionAudio } = useInspectionAudio(phaseRef);
   const [initialPreferences] = useState(loadPracticeUiPreferences);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>(initialPreferences?.practiceMode ?? "scramble");

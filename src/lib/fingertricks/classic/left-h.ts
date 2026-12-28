@@ -9,6 +9,7 @@ export function leftH(route: LeftRoute): FingertrickClip {
   const duration = steps.at(-1)!.end;
   const read = sectionSampler(true);
   return {
+    verified: route.verified === true,
     steps, duration,
     sample(time) {
       if (!Number.isFinite(time)) throw RangeError("Expected finite seconds");

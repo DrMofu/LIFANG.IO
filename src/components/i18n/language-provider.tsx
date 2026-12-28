@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
-import { LANGUAGE_TAGS, localizedPath, pathLocale, withoutLocale, type Locale } from "@/lib/i18n/i18n";
+import { LANGUAGE_COOKIE, LANGUAGE_TAGS, localizedPath, pathLocale, withoutLocale, type Locale } from "@/lib/i18n/i18n";
 import { messages, type MessageKey } from "@/lib/i18n/i18n-messages";
 import { translateEnglishSource } from "@/lib/i18n/i18n-source-messages";
 import { syncNightMode, themeInitScript, useNightMode } from "@/lib/settings/theme";
@@ -15,6 +15,10 @@ type LanguageContextValue = {
 };
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
+
+export function rememberLanguage(locale: Locale) {
+  document.cookie = `${LANGUAGE_COOKIE}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
+}
 
 export function LanguageDocument({ children, untranslatedPaths }: {
   children: ReactNode;
@@ -32,6 +36,7 @@ export function LanguageDocument({ children, untranslatedPaths }: {
     locale,
     alternateHref,
     setLocale(nextLocale) {
+      rememberLanguage(nextLocale);
       if (nextLocale !== locale) router.push(alternateHref);
     },
     t(key) {

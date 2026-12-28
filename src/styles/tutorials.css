@@ -343,12 +343,18 @@
   stroke-width: 1.9;
 }
 
+/* Keep the article inset in the content so it scrolls away above sticky headings. */
+.tutorial-scroll:has(> .tutorial-article-layout) {
+  padding-top: 0;
+}
+
 .tutorial-article-layout {
   display: grid;
   width: min(1242px, 100%);
   grid-template-columns: 230px minmax(0, 980px);
   gap: 32px;
   margin: 0 auto;
+  padding-top: 16px;
 }
 
 .tutorial-article {

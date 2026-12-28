@@ -16,7 +16,8 @@ export interface PlaybackStep {
   phases?: readonly (readonly FingerDriver[])[];
   estimated?: boolean;
   start: number;
-  contact?: number; // Turn onset after grip and preparation, defaults to start.
+  contact?: number; // Turn onset, defaults to start. May overlap a grip.
+  turnEnd?: number; // Layer stops before the regrip finishes.
   end: number;
 }
 
@@ -29,6 +30,8 @@ export interface PlaybackFrame {
 }
 
 export interface FingertrickClip {
+  // Manual review of this take, independent of any estimated steps.
+  readonly verified: boolean;
   readonly steps: readonly PlaybackStep[];
   readonly duration: number;
   // Absolute, order-independent sampling. Returned frames survive later seeks.

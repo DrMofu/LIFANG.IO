@@ -9,16 +9,34 @@ import { DEFAULT_CUBE_STYLE } from "@/lib/cube/cube-style";
 import { formulaPath } from "@/lib/formulas/formula-routes";
 import { localizedPath, type Locale } from "@/lib/i18n/i18n";
 import {
-  caseLabel, descriptions, features, shapes, terms, views, type Feature, type Shape, type View,
+  caseLabel, descriptions, index, pllCasePath, relations, shapes, terms, views, type Shape, type View,
 } from "@/lib/tutorials/pll-recognition";
-import { comparisons, cue, introductions } from "@/lib/tutorials/pll-recognition-notes";
+import { comparisons, cue, introductions, type RecognitionLink } from "@/lib/tutorials/pll-recognition-notes";
+import { PllText } from "./tutorial-pll-tags";
 
 const palette = getFaceHexColors(DEFAULT_ORIENTATION);
 const colors = getFaceColors(DEFAULT_ORIENTATION);
 
 type Props = { locale: Locale };
-type DiagramProps = Props & { code: string; mark?: number[]; offset?: number };
+type DiagramProps = Props & { code: string; mark?: readonly number[]; offset?: number };
 type ReadingProps = Props & { title: string; children: ReactNode };
+
+type PllCase = { id: string; name: string };
+
+function caseTitle(item: PllCase, locale: Locale) {
+  if (item.id === "pll-skip") return locale === "zh" ? "PLL 跳过" : "PLL Skip";
+  return item.name + (locale === "zh" ? " Perm 识别" : " Perm Recognition");
+}
+
+export function PllCaseLink({ item, locale, active }: Props & { item: PllCase; active?: boolean }) {
+  return (
+    <Link href={localizedPath(pllCasePath(item.id), locale)} title={caseTitle(item, locale)}
+      prefetch={false} scroll={false} className={active ? "is-active" : undefined}
+      aria-current={active ? "page" : undefined}>
+      {caseLabel(item, locale)}
+    </Link>
+  );
+}
 
 function colorNames(code: string, locale: Locale) {
   return Array.from(code, letter => {
@@ -49,7 +67,7 @@ function Strip({ code, locale, mark = [], offset = 0 }: DiagramProps) {
     <span className="pll-strip" role="img" aria-label={names.join(" ")}>
       {Array.from(code, (letter, i) => (
         <span key={i} data-face={letter} data-mark={mark.includes(i + offset) || undefined}
-          style={{ backgroundColor: palette[letter as CubeFace] }} aria-hidden="true">
+          style={{ backgroundColor: `var(--sticker-mask, ${palette[letter as CubeFace]})` }} aria-hidden="true">
           <span className="pll-color">{locale === "zh" ? names[i] : names[i][0].toUpperCase()}</span>
           <span className="pll-code">{letter}</span>
         </span>
@@ -58,39 +76,118 @@ function Strip({ code, locale, mark = [], offset = 0 }: DiagramProps) {
   );
 }
 
-function Pair({ code, locale, mark }: DiagramProps) {
+// In the strip's 158-unit coordinate system each face is 73 units wide, with a 12-unit seam.
+const centers = [11, 36.5, 62, 96, 121.5, 147];
+// In Y the two cross-face matches would intersect. Put one on each side of the strip.
+function upper(link: RecognitionLink, links: RecognitionLink[]) {
+  return link.kind === "headlight" || link.kind === "bookend" ||
+    (link.kind === "match" && link.from === 0 && !links.some(other => other.kind === "headlight"));
+}
+
+function Connectors({ links, above = false }: { links: RecognitionLink[]; above?: boolean }) {
+  if (!links.length) return null;
+  const bracket = links.find(link => link.kind === "checker");
+  const arcs = links.filter(link => link.kind !== "checker");
+  const depth = (link: RecognitionLink) => {
+    if (arcs.some(b => b !== link && link.from <= b.from && b.to <= link.to)) return 24;
+    return link.to - link.from === 1 ? 8 : link.kind === "bookend" ? 14 : 11;
+  };
+  const bottom = arcs.length ? Math.max(...arcs.map(depth)) + 7 : 2;
+  const height = bottom + (bracket ? 13 : 0);
+  return (
+    <svg className={above ? "pll-over" : "pll-under"} viewBox={`0 0 158 ${height}`}
+      height={height} preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <g transform={above ? `translate(0 ${height}) scale(1 -1)` : undefined}>
+        {arcs.map(link => {
+          const x1 = centers[link.from], x2 = centers[link.to];
+          const y = 5 + depth(link) * 4 / 3;
+          return <g key={link.from + "-" + link.to} data-recognition={link.kind}>
+            <path strokeDasharray={link.kind === "match" ? "3 4" : undefined} d={`M${x1} 5 C${x1 + 8} ${y} ${x2 - 8} ${y} ${x2} 5`} />
+            <circle cx={x1} cy="5" r="1.6" stroke="none" fill="currentColor" />
+            <circle cx={x2} cy="5" r="1.6" stroke="none" fill="currentColor" />
+          </g>;
+        })}
+        {bracket && <path data-recognition="checker"
+          d={`M${centers[bracket.from] - 10} ${bottom + 3} v7 H${centers[bracket.to] + 10} v-7`} />}
+      </g>
+    </svg>
+  );
+}
+
+function Pair({ code, locale, mark, links = [] }: DiagramProps & { links?: RecognitionLink[] }) {
   return (
     <span className="pll-pair">
+      <Connectors links={links.filter(link => upper(link, links))} above />
       <Strip code={code.slice(0, 3)} locale={locale} mark={mark} />
       <Strip code={code.slice(3)} locale={locale} mark={mark} offset={3} />
+      <Connectors links={links.filter(link => !upper(link, links))} />
     </span>
   );
 }
 
 export function frontTitle(shape: Shape, locale: Locale) {
-  return locale === "zh" ? "正面" + terms[shape].zh : "Front: " + terms[shape].en;
+  return locale === "zh" ? "左侧" + terms[shape].zh + (shape === "bar" ? "同色" : "") : "Left " + terms[shape].en;
 }
 
-const examples: Record<Feature, [string, number[]]> = {
-  bar: ["FFFRBR", [0, 1, 2]], headlight: ["FFFRBR", [3, 5]],
-  inner: ["FFFRRB", [3, 4]], outer: ["FFFRBB", [4, 5]], mixed: ["FFFRLB", [3, 4, 5]],
-  bookend: ["FRRBBF", [0, 5]], checker: ["FRFRFR", []],
-};
+const examples = [
+  { id: "bar", code: "FFFRLB", mark: [0, 1, 2] },
+  { id: "headlight", code: "FFFRBR", mark: [3, 5] },
+  { id: "opposite", code: "FBFRLR", mark: [0, 1, 2] },
+  { id: "adjacent", code: "FLFRBR", mark: [0, 1, 2] },
+  { id: "block-2", code: "FFRBBF", mark: [0, 1, 3, 4] },
+  { id: "inner", code: "FFFRRB", mark: [3, 4] },
+  { id: "outer", code: "FFFRBB", mark: [4, 5] },
+  { id: "mixed", code: "FFFRLB", mark: [3, 4, 5] },
+  { id: "bookend", code: "FRRBBF", mark: [0, 5] },
+  { id: "checker-4", code: "FBRBRF", mark: [1, 2, 3, 4] },
+  { id: "checker-5", code: "FRFRFB", mark: [0, 1, 2, 3, 4] },
+  { id: "checker-6", code: "FRFRFR", mark: [0, 1, 2, 3, 4, 5] },
+] as const;
+
+function Glossary({ locale }: Props) {
+  return examples.map(example => {
+    const { id, code, mark } = example;
+    const kind = ["bar", "block-2", "inner", "outer"].includes(id) ? "block"
+      : id.startsWith("checker-") ? "checker" : id;
+    const relation = id === "opposite" || id === "adjacent";
+    const links: RecognitionLink[] = relation
+      ? [{ kind: id, from: 0, to: 1 }, { kind: id, from: 1, to: 2 }]
+      : kind === "headlight" || kind === "bookend" || kind === "checker"
+        ? [{ kind, from: mark[0], to: mark[mark.length - 1] }] : [];
+    const title = (relation ? relations[id] : terms[id])[locale];
+    const description = relation ? relations[id].description : descriptions[id];
+    const content = <>
+      <strong><PllText>{title}</PllText></strong>
+      <span className="pll-glossary-diagram" data-recognition={kind}>
+        <Pair code={code} locale={locale} mark={mark} links={links} />
+      </span>
+      <span>{description[locale]}</span>
+    </>;
+    return relation
+      ? <div key={id} className="pll-feature">{content}</div>
+      : <a key={id} className="pll-feature" href={"#q=" + encodeURIComponent(title)}>
+          {content}<ChevronRight size={17} aria-hidden="true" />
+        </a>;
+  });
+}
 
 function Axis({ shape, side, locale }: Props & { shape: Shape; side: "front" | "right" }) {
   const view = views.find(row => row[side] === shape)!;
   const label = terms[shape][locale];
-  const short = locale === "zh" ? ["整条", "车灯", "内侧", "外侧", "各异"] : ["Bar", "Ends", "Inner", "Outer", "Mixed"];
+  const short = locale === "zh" ? ["三格", "车灯", "内侧", "外侧", "各异"] : ["3×1", "Ends", "Inner", "Outer", "Mixed"];
   return (
     <span className="pll-axis" aria-label={label}>
       <Strip code={side === "front" ? view.code.slice(0, 3) : view.code.slice(3)} locale={locale} />
-      <span>{label}</span><span>{short[shapes.indexOf(shape)]}</span>
+      <span><PllText>{label}</PllText></span><span><PllText>{short[shapes.indexOf(shape)]}</PllText></span>
     </span>
   );
 }
 
 export const Reading = memo(function Reading({ locale, title, children }: ReadingProps) {
   const zh = locale === "zh";
+  const ua = views.find(view => view.code === "FFFRBR")!;
+  const { mark, links } = cue(ua, locale);
   return (
     <>
       <section id="reading" className="tutorial-markdown" tabIndex={-1}>
@@ -99,38 +196,34 @@ export const Reading = memo(function Reading({ locale, title, children }: Readin
           {children}
         </header>
         <figure className="pll-example">
-          <Cube code="FFFRBR" locale={locale} />
+          <Cube code={ua.code} locale={locale} />
           <ArrowRight size={22} strokeWidth={1.6} aria-hidden="true" />
-          <div><Strip code="FFF" locale={locale} />{zh ? "正面" : "Front"}</div>
-          <div><Strip code="RBR" locale={locale} />{zh ? "右面" : "Right"}</div>
-          <figcaption><a href="#pll-ua">Ua</a>{zh ? "正面整条，右面车灯。" : "A front bar and headlights on the right."}</figcaption>
+          <div className="pll-example-strip">
+            <Pair code={ua.code} locale={locale} mark={mark} links={links} />
+            <span>{zh ? "左侧" : "Left"}</span><span>{zh ? "右侧" : "Right"}</span>
+          </div>
+          <figcaption><PllCaseLink item={ua} locale={locale} /><PllText>{zh
+            ? "左侧三格同色，右侧是车灯。右侧中格的蓝与左侧的绿互为对色。"
+            : "A 3×1 block on the left and headlights on the right. The blue middle on the right is opposite the green block."}</PllText></figcaption>
         </figure>
-        <p>{zh
-          ? "对色指还原后相对两面的颜色。图中绿与蓝相对，橙与红相对。配色不同也可以按同色、邻色和对色来辨认。"
-          : "Opposite colors face away from each other on a solved cube. Here green is opposite blue, and orange is opposite red. With other color schemes, compare matching, adjacent and opposite colors."}</p>
+        <p>{zh ? "黑框标出要看的格子。彩色连线与标签同色，虚线连接左右两侧要配对的同色格。"
+          : "Black outlines highlight the stickers to check. Colored lines match the labels. Dashed lines connect matching stickers across the two sides."}</p>
+        <p><PllText>{zh
+          ? "还原后，位于相对两面的颜色叫对色，位于相邻两面的颜色叫邻色。图中绿色与蓝色相对，橙色与红色相对。"
+          : "On a solved cube, opposite colors face away from each other. Adjacent colors share an edge. Here green faces away from blue, and orange from red."}</PllText></p>
       </section>
       <section id="features" className="tutorial-markdown" tabIndex={-1}>
         <h2>{zh ? "特征图解" : "Visual glossary"}</h2>
-        {features.map(id => {
-          const [code, mark] = examples[id];
-          return (
-            <a key={id} className="pll-feature" href={"#q=" + encodeURIComponent(terms[id][locale])}>
-              <strong>{terms[id][locale]}</strong>
-              <Pair code={code} locale={locale} mark={mark} />
-              <span>{descriptions[id][locale]}</span>
-              <ChevronRight size={17} aria-hidden="true" />
-            </a>
-          );
-        })}
+        <Glossary locale={locale} />
       </section>
       <section id="patterns" className="tutorial-markdown" tabIndex={-1}>
         <h2>{zh ? "图案对照" : "Pattern index"}</h2>
-        <p>{zh ? "左列看正面，上排看右面。点交叉处的视角数查看对应图例。" : "Find the front pattern on the left and the right pattern across the top. Select a count to see those views."}</p>
+        <p>{zh ? "按左侧图案选行，按右侧图案选列。点交叉处的数字查看对应情形。" : "Choose the row for the left pattern and the column for the right pattern. Select a number to see the matching views."}</p>
         <table className="pll-matrix">
           <thead><tr>
             <th className="pll-axes">
-              <span>{zh ? "右面" : "Right"}<ArrowRight size={12} /></span>
-              <span>{zh ? "正面" : "Front"}<ArrowDown size={12} /></span>
+              <span>{zh ? "右侧" : "Right"}<ArrowRight size={12} /></span>
+              <span>{zh ? "左侧" : "Left"}<ArrowDown size={12} /></span>
             </th>
             {shapes.map(right => <th scope="col" key={right}><Axis shape={right} side="right" locale={locale} /></th>)}
           </tr></thead>
@@ -141,8 +234,8 @@ export const Reading = memo(function Reading({ locale, title, children }: Readin
                   <Axis shape={front} side="front" locale={locale} />
                 </a></th>
                 {shapes.map(right => {
-                  const query = zh ? "正面" + terms[front].zh + " 右面" + terms[right].zh
-                    : "Front " + terms[front].en + " Right " + terms[right].en;
+                  const query = zh ? "左侧" + terms[front].zh + " 右侧" + terms[right].zh
+                    : "Left " + terms[front].en + " Right " + terms[right].en;
                   return (
                     <td key={right}><a aria-label={query} href={"#q=" + encodeURIComponent(query)}>
                       {views.filter(view => view.front === front && view.right === right).length}
@@ -170,15 +263,15 @@ export const PatternTables = memo(function PatternTables({ locale, rows = views 
     const heading = frontTitle(front, locale);
     return (
       <section key={front} className="tutorial-markdown pll-group" tabIndex={-1} id={"front-" + front}>
-        <h2>{heading}</h2>
-        {!filtered && <p>{introductions[front][locale]}</p>}
+        <h2><PllText>{heading}</PllText></h2>
+        {!filtered && <p><PllText>{introductions[front][locale]}</PllText></p>}
         <table className="pll-table" aria-label={heading}>
           <thead>
             <tr>
               <th scope="col">{zh ? "顶层图" : "Top layer"}</th>
-              <th scope="col">{zh ? "正面" : "Front"}</th>
-              <th scope="col">{zh ? "右面" : "Right"}</th>
-              <th scope="col">{zh ? "右面特征" : "Right pattern"}</th>
+              <th scope="col">{zh ? "左侧" : "Left"}</th>
+              <th scope="col">{zh ? "右侧" : "Right"}</th>
+              <th scope="col">{zh ? "右侧特征" : "Right pattern"}</th>
               <th scope="col">PLL</th>
               <th scope="col">{zh ? "识别依据" : "Recognition cue"}</th>
             </tr>
@@ -198,9 +291,9 @@ export const PatternTables = memo(function PatternTables({ locale, rows = views 
                   </td>
                   <td><Strip code={code.slice(0, 3)} locale={locale} mark={mark} /></td>
                   <td><Strip code={code.slice(3)} locale={locale} mark={mark} offset={3} /></td>
-                  <td><span className="pll-mobile-right">{zh ? "右面" : "Right: "}</span>{terms[right][locale]}</td>
-                  <th scope="row"><a href={"#" + view.id}>{caseLabel(view, locale)}</a></th>
-                  <td>{text}</td>
+                  <td><span><span className="pll-mobile-right">{zh ? "右侧" : "Right: "}</span><PllText>{terms[right][locale]}</PllText></span></td>
+                  <th scope="row"><PllCaseLink item={view} locale={locale} /></th>
+                  <td><span><PllText>{text}</PllText></span></td>
                 </tr>
               );
             })}
@@ -220,57 +313,67 @@ export const PatternTables = memo(function PatternTables({ locale, rows = views 
         </div>
         {zoom && enlarged && <div className="pll-enlarged">
           <Cube code={zoom.code} locale={locale} />
-          <Pair code={zoom.code} locale={locale} mark={enlarged.mark} />
-          <p>{enlarged.text}</p>
+          <Pair code={zoom.code} locale={locale} mark={enlarged.mark} links={enlarged.links} />
+          <p><PllText>{enlarged.description}</PllText></p>
         </div>}
       </div>
     </dialog>
   </>;
 });
 
-export function CaseEntry({ item, locale }: Props & { item: { id: string; name: string } }) {
+export function CaseEntry({ item, locale }: Props & { item: PllCase }) {
   const zh = locale === "zh";
   const { id, name } = item;
   const entryViews = views.filter(view => view.id === id);
   if (id === "pll-z") entryViews.sort((a, b) => Number(b.matches.has("checker-6")) - Number(a.matches.has("checker-6")));
-  const related = comparisons.find(group => group.names.includes(name));
-  const otherNames = related?.names.filter(other => other !== name) ?? [];
+  const related = comparisons.filter(group => group.names.includes(name));
   return (
     <div className="pll-entry">
       <div className="pll-split">
-        <h1>{id === "pll-skip" ? caseLabel(item, locale) : name + " Perm"}</h1>
+        <h1>{caseTitle(item, locale)}</h1>
         {id !== "pll-skip" && <Link className="pll-link" href={localizedPath(formulaPath("pll", id), locale)}>
           {zh ? "查看公式" : "Algorithm"}<ArrowUpRight size={18} />
         </Link>}
       </div>
-      {id === "pll-z" && <p>{zh ? "Z 有两种视角，两面都是车灯。" : "Both views of Z have headlights on both faces."}</p>}
       <div className="pll-entry-views">
-        {entryViews.map(view => {
-          const { front, right, code } = view;
-          const { text, mark } = cue(view, locale);
-          const heading = view.matches.has("checker-6") ? terms["checker-6"][locale]
-            : id === "pll-z" || id === "pll-h" ? (zh ? "四色双车灯" : "Headlights in four colors")
-            : frontTitle(front, locale) + (zh ? "，右面" : ", right: ") + terms[right][locale];
+        {entryViews.map((view, i) => {
+          const { description, mark, links } = cue(view, locale);
           return (
-            <figure key={code} data-code={code}>
-              <h2>{heading}</h2>
-              <Cube code={code} locale={locale} />
-              <Pair code={code} locale={locale} mark={mark} />
-              <figcaption>{text}</figcaption>
+            <figure key={view.code} data-code={view.code}>
+              <h2>{zh ? "情形" + "一二三四"[i] : "View " + (i + 1)}</h2>
+              <Cube code={view.code} locale={locale} />
+              <Pair code={view.code} locale={locale} mark={mark} links={links} />
+              <figcaption><PllText>{description}</PllText></figcaption>
             </figure>
           );
         })}
       </div>
-      {related && <section className="tutorial-markdown pll-compare">
-        <h2>
-          {zh ? "与 " : "Compare with "}
-          {otherNames.map((other, i) => <span key={other}>
-            {i > 0 && (zh ? "、" : ", ")}<a href={"#pll-" + other.toLowerCase()}>{other}</a>
-          </span>)}
-          {zh && " 的区别"}
-        </h2>
-        <p>{related[locale]}</p>
-      </section>}
+      <section className="tutorial-markdown pll-compare">
+        <h2>{zh ? "与其他公式的区别" : "How to tell them apart"}</h2>
+        {related.map(group => (
+          <table key={group.zh}>
+            <colgroup><col /><col /></colgroup>
+            <thead><tr><th colSpan={2}><PllText>{group[locale]}</PllText></th></tr></thead>
+            <tbody>
+              {group.rows.map(row => {
+                const target = index.find(entry => entry.name === row.name)!;
+                const label = caseLabel(target, locale);
+                return (
+                  <tr key={row.code}>
+                    <th scope="row">{target.id === id ? label : <PllCaseLink item={target} locale={locale} />}</th>
+                    <td>
+                      <div className="pll-compare-detail">
+                        <Pair code={row.code} mark={row.mark} links={row.links} locale={locale} />
+                        <span><PllText>{row[locale]}</PllText></span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        ))}
+      </section>
     </div>
   );
 }
