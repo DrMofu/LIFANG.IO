@@ -387,11 +387,20 @@
 }
 
 .trend-svg {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+  cursor: crosshair;
   display: block;
   width: 100%;
   flex: 1 1 294px;
   min-height: 0;
   font-variant-numeric: tabular-nums;
+}
+
+.trend-svg:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .trend-axis-title,
@@ -413,9 +422,11 @@
   stroke-dasharray: 3 5;
 }
 
-.trend-single-point {
-  fill: var(--trend-point-color);
-  opacity: 0.38;
+.trend-scatter {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--trend-point-color);
 }
 
 .trend-result-line {
@@ -436,13 +447,6 @@
   font-size: var(--ui-type-md);
   font-weight: var(--ui-weight-support);
   pointer-events: none;
-}
-
-.trend-hit-point {
-  fill: transparent;
-  cursor: crosshair;
-  outline: none;
-  pointer-events: auto;
 }
 
 .trend-snap-line {
@@ -615,11 +619,6 @@
 .dl-tip-avg em {
   color: var(--test-average-ink);
   font-size: 13px;
-}
-
-.trend-hit-point:focus-visible {
-  stroke: var(--tech-blue);
-  stroke-width: 1.5;
 }
 
 .stats-cfop-floating-tip {
@@ -1652,13 +1651,14 @@
 
 .st-heat-summary {
   display: flex;
-  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   justify-content: flex-end;
-  gap: 0;
 }
 
 .st-heat-summary > span {
+  flex: none;
+  white-space: nowrap;
   padding: 2px 14px;
   color: var(--tech-muted);
   font-size: 13px;
@@ -1674,6 +1674,24 @@
   color: var(--metric-ink);
   font-size: 20px;
   font-variant-numeric: tabular-nums;
+}
+
+.st-heat-summary[data-stacked] {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: stretch;
+  text-align: center;
+}
+
+.st-heat-summary[data-stacked] > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: 4px;
+}
+
+.st-heat-summary[data-stacked] b {
+  display: block;
+  margin: 2px 0 0;
 }
 
 .hm-panel {
@@ -1817,44 +1835,27 @@
 
 .stats-heatmap-tip {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: max-content 1fr;
   width: 178px;
   max-width: calc(100vw - 24px);
   align-items: baseline;
-  gap: 3px 10px;
+  gap: 6px 8px;
+  padding: 11px 13px;
   color: var(--tech-muted);
-  padding: 10px 12px;
-}
-
-.stats-heatmap-tip > span {
-  grid-column: 1 / -1;
-  color: var(--tech-ink);
   font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
-.stats-heatmap-tip b {
+.stats-heatmap-tip time {
+  grid-column: 1 / -1;
+}
+
+.hm-tip-duration .metric-value {
   color: var(--metric-ink);
-  font-family: var(--font-data);
-  font-size: var(--ui-type-2xl);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--data-weight);
-  letter-spacing: 0;
+  font-size: 26px;
   line-height: 1;
-}
-
-.stats-heatmap-tip em {
-  color: var(--tech-muted);
-  font-size: var(--ui-type-md);
-  font-style: normal;
-  font-weight: var(--ui-weight-support);
-}
-
-.stats-heatmap-tip .hm-tip-duration {
-  grid-column: 1 / -1;
-  color: var(--tech-muted);
-  font-size: var(--ui-type-md);
-  font-weight: var(--ui-weight-support);
 }
 
 .st-legend .hm-cell {
@@ -1888,6 +1889,10 @@
 
   .trend-control-rail {
     align-self: flex-end;
+  }
+
+  .st-heat-summary {
+    width: 100%;
   }
 
   .st-legend,

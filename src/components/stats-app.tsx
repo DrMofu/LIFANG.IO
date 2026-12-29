@@ -1,5 +1,6 @@
 "use client";
 import { readArchiveHistory, readRecentCfop } from "@/lib/records/indexed-archives";
+import { TrendScatter, useTrendTouch } from "@/components/records/trend-scatter";
 import { trendSamples } from "@/lib/records/trend-sampling";
 import { MetricText } from "@/components/ui/metric-text";
 import { phaseMetricDelta } from "@/lib/records/phase-metrics";
@@ -199,9 +200,8 @@ function fmtMoveCount(moves: number | undefined) {
   return typeof moves === "number" && Number.isFinite(moves) ? `${moves}步` : MISSING_HISTORY_VALUE;
 }
 
-function fmtPracticeDuration(seconds: number, format: "total" | "day" | "compact") {
+function fmtPracticeDuration(seconds: number, format: "total" | "compact") {
   if (seconds > 0 && seconds < 60) return seconds < 0.005 ? "<0.01s" : fmtShort(seconds * 1000);
-  if (format === "day") return `${Math.round(seconds / 60)} 分钟`;
   if (format === "compact") return `${Math.round(seconds / 60)}分钟`;
   const totalMinutes = Math.round(seconds / 60);
   const hours = Math.floor(totalMinutes / 60);
@@ -503,24 +503,6 @@ function StatsContent() {
     return subscribeStatisticsArchiveChange(refreshArchiveData);
   }, []);
 
-  useEffect(() => {
-    if (!trendCfopTip) return;
-
-    function clearWhenOutsideTrend(event: PointerEvent | MouseEvent) {
-      const target = document.elementFromPoint(event.clientX, event.clientY);
-      if (!(target instanceof Element) || !target.closest(".st-trend")) {
-        setTrendCfopTip(null);
-      }
-    }
-
-    window.addEventListener("pointermove", clearWhenOutsideTrend);
-    window.addEventListener("mousemove", clearWhenOutsideTrend);
-    return () => {
-      window.removeEventListener("pointermove", clearWhenOutsideTrend);
-      window.removeEventListener("mousemove", clearWhenOutsideTrend);
-    };
-  }, [trendCfopTip]);
-
   useLayoutEffect(() => {
     const menu = trendMenuRef.current;
     const dropdown = menu?.parentElement;
@@ -594,12 +576,13 @@ function StatsContent() {
     const entries = source ? source.slice(0, rangeSize).reverse() : [];
     const points = entries.map((entry) => trendPointValue(entry, trendMetric, trendPhaseFilter));
     const domainPoints = points.filter((point): point is number => typeof point === "number");
-    if (domainPoints.length === 0) return { entries, points, min: 0, max: 0, stableScore: [] as Array<number | null>, best: null as number | null };
+    const pointCount = domainPoints.length;
+    if (pointCount === 0) return { entries, points, pointCount, min: 0, max: 0, stableScore: [] as Array<number | null>, best: null as number | null };
     const trendAverageSettings = trendMetric === "tps" && averageSettings.method === "trimmed"
       ? { ...averageSettings, trimBest: averageSettings.trimWorst, trimWorst: averageSettings.trimBest }
       : averageSettings;
     const stableScore = rollingAverageValues(points, trendAverageSettings);
-    return { entries, points, stableScore, ...trendDomain(domainPoints, trendMetric) };
+    return { entries, points, pointCount, stableScore, ...trendDomain(domainPoints, trendMetric) };
   }, [averageSettings, rangeSize, source, trendMetric, trendPhaseFilter]);
   const showTrendPb = trendPhaseFilter === "all";
   const { ref: trendSvgRef, size: trendChartSize } = useChartSize(trend.best != null, { width: 800, height: 294 });
@@ -612,40 +595,57 @@ function StatsContent() {
     const pbIndex = showTrendPb && best >= axis.min && best <= axis.max ? points.lastIndexOf(best) : -1;
     return {
       ...layout,
+      pointCount: trend.pointCount,
       xTickIndexes: trendTickIndexes(points.length, plotWidth),
       stableScorePath: createSegmentedMonotoneCubicPath(stableScore, plotWidth, (value, index) => ({ x: x(index), y: y(value) })),
-      pbIndex, samples: trendSamples(points, plotWidth, pbIndex),
+      pbIndex,
     };
   }, [trend, trendChartSize, trendMetric, showTrendPb]);
   const activeTrendPointIndex = trendCfopTip?.pointIndex;
   const trendPhaseName = TREND_PHASE_FILTER_NAMES[trendPhaseFilter];
   const trendMetricName = trendMetric === "tps" ? "TPS" : trendMetric === "moves" ? t("步数") : t("用时");
   const trendSubjectName = trendPhaseFilter === "all" ? trendMetricName : t(`${trendPhaseName}阶段${trendMetricName}`);
-  const trendDots = useMemo(() => {
-    if (!trendPlot) return null;
-    const { axis, x, y, pbIndex, samples } = trendPlot;
-    return samples.map(index => {
-      const value = trend.points[index]!;
-      const isBest = index === pbIndex;
-      const cx = x(index), cy = y(value);
-      return (
-        <g key={index}>
-          <circle className={isBest ? "trend-pb-point" : "trend-single-point"} cx={cx} cy={cy} r={isBest ? 3 : 1.5} />
-          <circle
-            className="trend-hit-point" data-trend-index={index} cx={cx} cy={cy} r="9"
-            tabIndex={value >= axis.min && value <= axis.max ? 0 : -1}
-            aria-label={t(`第 ${index + 1} 次${trendSubjectName} ${fmtTrendValue(value, trendMetric)}`)}
-            onBlur={() => setTrendCfopTip(null)}
-            onFocus={event => {
-              setTrendGuideIndex(index);
-              setTrendCfopTip({ entry: trend.entries[index], pointIndex: index, pointNumber: index + 1,
-                ...getChartTipPosition(event.currentTarget, "trend") });
-            }}
-          />
-        </g>
-      );
+  function showTrendPoint(index: number) {
+    const svg = trendSvgRef.current;
+    const value = trend.points[index];
+    if (!svg || !trendPlot || value == null || index === activeTrendPointIndex) return;
+    const rect = svg.getBoundingClientRect();
+    setTrendGuideIndex(index);
+    setTrendCfopTip({
+      entry: trend.entries[index], pointIndex: index, pointNumber: index + 1,
+      ...getChartTipPosition(svg, "trend", {
+        x: rect.left + trendPlot.x(index) * rect.width / trendChartSize.width,
+        y: rect.top + trendPlot.y(value) * rect.height / trendChartSize.height,
+      }),
     });
-  }, [t, trend, trendPlot, trendMetric, trendSubjectName]);
+  }
+
+  function inspectTrend(clientX: number, clientY: number, radius = 9) {
+    const svg = trendSvgRef.current;
+    if (!svg || !trendPlot) return;
+    const { x, y, padLeft, plotWidth, axis } = trendPlot;
+    const { points } = trend;
+    const rect = svg.getBoundingClientRect();
+    const px = (clientX - rect.left) * trendChartSize.width / rect.width;
+    const py = (clientY - rect.top) * trendChartSize.height / rect.height;
+    const scale = (points.length - 1) / plotWidth;
+    const center = (px - padLeft) * scale;
+    let nearest = -1, distance = radius ** 2;
+    const end = Math.min(points.length - 1, Math.floor(center + radius * scale));
+    for (let i = Math.max(0, Math.ceil(center - radius * scale)); i <= end; i++) {
+      const value = points[i];
+      if (value == null || value < axis.min || value > axis.max) continue;
+      const d = (x(i) - px) ** 2 + (y(value) - py) ** 2;
+      if (d <= distance) { nearest = i; distance = d; }
+    }
+    if (nearest >= 0) showTrendPoint(nearest);
+    else {
+      setTrendGuideIndex(Math.round(center));
+      setTrendCfopTip(null);
+    }
+  }
+
+  useTrendTouch(trendSvgRef, !!trendPlot, (x, y) => inspectTrend(x, y, 18), clearTrendHover);
 
   useEffect(() => {
     if (activeTrendPointIndex == null) return;
@@ -703,10 +703,37 @@ function StatsContent() {
     return { days, activeDays: days.size, total: view.count, ...summarizePracticeDays(view.days, dailyPractice) };
   }, [dailyPractice, view]);
 
-  function practiceDuration(seconds: number, format: "total" | "day" | "compact", date?: string) {
-    const estimated = date ? practiceSummary.estimated.has(date) : practiceSummary.estimated.size > 0;
-    const value = t(fmtPracticeDuration(seconds, format));
-    return estimated && !value.startsWith("<") ? `≈${value}` : value;
+  const summaryRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const summary = summaryRef.current;
+    if (!summary) return;
+    let lastWidth = -1;
+    function fitSummary() {
+      if (!summary) return;
+      // Measure the inline layout even when the previous layout was stacked.
+      summary.removeAttribute("data-stacked");
+      summary.toggleAttribute("data-stacked", summary.scrollWidth > summary.clientWidth);
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === lastWidth) return;
+      lastWidth = entry.contentRect.width;
+      fitSummary();
+    });
+    fitSummary();
+    observer.observe(summary);
+    document.fonts.addEventListener("loadingdone", fitSummary);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", fitSummary);
+    };
+  }, [practiceSummary, locale]);
+
+  function practiceDuration(seconds: number, format: "total" | "day" | "compact") {
+    if (format === "day") {
+      const minutes = seconds > 0 && seconds < 60 ? "<1" : Math.round(seconds / 60);
+      return `${minutes} ${locale === "zh" ? "分钟" : "min"}`;
+    }
+    return t(fmtPracticeDuration(seconds, format));
   }
 
   const heatmap = useMemo(() => {
@@ -926,7 +953,7 @@ function StatsContent() {
     if (!trendPlot) return <div className="chart-empty">{trendPhaseFilter === "all" ? (trendMetric === "moves" ? t("暂无步数数据") : t("无数据")) : t(`暂无${trendSubjectName}数据`)}</div>;
 
     const { width, height } = trendChartSize;
-    const { entries, points, stableScore, best } = trend;
+    const { points, stableScore, best } = trend;
     const axisTitle = trendMetric === "time" ? `${trendMetricName} (s)` : trendMetricName;
     const { axis, yLabels, padLeft, padTop, plotRight, plotBottom, plotWidth, plotHeight,
       x, y, xTickIndexes, stableScorePath, pbIndex } = trendPlot;
@@ -934,48 +961,48 @@ function StatsContent() {
     const guideAtRight = x(guideIndex) > width / 2;
     const pbAtRight = x(pbIndex) > width / 2;
 
-    function handleTrendPointerMove(event: ReactPointerEvent<SVGSVGElement>) {
-      // Hit-test original solves within nine pixels, including unsampled points.
-      const svg = event.currentTarget;
-      const rect = svg.getBoundingClientRect();
-      const px = (event.clientX - rect.left) * width / rect.width;
-      const py = (event.clientY - rect.top) * height / rect.height;
-      const scale = (points.length - 1) / plotWidth;
-      const center = (px - padLeft) * scale;
-      let nearest = -1, distance = 9 ** 2;
-      const end = Math.min(points.length - 1, Math.floor(center + 9 * scale));
-      for (let i = Math.max(0, Math.ceil(center - 9 * scale)); i <= end; i++) {
+    function focusPoint(start: number, step: number) {
+      for (let i = start; i >= 0 && i < points.length; i += step) {
         const value = points[i];
-        if (value == null || value < axis.min || value > axis.max) continue;
-        const d = (x(i) - px) ** 2 + (y(value) - py) ** 2;
-        if (d <= distance) { nearest = i; distance = d; }
-      }
-      if (nearest < 0) {
-        setTrendGuideIndex(Math.round(center));
-        setTrendCfopTip(null);
-      } else if (nearest !== activeTrendPointIndex) {
-        setTrendGuideIndex(nearest);
-        setTrendCfopTip({
-          entry: entries[nearest], pointIndex: nearest, pointNumber: nearest + 1,
-          ...getChartTipPosition(svg, "trend", {
-            x: rect.left + x(nearest) * rect.width / width,
-            y: rect.top + y(points[nearest]!) * rect.height / height,
-          }),
-        });
+        if (value != null && value >= axis.min && value <= axis.max) {
+          showTrendPoint(i);
+          return;
+        }
       }
     }
 
+    const selected = activeTrendPointIndex ?? 0;
     return (
       <svg
         ref={trendSvgRef}
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="none"
         className="trend-svg"
-        role="img"
+        role="slider"
+        tabIndex={0}
         aria-label={t(`${trendSubjectName}趋势图`)}
-        onPointerMove={handleTrendPointerMove}
-        onPointerLeave={clearTrendHover}
-        onMouseLeave={clearTrendHover}
+        aria-valuemin={1}
+        aria-valuemax={points.length}
+        aria-valuenow={selected + 1}
+        aria-valuetext={t(`第 ${selected + 1} 次${trendSubjectName} ${fmtTrendValue(points[selected], trendMetric)}`)}
+        onFocus={event => { if (event.currentTarget.matches(":focus-visible")) focusPoint(0, 1); }}
+        onBlur={clearTrendHover}
+        onKeyDown={event => {
+          switch (event.key) {
+            case "Home": focusPoint(0, 1); break;
+            case "End": focusPoint(points.length - 1, -1); break;
+            case "ArrowUp": case "ArrowRight": focusPoint(selected + 1, 1); break;
+            case "ArrowDown": case "ArrowLeft": focusPoint(selected - 1, -1); break;
+            case "Escape": clearTrendHover(); break;
+            default: return;
+          }
+          event.preventDefault();
+        }}
+        onContextMenu={event => {
+          if ((event.nativeEvent as PointerEvent).pointerType !== "mouse") event.preventDefault();
+        }}
+        onPointerMove={event => { if (event.pointerType !== "touch") inspectTrend(event.clientX, event.clientY); }}
+        onPointerLeave={event => { if (event.pointerType !== "touch") clearTrendHover(); }}
       >
         <defs>
           <clipPath id="trendPlotClip">
@@ -1008,7 +1035,8 @@ function StatsContent() {
           </text>
         ))}
         <g clipPath="url(#trendPlotClip)">
-          {trendDots}
+          <TrendScatter points={points} plot={trendPlot} width={width} height={height} />
+          {pbIndex >= 0 && best != null && <circle className="trend-pb-point" cx={x(pbIndex)} cy={y(best)} r="3" />}
           {activeTrendPointIndex != null && points[activeTrendPointIndex] != null && (
             <circle className="trend-active-ring" cx={x(activeTrendPointIndex)} cy={y(points[activeTrendPointIndex])} r="5" />
           )}
@@ -1461,7 +1489,7 @@ function StatsContent() {
                 <div className="ui-section-title">{t("练习热力图")}</div>
                 <div className="ui-section-kicker">ACTIVITY</div>
               </div>
-              <div className="st-heat-summary" aria-label={t("全部历史练习摘要")}>
+              <div ref={summaryRef} className="st-heat-summary" aria-label={t("全部历史练习摘要")}>
                 <span>{t("活跃天数")}{" "}<b className="metric-value">{practiceSummary.activeDays}</b></span>
                 <span>{t("练习次数")}{" "}<b className="metric-value">{practiceSummary.total}</b></span>
                 <span>{t("训练总时长")}{" "}<b><MetricText>{practiceDuration(practiceSummary.totalPracticeSeconds, "total")}</MetricText></b></span>
@@ -1476,7 +1504,7 @@ function StatsContent() {
                   </span>
                   <span className="hm-focus-k">
                     {t("今日练习时长")}
-                    <span className="hm-focus-v"><MetricText>{practiceDuration(heatmap.todayPracticeSeconds, "compact", todayLocalDate)}</MetricText></span>
+                    <span className="hm-focus-v"><MetricText>{practiceDuration(heatmap.todayPracticeSeconds, "compact")}</MetricText></span>
                   </span>
                 </div>
                 <div className="st-legend hm-legend" aria-label={t("热力图颜色图例")}>
@@ -1531,12 +1559,15 @@ function StatsContent() {
           </div>
           {heatmapTip && createPortal((
             <div className="stats-heatmap-tip" role="tooltip" style={{ left: heatmapTip.left, top: heatmapTip.top }}>
-              <span>{heatmapTip.dateLabel}</span>
-              <b>{heatmapTip.count}</b>
-              <em>{heatmapTip.count > 0 ? t("次练习") : t("暂无练习")}</em>
-              {heatmapTip.practiceSeconds != null ? (
-                <small className="hm-tip-duration">{t("练习时长")}{" "}<MetricText>{practiceDuration(heatmapTip.practiceSeconds, "day", heatmapTip.dateLabel)}</MetricText></small>
-              ) : null}
+              <time>{heatmapTip.dateLabel}</time>
+              <span>{t("练习时长")}</span>
+              <span className="hm-tip-duration">
+                {heatmapTip.practiceSeconds == null && heatmapTip.count > 0 ? "—" : (
+                  <MetricText>{practiceDuration(heatmapTip.practiceSeconds ?? 0, "day")}</MetricText>
+                )}
+              </span>
+              <span>{t("练习次数")}</span>
+              <span>{heatmapTip.count}{locale === "zh" && " 次"}</span>
             </div>
           ), document.body)}
         </section>
