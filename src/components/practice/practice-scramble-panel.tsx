@@ -19,7 +19,7 @@ type PracticeScramblePanelProps = {
 export function PracticeScramblePanel(props: PracticeScramblePanelProps) {
   const { t } = useLanguage();
   const grid = useRef<HTMLDivElement>(null);
-  const title = props.mode === "solve" ? t("智能求解") : t("打乱公式");
+  const title = props.mode === "solve" ? t("practice.solution") : t("打乱公式");
   const progress = props.mode === "manual" ? null : props.progress;
   const completed = progress?.completed ?? [];
   const corrections = progress?.corrections ?? [];

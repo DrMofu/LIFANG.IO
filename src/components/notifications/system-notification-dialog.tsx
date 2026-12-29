@@ -33,7 +33,7 @@ const NOTICE = {
   en: {
     title: "See every",
     accent: "fingertrick",
-    description: "Turn on Fingertricks in the algorithm library to see each move in 3D.",
+    description: "Open Algorithms and turn on Fingertricks to see each move in 3D.",
   },
 } as const;
 const noticePublished = settings.version === NOTICE.version;

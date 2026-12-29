@@ -852,6 +852,11 @@
   white-space: nowrap;
 }
 
+.tutorial-notation-copy:lang(en) strong {
+  white-space: normal;
+  text-wrap: balance;
+}
+
 .tutorial-notation-copy small {
   color: var(--tech-muted);
   font-size: 11px;

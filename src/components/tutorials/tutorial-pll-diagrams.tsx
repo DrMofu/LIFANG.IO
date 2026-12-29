@@ -1,15 +1,16 @@
 import { memo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
-import { FormulaCubeImage } from "@/components/cube/formula-cube-image";
+import { FormulaCubeImage, FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { useClientReady } from "@/lib/browser/client-ready";
 import { COLOR_LABEL, DEFAULT_ORIENTATION, getFaceColors, getFaceHexColors } from "@/lib/cube/cube-appearance";
 import type { CubeFace } from "@/lib/cube/smart-cube";
 import { DEFAULT_CUBE_STYLE } from "@/lib/cube/cube-style";
+import { FORMULA_CATALOG, type FormulaArrow } from "@/lib/formulas/formulas-data";
 import { formulaPath } from "@/lib/formulas/formula-routes";
 import { localizedPath, type Locale } from "@/lib/i18n/i18n";
 import {
-  caseLabel, descriptions, index, pllCasePath, relations, shapes, terms, views, type Shape, type View,
+  caseLabel, descriptions, index, pllCasePath, pllObservations, relations, shapes, terms, views, type Shape, type View,
 } from "@/lib/tutorials/pll-recognition";
 import { comparisons, cue, introductions, type RecognitionLink } from "@/lib/tutorials/pll-recognition-notes";
 import { PllText } from "./tutorial-pll-tags";
@@ -24,16 +25,16 @@ type ReadingProps = Props & { title: string; children: ReactNode };
 type PllCase = { id: string; name: string };
 
 function caseTitle(item: PllCase, locale: Locale) {
-  if (item.id === "pll-skip") return locale === "zh" ? "PLL 跳过" : "PLL Skip";
   return item.name + (locale === "zh" ? " Perm 识别" : " Perm Recognition");
 }
 
 export function PllCaseLink({ item, locale, active }: Props & { item: PllCase; active?: boolean }) {
+  if (item.id === "pll-skip") return caseLabel(item, locale);
   return (
     <Link href={localizedPath(pllCasePath(item.id), locale)} title={caseTitle(item, locale)}
       prefetch={false} scroll={false} className={active ? "is-active" : undefined}
       aria-current={active ? "page" : undefined}>
-      {caseLabel(item, locale)}
+      {item.name}
     </Link>
   );
 }
@@ -126,8 +127,22 @@ function Pair({ code, locale, mark, links = [] }: DiagramProps & { links?: Recog
   );
 }
 
+function englishPattern(shape: Shape, side: "left" | "right") {
+  return (shape === "mixed" ? "Three different colors" : terms[shape].en) + " on the " + side;
+}
+
+// The query parser and existing shared links use the side as a prefix.
+export function patternChip(word: string) {
+  for (const shape of shapes) {
+    if (word === "Left " + terms[shape].en) return englishPattern(shape, "left");
+    if (word === "Right " + terms[shape].en) return englishPattern(shape, "right");
+  }
+  return word;
+}
+
 export function frontTitle(shape: Shape, locale: Locale) {
-  return locale === "zh" ? "左侧" + terms[shape].zh + (shape === "bar" ? "同色" : "") : "Left " + terms[shape].en;
+  if (locale === "zh") return "左侧" + terms[shape].zh + (shape === "bar" ? "同色" : "");
+  return englishPattern(shape, "left");
 }
 
 const examples = [
@@ -234,7 +249,7 @@ export const Reading = memo(function Reading({ locale, title, children }: Readin
                   const query = zh ? "左侧" + terms[front].zh + " 右侧" + terms[right].zh
                     : "Left " + terms[front].en + " Right " + terms[right].en;
                   return (
-                    <td key={right}><a aria-label={query} href={"#q=" + encodeURIComponent(query)}>
+                    <td key={right}><a aria-label={zh ? query : `${englishPattern(front, "left")}, ${englishPattern(right, "right").toLowerCase()}`} href={"#q=" + encodeURIComponent(query)}>
                       {views.filter(view => view.front === front && view.right === right).length}
                     </a></td>
                   );
@@ -318,32 +333,81 @@ export const PatternTables = memo(function PatternTables({ locale, rows = views 
   </>;
 });
 
+const observationCorners = {
+  zh: ["右下", "右上", "左上", "左下"],
+  en: ["Bottom right", "Top right", "Top left", "Bottom left"],
+};
+const sideLabels = [[100, 222], [223, 98], [100, -26], [-23, 98]];
+
+function ObservationDiagram({ corner, facelets, arrows, locale }: Props & {
+  corner: number; facelets: string; arrows?: FormulaArrow[];
+}) {
+  // Rotate only the field of view. The formula, labels and eye stay upright.
+  const angle = -90 * corner;
+  const labels = locale === "zh" ? ["左侧", "右侧"] : ["Left", "Right"];
+  return (
+    <div className="pll-observation" data-corner={corner}>
+      <FormulaTopViewImage facelets={facelets} faceColors={palette} arrows={arrows} transparentBackground />
+      <svg viewBox="-50 -50 300 300" aria-hidden="true">
+        <g transform={`rotate(${angle} 100 98)`} fill="currentColor">
+          <path d="M46 186 218 216 188 44V159L161 186Z" opacity=".11" />
+          <g stroke="currentColor" strokeLinecap="round" fill="none">
+            <path d="M46 186 218 216 188 44" strokeWidth="2.4" opacity=".8" />
+            <path d="M46 186H154M188 44V152" strokeWidth="5.5" />
+          </g>
+          <g transform={`translate(218 216) rotate(${-angle})`}>
+            <path d="M-22 0C-10 -21 10 -21 22 0C10 21 -10 21 -22 0Z" fill="var(--surface)"
+              stroke="currentColor" strokeWidth="3.6" strokeLinejoin="round" />
+            <circle r="8.5" />
+            <circle cx="-2.6" cy="-3.2" r="2.55" fill="var(--surface)" />
+          </g>
+        </g>
+        {labels.map((label, i) => {
+          const [x, y] = sideLabels[(corner + i) % 4];
+          return <text key={label} x={x} y={y + 6} textAnchor="middle" fill="currentColor">{label}</text>;
+        })}
+      </svg>
+    </div>
+  );
+}
+
 export function CaseEntry({ item, locale }: Props & { item: typeof index[number] }) {
   const zh = locale === "zh";
   const { id, name } = item;
-  // The index groups by shape, but Ua is taught one quarter turn at a time.
-  const entryViews = id === "pll-ua"
-    ? item.scenarios.map(({ code }) => views.find(view => view.code === code)!)
-    : views.filter(view => view.id === id);
-  if (id === "pll-z") entryViews.sort((a, b) => Number(b.matches.has("checker-6")) - Number(a.matches.has("checker-6")));
+  const formula = FORMULA_CATALOG.pll.items.find(entry => entry.id === id)!;
+  const variant = formula.algos?.[0];
+  const facelets = (variant?.facelets ?? formula.facelets)!;
+  const arrows = variant?.arrows ?? formula.arrows;
+  const entryViews = pllObservations(item, facelets);
   const related = comparisons.filter(group => group.names.includes(name));
   return (
     <div className="pll-entry">
       <div className="pll-split">
         <h1>{caseTitle(item, locale)}</h1>
-        {id !== "pll-skip" && <Link className="pll-link" href={localizedPath(formulaPath("pll", id), locale)}>
+        <Link className="pll-link" href={localizedPath(formulaPath("pll", id), locale)}>
           {zh ? "查看公式" : "Algorithm"}<ArrowUpRight size={18} />
-        </Link>}
+        </Link>
       </div>
       <div className="pll-entry-views">
-        {entryViews.map((view, i) => {
-          const { description, mark, links } = cue(view, locale);
+        {entryViews.map(({ view, corner, stickers }, i) => {
+          const caption = cue(view, locale, true);
+          const { description, mark, links } = caption;
+          const mobile = "mobile" in caption ? caption.mobile : undefined;
+          const direction = observationCorners[locale][corner];
           return (
             <figure key={view.code} data-code={view.code}>
-              <h2>{zh ? "情形" + "一二三四"[i] : "View " + (i + 1)}</h2>
-              <Cube code={view.code} locale={locale} />
-              <Pair code={view.code} locale={locale} mark={mark} links={links} />
-              <figcaption><PllText>{description}</PllText></figcaption>
+              <h2>
+                {zh ? "情形" + "一二三四"[i] : "View " + (i + 1)}
+                <small>{zh ? "从" + direction + "角看" : direction}</small>
+              </h2>
+              <ObservationDiagram corner={corner} facelets={facelets} arrows={arrows} locale={locale} />
+              <Pair code={stickers} locale={locale} mark={mark} links={links} />
+              <figcaption>
+                {mobile ? <>
+                  <span className="pll-description"><PllText>{description}</PllText></span>
+                  <span className="pll-description-short"><PllText>{mobile}</PllText></span>
+                </> : <PllText>{description}</PllText>}
+              </figcaption>
             </figure>
           );
         })}

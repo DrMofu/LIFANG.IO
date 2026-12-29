@@ -199,7 +199,7 @@ export function FormulaCatalog({
       <div className="fm-search">
         <label>
           <Search size={17} aria-hidden />
-          <input type="search" aria-label={placeholder} placeholder={placeholder} value={search}
+          <input type="search" aria-label={placeholder} placeholder={compact ? t("formulaCatalog.searchCompact") : placeholder} value={search}
             onChange={(event) => { resetList(); setSearch(event.target.value); }}
             onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing && groups.length) choose(groups[0].items[0]); }} />
         </label>

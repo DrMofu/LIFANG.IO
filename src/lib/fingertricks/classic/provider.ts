@@ -1,3 +1,4 @@
+import { wristDuration, wristSource } from "./wrist-pace";
 import { leftH } from "./left-h";
 import { MathUtils } from "three";
 import { assetLoader } from "../assets";
@@ -58,15 +59,21 @@ function groupTripleTurns(clip: FingertrickClip, moves: readonly string[], metho
       continue;
     }
     const face = move[0];
-    if (move !== face + "'" || a?.turn !== face + "2" || b?.turn !== face ||
+    if ((move !== face + "'" && move !== face + "3") || a?.turn !== face + "2" || b?.turn !== face ||
         a.notation !== a.turn || b.notation !== b.turn || a.turnEnd != null || b.turnEnd != null ||
         a.phases?.length !== 1 || b.phases?.length !== 1 || b.symbol.includes(" ")) {
       throw Error("No matching fingering for " + method);
     }
     const turn = face + "3";
-    const symbol = a.symbol.slice(0, -1).replace(face + "2(", turn + "(") + "," + b.symbol.slice(2);
-    steps.push({ ...a, notation: turn, turn, symbol, end: b.end,
-      phases: [a.phases[0], b.phases[0]], estimated: a.estimated || b.estimated });
+    // The physical half turn stays continuous. Written relays list one driver per quarter.
+    const start = a.symbol.lastIndexOf("(");
+    const wrist = a.symbol.slice(start + 1, -1);
+    const last = b.symbol.slice(2, -1);
+    const continuous = wrist === last && /^[LR]0$/.test(wrist);
+    const drivers = continuous ? wrist : [wrist, wrist, last].join(",");
+    const symbol = a.symbol.slice(0, start - 2) + turn + "(" + drivers + ")";
+    const phases = continuous ? a.phases : [a.phases[0], a.phases[0], b.phases[0]];
+    steps.push({ ...a, notation: turn, turn, symbol, end: b.end, phases, estimated: a.estimated || b.estimated });
     mapping.push({ index, offset: 0, scale: 2/3 }, { index, offset: 2/3, scale: 1/3 });
   }
   if (mapping.length !== clip.steps.length) throw Error("No matching fingering for " + method);
@@ -90,8 +97,7 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
 }
 
 function createPairedClip(pack: MotionPack, route: Route): FingertrickClip {
-  const { steps } = route;
-  const turns = steps.map((step, i) => {
+  const turns = route.steps.map((step, i) => {
     const clip = pack.clips[step.clip];
     const sections = clip.sections.slice();
     const incoming = pack.joins[route.joins[i - 1]], outgoing = pack.joins[route.joins[i]];
@@ -103,6 +109,20 @@ function createPairedClip(pack: MotionPack, route: Route): FingertrickClip {
     if (outgoing) sections[sections.length - 1] = outgoing.exit;
     return splitTurn({ ...clip, sections });
   });
+  // Move later markers by the saved duration without changing the packed route,
+  // preparation intervals, parallel grips or the following quarter turn.
+  const continuous = turns.map(({move}, i) => !!(move.slopeOut && turns[i+1]?.move.slopeIn));
+  let saved = 0;
+  const shift = (g: Route["steps"][number]["grips"][number]) =>
+    ({ ...g, start: g.start - saved, end: g.end - saved });
+  const steps = route.steps.map((s, i) => {
+    if (!saved && !continuous[i]) return s;
+    const start = s.start - saved, contact = s.contact - saved, grips = s.grips.map(shift);
+    const turnEnd = s.turnEnd === undefined ? undefined : s.turnEnd - saved;
+    if (continuous[i]) saved += (1 - wristDuration) * (s.end - s.contact);
+    return { ...s, start, contact, grips, turnEnd, end: s.end - saved };
+  });
+  const tail = saved ? route.tail?.map(shift) : route.tail;
   const breaks = steps.map(s => s.grips.length > 0);
   const windows = preparationWindows(route, turns, route.preparation);
   const beats = buildBeats(turns, windows, breaks);
@@ -114,7 +134,7 @@ function createPairedClip(pack: MotionPack, route: Route): FingertrickClip {
   const read = beatSampler(beats, sample), mix = laneSampler(beats, program);
   const free = (parts: Section[], phase: number) => sampleParts(parts, seconds(parts) * phase, sample);
   const turnEnd = steps.at(-1)!.end;
-  const duration = route.tail?.at(-1)?.end ?? turnEnd;
+  const duration = tail?.at(-1)?.end ?? turnEnd;
 
   function approach(i: number, time: number) {
     const { grips, start, contact } = steps[i];
@@ -143,9 +163,9 @@ function createPairedClip(pack: MotionPack, route: Route): FingertrickClip {
     sample(seconds) {
       if (!Number.isFinite(seconds)) throw RangeError("Expected finite seconds");
       const time = MathUtils.clamp(seconds, 0, duration);
-      if (route.tail?.length && time > turnEnd) {
-        const first = route.tail[0];
-        const grip = route.tail.find(g => time <= g.end) ?? route.tail.at(-1)!;
+      if (tail?.length && time > turnEnd) {
+        const first = tail[0];
+        const grip = tail.find(g => time <= g.end) ?? tail.at(-1)!;
         const pose = time < first.start
           ? free(turns.at(-1)!.after, (time - turnEnd) / (first.start - turnEnd))
           : free(pack.clips[grip.clip].sections, (time - grip.start) / (grip.end - grip.start));
@@ -171,7 +191,8 @@ function createPairedClip(pack: MotionPack, route: Route): FingertrickClip {
         const u = (time - step.start) / (step.contact - step.start);
         return frame(i, 0, resume(bridge(approach(i, time), i, false, u)));
       }
-      const u = (time - step.contact) / (step.end - step.contact);
+      const phase = (time - step.contact) / (step.end - step.contact);
+      const u = continuous[i] ? wristSource(phase) : phase;
       const progress = curveProgress(turns[i].move.progress, u, turns[i].move);
       const pose = mix(read(i, true, u), laneTime(beats[i], true, u));
       return frame(i, progress, resume(bridge(pose, i, true, u)), lights(step, progress, time, pack.baseRate));

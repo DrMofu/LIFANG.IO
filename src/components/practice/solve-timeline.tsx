@@ -102,7 +102,11 @@ export function SolveTimeline({ record, label, moveUnit, placementKey }: {
   });
   if (record.f2l.four !== null) boundaries.set(record.f2l.four, "F2L 4");
   if (!boundaries.has(record.durationMs)) boundaries.set(record.durationMs, "Finish");
-  const moveLabel = (ms: number) => tickMoves.get(ms) == null ? "—" : `${tickMoves.get(ms)}${moveUnit}`;
+  const moveLabel = (ms: number) => {
+    const count = tickMoves.get(ms);
+    if (count == null) return "—";
+    return moveUnit === "moves" ? `${count} ${count === 1 ? "move" : "moves"}` : `${count}${moveUnit}`;
+  };
   const labelWidth = (ms: number) => Math.max(moveLabel(ms).length, fmtShort(ms).length) * 7;
   const labelTicks: number[] = [];
   // Keep the final result readable when several short phases end close together.

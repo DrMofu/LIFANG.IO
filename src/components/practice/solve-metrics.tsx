@@ -18,7 +18,7 @@ export function SolveMetrics(props: SolveMetricsProps) {
   return (
     <div className="solve-metric-main" aria-label={"progress" in props
       ? `${time}, ${t("本组进度")} ${props.progress}`
-      : `${time}, ${props.moves ?? "—"} ${t("步")}, ${props.tps} TPS`}>
+      : `${time}, ${props.moves ?? "—"} ${t(props.moves === 1 ? "moves.one" : "步")}, ${props.tps} TPS`}>
       <span
         className="solve-timeline-trigger"
         tabIndex={timeline ? 0 : undefined}
@@ -34,7 +34,7 @@ export function SolveMetrics(props: SolveMetricsProps) {
         </div>
       ) : (
         <div className="solve-metric-secondary">
-          <b className="score-moves">{props.moves ?? "—"}<small>{t("步")}</small></b>
+          <b className="score-moves">{props.moves ?? "—"}<small>{t(props.moves === 1 ? "moves.one" : "步")}</small></b>
           <b className="score-tps">{renderScoreValue(props.tps)}<small>TPS</small></b>
         </div>
       )}

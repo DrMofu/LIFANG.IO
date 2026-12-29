@@ -7,7 +7,7 @@ export function normalizeMove(move: string) {
 export function moveAmount(move: string) {
   const parsed = parseMoveNotation(move);
   if (!parsed) return null;
-  const amount: 1 | 2 | 3 = parsed.turns === 2 ? 2 : parsed.dir === -1 ? 3 : 1;
+  const amount: 1 | 2 | 3 = parsed.dir === -1 && parsed.turns === 1 ? 3 : parsed.turns;
   return {
     layer: parsed.layer,
     amount,

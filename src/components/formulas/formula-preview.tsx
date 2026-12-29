@@ -85,7 +85,7 @@ export function FormulaPreview({ item, stats, learning, averageSettings, onSelec
               </span>
               <span className="fft-algo">{renderAlgorithmWithGroups(variant.algo)}</span>
               <span className="fft-stats">
-                <span><MetricText>{t("formulaCatalog.practiced").replace("{count}", String(record?.count ?? 0))}</MetricText></span>
+                <span><MetricText>{t(record?.count === 1 ? "formulaCatalog.practicedOnce" : "formulaCatalog.practiced").replace("{count}", String(record?.count ?? 0))}</MetricText></span>
                 <span>{t("最佳")} <span className="metric-value">{record?.bestMs ? fmtShort(record.bestMs) : "—"}</span></span>
                 <span>{t("稳定")} <span className="metric-value">{fmtShort(average ?? null)}</span></span>
               </span>

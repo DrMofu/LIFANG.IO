@@ -851,7 +851,7 @@ export function FormulaStage({
 
   if (fingerMode) {
     return <FingertrickStage active={active} moves={algoMoves} focus={canUseFocusMode && lowerLayerHidden}
-      smallScreen={smallScreen} topControls={topControls} viewResetButton={viewResetButton}
+      smallScreen={smallScreen} allowMirror={!compactLayout} topControls={topControls} viewResetButton={viewResetButton}
       focusButton={focusButton} formulaPanel={formulaPanel} />;
   }
 
@@ -897,7 +897,6 @@ export function FormulaStage({
                 averageSettings={averageSettings}
                 todayPracticeCount={todayPracticeCount}
                 compact={smallScreen}
-                t={t}
               />
             </div>
           )}

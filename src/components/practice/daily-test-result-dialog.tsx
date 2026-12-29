@@ -17,7 +17,7 @@ type DailyTestResultDialogProps = {
 };
 
 export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResultDialogProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const nightMode = useNightMode();
   const { orientation, faceColors, cubeStyle } = useCubeAppearance();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -26,7 +26,7 @@ export function DailyTestResultDialog({ entry, onRetry, onClose }: DailyTestResu
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const title = t("每日测试");
   const summary = [
-    entry.localDate, `${t("dailyResult.average")} Ao5 ${fmtShort(entry.averageMs)}`,
+    entry.localDate, `${t("dailyResult.average")}${locale === "zh" ? " Ao5" : ""} ${fmtShort(entry.averageMs)}`,
     t("dailyResult.details"), ...entry.solves.map(({ ms }) => fmtShort(ms)),
   ].join(" · ");
 

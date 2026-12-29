@@ -10,7 +10,7 @@ import {
   descriptions, features, groups, index, pllCasePath, pllGuidePath, searchViews, shapes, terms, type Term,
 } from "@/lib/tutorials/pll-recognition";
 import { PllText } from "./tutorial-pll-tags";
-import { CaseEntry, frontTitle, PatternTables, PllCaseLink, Reading } from "./tutorial-pll-diagrams";
+import { CaseEntry, frontTitle, patternChip, PatternTables, PllCaseLink, Reading } from "./tutorial-pll-diagrams";
 import { TutorialContentsHeading, TutorialContentsList } from "./tutorial-table-of-contents";
 import "@/styles/tutorial-pll.css";
 
@@ -116,10 +116,10 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
   const item = searching ? match : index.find(entry => entry.id === caseId);
   const lookup = searching || Boolean(item);
   const active = lookup ? item?.id ?? "" : section;
-  const count = new Set(results.map(view => view.id)).size;
-  const summary = zh ? count + " 个 PLL 条目，" + results.length + " 种情形"
-    : count + (count === 1 ? " case, " : " cases, ") + results.length + (results.length === 1 ? " view" : " views");
-  const searchLabel = zh ? "搜索 PLL 或特征" : "Search PLL or features";
+  const count = new Set(results.filter(view => view.id !== "pll-skip").map(view => view.id)).size;
+  const cases = zh ? count + " 个 PLL 条目，" : count + (count === 1 ? " case, " : " cases, ");
+  const summary = (count ? cases : "") + results.length + (zh ? " 种情形" : results.length === 1 ? " view" : " views");
+  const searchLabel = zh ? "搜索 PLL 或特征" : "Search PLLs or features";
   const placeholder = searchOpen || searching ? (zh ? "搜索" : "Search") : (zh ? searchLabel : "PLL or feature");
   const filterLabel = zh ? "更多筛选" : "More filters";
   const close = zh ? "关闭" : "Close";
@@ -340,12 +340,15 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
                 <h1>{zh ? "检索结果" : "Search results"}</h1>
                 <p role="status">{summary}</p>
                 <div className="pll-conditions">
-                  {words.map((word, i) => (
-                    <button type="button" key={i} aria-label={(zh ? "移除 " : "Remove ") + word}
-                      onClick={() => search(words.filter((_, j) => j !== i).join(" "))}>
-                      <span><PllText>{word}</PllText></span><X size={14} />
-                    </button>
-                  ))}
+                  {words.map((word, i) => {
+                    const label = zh ? word : patternChip(word);
+                    return (
+                      <button type="button" key={i} aria-label={(zh ? "移除 " : "Remove ") + label}
+                        onClick={() => search(words.filter((_, j) => j !== i).join(" "))}>
+                        <span><PllText>{label}</PllText></span><X size={14} />
+                      </button>
+                    );
+                  })}
                   {selected.map(term => (
                     <button type="button" key={term} aria-label={(zh ? "移除 " : "Remove ") + terms[term][locale]}
                       onClick={() => search(query, selected.filter(id => id !== term))}>

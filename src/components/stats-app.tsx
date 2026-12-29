@@ -5,6 +5,7 @@ import { trendSamples } from "@/lib/records/trend-sampling";
 import { MetricText } from "@/components/ui/metric-text";
 import { phaseMetricDelta } from "@/lib/records/phase-metrics";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { englishCount, trendLabels, typicalTimeDescription } from "@/lib/i18n/english-copy";
 import { SolveRecordDetails, SOLVE_RECORD_TIP_HEIGHT, SOLVE_RECORD_TIP_WIDTH } from "@/components/records/solve-record-details";
 import { LocalDataPage } from "@/components/shell/app-shell";
 import {
@@ -30,6 +31,9 @@ import Link from "next/link";
 import { localizedPath } from "@/lib/i18n/i18n";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
+
+const monthName = new Intl.DateTimeFormat("en-US", { month: "short" });
+const monthDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
 type CfopAverageSize = 5 | 20 | 100;
 type TrendMetric = "time" | "moves" | "tps";
@@ -200,13 +204,13 @@ function fmtMoveCount(moves: number | undefined) {
   return typeof moves === "number" && Number.isFinite(moves) ? `${moves}步` : MISSING_HISTORY_VALUE;
 }
 
-function fmtPracticeDuration(seconds: number, format: "total" | "compact") {
+function fmtPracticeDuration(seconds: number, format: "total" | "compact", en: boolean) {
   if (seconds > 0 && seconds < 60) return seconds < 0.005 ? "<0.01s" : fmtShort(seconds * 1000);
-  if (format === "compact") return `${Math.round(seconds / 60)}分钟`;
+  if (format === "compact") return en ? `${Math.round(seconds / 60)} min` : `${Math.round(seconds / 60)}分钟`;
   const totalMinutes = Math.round(seconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  return `${hours}小时${minutes}分钟`;
+  return en ? `${hours}h ${minutes}m` : `${hours}小时${minutes}分钟`;
 }
 
 function averageDailyLevelMoves(entry: DailyLevelEntry, excluded: ReadonlySet<number>) {
@@ -537,7 +541,11 @@ function StatsContent() {
   }, [openTrendDropdown]);
 
   const records = useMemo(() => summarizeSolveRecords(view, averageSettings), [averageSettings, view]);
-  const stableScoreMeta = useMemo(() => formatStableScoreMeta(averageSettings), [averageSettings]);
+  const en = locale === "en";
+  const ao = en ? "Ao" : "AO";
+  const stableScoreMeta = en ? typicalTimeDescription(averageSettings) : formatStableScoreMeta(averageSettings);
+  const trendLineLabel = en ? (averageSettings.method === "median" ? "Rolling median" : "Rolling average") : t("成绩走势");
+  const trendGuideLabel = en ? (averageSettings.method === "median" ? "Median" : "Avg.") : trendLineLabel;
   const trendRangeOptions = useMemo(
     () => [
       { key: "all" as const, label: t("显示全部") },
@@ -604,7 +612,8 @@ function StatsContent() {
   const activeTrendPointIndex = trendCfopTip?.pointIndex;
   const trendPhaseName = TREND_PHASE_FILTER_NAMES[trendPhaseFilter];
   const trendMetricName = trendMetric === "tps" ? "TPS" : trendMetric === "moves" ? t("步数") : t("用时");
-  const trendSubjectName = trendPhaseFilter === "all" ? trendMetricName : t(`${trendPhaseName}阶段${trendMetricName}`);
+  const labels = trendLabels(trendPhaseFilter === "all" ? "" : TREND_PHASE_DROPDOWN_LABELS[trendPhaseFilter], trendMetric);
+  const trendSubjectName = en ? labels.subject : trendPhaseFilter === "all" ? trendMetricName : `${trendPhaseName}阶段${trendMetricName}`;
   function showTrendPoint(index: number) {
     const svg = trendSvgRef.current;
     const value = trend.points[index];
@@ -733,7 +742,7 @@ function StatsContent() {
       const minutes = seconds > 0 && seconds < 60 ? "<1" : Math.round(seconds / 60);
       return `${minutes} ${locale === "zh" ? "分钟" : "min"}`;
     }
-    return t(fmtPracticeDuration(seconds, format));
+    return fmtPracticeDuration(seconds, format, en);
   }
 
   const heatmap = useMemo(() => {
@@ -762,10 +771,10 @@ function StatsContent() {
       const prevMonth = index > 0 ? grid[index - 1]?.[0]?.date.getMonth() : null;
       if (month == null || (index > 0 && month === prevMonth)) return "";
       if (index === 0 && grid[1][0].date.getMonth() !== month) return "";
-      return t(`${month + 1}月`);
+      return en ? monthName.format(col[0].date) : `${month + 1}月`;
     });
     return { grid, monthLabels, today, todayPracticeSeconds };
-  }, [practiceSummary, t, weekCount]);
+  }, [practiceSummary, en, weekCount]);
 
   const cfopBreakdown = useMemo(() => {
     const entries: SolveHistoryEntry[] = [];
@@ -950,7 +959,7 @@ function StatsContent() {
 
   const renderTrendChart = () => {
     if (!source) return <div className="chart-empty" aria-busy={failedView !== view}>{failedView === view ? (locale === "zh" ? "读取失败" : "Unable to load results") : "…"}</div>;
-    if (!trendPlot) return <div className="chart-empty">{trendPhaseFilter === "all" ? (trendMetric === "moves" ? t("暂无步数数据") : t("无数据")) : t(`暂无${trendSubjectName}数据`)}</div>;
+    if (!trendPlot) return <div className="chart-empty">{en ? labels.empty : trendPhaseFilter === "all" ? (trendMetric === "moves" ? t("暂无步数数据") : t("无数据")) : t(`暂无${trendSubjectName}数据`)}</div>;
 
     const { width, height } = trendChartSize;
     const { points, stableScore, best } = trend;
@@ -980,11 +989,13 @@ function StatsContent() {
         className="trend-svg"
         role="slider"
         tabIndex={0}
-        aria-label={t(`${trendSubjectName}趋势图`)}
+        aria-label={en ? `Trend for ${trendSubjectName}` : `${trendSubjectName}趋势图`}
         aria-valuemin={1}
         aria-valuemax={points.length}
         aria-valuenow={selected + 1}
-        aria-valuetext={t(`第 ${selected + 1} 次${trendSubjectName} ${fmtTrendValue(points[selected], trendMetric)}`)}
+        aria-valuetext={en
+          ? `Solve ${selected + 1}, ${trendSubjectName} ${t(fmtTrendValue(points[selected], trendMetric))}`
+          : `第 ${selected + 1} 次${trendSubjectName} ${fmtTrendValue(points[selected], trendMetric)}`}
         onFocus={event => { if (event.currentTarget.matches(":focus-visible")) focusPoint(0, 1); }}
         onBlur={clearTrendHover}
         onKeyDown={event => {
@@ -1051,7 +1062,7 @@ function StatsContent() {
               y={padTop + 12}
               textAnchor={guideAtRight ? "end" : "start"}
             >
-              <MetricText as="tspan">{t(`成绩走势 ${fmtTrendValue(stableScore[guideIndex] ?? null, trendMetric)}`)}</MetricText>
+              <MetricText as="tspan">{`${trendGuideLabel} ${t(fmtTrendValue(stableScore[guideIndex] ?? null, trendMetric))}`}</MetricText>
             </text>
           </>
         )}
@@ -1245,9 +1256,9 @@ function StatsContent() {
           <dl className="st-records">
             {[
               { key: "pb", label: t("最佳 · PB"), value: records.pb },
-              { key: "ao5", label: "AO5", value: records.ao5, hint: t("最近 5 次去掉首尾") },
-              { key: "stable", label: t("稳定成绩"), value: records.stableScore, hint: t(stableScoreMeta) },
-              { key: "ao100", label: "AO100", value: records.ao100, hint: t("最近 100 次去掉 10 次") },
+              { key: "ao5", label: `${ao}5`, value: records.ao5, hint: t("最近 5 次去掉首尾") },
+              { key: "stable", label: t("稳定成绩"), value: records.stableScore, hint: stableScoreMeta },
+              { key: "ao100", label: `${ao}100`, value: records.ao100, hint: t("最近 100 次去掉 10 次") },
             ].map(({ key, label, value, hint }) => (
               <div key={key} className={`st-record${key === "pb" ? " st-record-pb" : ""}`}>
                 <dt className="st-record-label">
@@ -1397,7 +1408,7 @@ function StatsContent() {
                   ))}
                 </div>
                 <div className="dl-tip-avg">
-                  <span>AO5</span>
+                  <span>{ao}5</span>
                   <b>{fmtShort(dailyLevelTip.entry.averageMs)}</b>
                   <em><MetricText>{t(fmtMoveCount(averageDailyLevelMoves(dailyLevelTip.entry, dailyTipExcluded)))}</MetricText></em>
                 </div>
@@ -1425,7 +1436,7 @@ function StatsContent() {
                         <h2 className="ui-section-title" id="daily-history-title">{t("全部每日成绩")}</h2>
                         <div className="ui-section-kicker">DAILY LEVEL</div>
                       </div>
-                      <p><span className="metric-value">{dailyLevelRows.length}</span> {t("天测试")}</p>
+                      <p><span className="metric-value">{dailyLevelRows.length}</span> {en && dailyLevelRows.length === 1 ? "test day" : t("天测试")}</p>
                     </div>
                     <button
                       autoFocus
@@ -1500,7 +1511,7 @@ function StatsContent() {
                 <div className="hm-focus">
                   <span className="hm-focus-k">
                     {t("今日")}
-                    <span className="hm-focus-v">{heatmap.today.getMonth() + 1}/{heatmap.today.getDate()}</span>
+                    <span className="hm-focus-v">{en ? monthDay.format(heatmap.today) : `${heatmap.today.getMonth() + 1}/${heatmap.today.getDate()}`}</span>
                   </span>
                   <span className="hm-focus-k">
                     {t("今日练习时长")}
@@ -1541,7 +1552,9 @@ function StatsContent() {
                               key={dayIndex}
                               className={`hm-cell${cell.isFuture ? " hm-cell-future" : ""}`}
                               data-level={level}
-                              aria-label={cell.isFuture
+                              aria-label={en
+                                ? `${monthDay.format(cell.date)}, ${cell.isFuture ? "future date" : englishCount(cell.count, "solve")}`
+                                : cell.isFuture
                                 ? t(`${cell.date.getMonth() + 1}月${cell.date.getDate()}日，未来日期`)
                                 : t(`${cell.date.getMonth() + 1}月${cell.date.getDate()}日，${cell.count} 次练习`)}
                               onPointerEnter={cell.isFuture ? undefined : (event) => showHeatmapTip(cell, event)}
@@ -1586,7 +1599,7 @@ function StatsContent() {
                 </div>
                 <div className="st-legend trend-legend">
                   <span><span className="trend-legend-point" aria-hidden="true" />{t("单次")}</span>
-                  <span><span className="trend-legend-line" aria-hidden="true" />{t("成绩走势")}</span>
+                  <span><span className="trend-legend-line" aria-hidden="true" />{trendLineLabel}</span>
                 </div>
               </div>
               <div className="trend-control-rail">
@@ -1646,7 +1659,7 @@ function StatsContent() {
                 <div className="ui-section-kicker">PERFORMANCE</div>
               </div>
               {trendCfopTip ? (
-                <div className="cfop-point-badge" aria-label={t(`当前练习编号 ${trendCfopTip.pointNumber}`)}>
+                <div className="cfop-point-badge" aria-label={en ? `Solve #${trendCfopTip.pointNumber}` : `当前练习编号 ${trendCfopTip.pointNumber}`}>
                   #{String(trendCfopTip.pointNumber).padStart(3, "0")}
                 </div>
               ) : (
@@ -1659,7 +1672,7 @@ function StatsContent() {
                       aria-pressed={cfopAverageSize === size}
                       onClick={() => setCfopAverageSize(size)}
                     >
-                      AO{size}
+                      {ao}{size}
                     </button>
                   ))}
                 </div>
@@ -1677,7 +1690,7 @@ function StatsContent() {
                     <dl className="cfop-single-metrics">
                       <div>
                         <dt>{t("步数")}</dt>
-                        <dd>{selectedSolveMoves} <span>{t("步")}</span></dd>
+                        <dd>{selectedSolveMoves} <span>{en && selectedSolveMoves === 1 ? "move" : t("步")}</span></dd>
                       </div>
                       <div>
                         <dt>TPS</dt>
@@ -1745,7 +1758,7 @@ function StatsContent() {
                 <div className="chart-empty">
                   {cfopBreakdown.count === 0
                     ? t("无数据")
-                    : <span><MetricText>{t(`已有 ${cfopBreakdown.count}/${cfopAverageSize} 次包含 CFOP 阶段数据的成绩。`)}</MetricText></span>}
+                    : <span><MetricText>{en ? `${cfopBreakdown.count} of ${cfopAverageSize} solves with CFOP splits` : `已有 ${cfopBreakdown.count}/${cfopAverageSize} 次包含 CFOP 阶段数据的成绩。`}</MetricText></span>}
                 </div>
               )}
             </div>

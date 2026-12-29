@@ -4,7 +4,7 @@ export type ParsedMove = {
   notation: string;
   layer: MoveNotationLayer;
   dir: 1 | -1;
-  turns: 1 | 2;
+  turns: 1 | 2 | 3;
 };
 
 type WideMoveLayer = "u" | "d" | "l" | "r" | "f" | "b";
@@ -99,7 +99,7 @@ export function parseMoveNotation(notation: unknown): ParsedMove | null {
     !LAYER_SET.has(layer as CubeMoveLayer)
   ) return null;
   const suffix = trimmed.slice(1);
-  const turns = suffix.includes("2") ? 2 : 1;
+  const turns = suffix === "3" && /^[URFDLB]$/.test(layer) ? 3 : suffix.includes("2") ? 2 : 1;
   const dir = suffix.includes("'") ? -1 : 1;
   return {
     notation: formatParsedMove(layer, turns, dir),
@@ -142,6 +142,7 @@ export function parseAlgorithm(source: unknown): string[] {
 export function invertMoveNotation(move: string) {
   const parsed = parseMoveNotation(move);
   if (!parsed) return move;
+  if (parsed.turns === 3) return parsed.layer;
   if (parsed.turns === 2) return parsed.notation;
   return formatMove(parsed.layer, parsed.dir === 1 ? 3 : 1);
 }
@@ -203,6 +204,8 @@ export function moveCanStillMatchExpected(pendingMoves: string[], expectedMove: 
   const actual = moveToAtom(compressed[0]);
   if (!actual) return false;
   if (actual.layer === expected.layer) {
+    // A written triple can arrive as three clockwise events or a single inverse.
+    if (expectedMove.endsWith("3")) return true;
     return actual.amount === expected.amount || (expected.amount === 2 && (actual.amount === 1 || actual.amount === 3));
   }
   if (faceMoveCanEmulateWide(actual, expected)) {
@@ -224,7 +227,17 @@ export function movesMatchExpected(pendingMoves: string[], expectedMove: string)
   );
 }
 
+function remainingTripleTurns(pendingMoves: string[], expectedMove: string) {
+  if (!expectedMove.endsWith("3")) return null;
+  const moves = compressMoveSequence(pendingMoves);
+  if (moves.length !== 1) return null;
+  const actual = moveToAtom(moves[0]);
+  if (!actual || actual.layer !== expectedMove[0] || actual.amount === 3) return null;
+  return actual.amount === 1 ? actual.layer + "2" : actual.layer;
+}
+
 export function movePartiallyMatchesExpectedDoubleTurn(pendingMoves: string[], expectedMove: string) {
+  if (remainingTripleTurns(pendingMoves, expectedMove)) return true;
   const expected = moveToAtom(expectedMove);
   if (!expected || expected.amount !== 2) return false;
   const compressed = compressMoveSequence(pendingMoves);
@@ -235,6 +248,8 @@ export function movePartiallyMatchesExpectedDoubleTurn(pendingMoves: string[], e
 }
 
 export function hintMoveForDoubleTurnProgress(pendingMoves: string[], expectedMove: string) {
+  const remaining = remainingTripleTurns(pendingMoves, expectedMove);
+  if (remaining) return remaining;
   const expected = moveToAtom(expectedMove);
   if (!expected || expected.amount !== 2) return expectedMove;
   const compressed = compressMoveSequence(pendingMoves);
@@ -492,7 +507,7 @@ function moveToAtom(move: unknown): MoveAtom | null {
   if (!parsed) return null;
   return {
     layer: parsed.layer,
-    amount: parsed.turns === 2 ? 2 : parsed.dir === -1 ? 3 : 1,
+    amount: parsed.dir === -1 && parsed.turns === 1 ? 3 : parsed.turns,
   };
 }
 
@@ -502,7 +517,8 @@ function formatMove(layer: MoveNotationLayer, amount: 1 | 2 | 3) {
   return layer;
 }
 
-function formatParsedMove(layer: MoveNotationLayer, turns: 1 | 2, dir: 1 | -1) {
+function formatParsedMove(layer: MoveNotationLayer, turns: ParsedMove["turns"], dir: 1 | -1) {
+  if (turns === 3) return `${layer}3`;
   if (turns === 2) return dir === -1 ? `${layer}'2` : `${layer}2`;
   return formatMove(layer, dir === -1 ? 3 : 1);
 }

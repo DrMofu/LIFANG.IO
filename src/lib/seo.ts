@@ -58,7 +58,7 @@ const pages = {
     zh: {
       title: "教程",
       shareTitle: "三阶魔方教程，公式符号与 PLL 六格观察法｜立方",
-      description: "通过交互式魔方学习三阶魔方的转动符号和复原方法，观察左右两侧顶行的六格，识别 21 种 PLL 和 PLL 跳过。",
+      description: "通过交互式魔方学习三阶魔方的转动符号和复原方法，观察左右两侧顶行的六格，识别 21 种 PLL。",
     },
     en: {
       title: "Tutorials",

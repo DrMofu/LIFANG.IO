@@ -7,14 +7,14 @@ export function MoveToken({ move, className }: MoveTokenProps) {
   const face = move[0] ?? "";
   const suffix = move.slice(1);
   const hasPrimeTurn = suffix.includes("'");
-  const hasDoubleTurn = suffix.includes("2");
+  const hasTurnCount = /[23]/.test(suffix);
 
   return (
     <span
       className={[
         "move-token",
         hasPrimeTurn ? "move-token-prime" : "",
-        hasDoubleTurn ? "move-token-double" : "",
+        hasTurnCount ? "move-token-counted" : "",
         className,
       ].filter(Boolean).join(" ")}
     >

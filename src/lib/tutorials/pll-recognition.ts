@@ -5,7 +5,7 @@ export const pllGuideSlug = "pll-six-sticker-recognition";
 export const pllGuidePath = "/articles/" + pllGuideSlug;
 
 export function pllCaseSlug(id: string) {
-  return id === "pll-skip" ? "skip" : id.slice("pll-".length) + "-perm";
+  return id.slice("pll-".length) + "-perm";
 }
 
 export function pllCasePath(id: string) {
@@ -70,10 +70,10 @@ function shape(edge: string, middle: string, seam: string): Shape {
   return middle === edge ? "outer" : "mixed";
 }
 
-export const index = [...catalog.cases].sort((a, b) => {
-  if (a.id === "pll-skip" || b.id === "pll-skip") return Number(a.id === "pll-skip") - Number(b.id === "pll-skip");
-  return a.name.localeCompare(b.name, "en");
-});
+// Skip completes the pattern matrix but has no formula or recognition page.
+export const index = catalog.cases
+  .filter(item => item.id !== "pll-skip")
+  .sort((a, b) => a.name.localeCompare(b.name, "en"));
 
 export const views = catalog.cases.flatMap(({ id, name, scenarios }) =>
   scenarios.map(({ code, tags }) => {
@@ -86,6 +86,32 @@ export const views = catalog.cases.flatMap(({ id, name, scenarios }) =>
   }),
 ).sort((a, b) => shapes.indexOf(a.front) - shapes.indexOf(b.front) || shapes.indexOf(a.right) - shapes.indexOf(b.right));
 export type View = typeof views[number];
+
+// The catalog names the first sticker F. Keep the actual colors for the fixed top view.
+function relativeCode(stickers: string) {
+  const cycle = "FRBL";
+  const offset = cycle.indexOf(stickers[0]);
+  return Array.from(stickers, face => cycle[(cycle.indexOf(face) - offset + 4) % 4]).join("");
+}
+
+export function pllObservations(item: typeof index[number], facelets: string) {
+  // F + R, R + B, B + L, L + F, starting at the bottom-right corner of the top view.
+  const rows = [18, 9, 45, 36].map(start => facelets.slice(start, start + 3));
+  const angles = rows.map((row, corner) => {
+    const stickers = row + rows[(corner + 1) % 4];
+    return { corner, stickers, code: relativeCode(stickers) };
+  });
+  // Preserve the lesson numbering. Symmetric cases use the first matching corner only.
+  const ordered = item.id === "pll-ua" || item.id === "pll-ub"
+    ? item.scenarios.map(({ code }) => views.find(view => view.code === code)!)
+    : views.filter(view => view.id === item.id);
+  if (item.id === "pll-z") ordered.sort((a, b) => Number(b.matches.has("checker-6")) - Number(a.matches.has("checker-6")));
+  return ordered.map(view => {
+    const angle = angles.find(a => a.code === view.code);
+    if (!angle) throw new Error(`Missing observation angle for ${item.id} / ${view.code}`);
+    return { view, corner: angle.corner, stickers: angle.stickers };
+  });
+}
 
 export function caseLabel(item: { id: string; name: string }, locale: Locale) {
   return item.id === "pll-skip" ? (locale === "zh" ? "跳过" : "Skip") : item.name;
@@ -120,9 +146,9 @@ function queryWords(input: string) {
   return phrases;
 }
 
-function findCase(word: string) {
+function findCase(word: string, cases = catalog.cases) {
   const key = normalize(word).replace(/^pll/, "").replace(/perm$/, "");
-  return index.find(item => item.id === "pll-" + (key === "跳过" ? "skip" : key));
+  return cases.find(item => item.id === "pll-" + (key === "跳过" ? "skip" : key));
 }
 
 export function searchViews(query: string, filters: Term[] = []) {
@@ -147,13 +173,16 @@ export function searchViews(query: string, filters: Term[] = []) {
       const count = aliases.get(key.slice(0, -3));
       if (count) required.push(count);
       results = results.filter(view => view.front === "headlight" && view.right === "headlight");
+    } else if (/^[frbl]{6}$/.test(key)) {
+      const code = relativeCode(key.toUpperCase());
+      results = results.filter(view => view.code === code);
     } else if (key !== "pll") {
-      results = results.filter(view => view.code.toLowerCase() === key || view.name.toLowerCase().startsWith(key));
+      results = results.filter(view => view.name.toLowerCase().startsWith(key));
     }
   }
   results = results.filter(view => required.every(term => view.matches.has(term)));
   return {
     results, words, required,
-    item: words.length === 1 && !filters.length ? findCase(words[0]) : undefined,
+    item: words.length === 1 && !filters.length ? findCase(words[0], index) : undefined,
   };
 }

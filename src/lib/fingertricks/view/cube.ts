@@ -80,7 +80,7 @@ export function createCube(steps: readonly PlaybackStep[], view: CubeView) {
   if (!view.facelets && !view.solvedStart) {
     for (const step of steps.toReversed()) turn(capture(), step.turn, -1, pieces);
   }
-  type Contact = { phase: number; sticker: typeof stickers[number]; side: Side; digit: Digit };
+  type Contact = { phase: number; count: number; sticker: typeof stickers[number]; side: Side; digit: Digit };
   const contacts: Contact[][] = [];
   const states = steps.map(step => {
     const before = capture();
@@ -89,7 +89,7 @@ export function createCube(steps: readonly PlaybackStep[], view: CubeView) {
     // in space after 90° for a double turn or 180° for a triple turn.
     const phases = step.symbol.split(" ").at(-1)!.split(",");
     phases.forEach((phase, index) => {
-      if (index) turn(before, step.turn, step.turn.endsWith("3") ? 2/3 : .5, pieces);
+      if (index) turn(before, step.turn, index / phases.length, pieces);
       for (const [, side, finger, cells] of phase.matchAll(/([LR])([1-5])@([UDFBLR][1-9](?:&[UDFBLR][1-9])?)/g)) {
         for (const cell of cells.split("&")) {
           const face = cell[0] as CubeFace;
@@ -99,7 +99,7 @@ export function createCube(steps: readonly PlaybackStep[], view: CubeView) {
             const { x, y, z } = position;
             return faceletIndex(face, Math.round(x), Math.round(y), Math.round(z)) % 9 + 1 === Number(cell[1]);
           });
-          if (sticker) targets.push({ phase: index, sticker, side: side as Side, digit: digits[Number(finger) - 1] });
+          if (sticker) targets.push({ phase: index, count: phases.length, sticker, side: side as Side, digit: digits[Number(finger) - 1] });
         }
       }
     });
@@ -134,9 +134,8 @@ export function createCube(steps: readonly PlaybackStep[], view: CubeView) {
       turn(states[index], steps[index].turn, progress, pieces);
       for (const { sticker } of active) restore(sticker);
       active = contacts[index];
-      for (const { sticker, side, digit, phase } of active) {
-        const phases = steps[index].phases;
-        if (phases?.length === 2 && phase !== Number(progress >= (steps[index].turn.endsWith("3") ? 2/3 : .5))) continue;
+      for (const { sticker, side, digit, phase, count } of active) {
+        if (phase !== Math.min(count - 1, Math.floor(progress * count))) continue;
         const strength = light?.[side]?.[digit] ?? 0;
         if (!strength) continue;
         sticker.material.color.lerp(contactColor, strength * .9);

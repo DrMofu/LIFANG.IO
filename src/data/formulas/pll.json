@@ -134,13 +134,13 @@
         {
           "id": "pll-ub-2",
           "name": "公式二",
-          "algo": "(R2 U) (R U) (R' U' R' U') (R' U R')",
+          "algo": "(R2 U) (R U R' U') (R3 U' R' U R')",
           "facelets": "UUUUUUUUURFRRRRRRRFLFFFFFFFDDDDDDDDDLRLLLLLLLBBBBBBBBB"
         },
         {
           "id": "pll-ub-3",
           "name": "公式三",
-          "algo": "(R' U R' U') (R' U' R') (U R U R2)",
+          "algo": "(R' U R' U') (R3 U' R') (U R U R2)",
           "facelets": "UUUUUUUUURLRRRRRRRFFFFFFFFFDDDDDDDDDLBLLLLLLLBRBBBBBBB"
         }
       ],

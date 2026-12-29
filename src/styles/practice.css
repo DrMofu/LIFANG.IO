@@ -1963,8 +1963,17 @@
     padding-inline: 12px;
   }
 
+  .practice-mobile-panels:focus {
+    outline: none;
+  }
+
+  .practice-mobile-panels,
+  .practice-mobile-panels .hist-more-btn,
   .practice-mobile-arrow {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .practice-mobile-arrow {
     position: absolute;
     top: 50%;
     z-index: 1;
@@ -1983,6 +1992,7 @@
 
   .practice-mobile-arrow-prev { left: -12px; }
   .practice-mobile-arrow-next { right: -12px; }
+  .practice-mobile-panels:focus-visible > .practice-mobile-arrow,
   .practice-mobile-arrow:focus-visible { outline: 2px solid var(--tech-blue); outline-offset: -2px; }
   .practice-mobile-arrow:disabled { color: var(--tech-muted); opacity: .4; cursor: default; }
 

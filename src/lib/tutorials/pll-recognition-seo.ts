@@ -62,8 +62,8 @@ const cases: Record<string, Record<Locale, Copy>> = {
     "对照 Ua Perm 的四种情形。左起四格棋盘、两侧都有车灯时，比较最后两格。若一侧三格同色，比较另一侧车灯的中格与两端。",
     "Learn four views of Ua Perm. For a 4-sticker checkerboard from the left with headlights on both sides, compare the last two stickers. With a 3×1 block, check the headlights on the other side."),
   "pll-ub": page("Ub Perm 识别｜用中格位置区分 Ub 和 Ua", "Ub Perm Recognition – How the Middle Sticker Differs from Ua",
-    "Ub Perm 出现三色双车灯时，右侧中格与左侧两端同色。查看四种观察情形，比较 Ub、Ua 和 PLL 跳过的六格颜色。",
-    "For Ub Perm with three-color headlights, the right middle matches the left ends. See all four views and compare the six stickers with Ua Perm and PLL skip."),
+    "对照 Ub Perm 的四种情形。右起四格棋盘、两侧都有车灯时，比较前两格。若一侧三格同色，比较另一侧车灯的中格与两端。",
+    "Learn four views of Ub Perm. For a 4-sticker checkerboard from the right with headlights on both sides, compare the first two stickers. With a 3×1 block, check the headlights on the other side."),
   "pll-v": page("V Perm 识别｜同色块靠近接缝，如何区分 V、Y 和 E", "V Perm Recognition – Two Inner Pairs and V vs Y",
     "V Perm 的四种六格图解。两侧同色块都靠近接缝且共四色时可识别 V。两侧三格各异时，对照 E 和 Y 的外角配色。",
     "Compare four V Perm views. Two inner pairs with four colors identify V. When each side has three colors, compare the outer corners with E and Y."),
@@ -73,9 +73,6 @@ const cases: Record<string, Record<Locale, Copy>> = {
   "pll-z": page("Z Perm 识别｜六格棋盘、四色双车灯与 H 的区别", "Z Perm Recognition – Checkerboard and Z vs H",
     "Z Perm 有两种情形。情形一是六格棋盘。情形二是双车灯，六格共四色，最后两格互为邻色。",
     "Recognize Z Perm by a 6-sticker checkerboard or by headlights on both sides with four colors and adjacent colors on the last two stickers."),
-  "pll-skip": page("PLL 跳过怎么判断？两侧三格同色与 Ua、Ub 的区别", "PLL Skip Recognition – Two Solid Blocks vs Ua and Ub",
-    "完成 OLL 后，左右两侧顶行各自三格同色即可跳过 PLL。对照 Ua 和 Ub 的车灯，判断是否只需转动顶层对齐。",
-    "After OLL, two solid 3×1 blocks mean PLL skip. Compare both top rows with Ua and Ub headlights and check whether a final top-layer turn is needed."),
 };
 
 export function pllCaseCopy(id: string, locale: Locale) {

@@ -56,7 +56,7 @@ export function PracticeHistoryPanel({
   historyDialogOpen,
   onOpenHistory,
   historyCfopTip, }: PracticeHistoryPanelProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const historyTipRef = useRef<HTMLDivElement>(null);
 
   function moveHistoryArrow(x: number, y: number) {
@@ -80,7 +80,7 @@ export function PracticeHistoryPanel({
       <div className="stat-grid">
         <div className="st"><div className="st-l">{t("总次数")}</div><div className="st-v">{stats.count}</div></div>
         <div className="st"><div className="st-l">{t("最佳")}</div><div className="st-v">{statTime(stats.best)}</div></div>
-        <div className="st"><div className="st-l">AO5</div><div className="st-v">{statTime(stats.avg5)}</div></div>
+        <div className="st"><div className="st-l">{locale === "en" ? "Ao5" : "AO5"}</div><div className="st-v">{statTime(stats.avg5)}</div></div>
         <div className="st st-stable-score" tabIndex={0}>
           <div className="st-l">{t("稳定成绩")}</div>
           <div className="st-v">{statTime(stats.stableScore)}</div>
@@ -106,8 +106,11 @@ export function PracticeHistoryPanel({
                   key={`${entry.ts}-${index}`}
                   className="hist-row"
                   tabIndex={0}
-                  aria-label={t(`历史记录 #${historyNumber}，${fmtShort(entry.ms)
-                    }，${entry.source === "timer" ? t("纯计时器") : entry.moves == null ? t("步数未知") : t(`${entry.moves}步`)}`)}
+                  aria-label={[
+                    locale === "en" ? `Solve #${historyNumber}` : `历史记录 #${historyNumber}`,
+                    fmtShort(entry.ms),
+                    entry.source === "timer" ? t("纯计时器") : entry.moves == null ? t("步数未知") : t(`${entry.moves}步`),
+                  ].join(locale === "en" ? ", " : "，")}
                   onBlur={(event) => {
                     if (!event.currentTarget.contains(event.relatedTarget)) onCloseHistoryTip();
                   }}
@@ -138,7 +141,9 @@ export function PracticeHistoryPanel({
           aria-label={t("查看更多")}
           aria-haspopup="dialog"
           aria-expanded={historyDialogOpen}
-          onClick={() => {
+          onClick={(event) => {
+            // Only keyboard activation needs the dialog to restore button focus.
+            if (event.detail > 0) event.currentTarget.blur();
             onCloseHistoryTip();
             onOpenHistory();
           }}

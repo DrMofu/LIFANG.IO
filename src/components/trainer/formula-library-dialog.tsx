@@ -41,6 +41,8 @@ export function FormulaLibraryDialog({ phase, selectedIds, includeRotations, onC
     };
   }, []);
 
+  const setups = selected.size * (rotations ? 4 : 1);
+
   function toggle(ids: string[], checked: boolean) {
     setSelected((current) => {
       const next = new Set(current);
@@ -52,11 +54,11 @@ export function FormulaLibraryDialog({ phase, selectedIds, includeRotations, onC
   return (
     <dialog ref={dialogRef} className="formula-library-dialog ui-info-panel" aria-labelledby="formula-library-title" onCancel={onClose}>
       <header className="formula-library-toolbar">
-        <div className="ui-section-title-line"><h2 id="formula-library-title" className="ui-section-title">{t("formulaLibrary.title")}</h2><span className="ui-section-kicker" aria-hidden="true">LIBRARY</span></div>
+        <div className="ui-section-title-line"><h2 id="formula-library-title" className="ui-section-title">{t("formulaLibrary.dialog")}</h2><span className="ui-section-kicker" aria-hidden="true">LIBRARY</span></div>
         <span aria-live="polite">{t("formulaLibrary.selected").replace("{count}", String(selected.size)).replace("{total}", String(cases.length))}</span>
       </header>
       <div className="formula-library-toolbar">
-        <SettingToggle label={t("加入 Y 轴旋转变体")} hint={t("formulaLibrary.pool").replace("{count}", String(selected.size * (rotations ? 4 : 1)))} checked={rotations} onChange={setRotations} />
+        <SettingToggle label={t("加入 Y 轴旋转变体")} hint={t(setups === 1 ? "formulaLibrary.single" : "formulaLibrary.pool").replace("{count}", String(setups))} checked={rotations} onChange={setRotations} />
         <div className="formula-library-actions">
           <button type="button" className="ui-setting-action" onClick={() => setSelected(new Set(cases.map((item) => item.id)))}>{t("formulaLibrary.all")}</button>
           <button type="button" className="ui-setting-action" onClick={() => setSelected(new Set())}>{t("formulaLibrary.clear")}</button>

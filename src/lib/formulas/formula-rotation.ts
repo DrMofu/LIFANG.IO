@@ -32,7 +32,7 @@ export function normalizeFormulaRotationOffset(value: number): FormulaRotationOf
 }
 
 function formatRotatedMove(layer: string, turns: number, dir: 1 | -1) {
-  return `${layer}${turns === 2 ? "2" : dir === -1 ? "'" : ""}`;
+  return `${layer}${turns === 3 ? "3" : turns === 2 ? "2" : dir === -1 ? "'" : ""}`;
 }
 
 export function rotateMoveNotationByYOffset(move: string, offset: FormulaRotationOffset) {

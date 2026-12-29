@@ -294,6 +294,10 @@
   align-items: center;
 }
 
+.settings-row:lang(en) {
+  grid-template-columns: minmax(7.3em, 26%) minmax(0, 1fr);
+}
+
 .settings-controls .ui-setting-row,
 .settings-controls .ui-setting-segments > button,
 .settings-controls .settings-color-trigger {

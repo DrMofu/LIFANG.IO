@@ -177,7 +177,7 @@ export function PracticeDailyTestPanel({
   onShowSolve,
   cancelCurrentAttempt,
 }: PracticeDailyTestPanelProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const displayDate = dailyTest?.localDate ?? todayLocalDate;
   return (
     <div className={`practice-card daily-test-card${isSmallScreen ? " ui-info-panel" : ""}`}>
@@ -186,7 +186,7 @@ export function PracticeDailyTestPanel({
           <div className="practice-card-title">{t("每日测试")}</div>
           <span className="practice-kicker" aria-hidden="true">DAILY TEST</span>
         </div>
-        <div className="dt-date" tabIndex={0} aria-label={t(`${displayDate}，每日 00:00 更新`)}>
+        <div className="dt-date" tabIndex={0} aria-label={locale === "en" ? `${displayDate}, resets at midnight` : `${displayDate}，每日 00:00 更新`}>
           {displayDate}
         </div>
       </div>
@@ -209,7 +209,7 @@ export function PracticeDailyTestPanel({
             aria-haspopup={todayDailyLevel ? "dialog" : undefined}
           >
             {todayDailyLevel
-              ? <span><MetricText>{t(`今日平均用时 ${fmtShort(todayDailyLevel.averageMs)}`)}</MetricText></span>
+              ? <span><MetricText>{locale === "en" ? `Today’s Ao5 ${fmtShort(todayDailyLevel.averageMs)}` : `今日平均用时 ${fmtShort(todayDailyLevel.averageMs)}`}</MetricText></span>
               : t("开始今日测试")}
           </button>
         </div>
@@ -237,11 +237,11 @@ export function PracticeDailyTestPanel({
                     <th scope="row">
                       #{index + 1}
                       {isSmallScreen && solve && (
-                        <button type="button" aria-label={`${t("单次成绩")} #${index + 1}，${fmtShort(solve.ms)}`}
+                        <button type="button" aria-label={`${t("单次成绩")} #${index + 1}${locale === "en" ? ", " : "，"}${fmtShort(solve.ms)}`}
                           aria-haspopup="dialog" onClick={() => onShowSolve(solve, index)} />
                       )}
                     </th>
-                    {!isManualTimer && <td>{solve?.moves != null && <>{solve.moves}<small>{t("步")}</small></>}</td>}
+                    {!isManualTimer && <td>{solve?.moves != null && <>{solve.moves}<small>{t(solve.moves === 1 ? "moves.one" : "步")}</small></>}</td>}
                     {!isManualTimer && <td>{tps != null && <>{formatTps(tps)}<small>TPS</small></>}</td>}
                     <td>{solve?.ms != null && <>{fmtSeconds(solve.ms)}<small>s</small></>}</td>
                   </tr>

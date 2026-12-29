@@ -21,8 +21,9 @@ import { CubeColorLegend } from "@/components/cube/cube-color-legend";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useCubeConnection } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { englishCount, profileSummary } from "@/lib/i18n/english-copy";
 import { useSystemNotification } from "@/components/notifications/system-notification-dialog";
-import type { MessageKey } from "@/lib/i18n/i18n-messages";
+import { formatMessage, type MessageKey } from "@/lib/i18n/i18n-messages";
 import {
   COLOR_LIST,
   COLOR_OPPOSITE,
@@ -138,6 +139,10 @@ export function SettingsApp() {
 
 function SettingsContent() {
   const { locale, setLocale, t } = useLanguage();
+  const en = locale === "en";
+  function profileName(archive: StatisticsArchive) {
+    return archive.id === DEFAULT_STATISTICS_ARCHIVE_ID && archive.name === "默认存档" ? t("默认存档") : archive.name;
+  }
   const issue = useArchiveIssue();
   const temporary = issue === "temporary" || issue === "backup";
   const { notify, startTask, finishTask } = useNotification();
@@ -428,9 +433,7 @@ function SettingsContent() {
           finishTask(task);
           const confirmed = (await requestDialog({
             title: t("上传到云端"),
-            message: t("cloud.confirmOverwriteMoreSolves")
-              .replace("{cloudCount}", String(cloudCount))
-              .replace("{localCount}", String(localCount)),
+            message: formatMessage(t("cloud.confirmOverwriteMoreSolves"), { cloudCount, localCount }),
             confirmLabel: t("上传到云端"),
             danger: true,
           })) !== null;
@@ -484,13 +487,13 @@ function SettingsContent() {
       const localTimestamp = getLocalUserDataPackageUpdatedAt() ?? new Date().toISOString();
       const confirmMessage = isNewerTimestamp(localTimestamp, cloudTimestamp)
         ? t("本地数据包更新时间晚于云端。继续恢复会覆盖较新的本地数据。是否继续？")
-        : t(`将以云端数据覆盖${activeArchiveName}中的练习数据、公式数据和设置偏好。是否继续？`);
+        : formatMessage(t("profile.confirmRestore"), { name: activeArchiveName });
       finishTask(task);
       const confirmed = (await requestDialog({ title: t("从云端恢复"), message: `${t("当前存档")}: ${activeArchiveName}\n${confirmMessage}`, confirmLabel: t("从云端恢复"), danger: true })) !== null;
       if (!confirmed) return;
       task = startTask(t("cloud.restoring"), "cloud-download");
       await commit();
-      finishTask(task, "success", t(`已从云端恢复到${activeArchiveName}。`));
+      finishTask(task, "success", formatMessage(t("profile.restored"), { name: activeArchiveName }));
     } catch (error) {
       finishTask(task, "error", restoring ? archiveErrorMessage(error) : t("恢复失败，请稍后重试。"));
     } finally {
@@ -518,7 +521,7 @@ function SettingsContent() {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    flashStatus("success", t(`已导出${activeArchiveName}的用户数据包。`));
+    flashStatus("success", formatMessage(t("profile.exported"), { name: activeArchiveName }));
   }
 
   function triggerImport() {
@@ -529,17 +532,17 @@ function SettingsContent() {
   function handleArchiveChange(archiveId: string) {
     try {
       const nextArchive = setActiveStatisticsArchive(archiveId);
-      flashStatus("info", t(`已切换到${nextArchive.name}。`));
+      flashStatus("info", formatMessage(t("profile.switched"), { name: profileName(nextArchive) }));
     } catch (error) { flashStatus("error", archiveErrorMessage(error)); }
   }
 
   async function handleCreateArchive() {
-    const name = await requestDialog({ title: t("创建新存档"), inputLabel: t("存档名称"), confirmLabel: t("创建新存档") });
+    const name = await requestDialog({ title: t("创建新存档"), inputLabel: t("存档名称"), confirmLabel: t("profile.create") });
     if (!name) return;
     try {
       const archive = await createArchive(name);
       setActiveStatisticsArchive(archive.id);
-      flashStatus("success", t(`已创建并切换到${archive.name}。`));
+      flashStatus("success", formatMessage(t("profile.created"), { name: archive.name }));
     } catch (error) { flashStatus("error", archiveErrorMessage(error)); }
   }
 
@@ -548,7 +551,7 @@ function SettingsContent() {
     if (!nextName || nextName === activeArchiveName) return;
     try {
       await renameArchive(activeArchiveId, nextName);
-      flashStatus("success", t(`已重命名为${nextName}。`));
+      flashStatus("success", formatMessage(t("profile.renamed"), { name: nextName }));
     } catch (error) { flashStatus("error", archiveErrorMessage(error)); }
   }
 
@@ -576,15 +579,15 @@ function SettingsContent() {
     }
     try {
       const commit = prepareUserDataImport(imported, archive, getPayloadTimestamp(parsed as UserDataExportPayload));
-      const name = t(archive.name);
+      const name = profileName(archive);
       const confirmed = await requestDialog({
         title: t("导入到当前存档"),
-        message: `${file.name}\n${t(`将以文件中的用户数据覆盖${name}中的练习数据、公式数据和设置偏好。是否继续？`)}`,
+        message: `${file.name}\n${formatMessage(t("profile.confirmImport"), { name })}`,
         confirmLabel: t("导入到当前存档"), danger: true,
       });
       if (confirmed === null) return;
       await commit();
-      flashStatus("success", t(`已导入用户数据包到${name}。`));
+      flashStatus("success", formatMessage(t("profile.imported"), { name }));
     } catch (error) {
       flashStatus("error", archiveErrorMessage(error));
     }
@@ -597,13 +600,18 @@ function SettingsContent() {
       const commit = clear ? prepareStatisticsClear(activeStatisticsArchive) : prepareArchiveDeletion(activeStatisticsArchive);
       const title = clear ? t("清空当前存档") : t("删除当前存档");
       const message = clear
-        ? t(`确定要清空${activeArchiveName}的 ${count} 条复原记录、${dailyLevels.length} 天水平测试和 ${dailyPractice.length} 天练习时长？此操作无法撤销。`)
-        : t(`确定要删除${activeArchiveName}？此操作会删除该存档内的统计数据，无法撤销。`);
+        ? formatMessage(t("profile.confirmClear"), {
+            name: activeArchiveName,
+            solves: en ? englishCount(count, "solve") : count,
+            tests: en ? englishCount(dailyLevels.length, "test day") : dailyLevels.length,
+            days: en ? englishCount(dailyPractice.length, "day") : dailyPractice.length,
+          })
+        : formatMessage(t("profile.confirmDelete"), { name: activeArchiveName });
       if (await requestDialog({ title, message, confirmLabel: title, danger: true }) === null) return;
       await commit();
       flashStatus("success", clear
-        ? t(`已清空${activeArchiveName}的统计数据。`)
-        : t(`已删除${activeArchiveName}，并切换到${getActiveStatisticsArchive().name}。`));
+        ? formatMessage(t("profile.cleared"), { name: activeArchiveName })
+        : formatMessage(t("profile.deleted"), { name: activeArchiveName, next: profileName(getActiveStatisticsArchive()) }));
     } catch (error) {
       flashStatus("error", archiveErrorMessage(error));
     }
@@ -652,13 +660,13 @@ function SettingsContent() {
     if (removed > 0) {
       touchLocalUserDataPackageUpdatedAt();
       emitStatisticsArchiveChange();
-      flashStatus("success", t(`已清理 ${removed} 条弃用公式数据。`), "debug");
+      flashStatus("success", en ? `Removed ${englishCount(removed, "obsolete algorithm record")}.` : `已清理 ${removed} 条弃用公式数据。`, "debug");
       return;
     }
     flashStatus("info", t("没有发现需要清理的弃用公式数据。"), "debug");
   }
 
-  const activeArchiveName = t(activeStatisticsArchive.name);
+  const activeArchiveName = profileName(activeStatisticsArchive);
   const activeArchiveId = activeStatisticsArchive.id;
   const userEmail = user?.email ?? "";
   const cloudUpdatedLabel = cloudLoading
@@ -989,7 +997,8 @@ function SettingsContent() {
                   id="settings-statistics-archive"
                   archives={statisticsArchives}
                   selected={activeArchiveId}
-                  summary={`${count} ${t("次复原")}，${dailyLevels.length} ${t("天测试")}`}
+                  profileName={profileName}
+                  summary={en ? profileSummary(count, dailyLevels.length) : `${count} ${t("次复原")}，${dailyLevels.length} ${t("天测试")}`}
                   onSelect={handleArchiveChange}
                 />
               </div>
@@ -1188,16 +1197,19 @@ function ArchiveSelectField({
   id,
   archives,
   selected,
+  profileName,
   summary,
   onSelect,
 }: {
   id: string;
   archives: StatisticsArchive[];
   selected: string;
+  profileName(archive: StatisticsArchive): string;
   summary: string;
   onSelect(archiveId: string): void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const optionLabel = (name: string, counts: string) => locale === "en" ? `${name} (${counts})` : `${name}（${counts}）`;
   const [isOpen, setIsOpen] = useState(false);
   const [archiveCounts, setArchiveCounts] = useState<Record<string, { solves: number; testDays: number }>>({});
   const selectedArchive = archives.find((archive) => archive.id === selected);
@@ -1235,14 +1247,14 @@ function ArchiveSelectField({
           if (event.key === "Escape") setIsOpen(false);
         }}
       >
-        <span className="settings-color-select-label">{t(selectedArchive?.name ?? "默认存档")}（{summary}）</span>
+        <span className="settings-color-select-label">{optionLabel(selectedArchive ? profileName(selectedArchive) : t("默认存档"), summary)}</span>
       </button>
       {isOpen && (
         <div id={`${id}-menu`} className="settings-color-menu settings-palette-menu" role="listbox" aria-labelledby={id}>
           {archives.map((archive) => {
             const isSelected = selected === archive.id;
             const counts = archiveCounts[archive.id];
-            const archiveSummary = isSelected ? summary : `${counts?.solves ?? 0} ${t("次复原")}，${counts?.testDays ?? 0} ${t("天测试")}`;
+            const archiveSummary = isSelected ? summary : locale === "en" ? profileSummary(counts?.solves ?? 0, counts?.testDays ?? 0) : `${counts?.solves ?? 0} ${t("次复原")}，${counts?.testDays ?? 0} ${t("天测试")}`;
             return (
               <button
                 key={archive.id}
@@ -1252,7 +1264,7 @@ function ArchiveSelectField({
                 aria-selected={isSelected}
                 onClick={() => handleSelect(archive.id)}
               >
-                <span>{t(archive.name)}（{archiveSummary}）</span>
+                <span>{optionLabel(profileName(archive), archiveSummary)}</span>
               </button>
             );
           })}

@@ -5,6 +5,7 @@ import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { CubeColorLegend } from "@/components/cube/cube-color-legend";
 import { TurnSpeed } from "@/components/cube/turn-speed";
 import { useLanguage } from "@/components/i18n/language-provider";
+import { typicalTimeDescription } from "@/lib/i18n/english-copy";
 import { useGyroPowerNotice } from "@/components/notifications/gyro-power-notice";
 import { useNotification } from "@/components/notifications/notification-provider";
 import { DailyTestResultDialog } from "@/components/practice/daily-test-result-dialog";
@@ -110,7 +111,7 @@ export function CubePracticeApp() {
 }
 
 function PracticeClient({ archiveId }: { archiveId: string }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const keyboardHints = useKeyboardHints();
   const [isSmallScreen, setIsSmallScreen] = useState(() => window.matchMedia("(width <= 700px)").matches);
   const [mobileDialog, setMobileDialog] = useState<"settings" | null>(null);
@@ -1627,7 +1628,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     ? completedSolveTimeline
     : null;
 
-  const stableScoreDescription = t(describeAverageTimeSettings(averageSettings));
+  const stableScoreDescription = locale === "en" ? typicalTimeDescription(averageSettings) : describeAverageTimeSettings(averageSettings);
 
   const recognitionPanel = !isManualTimer && formulaRecognitionEnabled ? (
 <PracticeRecognitionPanel

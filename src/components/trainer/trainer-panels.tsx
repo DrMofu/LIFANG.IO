@@ -96,7 +96,7 @@ export function TrainerSettingsPanel({ sessionRoundLimit, settingsLocked, update
             {selectedPhase === "f2l" && (
               <SettingToggle label={t("仅判定目标棱")} checked={f2lEdgeOnly} disabled={settingsLocked} onChange={changeF2lEdgeOnly} />
             )}
-            <SettingToggle label={t("公式提示")} checked={formulaHintEnabled} disabled={settingsLocked} onChange={changeFormulaHintEnabled} />
+            <SettingToggle label={t("trainer.showAlgorithm")} checked={formulaHintEnabled} disabled={settingsLocked} onChange={changeFormulaHintEnabled} />
             <SettingToggle label={t("显示旋转箭头")} checked={formulaArrowEnabled} disabled={settingsLocked || !formulaHintEnabled} onChange={changeFormulaArrowEnabled} />
           </div>
         </>
@@ -349,7 +349,7 @@ export function TrainerScorePanel({ summary, historyList }: { summary: TrainerSc
     <div className="practice-score-panel trainer-results-panel ui-info-panel">
       <div className="practice-card-head">
         <div className="practice-title-line">
-          <div className="practice-card-title">{t("当前成绩")}</div>
+          <div className="practice-card-title">{t("trainer.current")}</div>
           <span className="practice-kicker" aria-hidden="true">SCORE</span>
         </div>
         {summary.kind === "cfop" && (

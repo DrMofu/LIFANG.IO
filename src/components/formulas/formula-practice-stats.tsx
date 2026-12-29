@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/components/i18n/language-provider";
+import { typicalTimeDescription } from "@/lib/i18n/english-copy";
 import { MetricText } from "@/components/ui/metric-text";
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildFormulaTimeDistribution, buildSmoothDistributionCurve, layoutDistributionOverlay } from "@/lib/formulas/formula-time-distribution";
@@ -16,12 +18,12 @@ type Props = {
   averageSettings: AverageTimeSettings;
   todayPracticeCount: number;
   compact?: boolean;
-  t: (key: string) => string;
 };
 
 const WIDTH = 348;
 const LEFT = 20;
-export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, count, moves, bestMs, averageSettings, todayPracticeCount, compact = false, t }: Props) {
+export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, count, moves, bestMs, averageSettings, todayPracticeCount, compact = false }: Props) {
+  const { t, locale } = useLanguage();
   const chartId = useId().replaceAll(":", "");
   const [history, setHistory] = useState(() => ({ times, count, distribution: buildFormulaTimeDistribution(times) }));
   if (history.times !== times || history.count !== count) {
@@ -124,7 +126,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
             <span className="formula-average-tag" tabIndex={0}>
               <span>{t("稳定")}</span>
               <span className="metric-value">{average == null ? "--" : fmtShort(average)}</span>
-              <span className="formula-average-popover" role="tooltip">{t(describeAverageTimeSettings(averageSettings))}</span>
+              <span className="formula-average-popover" role="tooltip">{locale === "en" ? typicalTimeDescription(averageSettings, "rep") : describeAverageTimeSettings(averageSettings)}</span>
             </span>
             <span>
               <span>{t("最佳")}</span>
@@ -183,7 +185,7 @@ export const FormulaPracticeStats = memo(function FormulaPracticeStats({ times, 
     <div className="fm-stats-dashboard">
       {recentHeader}
       <section ref={chartRef} className={`fm-distribution${latestIsBest ? " is-best" : ""}`} aria-label={t("用时分布")}>
-        <svg className="fm-distribution-chart" data-tooltip-bounds="" viewBox={`0 0 ${width} ${chartHeight}`} role="img" aria-label={`${t("用时分布")}，${latestLabel}${showCurve ? `，${rangeLabel}` : ""}`}>
+        <svg className="fm-distribution-chart" data-tooltip-bounds="" viewBox={`0 0 ${width} ${chartHeight}`} role="img" aria-label={[t("用时分布"), latestLabel, ...(showCurve ? [rangeLabel] : [])].join(locale === "en" ? ", " : "，")}>
           <desc>{t(showCurve ? "横轴为用时，曲线表示成绩集中程度，竖线表示上次成绩。中位数左侧的曲线区域加深。" : "横轴为用时，圆点表示每次成绩，竖线表示上次成绩。")}</desc>
           <defs>
             <linearGradient id={`${chartId}-fill`} x1="0" y1="0" x2="0" y2="1">

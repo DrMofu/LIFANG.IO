@@ -1267,7 +1267,8 @@ export function mountSmartCube(
       const normalized = ((rawTurn % 4) + 4) % 4;
       if (normalized === 0) continue;
       const physicalTurn = (normalized === 3 ? -1 : normalized) as 1 | -1 | 2;
-      const targetTurn = physicalTurn === 2 && rawTurn < 0 ? -2 : physicalTurn;
+      // Preserve an explicit 270° animation while committing its equivalent quarter turn.
+      const targetTurn = Math.abs(rawTurn) === 3 ? rawTurn : physicalTurn === 2 && rawTurn < 0 ? -2 : physicalTurn;
       if (sharedTurn !== null && physicalTurn !== sharedTurn) return null;
       if (sharedTargetTurn !== null && targetTurn !== sharedTargetTurn) return null;
       sharedTurn = physicalTurn;

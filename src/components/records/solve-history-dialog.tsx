@@ -106,7 +106,7 @@ export function SolveHistoryDialog({ history, total, onLoadMore, onClose, onDele
                     </td>
                     {times.map((time, phaseIndex) => <td className="solve-history-phase-column" key={PHASES[phaseIndex]}><span className="solve-history-phase-value" data-missing={time === "—"}>{time}</span></td>)}
                     <td className="dl-history-score">{fmtShort(entry.ms)}</td>
-                    <td><button type="button" className="solve-history-delete" aria-label={t(`删除历史记录 #${number}`)} onClick={() => requestDelete(() => onDelete(index, entry))}>×</button></td>
+                    <td><button type="button" className="solve-history-delete" aria-label={locale === "en" ? `Delete solve #${number}` : `删除历史记录 #${number}`} onClick={() => requestDelete(() => onDelete(index, entry))}>×</button></td>
                   </tr>
                 );
               })}
