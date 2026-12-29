@@ -439,8 +439,6 @@ export const englishSourceMessages: Record<string, string> = {
   "绑定 WCA 账号": "Link WCA account",
   "登录方式": "Sign-in method",
   "推荐": "Recommended",
-  "已绑定 WCA": "WCA linked",
-  "已绑定 WCA 账号。": "WCA account linked.",
   "已取消 WCA 授权。": "WCA authorization canceled.",
   "请先查收确认邮件，验证邮箱后再登录。": "Check your inbox and confirm your email before signing in.",
   "WCA 登录失败，请重试或使用邮箱登录。": "Could not sign in with WCA. Try again or sign in with email.",

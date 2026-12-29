@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CircleCheck, Copy, Mail } from "lucide-react";
+import { ArrowUpRight, Copy, Mail } from "lucide-react";
 import { DISCORD_INVITE, QQ_GROUP } from "@/lib/community";
 import settings from "@/settings.json";
 import { useSettingsPopover } from "./use-settings-popover";
@@ -262,9 +262,7 @@ function SettingsContent() {
     if (!authResult || authLoading) return;
     const timer = window.setTimeout(() => {
       if (authResult === "error") setAuthMethod("email");
-      if (authResult === "wca-linked" && wcaIdentity(user)) {
-        flashStatus("success", t("已绑定 WCA 账号。"), "cloud");
-      } else if (authResult === "success" && user) {
+      if (authResult === "success" && user) {
         flashStatus("success", t("已登录，可以同步云端数据。"), "cloud");
       } else if (authResult === "wca-cancelled") {
         flashStatus("info", t("已取消 WCA 授权。"), "cloud");
@@ -715,8 +713,10 @@ function SettingsContent() {
   const activeArchiveName = profileName(activeStatisticsArchive);
   const activeArchiveId = activeStatisticsArchive.id;
   const wca = wcaIdentity(user);
-  const wcaId = wca?.identity_data?.preferred_username;
-  const wcaLabel = typeof wcaId === "string" && wcaId ? wcaId : t("WCA 账号");
+  const profile = wca?.identity_data;
+  const wcaName = [profile?.wca_id, profile?.preferred_username, profile?.name, profile?.full_name]
+    .find((value): value is string => typeof value === "string" && !!value.trim())?.trim();
+  const wcaLabel = !wcaName ? t("当前账号") : /^\d{4}[A-Z]{4}\d{2}$/i.test(wcaName) ? "WCA ID" : t("WCA 账号");
   const cloudUpdatedLabel = cloudLoading
     ? t("读取中")
     : cloudSnapshotMetadata
@@ -948,20 +948,23 @@ function SettingsContent() {
               <div className="settings-data-note">{t("云端同步暂不可用，本地数据不受影响。")}</div>
             ) : user ? (
               <>
-                <div className="settings-cloud-account">
-                  <div className="ui-setting-copy">
-                    <b>{wca ? wcaLabel : user.email}</b>
-                    {wca && user.email && <small>{user.email}</small>}
-                  </div>
-                  {wca ? (
-                    <span className="settings-wca-linked"><CircleCheck size={15} aria-hidden />{t("已绑定 WCA")}</span>
-                  ) : (
-                    <button type="button" className="ui-setting-action" onClick={handleWcaAuth} disabled={cloudBusy}>
-                      {t("绑定 WCA 账号")}
-                    </button>
-                  )}
-                </div>
                 <div className="settings-cloud-metrics">
+                  {wca ? (
+                    <>
+                      <div>
+                        <span>{wcaLabel}</span>
+                        <b>{wcaName ?? t("WCA 账号")}</b>
+                      </div>
+                      {user.email && <div><span>{t("邮箱")}</span><b>{user.email}</b></div>}
+                    </>
+                  ) : (
+                    <div className="settings-cloud-account">
+                      <b>{user.email}</b>
+                      <button type="button" className="ui-setting-action" onClick={handleWcaAuth} disabled={cloudBusy}>
+                        {t("绑定 WCA 账号")}
+                      </button>
+                    </div>
+                  )}
                   <div>
                     <span>{t("云端更新时间")}</span>
                     <b>{cloudUpdatedLabel}</b>

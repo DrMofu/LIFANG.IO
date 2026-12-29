@@ -107,10 +107,6 @@
   gap: 10px;
 }
 
-.settings-card-body-cloud > .settings-cloud-actions {
-  margin-top: auto;
-}
-
 .settings-card-body-data > .settings-data-actions {
   margin-bottom: auto;
 }
@@ -525,8 +521,7 @@
 }
 
 .settings-auth-method > button,
-.settings-wca-login,
-.settings-wca-linked {
+.settings-wca-login {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -538,17 +533,6 @@
   border-radius: 6px;
   padding: 1px 4px;
   font-size: 11px;
-}
-
-.settings-wca-linked {
-  color: var(--tech-blue);
-  font-weight: var(--ui-weight-support);
-}
-
-.settings-cloud-metrics span {
-  color: var(--tech-muted);
-  font-size: 12px;
-  font-weight: var(--ui-weight-support);
 }
 
 .settings-auth-field > input,
@@ -616,57 +600,42 @@
   text-decoration: underline;
 }
 
-.settings-cloud-account {
-  display: flex;
-  flex-wrap: wrap;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid var(--tech-line-2);
-  padding-bottom: 16px;
-}
-
-.settings-cloud-account .ui-setting-copy {
-  flex: 1 1 140px;
-  overflow-wrap: anywhere;
-}
-
-.settings-cloud-account b {
-  color: var(--tech-ink-2);
-  font-size: 12px;
-  font-weight: var(--ui-weight-support);
-}
-
 .settings-cloud-metrics {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  flex: 1;
+  font: var(--ui-weight-support) var(--ui-type-md)/1.5 var(--font-ui);
+  color: var(--tech-muted);
 }
 
-.settings-cloud-metrics div {
+.settings-cloud-metrics > div {
   display: flex;
-  min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid var(--tech-line-2);
-  padding-bottom: 8px;
+  gap: 8px 12px;
+  padding-block: 8px;
 }
 
-.settings-cloud-metrics div:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
+.settings-cloud-metrics > div + div {
+  border-top: 1px solid var(--tech-line-2);
 }
+
+.settings-cloud-metrics > div:first-child { padding-top: 0; }
+.settings-cloud-metrics > div:last-child { padding-bottom: 0; }
 
 .settings-cloud-metrics b {
-  min-width: 0;
   color: var(--tech-ink-2);
-  font-size: 12px;
-  font-weight: var(--ui-weight-support);
-  text-align: right;
+  font: inherit;
   overflow-wrap: anywhere;
+  text-align: end;
 }
+
+.settings-cloud-account {
+  flex-wrap: wrap;
+}
+
+.settings-cloud-metrics span { flex-shrink: 0; }
+.settings-cloud-account b { text-align: start; }
 
 .settings-cloud-actions,
 .settings-archive-controls {
