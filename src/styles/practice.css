@@ -2032,7 +2032,10 @@
     padding-block: 8px;
   }
 
-  .practice-focus-app .practice-mobile-panels { height: clamp(60px, 100dvh - 280px, 204px); }
+  .practice-focus-app .practice-mobile-panels {
+    --panel-height: clamp(60px, 100dvh - 280px, 204px);
+    height: var(--panel-height);
+  }
   .practice-focus-app .practice-mobile-slide > .ui-info-panel {
     overflow-y: auto;
     overscroll-behavior-y: contain;
@@ -2056,8 +2059,12 @@
     margin: 0;
   }
 
-  .practice-mobile-panels .practice-score-panel.ui-info-panel {
-    padding-bottom: 6px;
+  .practice-mobile-slide > .practice-score-panel.ui-info-panel {
+    /* Fit the full 204px score card in short viewports without scrolling. */
+    zoom: tan(atan2(var(--panel-height), 204px));
+    padding-block: 15px 6px;
+    overflow: clip;
+    touch-action: pinch-zoom;
   }
 
   .practice-mobile-panels .practice-score-panel .solve-phase-grid {

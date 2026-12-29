@@ -45,18 +45,61 @@ function frame(index: number, progress: number, pose: PlaybackFrame["hands"], li
   return { stepIndex: index, turnProgress: progress, hands: { L: snapshot(pose.L), R: snapshot(pose.R) }, light };
 }
 
+// A written inverse can be played as a positive half turn and a quarter turn.
+// Sample both baked strokes, but keep one cursor, one seek target and one token.
+function groupTripleTurns(clip: FingertrickClip, moves: readonly string[], method: string): FingertrickClip {
+  const steps = [];
+  const mapping: { index: number; offset: number; scale: number }[] = [];
+  for (const [index, move] of moves.entries()) {
+    const a = clip.steps[mapping.length], b = clip.steps[mapping.length + 1];
+    if (a?.notation === move) {
+      steps.push(a);
+      mapping.push({ index, offset: 0, scale: 1 });
+      continue;
+    }
+    const face = move[0];
+    if (move !== face + "'" || a?.turn !== face + "2" || b?.turn !== face ||
+        a.notation !== a.turn || b.notation !== b.turn || a.turnEnd != null || b.turnEnd != null ||
+        a.phases?.length !== 1 || b.phases?.length !== 1 || b.symbol.includes(" ")) {
+      throw Error("No matching fingering for " + method);
+    }
+    const turn = face + "3";
+    const symbol = a.symbol.slice(0, -1).replace(face + "2(", turn + "(") + "," + b.symbol.slice(2);
+    steps.push({ ...a, notation: turn, turn, symbol, end: b.end,
+      phases: [a.phases[0], b.phases[0]], estimated: a.estimated || b.estimated });
+    mapping.push({ index, offset: 0, scale: 2/3 }, { index, offset: 2/3, scale: 1/3 });
+  }
+  if (mapping.length !== clip.steps.length) throw Error("No matching fingering for " + method);
+  return { ...clip, steps, sample(time) {
+    const frame = clip.sample(time);
+    const { index, offset, scale } = mapping[frame.stepIndex];
+    return { ...frame, stepIndex: index, turnProgress: offset + scale * frame.turnProgress };
+  }};
+}
+
 export function createClip(pack: MotionPack, { method, moves, take = 0 }: PlaybackRequest): FingertrickClip {
   const route = pack.methods[method]?.[take];
+  if (route && !route.leftOnly && route.steps.length > moves.length) {
+    return groupTripleTurns(createPairedClip(pack, route), moves, method);
+  }
   if (!route || moves.length !== route.steps.length || route.steps.some((s, i) => s.notation !== moves[i])) {
     throw Error("No matching fingering for " + method);
   }
   if (route.leftOnly) return leftH(route);
+  return createPairedClip(pack, route);
+}
+
+function createPairedClip(pack: MotionPack, route: Route): FingertrickClip {
   const { steps } = route;
   const turns = steps.map((step, i) => {
     const clip = pack.clips[step.clip];
     const sections = clip.sections.slice();
     const incoming = pack.joins[route.joins[i - 1]], outgoing = pack.joins[route.joins[i]];
-    if (incoming) sections[0] = incoming.entry;
+    if (incoming) {
+      // Continuous wrist turns carry the reach into contact before the cut.
+      const count = incoming.entry.slopeIn ? sections.findIndex(s => s.stage >= 0) + 1 : 1;
+      sections.splice(0, count, incoming.entry);
+    }
     if (outgoing) sections[sections.length - 1] = outgoing.exit;
     return splitTurn({ ...clip, sections });
   });
@@ -115,7 +158,7 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
         const start = step.grips[0].start;
         const pose = overlay(change.section, (time - start) / (step.end - start));
         if (time < step.contact || time > step.turnEnd!) return frame(i, Number(time >= step.contact), pose);
-        const progress = curveProgress(turns[i].move.progress, (time - step.contact) / (step.turnEnd! - step.contact));
+        const progress = curveProgress(turns[i].move.progress, (time - step.contact) / (step.turnEnd! - step.contact), turns[i].move);
         return frame(i, progress, pose, lights(step, progress, time, pack.baseRate));
       }
       const prior = changes.get(i - 1);
@@ -129,7 +172,7 @@ export function createClip(pack: MotionPack, { method, moves, take = 0 }: Playba
         return frame(i, 0, resume(bridge(approach(i, time), i, false, u)));
       }
       const u = (time - step.contact) / (step.end - step.contact);
-      const progress = curveProgress(turns[i].move.progress, u);
+      const progress = curveProgress(turns[i].move.progress, u, turns[i].move);
       const pose = mix(read(i, true, u), laneTime(beats[i], true, u));
       return frame(i, progress, resume(bridge(pose, i, true, u)), lights(step, progress, time, pack.baseRate));
     },

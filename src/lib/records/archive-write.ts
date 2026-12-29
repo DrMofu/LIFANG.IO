@@ -1,3 +1,5 @@
+import { databaseStatus, hasDatabase, prepareReplacement } from "@/lib/records/indexed-archives";
+import { isLegacyKey } from "@/lib/records/archive-database";
 import {
   ACTIVE_STATISTICS_ARCHIVE_KEY,
   ARCHIVE_SCOPED_STORAGE_KEYS,
@@ -6,6 +8,7 @@ import {
   emitStatisticsArchiveChange,
   getActiveStatisticsArchive,
   getArchiveScopedStorageKey,
+  loadStatisticsArchives,
   type StatisticsArchive,
 } from "@/lib/records/solve-history";
 
@@ -40,6 +43,7 @@ function rollback(storage: Storage, attempted: Change[]) {
 // Snapshot the original strings before opening the dialog. Never resolve a
 // destination from the current tab selection after waiting for confirmation.
 function prepareChanges(archive: StatisticsArchive, fields: Record<string, string> | "delete") {
+  if (databaseStatus() === "temporary") throw new ArchiveChangedError();
   const storage = window.localStorage;
   const directory = storage.getItem(STATISTICS_ARCHIVES_KEY);
   const active = storage.getItem(ACTIVE_STATISTICS_ARCHIVE_KEY);
@@ -52,14 +56,20 @@ function prepareChanges(archive: StatisticsArchive, fields: Record<string, strin
   }
 
   const changes: Change[] = [];
+  const records: Record<string, string | null> = {};
   function stage(key: string, after: string | null) {
+    if (hasDatabase() && isLegacyKey(key)) {
+      records[key] = after;
+      return;
+    }
     changes.push({ key, before: storage.getItem(key), after });
   }
   if (fields === "delete") {
-    if (archive.id === DEFAULT_STATISTICS_ARCHIVE_ID || !directory) throw new ArchiveChangedError();
-    const archives: StatisticsArchive[] = JSON.parse(directory);
+    if (archive.id === DEFAULT_STATISTICS_ARCHIVE_ID || (!hasDatabase() && !directory)) throw new ArchiveChangedError();
+    // A malformed legacy directory may have been reconstructed from scoped keys.
+    const archives: StatisticsArchive[] = hasDatabase() ? loadStatisticsArchives() : JSON.parse(directory ?? "[]");
     for (const key of ARCHIVE_SCOPED_STORAGE_KEYS) stage(getArchiveScopedStorageKey(key, archive.id), null);
-    stage(STATISTICS_ARCHIVES_KEY, JSON.stringify(archives.filter(item => item.id !== archive.id)));
+    if (directory) stage(STATISTICS_ARCHIVES_KEY, JSON.stringify(archives.filter(item => item.id !== archive.id)));
     stage(ACTIVE_STATISTICS_ARCHIVE_KEY, DEFAULT_STATISTICS_ARCHIVE_ID);
   } else {
     for (const [key, value] of Object.entries(fields)) stage(getArchiveScopedStorageKey(key, archive.id), value);
@@ -70,11 +80,11 @@ function prepareChanges(archive: StatisticsArchive, fields: Record<string, strin
       storage.getItem(STATISTICS_ARCHIVES_KEY) !== directory;
   }
 
-  function commit() {
+  const attempted: Change[] = [];
+  function commitPreferences() {
     if (selectionChanged() || changes.some(({ key, before }) => storage.getItem(key) !== before)) {
       throw new ArchiveChangedError();
     }
-    const attempted: Change[] = [];
     try {
       for (const change of changes) {
         if (change.before === change.after) continue;
@@ -89,13 +99,17 @@ function prepareChanges(archive: StatisticsArchive, fields: Record<string, strin
       rollback(storage, attempted);
       throw error;
     }
-    emitStatisticsArchiveChange();
   }
+
+  const commit = hasDatabase()
+    ? prepareReplacement(archive.id, records, fields === "delete", commitPreferences,
+        () => rollback(storage, attempted), () => new ArchiveChangedError())
+    : () => { commitPreferences(); emitStatisticsArchiveChange(); };
 
   return async () => {
     // Serialize simultaneous confirmations across tabs where Web Locks are available.
     if (window.navigator?.locks) await window.navigator.locks.request("cube-archive-write", commit);
-    else commit();
+    else await commit();
   };
 }
 

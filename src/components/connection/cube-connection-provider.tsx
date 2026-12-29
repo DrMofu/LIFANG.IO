@@ -31,7 +31,7 @@ import {
   normalizeCubeSerial,
 } from "@/lib/connection/cube-serial";
 import {
-  addDailyPracticeDuration,
+  settlePendingPractice,
   clearPendingPracticeSession,
   getActiveStatisticsArchiveId,
   getArchiveScopedStorageKey,
@@ -416,12 +416,16 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       if (!session) return;
       clearPracticeIdleTimer();
       practiceSessionSave.cancel();
-      const nextDailyPractice = addDailyPracticeDuration(session.startAt, session.lastMoveAt, session.archiveId);
-      if (nextDailyPractice.length > 0) touchLocalUserDataPackageUpdatedAt(new Date(), session.archiveId);
+      if (practiceSessionRef.current === session) savePendingPracticeSession(session);
+      void settlePendingPractice(session).then(() => {
+        touchLocalUserDataPackageUpdatedAt(new Date(), session.archiveId);
+        const pending = loadPendingPracticeSession();
+        if (pending?.archiveId === session.archiveId && pending.startAt === session.startAt &&
+            pending.lastMoveAt === session.lastMoveAt) clearPendingPracticeSession();
+      }).catch(() => { /* The recovery copy is retained until the transaction succeeds. */ });
       if (practiceSessionRef.current === session) {
         practiceSessionRef.current = null;
       }
-      clearPendingPracticeSession();
     },
     [clearPracticeIdleTimer, practiceSessionSave],
   );
@@ -468,9 +472,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     const pending = loadPendingPracticeSession();
     if (pending) {
       if (Date.now() - pending.lastMoveAt > PRACTICE_IDLE_STOP_MS) {
-        const nextDailyPractice = addDailyPracticeDuration(pending.startAt, pending.lastMoveAt, pending.archiveId);
-        if (nextDailyPractice.length > 0) touchLocalUserDataPackageUpdatedAt(new Date(), pending.archiveId);
-        clearPendingPracticeSession();
+        settlePracticeSession(pending);
       } else {
         practiceSessionRef.current = pending;
         schedulePracticeIdleSettlement(pending);

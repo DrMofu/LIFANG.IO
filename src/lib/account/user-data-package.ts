@@ -30,7 +30,7 @@ import {
   DAILY_LEVELS_KEY,
   DAILY_PRACTICE_SECONDS_KEY,
   getActiveStatisticsArchiveId,
-  getArchiveScopedStorageKey,
+  getArchiveScopedStorageKey, archiveFieldKeys, readArchiveField, writeArchiveField,
   loadDailyPracticeSeconds,
   normalizeDailyLevelEntry,
   normalizeDailyPracticeEntries,
@@ -171,7 +171,7 @@ function timestampMs(value: unknown): number | null {
 export function getLocalUserDataPackageUpdatedAt(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    return normalizeTimestamp(window.localStorage.getItem(getArchiveScopedStorageKey(USER_DATA_PACKAGE_UPDATED_AT_KEY)));
+    return normalizeTimestamp(readArchiveField(getArchiveScopedStorageKey(USER_DATA_PACKAGE_UPDATED_AT_KEY)));
   } catch {
     return null;
   }
@@ -181,7 +181,7 @@ export function touchLocalUserDataPackageUpdatedAt(date: Date | string | number 
   if (typeof window === "undefined") return null;
   const normalized = normalizeTimestamp(date) ?? new Date().toISOString();
   try {
-    window.localStorage.setItem(getArchiveScopedStorageKey(USER_DATA_PACKAGE_UPDATED_AT_KEY, archiveId), normalized);
+    writeArchiveField(getArchiveScopedStorageKey(USER_DATA_PACKAGE_UPDATED_AT_KEY, archiveId), normalized);
     return normalized;
   } catch {
     return normalized;
@@ -268,7 +268,7 @@ function compactRow<T>(values: T[]) {
 export function readScopedJson(key: string, fallback: unknown) {
   if (typeof window === "undefined") return fallback;
   try {
-    const raw = window.localStorage.getItem(getArchiveScopedStorageKey(key));
+    const raw = readArchiveField(getArchiveScopedStorageKey(key));
     return raw == null ? fallback : JSON.parse(raw);
   } catch {
     return fallback;
@@ -492,11 +492,11 @@ function isFormulaStatTuple(value: unknown): value is FormulaStatTuple {
 export function cleanupFormulaRecordSpeedData() {
   if (typeof window === "undefined") return;
   try {
-    const keys = Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index));
+    const keys = archiveFieldKeys();
     for (const key of keys) {
       if (!key || (key !== FORMULA_STATS_KEY && !key.startsWith(`${FORMULA_STATS_KEY}:`))) continue;
       try {
-        const stats: unknown = JSON.parse(window.localStorage.getItem(key) || "{}");
+        const stats: unknown = JSON.parse(readArchiveField(key) || "{}");
         if (!isRecord(stats)) continue;
         let changed = false;
         for (const record of Object.values(stats)) {
@@ -507,7 +507,7 @@ export function cleanupFormulaRecordSpeedData() {
             changed = true;
           }
         }
-        if (changed) window.localStorage.setItem(key, JSON.stringify(stats));
+        if (changed) writeArchiveField(key, JSON.stringify(stats));
       } catch {
         // Leave unreadable archives untouched and continue with the others.
       }
@@ -624,15 +624,15 @@ export function cleanupDeprecatedFormulaLocalStorage(): DeprecatedFormulaDataCle
 
   function writeIfChanged(key: string, before: unknown, after: unknown) {
     if (JSON.stringify(before) === JSON.stringify(after)) return;
-    window.localStorage.setItem(key, JSON.stringify(after));
+    writeArchiveField(key, JSON.stringify(after));
   }
 
   try {
-    const keys = Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index))
+    const keys = archiveFieldKeys()
       .filter((key): key is string => typeof key === "string" && isScopedFormulaDataKey(key));
 
     keys.forEach((storageKey) => {
-      const raw = window.localStorage.getItem(storageKey);
+      const raw = readArchiveField(storageKey);
       if (raw == null) return;
       let parsed: unknown;
       try {
@@ -710,7 +710,7 @@ export function writeFormulaExportData(formulas: FormulaExportData) {
   if (typeof window === "undefined") return;
   const id = getActiveStatisticsArchiveId();
   for (const [key, value] of Object.entries(formulaStorageValues(formulas))) {
-    window.localStorage.setItem(getArchiveScopedStorageKey(key, id), value);
+    writeArchiveField(getArchiveScopedStorageKey(key, id), value);
   }
 }
 

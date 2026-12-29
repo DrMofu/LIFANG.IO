@@ -1,4 +1,6 @@
 "use client";
+import { readArchiveHistory, readRecentCfop } from "@/lib/records/indexed-archives";
+import { trendSamples } from "@/lib/records/trend-sampling";
 import { MetricText } from "@/components/ui/metric-text";
 import { phaseMetricDelta } from "@/lib/records/phase-metrics";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -10,10 +12,10 @@ import {
 import {
   getDailyLevelExcludedSolveIndexes,
   getLocalDateKey,
-  summarizePracticeTime,
+  summarizePracticeDays,
   loadDailyLevels,
   loadDailyPracticeSecondsWithPendingSession,
-  loadSolveHistory,
+  archiveView, type ArchiveView,
   MISSING_HISTORY_VALUE,
   subscribeStatisticsArchiveChange,
   type DailyLevelEntry,
@@ -84,7 +86,6 @@ const TREND_PHASE_DROPDOWN_LABELS: Record<TrendPhaseFilter, string> = {
 
 type TrendCfopTip = {
   entry: SolveHistoryEntry;
-  pointKey: string;
   pointNumber: number;
   pointIndex: number;
   left: number;
@@ -141,11 +142,11 @@ const TREND_MIN_PADDING: Record<TrendMetric, number> = {
   tps: 0.2,
 };
 
-function getChartTipPosition(point: SVGCircleElement, chart: keyof typeof CHART_TIPS): Pick<TrendCfopTip, "left" | "top" | "arrowLeft" | "placement"> {
+function getChartTipPosition(point: SVGCircleElement | SVGSVGElement, chart: keyof typeof CHART_TIPS, anchor?: ChartPoint): Pick<TrendCfopTip, "left" | "top" | "arrowLeft" | "placement"> {
   const { selector, width, height } = CHART_TIPS[chart];
   const rect = point.getBoundingClientRect();
-  const anchorX = rect.left + rect.width / 2;
-  const anchorY = rect.top + rect.height / 2;
+  const anchorX = anchor?.x ?? rect.left + rect.width / 2;
+  const anchorY = anchor?.y ?? rect.top + rect.height / 2;
   const chartRight = point.closest(selector)?.getBoundingClientRect().right ?? window.innerWidth;
   const maxLeft = Math.min(chartRight, window.innerWidth) - width - TIP_MARGIN;
   const left = Math.max(TIP_MARGIN, Math.min(maxLeft, anchorX - width / 2));
@@ -297,7 +298,7 @@ function createMonotoneCubicPath(coords: ChartPoint[]) {
   if (coords.length === 0) return "";
   if (coords.length === 1) return `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
 
-  const dx = coords.slice(0, -1).map((point, index) => Math.max(1, coords[index + 1].x - point.x));
+  const dx = coords.slice(0, -1).map((point, index) => Math.max(0.0001, coords[index + 1].x - point.x));
   const secants = dx.map((width, index) => (coords[index + 1].y - coords[index].y) / width);
   const slopes = coords.map((_, index) => {
     if (index === 0) return secants[0];
@@ -341,20 +342,25 @@ function createMonotoneCubicPath(coords: ChartPoint[]) {
 }
 
 function createSegmentedMonotoneCubicPath(
-  values: Array<number | null>,
+  values: Array<number | null>, width: number,
   pointForValue: (value: number, index: number) => ChartPoint,
 ) {
   const paths: string[] = [];
   let segment: ChartPoint[] = [];
-  values.forEach((value, index) => {
-    if (value == null) {
-      if (segment.length > 0) paths.push(createMonotoneCubicPath(segment));
-      segment = [];
-      return;
+  let previous = -1;
+  for (const index of trendSamples(values, width)) {
+    // Never draw a line through a skipped run of missing phase data.
+    for (let i = previous + 1; i < index; i++) {
+      if (values[i] === null && segment.length) {
+        paths.push(createMonotoneCubicPath(segment));
+        segment = [];
+        break;
+      }
     }
-    segment.push(pointForValue(value, index));
-  });
-  if (segment.length > 0) paths.push(createMonotoneCubicPath(segment));
+    segment.push(pointForValue(values[index]!, index));
+    previous = index;
+  }
+  if (segment.length) paths.push(createMonotoneCubicPath(segment));
   return paths.join(" ");
 }
 
@@ -385,24 +391,23 @@ function clampStatsInteger(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, Math.trunc(value)));
 }
 
-function summarizeSolveRecords(history: SolveHistoryEntry[], settings: AverageTimeSettings) {
+function summarizeSolveRecords({ history, best }: ArchiveView, settings: AverageTimeSettings) {
   const latest5: number[] = [];
   const latest100: number[] = [];
   const stableSample: number[] = [];
   const { sampleSize } = settings;
-  let pb: number | null = null;
 
   for (let index = 0; index < history.length; index++) {
     const ms = history[index].ms;
     if (!Number.isFinite(ms) || ms <= 0) continue;
-    pb = pb == null ? ms : Math.min(pb, ms);
+
     if (index < 5) latest5.push(ms);
     if (index < 100) latest100.push(ms);
     if (stableSample.length < sampleSize) stableSample.push(ms);
   }
 
   return {
-    pb,
+    pb: best,
     ao5: history.length >= 5 ? averageOfSolves(latest5, 5) : null,
     stableScore: history.length >= sampleSize ? calculateAverageTime(stableSample, settings) : null,
     ao100: history.length >= 100 ? averageOfSolves(latest100, 100) : null,
@@ -453,7 +458,7 @@ function chartLayout(
 
 export function StatsApp() {
   return (
-    <LocalDataPage className="lf-stats-app">
+    <LocalDataPage recentHistory className="lf-stats-app">
       <StatsContent />
     </LocalDataPage>
   );
@@ -461,7 +466,10 @@ export function StatsApp() {
 
 function StatsContent() {
   const { t, locale } = useLanguage();
-  const [history, setHistory] = useState<SolveHistoryEntry[]>(loadSolveHistory);
+  const [view, setView] = useState(() => archiveView()!);
+  const [series, setSeries] = useState<{ view: ArchiveView; entries: SolveHistoryEntry[] } | null>(null);
+  const [cfop, setCfop] = useState<{ view: ArchiveView; entries: SolveHistoryEntry[] } | null>(null);
+  const [failedView, setFailedView] = useState<ArchiveView | null>(null);
   const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>(loadDailyLevels);
   const [dailyPractice, setDailyPractice] = useState<DailyPracticeEntry[]>(loadDailyPracticeSecondsWithPendingSession);
   const [cfopAverageSize, setCfopAverageSize] = useState<CfopAverageSize>(5);
@@ -484,7 +492,9 @@ function StatsContent() {
 
   useEffect(() => {
     function refreshArchiveData() {
-      setHistory(loadSolveHistory());
+      setView(archiveView()!);
+      setTrendCfopTip(null);
+      setTrendGuideIndex(null);
       setDailyLevels(loadDailyLevels());
       setDailyPractice(loadDailyPracticeSecondsWithPendingSession());
       setAverageSettings(loadAverageTimeSettings());
@@ -544,23 +554,44 @@ function StatsContent() {
     };
   }, [openTrendDropdown]);
 
-  const records = useMemo(() => summarizeSolveRecords(history, averageSettings), [averageSettings, history]);
+  const records = useMemo(() => summarizeSolveRecords(view, averageSettings), [averageSettings, view]);
   const stableScoreMeta = useMemo(() => formatStableScoreMeta(averageSettings), [averageSettings]);
   const trendRangeOptions = useMemo(
     () => [
       { key: "all" as const, label: t("显示全部") },
-      ...TREND_RANGE_LIMITS.filter((range) => history.length >= range.count).map((range) => ({
+      ...TREND_RANGE_LIMITS.filter((range) => view.count >= range.count).map((range) => ({
         key: range.key,
         label: range.label,
       })),
     ],
-    [history.length, t],
+    [view.count, t],
   );
   const effectiveTrendRange = trendRangeOptions.some((option) => option.key === trendRange) ? trendRange : "all";
 
+  const rangeSize = effectiveTrendRange === "all" ? view.count : Number(effectiveTrendRange);
+  const source = rangeSize <= view.history.length ? view.history
+    : series?.view === view && series.entries.length >= rangeSize ? series.entries : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    void readRecentCfop(view).then(entries => {
+      if (!cancelled) setCfop({ view, entries });
+    }).catch(() => { if (!cancelled) setFailedView(view); });
+    return () => { cancelled = true; };
+  }, [view]);
+
+  useEffect(() => {
+    if (source) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void readArchiveHistory(view, rangeSize, signal).then(entries => {
+      if (!signal.aborted) setSeries({ view, entries });
+    }).catch(() => { if (!signal.aborted) setFailedView(view); });
+    return () => controller.abort();
+  }, [view, source, rangeSize]);
+
   const trend = useMemo(() => {
-    const rangeLimit = effectiveTrendRange === "all" ? null : Number(effectiveTrendRange);
-    const entries = history.slice(0, rangeLimit ?? history.length).reverse();
+    const entries = source ? source.slice(0, rangeSize).reverse() : [];
     const points = entries.map((entry) => trendPointValue(entry, trendMetric, trendPhaseFilter));
     const domainPoints = points.filter((point): point is number => typeof point === "number");
     if (domainPoints.length === 0) return { entries, points, min: 0, max: 0, stableScore: [] as Array<number | null>, best: null as number | null };
@@ -569,7 +600,7 @@ function StatsContent() {
       : averageSettings;
     const stableScore = rollingAverageValues(points, trendAverageSettings);
     return { entries, points, stableScore, ...trendDomain(domainPoints, trendMetric) };
-  }, [averageSettings, effectiveTrendRange, history, trendMetric, trendPhaseFilter]);
+  }, [averageSettings, rangeSize, source, trendMetric, trendPhaseFilter]);
   const showTrendPb = trendPhaseFilter === "all";
   const { ref: trendSvgRef, size: trendChartSize } = useChartSize(trend.best != null, { width: 800, height: 294 });
   const trendPlot = useMemo(() => {
@@ -578,14 +609,43 @@ function StatsContent() {
     const axis = trendAxisScale(min, max, trendMetric);
     const layout = chartLayout(trendChartSize, points.length, axis, trendMetric, 34);
     const { x, y, plotWidth } = layout;
+    const pbIndex = showTrendPb && best >= axis.min && best <= axis.max ? points.lastIndexOf(best) : -1;
     return {
       ...layout,
       xTickIndexes: trendTickIndexes(points.length, plotWidth),
-      stableScorePath: createSegmentedMonotoneCubicPath(stableScore, (value, index) => ({ x: x(index), y: y(value) })),
-      pbIndex: showTrendPb && best >= axis.min && best <= axis.max ? points.lastIndexOf(best) : -1,
+      stableScorePath: createSegmentedMonotoneCubicPath(stableScore, plotWidth, (value, index) => ({ x: x(index), y: y(value) })),
+      pbIndex, samples: trendSamples(points, plotWidth, pbIndex),
     };
   }, [trend, trendChartSize, trendMetric, showTrendPb]);
   const activeTrendPointIndex = trendCfopTip?.pointIndex;
+  const trendPhaseName = TREND_PHASE_FILTER_NAMES[trendPhaseFilter];
+  const trendMetricName = trendMetric === "tps" ? "TPS" : trendMetric === "moves" ? t("步数") : t("用时");
+  const trendSubjectName = trendPhaseFilter === "all" ? trendMetricName : t(`${trendPhaseName}阶段${trendMetricName}`);
+  const trendDots = useMemo(() => {
+    if (!trendPlot) return null;
+    const { axis, x, y, pbIndex, samples } = trendPlot;
+    return samples.map(index => {
+      const value = trend.points[index]!;
+      const isBest = index === pbIndex;
+      const cx = x(index), cy = y(value);
+      return (
+        <g key={index}>
+          <circle className={isBest ? "trend-pb-point" : "trend-single-point"} cx={cx} cy={cy} r={isBest ? 3 : 1.5} />
+          <circle
+            className="trend-hit-point" data-trend-index={index} cx={cx} cy={cy} r="9"
+            tabIndex={value >= axis.min && value <= axis.max ? 0 : -1}
+            aria-label={t(`第 ${index + 1} 次${trendSubjectName} ${fmtTrendValue(value, trendMetric)}`)}
+            onBlur={() => setTrendCfopTip(null)}
+            onFocus={event => {
+              setTrendGuideIndex(index);
+              setTrendCfopTip({ entry: trend.entries[index], pointIndex: index, pointNumber: index + 1,
+                ...getChartTipPosition(event.currentTarget, "trend") });
+            }}
+          />
+        </g>
+      );
+    });
+  }, [t, trend, trendPlot, trendMetric, trendSubjectName]);
 
   useEffect(() => {
     if (activeTrendPointIndex == null) return;
@@ -594,12 +654,11 @@ function StatsContent() {
       setTrendCfopTip((current) => {
         if (!current) return current;
         const entry = trend.entries[current.pointIndex];
-        const point = trendSvgRef.current?.querySelector<SVGCircleElement>(`[data-trend-index="${current.pointIndex}"]`);
+        const point = trendSvgRef.current?.querySelector<SVGCircleElement>(".trend-active-ring");
         if (!point || !entry) return current;
         return {
           ...current,
           entry,
-          pointKey: `${entry.ts}-${current.pointIndex}`,
           ...getChartTipPosition(point, "trend"),
         };
       });
@@ -640,13 +699,9 @@ function StatsContent() {
 
   const practiceSummary = useMemo(() => {
     const days = new Map<string, number>();
-    history.forEach((entry) => {
-      const date = new Date(entry.ts);
-      const key = getLocalDateKey(date);
-      days.set(key, (days.get(key) || 0) + 1);
-    });
-    return { days, activeDays: days.size, total: history.length, ...summarizePracticeTime(history, dailyPractice) };
-  }, [dailyPractice, history]);
+    for (const [key, day] of Object.entries(view.days)) if (day.count) days.set(key, day.count);
+    return { days, activeDays: days.size, total: view.count, ...summarizePracticeDays(view.days, dailyPractice) };
+  }, [dailyPractice, view]);
 
   function practiceDuration(seconds: number, format: "total" | "day" | "compact", date?: string) {
     const estimated = date ? practiceSummary.estimated.has(date) : practiceSummary.estimated.size > 0;
@@ -687,7 +742,7 @@ function StatsContent() {
 
   const cfopBreakdown = useMemo(() => {
     const entries: SolveHistoryEntry[] = [];
-    for (const entry of history) {
+    for (const entry of cfop?.view === view ? cfop.entries : view.history) {
       if (!Number.isFinite(entry.ms) || !entry.cfop) continue;
       if (!CFOP_OVERVIEW_PHASES.some(({ key }) => typeof entry.cfop?.[key] === "number")) continue;
       entries.push(entry);
@@ -721,7 +776,7 @@ function StatsContent() {
       },
       count: entries.length,
     };
-  }, [cfopAverageSize, history]);
+  }, [cfopAverageSize, cfop, view]);
 
   const selectedSolve = trendCfopTip?.entry;
   const selectedSolveMoves = selectedSolve && selectedSolve.source !== "timer"
@@ -841,17 +896,6 @@ function StatsContent() {
     };
   }, [isDailyHistoryOpen]);
 
-  function showTrendPointTip(entry: SolveHistoryEntry, pointKey: string, pointIndex: number, target: SVGCircleElement) {
-    setTrendGuideIndex(pointIndex);
-    setTrendCfopTip({
-      entry,
-      pointKey,
-      pointNumber: pointIndex + 1,
-      pointIndex,
-      ...getChartTipPosition(target, "trend"),
-    });
-  }
-
   function clearTrendHover() {
     setTrendGuideIndex(null);
     setTrendCfopTip(null);
@@ -878,23 +922,47 @@ function StatsContent() {
   }
 
   const renderTrendChart = () => {
-    const trendPhaseName = TREND_PHASE_FILTER_NAMES[trendPhaseFilter];
-    const trendMetricName = trendMetric === "tps" ? "TPS" : trendMetric === "moves" ? t("步数") : t("用时");
-    const trendSubjectName = trendPhaseFilter === "all" ? trendMetricName : t(`${trendPhaseName}阶段${trendMetricName}`);
+    if (!source) return <div className="chart-empty" aria-busy={failedView !== view}>{failedView === view ? (locale === "zh" ? "读取失败" : "Unable to load results") : "…"}</div>;
     if (!trendPlot) return <div className="chart-empty">{trendPhaseFilter === "all" ? (trendMetric === "moves" ? t("暂无步数数据") : t("无数据")) : t(`暂无${trendSubjectName}数据`)}</div>;
 
     const { width, height } = trendChartSize;
     const { entries, points, stableScore, best } = trend;
     const axisTitle = trendMetric === "time" ? `${trendMetricName} (s)` : trendMetricName;
     const { axis, yLabels, padLeft, padTop, plotRight, plotBottom, plotWidth, plotHeight,
-      x, y, xTickIndexes, stableScorePath, pbIndex, pointIndex } = trendPlot;
+      x, y, xTickIndexes, stableScorePath, pbIndex } = trendPlot;
     const guideIndex = trendGuideIndex == null ? -1 : Math.min(points.length - 1, Math.max(0, trendGuideIndex));
     const guideAtRight = x(guideIndex) > width / 2;
     const pbAtRight = x(pbIndex) > width / 2;
 
     function handleTrendPointerMove(event: ReactPointerEvent<SVGSVGElement>) {
-      setTrendGuideIndex(pointIndex(event.currentTarget, event.clientX));
-      setTrendCfopTip(null);
+      // Hit-test original solves within nine pixels, including unsampled points.
+      const svg = event.currentTarget;
+      const rect = svg.getBoundingClientRect();
+      const px = (event.clientX - rect.left) * width / rect.width;
+      const py = (event.clientY - rect.top) * height / rect.height;
+      const scale = (points.length - 1) / plotWidth;
+      const center = (px - padLeft) * scale;
+      let nearest = -1, distance = 9 ** 2;
+      const end = Math.min(points.length - 1, Math.floor(center + 9 * scale));
+      for (let i = Math.max(0, Math.ceil(center - 9 * scale)); i <= end; i++) {
+        const value = points[i];
+        if (value == null || value < axis.min || value > axis.max) continue;
+        const d = (x(i) - px) ** 2 + (y(value) - py) ** 2;
+        if (d <= distance) { nearest = i; distance = d; }
+      }
+      if (nearest < 0) {
+        setTrendGuideIndex(Math.round(center));
+        setTrendCfopTip(null);
+      } else if (nearest !== activeTrendPointIndex) {
+        setTrendGuideIndex(nearest);
+        setTrendCfopTip({
+          entry: entries[nearest], pointIndex: nearest, pointNumber: nearest + 1,
+          ...getChartTipPosition(svg, "trend", {
+            x: rect.left + x(nearest) * rect.width / width,
+            y: rect.top + y(points[nearest]!) * rect.height / height,
+          }),
+        });
+      }
     }
 
     return (
@@ -940,46 +1008,10 @@ function StatsContent() {
           </text>
         ))}
         <g clipPath="url(#trendPlotClip)">
-          {points.map((value, index) => {
-            if (value == null) return null;
-            const entry = entries[index];
-            const pointKey = `${entry.ts}-${index}`;
-            const isActive = trendCfopTip?.pointKey === pointKey;
-            const isBest = index === pbIndex;
-            const pointX = x(index);
-            const pointY = y(value);
-            return (
-              <g key={pointKey}>
-                {isActive && <circle className="trend-active-ring" cx={pointX} cy={pointY} r="5" />}
-                <circle
-                  className={isBest ? "trend-pb-point" : "trend-single-point"}
-                  cx={pointX}
-                  cy={pointY}
-                  r={isBest ? 3 : 1.5}
-                />
-                <circle
-                  className="trend-hit-point"
-                  data-trend-index={index}
-                  cx={pointX}
-                  cy={pointY}
-                  r="9"
-                  tabIndex={value >= axis.min && value <= axis.max ? 0 : -1}
-                  aria-label={t(`第 ${index + 1} 次${trendSubjectName} ${fmtTrendValue(value, trendMetric)}`)}
-                  onBlur={() => setTrendCfopTip(null)}
-                  onPointerEnter={(event) => {
-                    event.stopPropagation();
-                    showTrendPointTip(entry, pointKey, index, event.currentTarget);
-                  }}
-                  onPointerMove={(event) => {
-                    event.stopPropagation();
-                    showTrendPointTip(entry, pointKey, index, event.currentTarget);
-                  }}
-                  onPointerLeave={() => setTrendCfopTip(null)}
-                  onFocus={(event) => showTrendPointTip(entry, pointKey, index, event.currentTarget)}
-                />
-              </g>
-            );
-          })}
+          {trendDots}
+          {activeTrendPointIndex != null && points[activeTrendPointIndex] != null && (
+            <circle className="trend-active-ring" cx={x(activeTrendPointIndex)} cy={y(points[activeTrendPointIndex])} r="5" />
+          )}
           {stableScorePath && <path className="trend-result-line" d={stableScorePath} />}
         </g>
         {guideIndex >= 0 && (

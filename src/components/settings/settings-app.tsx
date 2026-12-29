@@ -11,6 +11,7 @@ import { saveNightMode, useNightMode } from "@/lib/settings/theme";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNotification } from "@/components/notifications/notification-provider";
+import { ArchiveRecovery, useArchiveIssue } from "@/components/records/archive-startup";
 import { useAuth } from "@/components/auth/auth-provider";
 import { LocalDataPage } from "@/components/shell/app-shell";
 import { SettingsVisitorCounts } from "@/components/shell/site-visitors";
@@ -34,22 +35,16 @@ import {
 } from "@/lib/cube/cube-appearance";
 import { CUBE_STYLES } from "@/lib/cube/cube-style";
 import { mountSmartCube, type SmartCubeApi } from "@/lib/cube/smart-cube";
+import { createArchive, readArchiveHistory, renameArchive } from "@/lib/records/indexed-archives";
 import { ArchiveChangedError, ArchiveRollbackError, prepareArchiveDeletion } from "@/lib/records/archive-write";
 import {
   emitStatisticsArchiveChange,
-  createStatisticsArchive,
+  archiveView,
   DEFAULT_STATISTICS_ARCHIVE_ID,
   getActiveStatisticsArchive,
-  loadDailyLevels,
-  loadDailyPracticeSeconds,
-  loadSolveHistory,
   loadStatisticsArchives,
-  renameStatisticsArchive,
   setActiveStatisticsArchive,
   subscribeStatisticsArchiveChange,
-  type DailyLevelEntry,
-  type DailyPracticeEntry,
-  type SolveHistoryEntry,
   type StatisticsArchive,
 } from "@/lib/records/solve-history";
 import {
@@ -143,6 +138,8 @@ export function SettingsApp() {
 
 function SettingsContent() {
   const { locale, setLocale, t } = useLanguage();
+  const issue = useArchiveIssue();
+  const temporary = issue === "temporary" || issue === "backup";
   const { notify, startTask, finishTask } = useNotification();
   const flashStatus = useCallback((kind: StatusKind, text: string, scope = "archive") => {
     notify(kind, text, `${scope}:${text}`);
@@ -167,9 +164,8 @@ function SettingsContent() {
     setBackFaceProjectionEnabled,
     setBackFaceProjectionDistance,
   } = useCubeAppearance();
-  const [history, setHistory] = useState<SolveHistoryEntry[]>(loadSolveHistory);
-  const [dailyLevels, setDailyLevels] = useState<DailyLevelEntry[]>(loadDailyLevels);
-  const [dailyPractice, setDailyPractice] = useState<DailyPracticeEntry[]>(loadDailyPracticeSeconds);
+  const [view, setView] = useState(() => archiveView()!);
+  const { count, levels: dailyLevels, practice: dailyPractice } = view;
   const [hasFormulaData, setHasFormulaData] = useState(() => hasFormulaExportData(readFormulaExportData()));
   const [statisticsArchives, setStatisticsArchives] = useState<StatisticsArchive[]>(loadStatisticsArchives);
   const [activeStatisticsArchive, setActiveStatisticsArchiveState] = useState<StatisticsArchive>(getActiveStatisticsArchive);
@@ -198,9 +194,7 @@ function SettingsContent() {
     function refreshArchiveData() {
       setStatisticsArchives(loadStatisticsArchives());
       setActiveStatisticsArchiveState(getActiveStatisticsArchive());
-      setHistory(loadSolveHistory());
-      setDailyLevels(loadDailyLevels());
-      setDailyPractice(loadDailyPracticeSeconds());
+      setView(archiveView()!);
       setHasFormulaData(hasFormulaExportData(readFormulaExportData()));
       setAverageSettings(loadAverageTimeSettings());
       setInspectionSettings(loadPracticeInspectionSettings());
@@ -292,7 +286,11 @@ function SettingsContent() {
     };
   }, [supabase, user, t, flashStatus]);
 
-  function buildCurrentUserDataPayload() {
+  async function buildCurrentUserDataPayload() {
+    const history = await readArchiveHistory(view);
+    if (history.length !== count || view.archive.id !== activeArchiveId || archiveView() !== view) {
+      throw new ArchiveChangedError();
+    }
     return buildUserDataExportPayload({
       activeArchiveId,
       activeArchiveName,
@@ -316,10 +314,6 @@ function SettingsContent() {
       getPayloadTimestamp(null, snapshot.clientUpdatedAt) ??
       getPayloadTimestamp(null, snapshot.updatedAt)
     );
-  }
-
-  function getLocalPackageTimestamp(payload: UserDataExportPayload) {
-    return getLocalUserDataPackageUpdatedAt() ?? getPayloadTimestamp(payload);
   }
 
   function archiveErrorMessage(error: unknown) {
@@ -425,12 +419,11 @@ function SettingsContent() {
     let task = startTask(t("cloud.reading"), "cloud-upload");
     try {
       const snapshot = await loadCloudSnapshot(supabase);
-      const currentPayload = buildCurrentUserDataPayload();
       if (snapshot) {
         const cloudData = parseUserDataImport(snapshot.payload);
         if (!cloudData) throw new Error("Invalid cloud data package");
         const cloudCount = cloudData.history.length;
-        const localCount = currentPayload.practice.history.length;
+        const localCount = count;
         if (cloudCount > localCount) {
           finishTask(task);
           const confirmed = (await requestDialog({
@@ -445,8 +438,8 @@ function SettingsContent() {
         }
       }
       task = startTask(t("cloud.uploading"), "cloud-upload");
+      const payload = await buildCurrentUserDataPayload();
       const clientUpdatedAt = touchLocalUserDataPackageUpdatedAt() ?? new Date().toISOString();
-      const payload = buildCurrentUserDataPayload();
       await saveCloudSnapshot({ supabase, userId: user.id, payload, clientUpdatedAt });
       const metadata = await loadCloudSnapshotMetadata(supabase);
       rememberCloudSnapshotMetadata(user.id, metadata);
@@ -488,8 +481,7 @@ function SettingsContent() {
       const cloudTimestamp = getCloudSnapshotTimestamp(snapshot);
       restoring = true;
       const commit = prepareUserDataImport(imported, activeStatisticsArchive, cloudTimestamp ?? getPayloadTimestamp(snapshot.payload));
-      const localPayload = buildCurrentUserDataPayload();
-      const localTimestamp = getLocalPackageTimestamp(localPayload);
+      const localTimestamp = getLocalUserDataPackageUpdatedAt() ?? new Date().toISOString();
       const confirmMessage = isNewerTimestamp(localTimestamp, cloudTimestamp)
         ? t("本地数据包更新时间晚于云端。继续恢复会覆盖较新的本地数据。是否继续？")
         : t(`将以云端数据覆盖${activeArchiveName}中的练习数据、公式数据和设置偏好。是否继续？`);
@@ -507,10 +499,16 @@ function SettingsContent() {
     }
   }
 
-  function exportHistory() {
+  async function exportHistory() {
     const formulas = readFormulaExportData();
-    if (history.length === 0 && dailyLevels.length === 0 && dailyPractice.length === 0 && !hasFormulaExportData(formulas)) return;
-    const payload: UserDataExportPayload = buildCurrentUserDataPayload();
+    if (count === 0 && dailyLevels.length === 0 && dailyPractice.length === 0 && !hasFormulaExportData(formulas)) return;
+    let payload: UserDataExportPayload;
+    try {
+      payload = await buildCurrentUserDataPayload();
+    } catch (error) {
+      flashStatus("error", archiveErrorMessage(error));
+      return;
+    }
     const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -529,22 +527,29 @@ function SettingsContent() {
   }
 
   function handleArchiveChange(archiveId: string) {
-    const nextArchive = setActiveStatisticsArchive(archiveId);
-    flashStatus("info", t(`已切换到${nextArchive.name}。`));
+    try {
+      const nextArchive = setActiveStatisticsArchive(archiveId);
+      flashStatus("info", t(`已切换到${nextArchive.name}。`));
+    } catch (error) { flashStatus("error", archiveErrorMessage(error)); }
   }
 
   async function handleCreateArchive() {
     const name = await requestDialog({ title: t("创建新存档"), inputLabel: t("存档名称"), confirmLabel: t("创建新存档") });
     if (!name) return;
-    const archive = renameStatisticsArchive(createStatisticsArchive().id, name);
-    flashStatus("success", t(`已创建并切换到${archive.name}。`));
+    try {
+      const archive = await createArchive(name);
+      setActiveStatisticsArchive(archive.id);
+      flashStatus("success", t(`已创建并切换到${archive.name}。`));
+    } catch (error) { flashStatus("error", archiveErrorMessage(error)); }
   }
 
   async function handleRenameArchive() {
     const nextName = await requestDialog({ title: t("重命名存档"), inputLabel: t("存档名称"), initialValue: activeArchiveName, confirmLabel: t("保存") });
     if (!nextName || nextName === activeArchiveName) return;
-    const archive = renameStatisticsArchive(activeArchiveId, nextName);
-    flashStatus("success", t(`已重命名为${archive.name}。`));
+    try {
+      await renameArchive(activeArchiveId, nextName);
+      flashStatus("success", t(`已重命名为${nextName}。`));
+    } catch (error) { flashStatus("error", archiveErrorMessage(error)); }
   }
 
   async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -587,12 +592,12 @@ function SettingsContent() {
 
   async function handleArchiveDangerAction() {
     const clear = activeArchiveId === DEFAULT_STATISTICS_ARCHIVE_ID;
-    if (clear && !history.length && !dailyLevels.length && !dailyPractice.length) return;
+    if (clear && !count && !dailyLevels.length && !dailyPractice.length) return;
     try {
       const commit = clear ? prepareStatisticsClear(activeStatisticsArchive) : prepareArchiveDeletion(activeStatisticsArchive);
       const title = clear ? t("清空当前存档") : t("删除当前存档");
       const message = clear
-        ? t(`确定要清空${activeArchiveName}的 ${history.length} 条复原记录、${dailyLevels.length} 天水平测试和 ${dailyPractice.length} 天练习时长？此操作无法撤销。`)
+        ? t(`确定要清空${activeArchiveName}的 ${count} 条复原记录、${dailyLevels.length} 天水平测试和 ${dailyPractice.length} 天练习时长？此操作无法撤销。`)
         : t(`确定要删除${activeArchiveName}？此操作会删除该存档内的统计数据，无法撤销。`);
       if (await requestDialog({ title, message, confirmLabel: title, danger: true }) === null) return;
       await commit();
@@ -906,12 +911,12 @@ function SettingsContent() {
                   </div>
                 </div>
                 <div className="settings-cloud-actions">
-                  <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={uploadToCloud} disabled={cloudBusy}>{t("上传到云端")}</button>
+                  <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={uploadToCloud} disabled={cloudBusy || temporary}>{t("上传到云端")}</button>
                   <button
                     type="button"
                     className="ui-setting-action"
                     onClick={downloadFromCloud}
-                    disabled={cloudBusy || !cloudSnapshotMetadata}
+                    disabled={cloudBusy || temporary || !cloudSnapshotMetadata}
                   >{t("从云端恢复")}</button>
                   <button type="button" className="ui-setting-action" onClick={refreshCloudSnapshot} disabled={cloudBusy}>{t("刷新状态")}</button>
                   <button type="button" className="ui-setting-action" onClick={signOutCloudAccount} disabled={authActionPending}>{t("退出登录")}</button>
@@ -976,6 +981,7 @@ function SettingsContent() {
             </div>
           </div>
           <div className="settings-card-body settings-card-body-data">
+            {issue && <ArchiveRecovery issue={issue} />}
             <div className="settings-archive-controls">
               <div className="settings-archive-select-field">
                 <label htmlFor="settings-statistics-archive">{t("当前存档")}</label>
@@ -983,12 +989,12 @@ function SettingsContent() {
                   id="settings-statistics-archive"
                   archives={statisticsArchives}
                   selected={activeArchiveId}
-                  summary={`${history.length} ${t("次复原")}，${dailyLevels.length} ${t("天测试")}`}
+                  summary={`${count} ${t("次复原")}，${dailyLevels.length} ${t("天测试")}`}
                   onSelect={handleArchiveChange}
                 />
               </div>
-              <button type="button" className="ui-setting-action" onClick={handleCreateArchive}>{t("创建新存档")}</button>
-              <button type="button" className="ui-setting-action" onClick={handleRenameArchive}>{t("重命名存档")}</button>
+              <button type="button" className="ui-setting-action" disabled={temporary} onClick={handleCreateArchive}>{t("创建新存档")}</button>
+              <button type="button" className="ui-setting-action" disabled={temporary} onClick={handleRenameArchive}>{t("重命名存档")}</button>
 
             </div>
             <div className="settings-data-actions">
@@ -996,9 +1002,9 @@ function SettingsContent() {
                 type="button"
                 className="ui-setting-action"
                 onClick={exportHistory}
-                disabled={history.length === 0 && dailyLevels.length === 0 && dailyPractice.length === 0 && !hasFormulaData}
+                disabled={count === 0 && dailyLevels.length === 0 && dailyPractice.length === 0 && !hasFormulaData}
               >{t("导出当前存档")}</button>
-              <button type="button" className="ui-setting-action" onClick={triggerImport}>{t("导入到当前存档")}</button>
+              <button type="button" className="ui-setting-action" disabled={temporary} onClick={triggerImport}>{t("导入到当前存档")}</button>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1012,7 +1018,7 @@ function SettingsContent() {
                 type="button"
                 className="ui-setting-action ui-setting-action-danger"
                 onClick={handleArchiveDangerAction}
-                disabled={activeArchiveId === DEFAULT_STATISTICS_ARCHIVE_ID && history.length === 0 && dailyLevels.length === 0 && dailyPractice.length === 0}
+                disabled={temporary || (activeArchiveId === DEFAULT_STATISTICS_ARCHIVE_ID && count === 0 && dailyLevels.length === 0 && dailyPractice.length === 0)}
               >
                 {activeArchiveId === DEFAULT_STATISTICS_ARCHIVE_ID ? t("清空当前存档") : t("删除当前存档")}
               </button>
@@ -1219,8 +1225,8 @@ function ArchiveSelectField({
         onClick={() => {
           if (!isOpen) {
             setArchiveCounts(Object.fromEntries(archives.map((archive) => [archive.id, {
-              solves: loadSolveHistory(archive.id).length,
-              testDays: loadDailyLevels(archive.id).length,
+              solves: archiveView(archive.id)?.count ?? 0,
+              testDays: archiveView(archive.id)?.levels.length ?? 0,
             }])));
           }
           setIsOpen((current) => !current);

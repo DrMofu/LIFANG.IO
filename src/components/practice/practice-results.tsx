@@ -100,7 +100,7 @@ export function PracticeHistoryPanel({
           >
             {recentHistory.map((entry, index) => {
               const barWidth = recentFastest > 0 ? `${Math.max(12, (recentFastest / entry.ms) * 100)}%` : "0%";
-              const historyNumber = history.length - index;
+              const historyNumber = stats.count - index;
               return (
                 <div
                   key={`${entry.ts}-${index}`}

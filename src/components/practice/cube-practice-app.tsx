@@ -18,10 +18,12 @@ import { useInspectionAudio } from "@/components/practice/use-inspection-audio";
 import { SolveHistoryDialog } from "@/components/records/solve-history-dialog";
 import { SolveRecordDetails,SOLVE_RECORD_TIP_HEIGHT as HISTORY_CFOP_TIP_HEIGHT,SOLVE_RECORD_TIP_WIDTH as HISTORY_CFOP_TIP_WIDTH,} from "@/components/records/solve-record-details";
 import { AppFooter,AppTopbar } from "@/components/shell/app-shell";
+import { appendSolve, deleteSolve, expandHistory } from "@/lib/records/indexed-archives";
 import { touchLocalUserDataPackageUpdatedAt } from "@/lib/account/user-data-package";
 import { LiveTime } from "@/components/ui/live-time";
 import { createDeferredTask } from "@/lib/browser/deferred-task";
 import { createSnapshotStore } from "@/lib/browser/snapshot-store";
+import { ArchivePanelBoundary } from "@/components/records/archive-startup";
 import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
 import { isTextEntryTarget, useKeyboardHints } from "@/lib/browser/keyboard-shortcuts";
 import { CubePracticeClock, type TimedTurn } from "@/lib/connection/cube-practice-clock";
@@ -38,8 +40,8 @@ import { readFormulaLearningStatuses,type FormulaLearningStatus } from "@/lib/fo
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
 import { calculateAverageTime,describeAverageTimeSettings,loadAverageTimeSettings,trimmedMean,type AverageTimeSettings,} from "@/lib/records/average-time";
 import {
-  addDailyPracticeDuration, calculateDailyLevelAverage, getActiveStatisticsArchiveId, getLocalDateKey,
-  loadDailyLevels, loadSolveHistory, prependSolveHistoryEntry, saveDailyLevels, saveSolveHistory,
+  archiveView, calculateDailyLevelAverage, getActiveStatisticsArchiveId, getLocalDateKey,
+  loadDailyLevels, loadSolveHistory,
   subscribeStatisticsArchiveChange, type DailyLevelEntry, type SolveHistoryEntry, type SolveSource,
 } from "@/lib/records/solve-history";
 import { TurnCounter } from "@/lib/records/tps";
@@ -102,7 +104,7 @@ function getYesterdayDailyTestDateKey() {
 
 export function CubePracticeApp() {
   // The app shell itself changes with timing mode.
-  const archiveId = useActiveArchiveId();
+  const archiveId = useActiveArchiveId(true);
   if (!archiveId) return <div className="app lf-practice-app practice-focus-app"><AppTopbar /></div>;
   return <PracticeClient key={archiveId} archiveId={archiveId} />;
 }
@@ -449,26 +451,17 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     setSolveMoveCount(solveMoveCountRef.current);
   }, []);
 
-  const commitSolveHistory = useCallback((next: SolveHistoryEntry[]) => {
-    historyRef.current = next;
-    if (saveSolveHistory(next, archiveId)) {
+  const commitSolveHistory = useCallback((write: Promise<void>, completed?: DailyLevelEntry) => {
+    void write.then(() => {
       touchLocalUserDataPackageUpdatedAt(new Date(), archiveId);
-    } else {
+      if (completed) setDailyTestResult(completed);
+    }).catch(() => {
       notify("warning", t("成绩变更未能保存到本地，请检查浏览器权限和剩余空间。"), "history-storage");
-    }
-    setHistory(next);
+    });
   }, [archiveId, notify, t]);
 
-  const appendAndCommitSolveHistory = useCallback((entry: SolveHistoryEntry, completedDailyTestId: string | null = null) => {
-    const appended = prependSolveHistoryEntry(historyRef.current, entry, loadSolveHistory(archiveId));
-    const next = completedDailyTestId
-      ? appended.map((candidate) =>
-          candidate.dailyTest?.id === completedDailyTestId
-            ? { ...candidate, dailyTest: { ...candidate.dailyTest, completed: true } }
-            : candidate,
-        )
-      : appended;
-    commitSolveHistory(next);
+  const appendAndCommitSolveHistory = useCallback((entry: SolveHistoryEntry, level?: DailyLevelEntry) => {
+    commitSolveHistory(appendSolve(archiveId, entry, level), level);
   }, [archiveId, commitSolveHistory]);
 
   const markCfopTimes = useCallback((milestones: CfopMilestones, turn: TimedTurn) => {
@@ -626,11 +619,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         : activeDailyTest?.solves ?? [];
       const dailyTestComplete = Boolean(activeDailyTest && nextDailySolves.length >= DAILY_TEST_TARGET);
 
-      if (scored !== null) appendAndCommitSolveHistory(historyEntry, dailyTestComplete && activeDailyTest ? activeDailyTest.id : null);
-      if (recordingSource === "timer") {
-        addDailyPracticeDuration(entryTs - elapsed, entryTs, archiveId);
-      }
-
+      if (scored !== null && !dailyTestComplete) appendAndCommitSolveHistory(historyEntry);
       if (dailyTestComplete) endDailyTest();
       if (!activeDailyTest && recordingSource === "timer" && practiceModeRef.current === "scramble") {
         advanceScramble();
@@ -665,13 +654,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
           averageMs,
           solves: nextDailySolves,
         };
-        setDailyLevels((prev) => {
-          const next = [completedLevel, ...prev.filter((entry) => entry.localDate !== completedLevel.localDate)];
-          touchLocalUserDataPackageUpdatedAt(new Date(), archiveId);
-          saveDailyLevels(next, archiveId);
-          return next;
-        });
-        setDailyTestResult(completedLevel);
+        appendAndCommitSolveHistory(historyEntry, completedLevel);
       } else {
         const nextRun = { ...activeDailyTest, solves: nextDailySolves };
         dailyTestRef.current = nextRun;
@@ -1265,7 +1248,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     const currentHistory = historyRef.current;
     if (currentHistory[historyIndex] !== entry) return;
     setHistoryCfopTip(null);
-    commitSolveHistory(currentHistory.filter((_, index) => index !== historyIndex));
+    commitSolveHistory(deleteSolve(archiveId, entry));
   }
 
   function resetDisplayOrientation() {
@@ -1591,14 +1574,14 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     const { sampleSize } = averageSettings;
     const recent = history.slice(0, Math.max(5, sampleSize)).map((entry) => entry.ms);
     return {
-      best: history.length ? history.reduce((best, entry) => Math.min(best, entry.ms), Infinity) : null,
+      best: archiveView(archiveId)?.best ?? null,
       avg5: history.length >= 5 ? trimmedMean(recent.slice(0, 5)) : null,
       stableScore: history.length >= sampleSize
         ? calculateAverageTime(recent.slice(0, sampleSize).reverse(), averageSettings)
         : null,
-      count: history.length,
+      count: archiveView(archiveId)?.count ?? history.length,
     };
-  }, [averageSettings, history]);
+  }, [archiveId, averageSettings, history]);
   const recentHistory = useMemo(() => history.slice(0, historyRows), [history, historyRows]);
   const recentFastest = useMemo(
     () => (recentHistory.length === 0 ? 0 : Math.min(...recentHistory.map((entry) => entry.ms))),
@@ -1677,41 +1660,45 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   />
   );
   const dailyPanel = (
-    <PracticeDailyTestPanel
-      isManualTimer={isManualTimer}
-      isSmallScreen={isSmallScreen}
-      dailyLevels={dailyLevels}
-      dailyTest={dailyTest}
-      showYesterdayMakeupTest={showYesterdayMakeupTest}
-      startDailyLevelTest={startDailyLevelTest}
-      yesterdayLocalDate={yesterdayLocalDate}
-      todayLocalDate={todayLocalDate}
-      canStartDailyTestSession={canStartDailyTestSession}
-      todayDailyLevel={todayDailyLevel}
-      onShowDailyResult={setDailyTestResult}
-      onShowSolve={(solve, index) => setDailySolveDetails({
-        entry: history.find((entry) => entry.ts === solve.ts && entry.dailyTest?.id === dailyTest?.id) ?? solve,
-        index,
-      })}
-      cancelCurrentAttempt={cancelCurrentAttempt}
-    />
+    <ArchivePanelBoundary>
+      <PracticeDailyTestPanel
+        isManualTimer={isManualTimer}
+        isSmallScreen={isSmallScreen}
+        dailyLevels={dailyLevels}
+        dailyTest={dailyTest}
+        showYesterdayMakeupTest={showYesterdayMakeupTest}
+        startDailyLevelTest={startDailyLevelTest}
+        yesterdayLocalDate={yesterdayLocalDate}
+        todayLocalDate={todayLocalDate}
+        canStartDailyTestSession={canStartDailyTestSession}
+        todayDailyLevel={todayDailyLevel}
+        onShowDailyResult={setDailyTestResult}
+        onShowSolve={(solve, index) => setDailySolveDetails({
+          entry: history.find((entry) => entry.ts === solve.ts && entry.dailyTest?.id === dailyTest?.id) ?? solve,
+          index,
+        })}
+        cancelCurrentAttempt={cancelCurrentAttempt}
+      />
+    </ArchivePanelBoundary>
   );
   const statsPanel = (
-    <PracticeHistoryPanel
-    dailyTest={dailyTest}
-    stats={stats}
-    stableScoreDescription={stableScoreDescription}
-    history={history}
-    historyListRef={historyListRef}
-    historyRowSize={historyRowSize}
-    recentHistory={recentHistory}
-    recentFastest={recentFastest}
-    onCloseHistoryTip={() => setHistoryCfopTip(null)}
-    showHistoryCfopTip={showHistoryCfopTip}
-    historyDialogOpen={historyDialogOpen}
-    onOpenHistory={() => setHistoryDialogOpen(true)}
-    historyCfopTip={historyCfopTip}
-  />
+    <ArchivePanelBoundary>
+      <PracticeHistoryPanel
+        dailyTest={dailyTest}
+        stats={stats}
+        stableScoreDescription={stableScoreDescription}
+        history={history}
+        historyListRef={historyListRef}
+        historyRowSize={historyRowSize}
+        recentHistory={recentHistory}
+        recentFastest={recentFastest}
+        onCloseHistoryTip={() => setHistoryCfopTip(null)}
+        showHistoryCfopTip={showHistoryCfopTip}
+        historyDialogOpen={historyDialogOpen}
+        onOpenHistory={() => setHistoryDialogOpen(true)}
+        historyCfopTip={historyCfopTip}
+      />
+    </ArchivePanelBoundary>
   );
   const scramblePreview = manualScrambleVisible && scramble?.length ? (
     <PracticeScramblePreview moves={scramble} faceColors={faceColors} isSmallScreen={isSmallScreen} />
@@ -1918,11 +1905,18 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       </main>
 
               {historyDialogOpen && (
-                <SolveHistoryDialog
-                  history={history}
-                  onClose={() => setHistoryDialogOpen(false)}
-                  onDelete={deleteHistoryEntry}
-                />
+                <ArchivePanelBoundary>
+                  <SolveHistoryDialog
+                    history={history}
+                    total={stats.count}
+                    onLoadMore={count => void expandHistory(archiveId, count)}
+                    onClose={() => {
+                      setHistoryDialogOpen(false);
+                      void expandHistory(archiveId, 100);
+                    }}
+                    onDelete={deleteHistoryEntry}
+                  />
+                </ArchivePanelBoundary>
               )}
       {isSmallScreen && mobileDialog && (
         <PracticeMobileDialog title={t("练习设置")} kicker="SETTINGS" onClose={() => setMobileDialog(null)}>

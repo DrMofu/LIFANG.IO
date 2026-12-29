@@ -765,7 +765,7 @@ export function FormulaStage({
     >{t("切换公式")}</button>
   );
 
-  function formulaPanel(fingerIndex?: number, onPlayStep?: (index: number) => void, completed = 0) {
+  function formulaPanel(fingerIndex?: number, onPlayStep?: (index: number) => void, completed = 0, fingerMoves?: string[]) {
     return (
       <FormulaPanel active={active} methods={methods} onMethodChange={onMethodChange}
         rotationOffset={fingerMode ? 0 : rotationOffset} learningStatus={learningStatus} onLearningStatusChange={onLearningStatusChange}
@@ -806,7 +806,7 @@ export function FormulaStage({
             )}
           </div>
         ) : (
-          <FormulaSteps algo={displayAlgo} showTriggers={active.sourceCat !== "triggers"}
+          <FormulaSteps algo={displayAlgo} fingerMoves={fingerMoves} showTriggers={active.sourceCat !== "triggers"}
             followIndex={fingerIndex ?? (smallScreen && playbackActive ? Math.max(0, playbackStatus.lastIndexOf("correct")) : undefined)}
             onPlayStep={onPlayStep} status={fingerIndex !== undefined
               ? algoMoves.map((_, i) => i < completed ? "correct" : "pending")

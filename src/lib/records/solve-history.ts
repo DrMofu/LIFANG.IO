@@ -71,6 +71,28 @@ export const PRACTICE_PENDING_SESSION_KEY = "cube-practice-pending-session";
 export const STATISTICS_ARCHIVES_KEY = "cube-stat-archives";
 export const ACTIVE_STATISTICS_ARCHIVE_KEY = "cube-active-stat-archive";
 export const STATISTICS_ARCHIVE_CHANGE_EVENT = "cube-stat-archive-change";
+export const DEVICE_RECOGNITION_KEY = "lifang-turn-recognition-history-v1";
+const DATABASE_FIELDS = ["formula-favs", "formula-learning-status", "formula-practice-stats", "cfop-stage-training-history"] as const;
+
+// Older releases did not remove these preferences when deleting an archive.
+// They still belong to their archive, but alone cannot override a saved directory.
+export const TRAINING_PREFERENCES = [
+  "cube-practice-formula-recognition-enabled",
+  "cfop-trainer-selected-phase",
+  "cfop-trainer-session-rounds",
+  "cfop-trainer-session-rounds-v2",
+  "cfop-trainer-rotation-variants",
+  "cfop-trainer-f2l-focus-mode",
+  "cfop-trainer-formula-hint",
+  "cfop-trainer-rotation-arrow",
+  "cfop-trainer-f2l-edge-only",
+  "cfop-trainer-recognition-slices",
+  "cfop-trainer-recognition-wide",
+  "cfop-trainer-recognition-hint",
+  ...["f2l", "oll", "pll"].flatMap(phase => [
+    `cfop-trainer-${phase}-library-v1`, `cfop-trainer-${phase}-rotation-variants`,
+  ]),
+];
 export const ARCHIVE_SCOPED_STORAGE_KEYS = [
   CUBE_HISTORY_KEY,
   DAILY_LEVELS_KEY,
@@ -90,12 +112,10 @@ export const ARCHIVE_SCOPED_STORAGE_KEYS = [
   "cube-practice-ui-preferences-v1",
   "cube-user-data-package-updated-at",
   "cube-visual-state",
-  "formula-favs",
   "formula-state",
-  "formula-practice-stats",
-  "formula-learning-status",
   "formula-focus-mode",
-  "cfop-stage-training-history",
+  ...DATABASE_FIELDS,
+  ...TRAINING_PREFERENCES,
 ] as const;
 
 export type StatisticsArchive = {
@@ -105,6 +125,7 @@ export type StatisticsArchive = {
 };
 
 export const DEFAULT_STATISTICS_ARCHIVE_ID = "default";
+export const ARCHIVE_DB_MARKER = "lifang-archive-db-v1";
 const DEFAULT_STATISTICS_ARCHIVE: StatisticsArchive = {
   id: DEFAULT_STATISTICS_ARCHIVE_ID,
   name: "默认存档",
@@ -124,6 +145,67 @@ const EMPTY_F2L_SUBPHASE_METRICS: F2lSubphaseMetrics = {
   three: MISSING_HISTORY_VALUE,
   four: MISSING_HISTORY_VALUE,
 };
+
+// Browser pages subscribe to a committed snapshot. During startup the directory
+// may still be read synchronously for first-paint preferences.
+export type SolveDays = Record<string, { count: number; ms: number }>;
+export type ArchiveView = {
+  days: SolveDays;
+  settled?: Record<string, number>;
+  archive: StatisticsArchive;
+  history: SolveHistoryEntry[];
+  count: number;
+  best: number | null;
+  levels: DailyLevelEntry[];
+  practice: DailyPracticeEntry[];
+};
+type ArchiveReader = {
+  temporary?: boolean;
+  directory: StatisticsArchive[];
+  views: Map<string, ArchiveView>;
+  fields: Map<string, string>;
+  setField(key: string, value: string): void;
+  settle(session: PendingPracticeSession): Promise<void>;
+};
+
+let reader: ArchiveReader | undefined;
+export function installArchiveReader(next: ArchiveReader) {
+  reader = next;
+  emitStatisticsArchiveChange();
+}
+
+export function archiveView(id = getActiveStatisticsArchiveId()) {
+  return reader?.views.get(id);
+}
+
+export function isDatabaseField(key: string) {
+  return key === DEVICE_RECOGNITION_KEY || DATABASE_FIELDS.some(base => key === base || key.startsWith(base + ":"));
+}
+
+export function readArchiveField(key: string) {
+  return reader && isDatabaseField(key) ? reader.fields.get(key) ?? null : window.localStorage.getItem(key);
+}
+
+export function writeArchiveField(key: string, value: string) {
+  if (reader && isDatabaseField(key)) reader.setField(key, value);
+  else if (!reader?.temporary) window.localStorage.setItem(key, value);
+}
+
+export function archiveFieldKeys() {
+  const keys = Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index));
+  return reader ? [...keys, ...reader.fields.keys()] : keys;
+}
+
+export async function settlePendingPractice(session: PendingPracticeSession) {
+  if (!reader) await new Promise<void>(resolve => {
+    const stop = subscribeStatisticsArchiveChange(() => {
+      if (reader) { stop(); resolve(); }
+    });
+  });
+  if (reader?.temporary) throw new Error("Pending practice is not yet persisted");
+  if (!reader || !reader.views.has(session.archiveId)) return;
+  await reader.settle(session);
+}
 
 type ArrayStorageCache<T> = {
   storageKey: string;
@@ -159,7 +241,7 @@ export function getArchiveScopedStorageKey(baseKey: string, archiveId = getActiv
   return archiveId === DEFAULT_STATISTICS_ARCHIVE_ID ? baseKey : `${baseKey}:${archiveId}`;
 }
 
-function isStatisticsArchive(value: unknown): value is StatisticsArchive {
+export function isStatisticsArchive(value: unknown): value is StatisticsArchive {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Record<string, unknown>;
   return (
@@ -171,7 +253,7 @@ function isStatisticsArchive(value: unknown): value is StatisticsArchive {
   );
 }
 
-function normalizeStatisticsArchives(value: unknown): StatisticsArchive[] {
+export function normalizeStatisticsArchives(value: unknown): StatisticsArchive[] {
   const byId = new Map<string, StatisticsArchive>();
   byId.set(DEFAULT_STATISTICS_ARCHIVE_ID, DEFAULT_STATISTICS_ARCHIVE);
 
@@ -194,6 +276,7 @@ function normalizeStatisticsArchives(value: unknown): StatisticsArchive[] {
 }
 
 function saveStatisticsArchives(archives: StatisticsArchive[]) {
+  if (reader) throw new Error("Use the archive transaction");
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STATISTICS_ARCHIVES_KEY, JSON.stringify(normalizeStatisticsArchives(archives)));
@@ -215,6 +298,7 @@ export function emitStatisticsArchiveChange() {
 }
 
 export function loadStatisticsArchives(): StatisticsArchive[] {
+  if (reader) return reader.directory;
   if (typeof window === "undefined") return [DEFAULT_STATISTICS_ARCHIVE];
   try {
     const raw = window.localStorage.getItem(STATISTICS_ARCHIVES_KEY);
@@ -231,6 +315,11 @@ export function getActiveStatisticsArchive() {
   if (typeof window === "undefined") return DEFAULT_STATISTICS_ARCHIVE;
   try {
     const activeId = window.localStorage.getItem(ACTIVE_STATISTICS_ARCHIVE_KEY) || DEFAULT_STATISTICS_ARCHIVE_ID;
+    // After migration, pre-hydration preferences still need the selected id
+    // until the IndexedDB directory becomes available.
+    if (!reader && activeId !== DEFAULT_STATISTICS_ARCHIVE_ID && window.localStorage.getItem(ARCHIVE_DB_MARKER)) {
+      return { ...DEFAULT_STATISTICS_ARCHIVE, id: activeId };
+    }
     return loadStatisticsArchives().find((archive) => archive.id === activeId) ?? DEFAULT_STATISTICS_ARCHIVE;
   } catch {
     return DEFAULT_STATISTICS_ARCHIVE;
@@ -248,7 +337,7 @@ export function setActiveStatisticsArchive(id: string) {
   try {
     window.localStorage.setItem(ACTIVE_STATISTICS_ARCHIVE_KEY, nextActive.id);
   } catch {
-    // Local storage can be unavailable in private contexts.
+    if (reader) throw new Error("Cannot switch archive");
   }
   emitStatisticsArchiveChange();
   return nextActive;
@@ -309,6 +398,7 @@ export function subscribeStatisticsArchiveChange(handler: () => void) {
 }
 
 export function loadSolveHistory(archiveId?: string): SolveHistoryEntry[] {
+  if (reader) return archiveView(archiveId)?.history ?? [];
   if (typeof window === "undefined") return [];
   const storageKey = getArchiveScopedStorageKey(CUBE_HISTORY_KEY, archiveId);
   try {
@@ -355,6 +445,12 @@ function normalizeF2lSubphaseMetrics(value: unknown): F2lSubphaseMetrics {
 export function normalizeSolveHistoryEntry(entry: SolveHistoryEntry): SolveHistoryEntry {
   const { scramble, ...rest } = entry as SolveHistoryEntry & { scramble?: unknown };
   void scramble;
+  if (!Number.isFinite(rest.moves)) delete rest.moves;
+  if (rest.mode !== "scramble" && rest.mode !== "free") delete rest.mode;
+  const test = rest.dailyTest;
+  if (test && (typeof test.id !== "string" || typeof test.localDate !== "string" || !Number.isFinite(test.index))) {
+    delete rest.dailyTest;
+  }
   return {
     ...rest,
     source: entry.source === "timer" ? "timer" : "smart-cube",
@@ -391,9 +487,12 @@ export function prependSolveHistoryEntry(
 // Load, import and prepend normalize incoming rows once. Keep unchanged rows
 // and the array shared with the practice view when committing edits.
 export function saveSolveHistory(history: SolveHistoryEntry[], archiveId?: string) {
+  if (reader) throw new Error("Use the archive transaction");
   if (typeof window === "undefined") return false;
   try {
     const storageKey = getArchiveScopedStorageKey(CUBE_HISTORY_KEY, archiveId);
+    const before = window.localStorage.getItem(storageKey);
+    if (before !== null && !Array.isArray(JSON.parse(before))) return false;
     const raw = JSON.stringify(history);
     window.localStorage.setItem(storageKey, raw);
     solveHistoryCache = { storageKey, raw, value: history };
@@ -405,6 +504,7 @@ export function saveSolveHistory(history: SolveHistoryEntry[], archiveId?: strin
 }
 
 export function loadDailyLevels(archiveId?: string): DailyLevelEntry[] {
+  if (reader) return archiveView(archiveId)?.levels ?? [];
   if (typeof window === "undefined") return [];
   const storageKey = getArchiveScopedStorageKey(DAILY_LEVELS_KEY, archiveId);
   try {
@@ -488,6 +588,7 @@ export function normalizeDailyLevelEntry(value: unknown): DailyLevelEntry | null
 }
 
 export function saveDailyLevels(levels: DailyLevelEntry[], archiveId?: string) {
+  if (reader) throw new Error("Use the archive transaction");
   if (typeof window === "undefined") return;
   try {
     const storageKey = getArchiveScopedStorageKey(DAILY_LEVELS_KEY, archiveId);
@@ -501,7 +602,7 @@ export function saveDailyLevels(levels: DailyLevelEntry[], archiveId?: string) {
   }
 }
 
-function normalizeDailyPracticeEntry(value: unknown): DailyPracticeEntry | null {
+export function normalizeDailyPracticeEntry(value: unknown): DailyPracticeEntry | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as Record<string, unknown>;
   if (
@@ -531,7 +632,8 @@ function normalizePendingPracticeSession(value: unknown): PendingPracticeSession
     candidate.archiveId.length === 0 ||
     !Number.isFinite(candidate.startAt) ||
     !Number.isFinite(candidate.lastMoveAt) ||
-    candidate.lastMoveAt < candidate.startAt
+    candidate.lastMoveAt < candidate.startAt || !Number.isFinite(new Date(candidate.lastMoveAt).valueOf()) ||
+    !Number.isFinite(new Date(candidate.startAt).valueOf())
   ) {
     return null;
   }
@@ -543,6 +645,7 @@ function normalizePendingPracticeSession(value: unknown): PendingPracticeSession
 }
 
 export function loadDailyPracticeSeconds(archiveId?: string): DailyPracticeEntry[] {
+  if (reader) return archiveView(archiveId)?.practice ?? [];
   if (typeof window === "undefined") return [];
   const storageKey = getArchiveScopedStorageKey(DAILY_PRACTICE_SECONDS_KEY, archiveId);
   try {
@@ -563,7 +666,7 @@ export function loadPendingPracticeSession() {
 }
 
 export function savePendingPracticeSession(session: PendingPracticeSession) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || reader?.temporary) return;
   try {
     window.localStorage.setItem(PRACTICE_PENDING_SESSION_KEY, JSON.stringify(session));
   } catch {
@@ -594,6 +697,7 @@ export function normalizeDailyPracticeEntries(entries: DailyPracticeEntry[]) {
 }
 
 export function saveDailyPracticeSeconds(entries: DailyPracticeEntry[], archiveId?: string) {
+  if (reader) throw new Error("Use the archive transaction");
   if (typeof window === "undefined") return;
   try {
     const storageKey = getArchiveScopedStorageKey(DAILY_PRACTICE_SECONDS_KEY, archiveId);
@@ -613,12 +717,15 @@ function nextLocalMidnightMs(timestamp: number) {
   return date.getTime();
 }
 
-function addPracticeDurationToEntries(entries: DailyPracticeEntry[], startMs: number, endMs: number, updatedAt = Date.now()) {
+export function addPracticeDurationToEntries(entries: DailyPracticeEntry[], startMs: number, endMs: number, updatedAt = Date.now()) {
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return entries;
+  // A corrupt duration must not tie up the main thread walking millions of midnights.
+  if (endMs - startMs > 366 * 86_400_000) return entries;
   const additions = new Map<string, number>();
   let cursor = startMs;
   while (cursor < endMs) {
     const segmentEnd = Math.min(endMs, nextLocalMidnightMs(cursor));
+    if (!(segmentEnd > cursor)) return entries;
     const seconds = (segmentEnd - cursor) / 1000;
     if (seconds > 0) {
       const localDate = getLocalDateKey(new Date(cursor));
@@ -640,25 +747,35 @@ function addPracticeDurationToEntries(entries: DailyPracticeEntry[], startMs: nu
   return Array.from(byDate.values());
 }
 
-// Older archives can lack all or part of a day's session time. Use the
-// recorded solves as a lower bound, without writing estimates to the archive.
-export function summarizePracticeTime(history: SolveHistoryEntry[], dailyPractice: DailyPracticeEntry[]) {
-  const practiceSecondsByDate = new Map(dailyPractice.map(entry => [entry.localDate, entry.seconds]));
-  const solvedMs = new Map<string, number>();
-  const estimated = new Set<string>();
-  for (const { ts, ms } of history) {
-    if (!Number.isFinite(ms) || ms <= 0 || !Number.isFinite(ts)) continue;
-    const date = new Date(ts);
-    const endKey = getLocalDateKey(date);
-    const midnight = date.setHours(0, 0, 0, 0);
-    const previous = Math.max(0, ms - (ts - midnight));
-    if (previous > 0) {
-      const startKey = getLocalDateKey(new Date(ts - ms));
-      solvedMs.set(startKey, (solvedMs.get(startKey) ?? 0) + previous);
-    }
-    solvedMs.set(endKey, (solvedMs.get(endKey) ?? 0) + ms - previous);
+// Counts belong to the finish date. Split elapsed time across local midnight,
+// preserving the same estimate for old archives with no measured durations.
+export function updateSolveDays(days: SolveDays, entry: SolveHistoryEntry, delta: 1 | -1) {
+  const { ts, ms } = entry;
+  const date = new Date(ts);
+  const endKey = getLocalDateKey(date);
+  const duration = Number.isFinite(ms) && ms > 0 ? ms : 0;
+  const previous = Math.max(0, duration - (ts - date.setHours(0, 0, 0, 0)));
+  function adjust(key: string, count: number, elapsed: number) {
+    const day = days[key] ??= { count: 0, ms: 0 };
+    day.count += delta * count;
+    day.ms = Math.max(0, day.ms + delta * elapsed);
+    if (!day.count && day.ms < 0.000001) delete days[key];
   }
-  for (const [key, ms] of solvedMs) {
+  if (previous > 0) adjust(getLocalDateKey(new Date(ts - duration)), 0, previous);
+  adjust(endKey, 1, duration - previous);
+}
+
+export function summarizePracticeTime(history: SolveHistoryEntry[], dailyPractice: DailyPracticeEntry[]) {
+  const days: SolveDays = {};
+  for (const entry of history) if (Number.isFinite(entry.ts)) updateSolveDays(days, entry, 1);
+  return summarizePracticeDays(days, dailyPractice);
+}
+
+export function summarizePracticeDays(days: SolveDays, dailyPractice: DailyPracticeEntry[]) {
+  const practiceSecondsByDate = new Map(dailyPractice.map(entry => [entry.localDate, entry.seconds]));
+  const estimated = new Set<string>();
+  for (const [key, { ms }] of Object.entries(days)) {
+    if (ms <= 0) continue;
     const measured = practiceSecondsByDate.get(key);
     if (measured == null || ms > measured * 1000 + 1) {
       practiceSecondsByDate.set(key, ms / 1000);
@@ -673,7 +790,9 @@ export function loadDailyPracticeSecondsWithPendingSession(archiveId = getActive
   const entries = loadDailyPracticeSeconds(archiveId);
   const pending = loadPendingPracticeSession();
   if (!pending || pending.archiveId !== archiveId) return entries;
-  return addPracticeDurationToEntries(entries, pending.startAt, pending.lastMoveAt, Date.now());
+  // A tab can publish the committed duration before its recovery key is cleared.
+  const start = archiveView(archiveId)?.settled?.[pending.startAt] ?? pending.startAt;
+  return addPracticeDurationToEntries(entries, start, pending.lastMoveAt);
 }
 
 export function addDailyPracticeDuration(startMs: number, endMs: number, archiveId?: string) {

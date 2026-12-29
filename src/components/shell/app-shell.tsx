@@ -13,6 +13,7 @@ import { rememberLanguage, useLanguage } from "@/components/i18n/language-provid
 import { useSystemNotification } from "@/components/notifications/system-notification-dialog";
 import { ConnectionDialog } from "@/components/connection/connection-dialog";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
+import { ArchivePanelBoundary, useArchiveReady } from "@/components/records/archive-startup";
 import { useClientReady } from "@/lib/browser/client-ready";
 import settings from "@/settings.json";
 
@@ -44,12 +45,12 @@ function navItemActive(pathname: string, href: string) {
 
 // The server can render navigation, but only the browser knows the selected archive.
 // On client-side navigation the children mount immediately, with their lazy initial state.
-export function LocalDataPage({ className, children, fallback }: { className: string; children: ReactNode; fallback?: ReactNode }) {
-  const ready = useClientReady();
+export function LocalDataPage({ className, children, fallback, recentHistory }: { recentHistory?: boolean; className: string; children: ReactNode; fallback?: ReactNode }) {
+  const ready = useArchiveReady(recentHistory);
   return (
     <div className={`app ${className}`}>
       <AppTopbar />
-      {ready ? children : fallback ?? <main aria-busy="true" />}
+      {ready ? <ArchivePanelBoundary>{children}</ArchivePanelBoundary> : fallback ?? <main aria-busy="true" />}
       <AppFooter />
     </div>
   );

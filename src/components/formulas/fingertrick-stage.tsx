@@ -28,7 +28,7 @@ type StageProps = {
   topControls: ReactNode;
   viewResetButton(onClick: () => void): ReactNode;
   focusButton: ReactNode;
-  formulaPanel(index?: number, onPlayStep?: (index: number) => void, completed?: number): ReactNode;
+  formulaPanel(index?: number, onPlayStep?: (index: number) => void, completed?: number, fingerMoves?: string[]): ReactNode;
 };
 
 const mirrorKeys = ["formula-fingertrick-mirror", "formula-fingertrick-mirror-mobile"];
@@ -243,7 +243,8 @@ export function FingertrickStage({
       </div>
     </div>
   );
-  const formula = player ? formulaPanel(index, playStep, completed) : formulaPanel();
+  const fingerMoves = useMemo(() => steps?.map(s => s.notation), [steps]);
+  const formula = player ? formulaPanel(index, playStep, completed, fingerMoves) : formulaPanel();
   return <>
     <div className="fm-stage finger-stage">
       <div className="finger-toolbar">

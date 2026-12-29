@@ -37,7 +37,7 @@ import {
   createTurnRecognitionSequence, summarizeTrainerSession, type FormulaHintStepStatus,
   type TrainerRoundResult, type TrainerSpecialty, type TrainerState,
 } from "@/lib/training/trainer-session-model";
-import { appendTurnRecognitionResult, deleteTurnRecognitionResult, loadTurnRecognitionHistory } from "@/lib/training/turn-recognition-history";
+import { appendTurnRecognitionResult, deleteTurnRecognitionResult, loadTurnRecognitionHistory, TURN_RECOGNITION_HISTORY_KEY } from "@/lib/training/turn-recognition-history";
 import { fmtShort, fmtTime } from "@/lib/utils/format";
 import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState } from "react";
 
@@ -164,6 +164,15 @@ function CfopTrainerClient() {
   const [recognitionAverageResponseMs, setRecognitionAverageResponseMs] = useState<number | null>(null);
   const [recognitionAverageTps, setRecognitionAverageTps] = useState<string>();
   const [recognitionHistory, setRecognitionHistory] = useState(loadTurnRecognitionHistory);
+  useEffect(() => {
+    function onFieldChange(event: Event) {
+      if ((event as CustomEvent<string>).detail === TURN_RECOGNITION_HISTORY_KEY) {
+        setRecognitionHistory(loadTurnRecognitionHistory());
+      }
+    }
+    window.addEventListener("lifang-field-change", onFieldChange);
+    return () => window.removeEventListener("lifang-field-change", onFieldChange);
+  }, []);
 
   const { connectionState, openConnectionPrompt, getFacelets, getVisualState, getLatestGyro, subscribeMove, subscribeGyro, subscribeFacelets } = useCubeConnection();
   const idleFaceletsSyncRef = useRef(new CubeIdleFaceletsSync());

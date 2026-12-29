@@ -140,7 +140,7 @@
         {
           "id": "pll-ub-3",
           "name": "公式三",
-          "algo": "R' U R' U' R' U' R' U R U R2",
+          "algo": "(R' U R' U') (R' U' R') (U R U R2)",
           "facelets": "UUUUUUUUURLRRRRRRRFFFFFFFFFDDDDDDDDDLBLLLLLLLBRBBBBBBB"
         }
       ],

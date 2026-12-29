@@ -4,7 +4,7 @@ import { FORMULA_LEARNING_STATUS_KEY } from "@/lib/formulas/formula-learning-sta
 import { AVERAGE_TIME_SETTINGS_KEY } from "@/lib/records/average-time";
 import { FORMULA_STATS_LIMIT } from "@/lib/formulas/formula-time-distribution";
 import { FORMULA_CATALOG, FORMULAS, formulaVariantKey } from "@/lib/formulas/formulas-data";
-import { ACTIVE_STATISTICS_ARCHIVE_KEY, DEFAULT_STATISTICS_ARCHIVE_ID, getArchiveScopedStorageKey, getLocalDateKey } from "@/lib/records/solve-history";
+import { ACTIVE_STATISTICS_ARCHIVE_KEY, DEFAULT_STATISTICS_ARCHIVE_ID, getArchiveScopedStorageKey, getLocalDateKey, readArchiveField, writeArchiveField } from "@/lib/records/solve-history";
 
 const FAV_KEY = "formula-favs";
 
@@ -40,8 +40,15 @@ export function subscribeFormulaStorage(archiveId: string, onChange: () => void)
   function onStorage(event: StorageEvent) {
     if (event.key === null || keys.has(event.key)) onChange();
   }
+  function onField(event: Event) {
+    if (keys.has((event as CustomEvent<string>).detail)) onChange();
+  }
   window.addEventListener("storage", onStorage);
-  return () => window.removeEventListener("storage", onStorage);
+  window.addEventListener("lifang-field-change", onField);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("lifang-field-change", onField);
+  };
 }
 
 function isFormulaStats(value: unknown): value is FormulaStats {
@@ -116,7 +123,7 @@ export function saveMethodPreference(caseId: string, key: string) {
 export function readAllFormulaStats(): Record<string, FormulaStats> {
   if (typeof window === "undefined") return {};
   try {
-    const all = JSON.parse(window.localStorage.getItem(getArchiveScopedStorageKey(STATS_KEY)) || "{}") as Record<string, unknown>;
+    const all = JSON.parse(readArchiveField(getArchiveScopedStorageKey(STATS_KEY)) || "{}") as Record<string, unknown>;
     return Object.fromEntries(
       Object.entries(all)
         .filter((entry): entry is [string, FormulaStats] => isFormulaStats(entry[1]))
@@ -132,7 +139,7 @@ export function saveFormulaCompletion(id: string, ms: number): FormulaStats & { 
   let previousBest: number | undefined;
   try {
     const storageKey = getArchiveScopedStorageKey(STATS_KEY);
-    const all = JSON.parse(window.localStorage.getItem(storageKey) || "{}") as Record<string, FormulaStats>;
+    const all = JSON.parse(readArchiveField(storageKey) || "{}") as Record<string, FormulaStats>;
     const prev = isFormulaStats(all[id]) ? normalizeFormulaStats(all[id]) : { count: 0, times: [] };
     previousBest = prev.bestMs;
     const next: FormulaStats = {
@@ -143,7 +150,7 @@ export function saveFormulaCompletion(id: string, ms: number): FormulaStats & { 
       todayCount: prev.todayKey === todayKey ? (prev.todayCount ?? 0) + 1 : 1,
     };
     all[id] = next;
-    window.localStorage.setItem(storageKey, JSON.stringify(all));
+    writeArchiveField(storageKey, JSON.stringify(all));
     return { ...next, previousBest };
   } catch {
     return { count: 1, times: [ms], todayKey, todayCount: 1, previousBest };
@@ -153,7 +160,7 @@ export function saveFormulaCompletion(id: string, ms: number): FormulaStats & { 
 export function readFavs(): string[] {
   if (typeof window === "undefined") return [];
   try {
-    const value = JSON.parse(window.localStorage.getItem(getArchiveScopedStorageKey(FAV_KEY)) || "[]");
+    const value = JSON.parse(readArchiveField(getArchiveScopedStorageKey(FAV_KEY)) || "[]");
     if (!Array.isArray(value)) return [];
     return [...new Set(value.filter((item): item is string => typeof item === "string"))];
   } catch {
@@ -163,7 +170,7 @@ export function readFavs(): string[] {
 
 export function saveFavs(favs: string[]) {
   try {
-    window.localStorage.setItem(getArchiveScopedStorageKey(FAV_KEY), JSON.stringify(favs));
+    writeArchiveField(getArchiveScopedStorageKey(FAV_KEY), JSON.stringify(favs));
   } catch { }
 }
 

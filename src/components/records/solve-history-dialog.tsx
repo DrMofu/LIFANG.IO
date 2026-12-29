@@ -21,7 +21,9 @@ function phaseTimes(entry: SolveHistoryEntry) {
   });
 }
 
-export function SolveHistoryDialog({ history, onClose, onDelete }: {
+export function SolveHistoryDialog({ history, total, onLoadMore, onClose, onDelete }: {
+  total: number;
+  onLoadMore: (count: number) => void;
   history: SolveHistoryEntry[];
   onClose: () => void;
   onDelete: (index: number, entry: SolveHistoryEntry) => void;
@@ -87,7 +89,7 @@ export function SolveHistoryDialog({ history, onClose, onDelete }: {
             </thead>
             <tbody>
               {history.slice(0, visibleCount).map((entry, index) => {
-                const number = history.length - index;
+                const number = total - index;
                 const times = phaseTimes(entry);
                 const moves = entry.source === "timer" ? null : entry.moves;
                 const speed = calculateTps(moves, entry.ms);
@@ -110,9 +112,13 @@ export function SolveHistoryDialog({ history, onClose, onDelete }: {
               })}
             </tbody>
           </table>
-          {visibleCount < history.length && (
+          {visibleCount < total && (
             <div className="solve-history-load-more">
-              <button type="button" className="ui-setting-action dl-history-open" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+              <button type="button" className="ui-setting-action dl-history-open" onClick={() => {
+                const next = visibleCount + PAGE_SIZE;
+                if (next > history.length) onLoadMore(next);
+                setVisibleCount(next);
+              }}>
                 {t("显示更多")}
               </button>
             </div>

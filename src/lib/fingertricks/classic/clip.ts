@@ -21,6 +21,9 @@ export type Section = {
   stage: number;
   hands: Both<Curve>;
   progress: number[];
+  // Progress per knot at a moving cut. Unspecified endpoints are at rest.
+  slopeIn?: number;
+  slopeOut?: number;
   // Neighbor keys from the same baked trajectory when a token or a
   // contact marker cuts a moving hand in two. Unit is one knot interval.
   before?: Both<number[]>;
@@ -100,12 +103,13 @@ export function bridgeSampler(bridges: HandBridge[] = []) {
   };
 }
 
-export function curveProgress(p: number[], t: number) {
+export function curveProgress(p: number[], t: number, edge?: Pick<Section,"slopeIn"|"slopeOut">) {
   const end=p.length-1;
   const x=t*end,j=Math.min(end-1,Math.floor(x));
   // A plain cubic can reverse briefly where the layer starts from rest.
   const slope=(i:number)=>{
-    if(i===0 || i===end)return 0;
+    if(i===0)return edge?.slopeIn ?? 0;
+    if(i===end)return edge?.slopeOut ?? 0;
     const a=p[i]-p[i-1],b=p[i+1]-p[i];
     return a*b>0 ? 2*a*b/(a+b) : 0;
   };

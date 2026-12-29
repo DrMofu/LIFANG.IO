@@ -72,8 +72,9 @@ export function followFormulaStep(list: HTMLElement, step: HTMLElement) {
   };
 }
 
-export function FormulaSteps({ algo, showTriggers, followIndex, status, activeIndex, onPlayStep }: {
+export function FormulaSteps({ algo, fingerMoves, showTriggers, followIndex, status, activeIndex, onPlayStep }: {
   algo: string;
+  fingerMoves?: string[];
   showTriggers: boolean;
   followIndex?: number;
   status?: AlgorithmStepStatus[];
@@ -91,13 +92,13 @@ export function FormulaSteps({ algo, showTriggers, followIndex, status, activeIn
     if (token) return followFormulaStep(list, token);
   }, [index, rows]);
   return (
-    <div ref={scrollRef} className="algo-display" role="group" aria-label={algo}>
+    <div ref={scrollRef} className="algo-display" role="group" aria-label={fingerMoves?.join(" ") ?? algo}>
       {rows.map((row, rowIndex) => (
         <div key={rowIndex} className="algo-row">
           {row.moves.map(({ move, index }) => (
-            <AlgorithmStepToken key={index} move={move} index={index} status={status?.[index]} active={index === activeIndex} onPlayStep={onPlayStep} />
+            <AlgorithmStepToken key={index} move={fingerMoves?.[index] ?? move} index={index} status={status?.[index]} active={index === activeIndex} onPlayStep={onPlayStep} />
           ))}
-          {showTriggers && (row.triggerName || row.structureNotation) && (
+          {showTriggers && !row.moves.some(({move, index}) => fingerMoves && fingerMoves[index] !== move) && (row.triggerName || row.structureNotation) && (
             <span className="algo-trigger-name">
               {row.triggerName ? t(row.triggerName) : <span className="formula-notation">{row.structureNotation}</span>}
             </span>

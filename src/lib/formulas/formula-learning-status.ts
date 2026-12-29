@@ -1,4 +1,4 @@
-import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
+import { getArchiveScopedStorageKey, readArchiveField, writeArchiveField } from "@/lib/records/solve-history";
 
 export type FormulaLearningStatus = "unpracticed" | "learning" | "mastered";
 
@@ -22,7 +22,7 @@ export function readFormulaLearningStatuses(): Record<string, FormulaLearningSta
   if (typeof window === "undefined") return {};
   try {
     const value = JSON.parse(
-      window.localStorage.getItem(getArchiveScopedStorageKey(FORMULA_LEARNING_STATUS_KEY)) || "{}",
+      readArchiveField(getArchiveScopedStorageKey(FORMULA_LEARNING_STATUS_KEY)) || "{}",
     ) as Record<string, unknown>;
     return Object.fromEntries(
       Object.entries(value).filter(
@@ -36,7 +36,7 @@ export function readFormulaLearningStatuses(): Record<string, FormulaLearningSta
 
 export function saveFormulaLearningStatuses(statuses: Record<string, FormulaLearningStatus>) {
   try {
-    window.localStorage.setItem(
+    writeArchiveField(
       getArchiveScopedStorageKey(FORMULA_LEARNING_STATUS_KEY),
       JSON.stringify(statuses),
     );
