@@ -197,20 +197,22 @@ export function PracticeDailyTestPanel({
             <button
               type="button"
               className="practice-btn practice-btn-ghost"
+              aria-label={t("补测昨日成绩")}
               onClick={() => startDailyLevelTest(yesterdayLocalDate)}
               disabled={!canStartDailyTestSession}
-            >{t("补测昨日成绩")}</button>
+            >{t("dailyTest.yesterday")}</button>
           )}
           <button
             type="button"
             className="practice-btn practice-btn-primary"
             onClick={() => todayDailyLevel ? onShowDailyResult(todayDailyLevel) : startDailyLevelTest(todayLocalDate)}
             disabled={!todayDailyLevel && !canStartDailyTestSession}
+            aria-label={showYesterdayMakeupTest ? t("开始今日测试") : undefined}
             aria-haspopup={todayDailyLevel ? "dialog" : undefined}
           >
             {todayDailyLevel
               ? <span><MetricText>{locale === "en" ? `Today’s Ao5 ${fmtShort(todayDailyLevel.averageMs)}` : `今日平均用时 ${fmtShort(todayDailyLevel.averageMs)}`}</MetricText></span>
-              : t("开始今日测试")}
+              : t(showYesterdayMakeupTest ? "dailyTest.today" : "开始今日测试")}
           </button>
         </div>
       ) : (

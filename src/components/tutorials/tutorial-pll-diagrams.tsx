@@ -333,10 +333,6 @@ export const PatternTables = memo(function PatternTables({ locale, rows = views 
   </>;
 });
 
-const observationCorners = {
-  zh: ["右下", "右上", "左上", "左下"],
-  en: ["Bottom right", "Top right", "Top left", "Bottom left"],
-};
 const sideLabels = [[100, 222], [223, 98], [100, -26], [-23, 98]];
 
 function ObservationDiagram({ corner, facelets, arrows, locale }: Props & {
@@ -393,13 +389,9 @@ export function CaseEntry({ item, locale }: Props & { item: typeof index[number]
           const caption = cue(view, locale, true);
           const { description, mark, links } = caption;
           const mobile = "mobile" in caption ? caption.mobile : undefined;
-          const direction = observationCorners[locale][corner];
           return (
             <figure key={view.code} data-code={view.code}>
-              <h2>
-                {zh ? "情形" + "一二三四"[i] : "View " + (i + 1)}
-                <small>{zh ? "从" + direction + "角看" : direction}</small>
-              </h2>
+              <h2>{zh ? "情形" + "一二三四"[i] : "View " + (i + 1)}</h2>
               <ObservationDiagram corner={corner} facelets={facelets} arrows={arrows} locale={locale} />
               <Pair code={stickers} locale={locale} mark={mark} links={links} />
               <figcaption>

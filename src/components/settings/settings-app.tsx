@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Copy, Mail } from "lucide-react";
+import { ArrowUpRight, CircleCheck, Copy, Mail } from "lucide-react";
 import { DISCORD_INVITE, QQ_GROUP } from "@/lib/community";
 import settings from "@/settings.json";
 import { useSettingsPopover } from "./use-settings-popover";
@@ -12,6 +12,7 @@ import { saveNightMode, useNightMode } from "@/lib/settings/theme";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNotification } from "@/components/notifications/notification-provider";
 import { ArchiveRecovery, useArchiveIssue } from "@/components/records/archive-startup";
+import { startWcaAuth, wcaIdentity } from "@/lib/account/wca";
 import { useAuth } from "@/components/auth/auth-provider";
 import { LocalDataPage } from "@/components/shell/app-shell";
 import { SettingsVisitorCounts } from "@/components/shell/site-visitors";
@@ -115,6 +116,14 @@ const RENDER_FPS_OPTIONS: Array<{ value: CubeRenderMaxFps; labelKey: MessageKey 
   { value: 30, labelKey: "settings.fps.30" },
 ];
 
+const AUTH_ERRORS: Record<string, string> = {
+  error: "登录链接无效或已过期，请重新发送验证码。",
+  "wca-error": "WCA 登录失败，请重试或使用邮箱登录。",
+  "wca-link-error": "未能确认 WCA 绑定，请刷新页面后重试。",
+  "wca-conflict": "此 WCA 账号已绑定，无法重复绑定。",
+  "wca-unverified": "无法确认此 WCA 账号的邮箱。请联系站点管理员。",
+};
+
 const CLOUD_SNAPSHOT_AUTO_REFRESH_TTL_MS = 5 * 60 * 1000;
 
 let recentCloudSnapshotMetadata: { userId: string; metadata: CloudSnapshotMetadata | null; fetchedAt: number } | null = null;
@@ -179,9 +188,11 @@ function SettingsContent() {
   const [inspectionSettings, setInspectionSettings] = useState<PracticeInspectionSettings>(loadPracticeInspectionSettings);
   const [consoleLoggingSettings, setConsoleLoggingSettings] = useState<ConsoleLoggingSettings>(loadConsoleLoggingSettings);
   const [showDebugSettings, setShowDebugSettings] = useState(false);
+  const [authMethod, setAuthMethod] = useState<"wca" | "email">("wca");
   const [authEmail, setAuthEmail] = useState("");
   const [authCode, setAuthCode] = useState("");
   const [authCodeSent, setAuthCodeSent] = useState(false);
+  const authCodeRef = useRef<HTMLInputElement>(null);
   const [authActionPending, setAuthActionPending] = useState(false);
   const [authStatusMessage, setAuthStatusMessage] = useState<StatusMessage | null>(null);
   const [initialCloudSnapshot] = useState(() => user && getRecentCloudSnapshotMetadata(user.id));
@@ -194,6 +205,10 @@ function SettingsContent() {
   const cubeApiRef = useRef<SmartCubeApi | null>(null);
 
   useEffect(cleanupFormulaRecordSpeedData, []);
+
+  useEffect(() => {
+    if (authCodeSent) authCodeRef.current?.focus();
+  }, [authCodeSent]);
 
   useEffect(() => {
     function refreshArchiveData() {
@@ -244,16 +259,26 @@ function SettingsContent() {
   useEffect(() => {
     const url = new URL(window.location.href);
     const authResult = url.searchParams.get("auth");
-    if (authResult !== "success" && authResult !== "error") return;
-
+    if (!authResult || authLoading) return;
     const timer = window.setTimeout(() => {
-      if (authResult === "success") flashStatus("success", t("已登录，可以同步云端数据。"), "cloud");
-      else setAuthStatusMessage({ kind: "error", text: t("登录链接无效或已过期，请重新发送验证码。") });
+      if (authResult === "error") setAuthMethod("email");
+      if (authResult === "wca-linked" && wcaIdentity(user)) {
+        flashStatus("success", t("已绑定 WCA 账号。"), "cloud");
+      } else if (authResult === "success" && user) {
+        flashStatus("success", t("已登录，可以同步云端数据。"), "cloud");
+      } else if (authResult === "wca-cancelled") {
+        flashStatus("info", t("已取消 WCA 授权。"), "cloud");
+      } else if (authResult === "wca-email") {
+        flashStatus("info", t("请先查收确认邮件，验证邮箱后再登录。"), "cloud");
+      } else if (Object.hasOwn(AUTH_ERRORS, authResult)) {
+        setAuthStatusMessage({ kind: "error", text: t(AUTH_ERRORS[authResult]) });
+      }
+      url.searchParams.delete("auth");
+      if (url.hash === "#cloud") document.getElementById("cloud")?.scrollIntoView({ block: "center" });
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     }, 0);
-    url.searchParams.delete("auth");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     return () => window.clearTimeout(timer);
-  }, [flashStatus, t]);
+  }, [authLoading, flashStatus, t, user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -273,9 +298,10 @@ function SettingsContent() {
         return;
       }
 
+      setCloudSnapshotMetadata(null);
       setCloudLoading(true);
       try {
-        const metadata = await loadCloudSnapshotMetadata(supabase);
+        const metadata = await loadCloudSnapshotMetadata(supabase, user.id);
         if (cancelled) return;
         rememberCloudSnapshotMetadata(user.id, metadata);
         setCloudSnapshotMetadata(metadata);
@@ -340,6 +366,20 @@ function SettingsContent() {
     setOrientation({ top: orientation.top, front });
   }
 
+  async function handleWcaAuth() {
+    if (!supabase || cloudBusy || wcaIdentity(user)) return;
+    setAuthActionPending(true);
+    setAuthStatusMessage(null);
+    try {
+      if (await startWcaAuth(supabase, user, en)) return;
+    } catch {
+      // Keep the existing session and email sign-in available on network errors.
+    } finally {
+      setAuthActionPending(false);
+    }
+    setAuthStatusMessage({ kind: "error", text: t(AUTH_ERRORS[user ? "wca-link-error" : "wca-error"]) });
+  }
+
   async function sendAuthCode() {
     const email = authEmail.trim();
     if (!supabase || !email || authActionPending) return;
@@ -354,6 +394,7 @@ function SettingsContent() {
         },
       });
       if (error) throw error;
+      setAuthCode("");
       setAuthCodeSent(true);
       const successMessage = t("验证码已发送，请查看邮箱。若未在收件箱中找到验证码，请检查垃圾邮件。");
       flashStatus("success", successMessage, "cloud");
@@ -391,7 +432,12 @@ function SettingsContent() {
     if (!supabase || authActionPending) return;
     setAuthActionPending(true);
     try {
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      setAuthMethod("wca");
+      setAuthEmail("");
+      setAuthCode("");
+      setAuthCodeSent(false);
       setCloudSnapshotMetadata(null);
       setAuthStatusMessage(null);
       flashStatus("success", t("已退出登录，本地数据仍保留。"), "cloud");
@@ -407,7 +453,7 @@ function SettingsContent() {
     setCloudLoading(true);
     const task = startTask(t("cloud.reading"), "cloud-refresh");
     try {
-      const metadata = await loadCloudSnapshotMetadata(supabase);
+      const metadata = await loadCloudSnapshotMetadata(supabase, user.id);
       rememberCloudSnapshotMetadata(user.id, metadata);
       setCloudSnapshotMetadata(metadata);
       finishTask(task, "success", t("已刷新云端状态。"));
@@ -423,7 +469,7 @@ function SettingsContent() {
     setCloudActionPending(true);
     let task = startTask(t("cloud.reading"), "cloud-upload");
     try {
-      const snapshot = await loadCloudSnapshot(supabase);
+      const snapshot = await loadCloudSnapshot(supabase, user.id);
       if (snapshot) {
         const cloudData = parseUserDataImport(snapshot.payload);
         if (!cloudData) throw new Error("Invalid cloud data package");
@@ -444,7 +490,7 @@ function SettingsContent() {
       const payload = await buildCurrentUserDataPayload();
       const clientUpdatedAt = touchLocalUserDataPackageUpdatedAt() ?? new Date().toISOString();
       await saveCloudSnapshot({ supabase, userId: user.id, payload, clientUpdatedAt });
-      const metadata = await loadCloudSnapshotMetadata(supabase);
+      const metadata = await loadCloudSnapshotMetadata(supabase, user.id);
       rememberCloudSnapshotMetadata(user.id, metadata);
       setCloudSnapshotMetadata(metadata);
       finishTask(task, "success", t("已上传当前存档到云端。"));
@@ -462,7 +508,7 @@ function SettingsContent() {
     let task = startTask(t("cloud.reading"), "cloud-download");
     let restoring = false;
     try {
-      const snapshot = await loadCloudSnapshot(supabase);
+      const snapshot = await loadCloudSnapshot(supabase, user.id);
       if (!snapshot) {
         rememberCloudSnapshotMetadata(user.id, null);
         setCloudSnapshotMetadata(null);
@@ -668,7 +714,9 @@ function SettingsContent() {
 
   const activeArchiveName = profileName(activeStatisticsArchive);
   const activeArchiveId = activeStatisticsArchive.id;
-  const userEmail = user?.email ?? "";
+  const wca = wcaIdentity(user);
+  const wcaId = wca?.identity_data?.preferred_username;
+  const wcaLabel = typeof wcaId === "string" && wcaId ? wcaId : t("WCA 账号");
   const cloudUpdatedLabel = cloudLoading
     ? t("读取中")
     : cloudSnapshotMetadata
@@ -705,7 +753,7 @@ function SettingsContent() {
   const localUpdatedLabel = localUpdatedAt
     ? new Date(localUpdatedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", { hour12: false })
     : t("尚未记录");
-  const cloudBusy = cloudLoading || cloudActionPending || authLoading;
+  const cloudBusy = cloudLoading || cloudActionPending || authLoading || authActionPending;
   return (
     <>
       <main className="settings-main">
@@ -888,7 +936,7 @@ function SettingsContent() {
           </div>
         </section>
 
-        <section className="settings-card ui-info-panel settings-card-cloud">
+        <section id="cloud" className="settings-card ui-info-panel settings-card-cloud">
           <div className="ui-section-head settings-card-head">
             <div className="ui-section-title-line">
               <div className="ui-section-title">{t("云端同步")}</div>
@@ -901,8 +949,17 @@ function SettingsContent() {
             ) : user ? (
               <>
                 <div className="settings-cloud-account">
-                  <span>{t("当前账号")}</span>
-                  <b data-tooltip={userEmail}>{userEmail}</b>
+                  <div className="ui-setting-copy">
+                    <b>{wca ? wcaLabel : user.email}</b>
+                    {wca && user.email && <small>{user.email}</small>}
+                  </div>
+                  {wca ? (
+                    <span className="settings-wca-linked"><CircleCheck size={15} aria-hidden />{t("已绑定 WCA")}</span>
+                  ) : (
+                    <button type="button" className="ui-setting-action" onClick={handleWcaAuth} disabled={cloudBusy}>
+                      {t("绑定 WCA 账号")}
+                    </button>
+                  )}
                 </div>
                 <div className="settings-cloud-metrics">
                   <div>
@@ -927,56 +984,92 @@ function SettingsContent() {
                     disabled={cloudBusy || temporary || !cloudSnapshotMetadata}
                   >{t("从云端恢复")}</button>
                   <button type="button" className="ui-setting-action" onClick={refreshCloudSnapshot} disabled={cloudBusy}>{t("刷新状态")}</button>
-                  <button type="button" className="ui-setting-action" onClick={signOutCloudAccount} disabled={authActionPending}>{t("退出登录")}</button>
+                  <button type="button" className="ui-setting-action" onClick={signOutCloudAccount} disabled={cloudActionPending || authActionPending}>{t("退出登录")}</button>
                 </div>
               </>
             ) : (
               <>
-                <label className="settings-auth-field">
-                  <span>{t("邮箱")}</span>
-                  <input
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    value={authEmail}
-                    onChange={(event) => {
-                      setAuthEmail(event.target.value);
-                      setAuthStatusMessage(null);
-                    }}
-                    placeholder="name@example.com"
-                    disabled={authActionPending || authLoading}
-                  />
-                </label>
-                {authCodeSent && (
-                  <label className="settings-auth-field">
-                    <span>{t("验证码")}</span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      value={authCode}
-                      onChange={(event) => {
-                        setAuthCode(event.target.value);
+                <div className="ui-setting-segments settings-auth-method" role="group" aria-label={t("登录方式")}>
+                  {(["wca", "email"] as const).map(method => (
+                    <button
+                      key={method}
+                      type="button"
+                      className={authMethod === method ? "active" : ""}
+                      aria-pressed={authMethod === method}
+                      disabled={cloudBusy}
+                      onClick={() => {
+                        if (authMethod === method) return;
+                        setAuthMethod(method);
                         setAuthStatusMessage(null);
                       }}
-                      placeholder={t("8 位验证码")}
-                      disabled={authActionPending}
-                    />
-                  </label>
-                )}
-                <div className="settings-cloud-actions">
-                  <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={sendAuthCode} disabled={!authEmail.trim() || authActionPending || authLoading}>
-                    {authCodeSent ? t("重新发送验证码") : t("发送验证码")}
-                  </button>
-                  {authCodeSent && <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={verifyAuthCode} disabled={!authCode.trim() || authActionPending}>{authActionPending ? t("处理中") : t("登录")}</button>}
+                    >
+                      {method === "wca" ? <>WCA <span>{t("推荐")}</span></> : <><Mail size={15} aria-hidden />{t("邮箱")}</>}
+                    </button>
+                  ))}
                 </div>
-                {authStatusMessage && (
-                  <div className={`settings-status settings-status-${authStatusMessage.kind}`} role="alert">
-                    {authStatusMessage.text}
-                  </div>
+                {authMethod === "wca" ? (
+                  <>
+                    <CloudSyncGraphic />
+                    <button type="button" className="ui-setting-action ui-setting-action-primary settings-wca-login"
+                      onClick={handleWcaAuth} disabled={cloudBusy}>
+                      {t("使用 WCA 登录")} <ArrowUpRight size={16} aria-hidden />
+                    </button>
+                  </>
+                ) : (
+                  <form className="settings-email-login" onSubmit={event => {
+                    event.preventDefault();
+                    if (!cloudBusy) void (authCodeSent ? verifyAuthCode() : sendAuthCode());
+                  }}>
+                    <label className="settings-auth-field">
+                      <span>{t("邮箱")}</span>
+                      <input
+                        type="email" inputMode="email" autoComplete="email" required
+                        value={authEmail}
+                        onChange={event => {
+                          setAuthEmail(event.target.value);
+                          setAuthCodeSent(false);
+                          setAuthCode("");
+                          setAuthStatusMessage(null);
+                        }}
+                        placeholder="name@example.com"
+                        disabled={cloudBusy}
+                      />
+                    </label>
+                    <div className="settings-auth-field">
+                      <label htmlFor="settings-email-code">{t("验证码")}</label>
+                      <div className="settings-code-field">
+                        <input
+                          ref={authCodeRef} id="settings-email-code" type="text" inputMode="numeric"
+                          autoComplete="one-time-code" required
+                          value={authCode}
+                          onChange={event => {
+                            setAuthCode(event.target.value);
+                            setAuthStatusMessage(null);
+                          }}
+                          placeholder={t("8 位验证码")}
+                          disabled={cloudBusy || !authCodeSent}
+                        />
+                        <button
+                          type={authCodeSent ? "button" : "submit"}
+                          onClick={authCodeSent ? sendAuthCode : undefined}
+                          disabled={cloudBusy}
+                        >
+                          {authCodeSent ? t("重新发送验证码") : t("发送验证码")}
+                        </button>
+                      </div>
+                    </div>
+                    <button type="submit" className="ui-setting-action ui-setting-action-primary"
+                      disabled={cloudBusy || !authCodeSent || !authCode.trim()}>
+                      {authActionPending && authCode ? t("处理中") : t("登录")}
+                    </button>
+                  </form>
                 )}
-                <div className="settings-data-note">{t("登录后可将本地数据上传到云端或从云端恢复。")}</div>
               </>
+            )}
+            {authStatusMessage && (
+              <div className={`settings-status settings-status-${authStatusMessage.kind}`} role="alert">
+                {authStatusMessage.text}
+              </div>
             )}
           </div>
         </section>
@@ -1143,6 +1236,30 @@ function SettingsContent() {
 }
 
 const FEEDBACK_EMAIL = "mwhite@mwhitelab.com";
+
+function CloudSyncGraphic() {
+  const face = Array.from({ length: 9 }, (_, i) => (
+    <rect key={i} x={(i % 3) * 12} y={Math.floor(i / 3) * 12} width="10.5" height="10.5" rx="2" />
+  ));
+  return (
+    <svg className="settings-cloud-graphic" viewBox="0 0 244 104" aria-hidden="true">
+      <g fill="currentColor">
+        <g transform="matrix(1 .5 -1 .5 44 12)">{face}</g>
+        <g transform="matrix(1 .5 0 1 8 31)" opacity=".35">{face}</g>
+        <g transform="matrix(1 -.5 0 1 45.5 48.25)" opacity=".68">{face}</g>
+        <ellipse cx="44" cy="92" rx="28" ry="3" opacity=".09" />
+        <ellipse cx="194" cy="92" rx="34" ry="3" opacity=".09" />
+      </g>
+      <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M94 38q26-18 53 0m0 26q-26 18-53 0" strokeDasharray="3 6" opacity=".65" />
+        <path d="m139 40 9-2-2-9m-45 33-9 2 2 9" />
+        <path d="M176 76a19 19 0 0 1-3-38 26 26 0 0 1 51 6 16 16 0 0 1-1 32Z"
+          fill="currentColor" fillOpacity=".12" strokeWidth="3" />
+        <path d="M184 40a15 15 0 0 1 14-11" opacity=".45" />
+      </g>
+    </svg>
+  );
+}
 
 function FeedbackMenu() {
   const { locale, t } = useLanguage();

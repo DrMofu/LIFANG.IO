@@ -29,10 +29,11 @@ type SnapshotMetadataRow = {
   updated_at: string;
 };
 
-export async function loadCloudSnapshot(supabase: SupabaseClient): Promise<CloudSnapshot | null> {
+export async function loadCloudSnapshot(supabase: SupabaseClient, userId: string): Promise<CloudSnapshot | null> {
   const { data, error } = await supabase
     .from("user_data_snapshots")
     .select("payload,payload_version,client_updated_at,updated_at")
+    .eq("user_id", userId)
     .maybeSingle<SnapshotRow>();
 
   if (error) throw error;
@@ -45,10 +46,11 @@ export async function loadCloudSnapshot(supabase: SupabaseClient): Promise<Cloud
   };
 }
 
-export async function loadCloudSnapshotMetadata(supabase: SupabaseClient): Promise<CloudSnapshotMetadata | null> {
+export async function loadCloudSnapshotMetadata(supabase: SupabaseClient, userId: string): Promise<CloudSnapshotMetadata | null> {
   const { data, error } = await supabase
     .from("user_data_snapshots")
     .select("payload_version,client_updated_at,updated_at")
+    .eq("user_id", userId)
     .maybeSingle<SnapshotMetadataRow>();
 
   if (error) throw error;

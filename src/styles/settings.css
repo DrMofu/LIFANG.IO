@@ -88,6 +88,33 @@
   gap: 14px;
 }
 
+.settings-card-body-cloud,
+.settings-card-body-data {
+  flex: 1;
+}
+
+.settings-cloud-graphic {
+  width: min(70%, 244px);
+  margin: auto;
+  color: var(--tech-blue);
+}
+
+.settings-email-login {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.settings-card-body-cloud > .settings-cloud-actions {
+  margin-top: auto;
+}
+
+.settings-card-body-data > .settings-data-actions {
+  margin-bottom: auto;
+}
+
 .settings-card-console .settings-card-body-console {
   gap: 8px;
 }
@@ -497,14 +524,35 @@
   gap: 7px;
 }
 
-.settings-cloud-account span,
+.settings-auth-method > button,
+.settings-wca-login,
+.settings-wca-linked {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.settings-auth-method span {
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 1px 4px;
+  font-size: 11px;
+}
+
+.settings-wca-linked {
+  color: var(--tech-blue);
+  font-weight: var(--ui-weight-support);
+}
+
 .settings-cloud-metrics span {
   color: var(--tech-muted);
   font-size: 12px;
   font-weight: var(--ui-weight-support);
 }
 
-.settings-auth-field input {
+.settings-auth-field > input,
+.settings-code-field {
   min-width: 0;
   min-height: var(--ui-control-size);
   border: 1px solid var(--tech-line);
@@ -517,7 +565,8 @@
   outline: none;
 }
 
-.settings-auth-field input:focus {
+.settings-auth-field > input:focus,
+.settings-code-field:focus-within {
   border-color: rgb(var(--tech-blue-rgb) / 0.56);
   box-shadow: 0 0 0 3px rgb(var(--tech-blue-rgb) / 0.12);
 }
@@ -526,6 +575,45 @@
   color: var(--tech-muted);
   cursor: not-allowed;
   opacity: 0.62;
+}
+
+.settings-code-field {
+  display: flex;
+  padding: 0;
+  align-items: center;
+}
+
+.settings-code-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+
+.settings-code-field button {
+  align-self: stretch;
+  position: relative;
+  padding-inline: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--tech-blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-code-field button::before {
+  content: "";
+  position: absolute;
+  inset: 25% auto 25% 0;
+  border-left: 1px solid var(--tech-line);
+}
+
+.settings-code-field button:hover:enabled {
+  text-decoration: underline;
 }
 
 .settings-cloud-account {
@@ -539,12 +627,15 @@
   padding-bottom: 16px;
 }
 
+.settings-cloud-account .ui-setting-copy {
+  flex: 1 1 140px;
+  overflow-wrap: anywhere;
+}
+
 .settings-cloud-account b {
-  min-width: 0;
   color: var(--tech-ink-2);
   font-size: 12px;
   font-weight: var(--ui-weight-support);
-  overflow-wrap: anywhere;
 }
 
 .settings-cloud-metrics {
@@ -578,21 +669,21 @@
 }
 
 .settings-cloud-actions,
-.settings-data-actions {
+.settings-archive-controls {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
 .settings-data-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 8px;
   padding-top: 14px;
   border-top: 1px solid var(--tech-line-2);
 }
 
 .settings-archive-controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
   align-items: end;
 }
 
@@ -764,7 +855,6 @@
 @media (width > 700px) and (width <= 1240px) {
   .settings-main {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
     padding-inline: 22px;
   }
 
@@ -807,7 +897,6 @@
     gap: 8px;
   }
 
-  .settings-cloud-actions:has(button + button),
   .settings-data-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -905,7 +994,7 @@
   }
 }
 
-.settings-setting-title, .settings-auth-field > span, .settings-archive-select-field > label {
+.settings-setting-title, .settings-auth-field > :is(span, label), .settings-archive-select-field > label {
   font-size: 12px;
   font-weight: 600;
   line-height: 1.5;

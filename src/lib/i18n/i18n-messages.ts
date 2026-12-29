@@ -51,6 +51,8 @@ export const messages = {
     "formulaLibrary.empty": "请至少选择一个公式",
     "formulaLibrary.pool": "随机池：{count} 个",
 
+    "dailyTest.yesterday": "补测昨日成绩",
+    "dailyTest.today": "开始今日测试",
     "dailyTest.completed": "已完成",
     "dailyTest.incomplete": "未完成",
     "dailyResult.title": "每日测试成绩",
@@ -295,6 +297,8 @@ export const messages = {
     "formulaLibrary.empty": "Select at least one case",
     "formulaLibrary.pool": "{count} possible setups",
 
+    "dailyTest.yesterday": "Yesterday’s test",
+    "dailyTest.today": "Today’s test",
     "dailyTest.completed": "Completed",
     "dailyTest.incomplete": "Incomplete",
     "dailyResult.title": "Daily test results",
