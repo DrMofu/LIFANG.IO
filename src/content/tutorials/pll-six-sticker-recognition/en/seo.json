@@ -1,0 +1,86 @@
+{
+  "pll-aa": {
+    "title": "Aa Perm Recognition – Inner Pairs and Aa vs Ab",
+    "description": "Compare four views of Aa Perm. With two inner pairs, look for adjacent colors at the left middle and outer corner. See how Aa differs from Ab, V and Ga."
+  },
+  "pll-ab": {
+    "title": "Ab Perm Recognition – Adjacent Colors and Ab vs Aa",
+    "description": "Compare four views of Ab Perm. With two inner pairs, look for adjacent colors at the right middle and outer corner. Compare Ab with Aa, V and Gc."
+  },
+  "pll-e": {
+    "title": "E Perm Recognition – How to Tell E, Y and V Apart",
+    "description": "Read both E Perm views. With three different colors on each side and different ends, exactly one outer corner matches the other middle. Compare E with Y and V."
+  },
+  "pll-f": {
+    "title": "F Perm Recognition – Bookends, Checkerboards and F vs V",
+    "description": "Identify F Perm by a 3×1 block opposite three different colors or by bookends around a 4-sticker checkerboard. Compare F with V, Ja and Jb."
+  },
+  "pll-ga": {
+    "title": "Ga Perm Recognition – Using Bookends to Compare Gb and Gc",
+    "description": "Study four Ga Perm views. With bookends, an inner pair on the left and three different colors on the right, the middles are opposites. Compare Ga, Gb, Gc and Aa."
+  },
+  "pll-gb": {
+    "title": "Gb Perm Recognition – Headlights and Gb vs Gd",
+    "description": "Compare four views of Gb Perm. With opposite headlights on the left and three different colors on the right, four colors mean Gb and three mean Gd."
+  },
+  "pll-gc": {
+    "title": "Gc Perm Recognition – Opposite Colors in Gc, Ga, Ra and Rb",
+    "description": "Compare four Gc Perm views. With three different colors on each side, four colors in total and matching ends, look for opposite colors at the left middle and outer corner."
+  },
+  "pll-gd": {
+    "title": "Gd Perm Recognition – Left Headlights and Gd vs Gb",
+    "description": "Compare four views of Gd Perm. With opposite headlights on the left and three different colors on the right, three colors mean Gd and four mean Gb."
+  },
+  "pll-h": {
+    "title": "H Perm Recognition – H vs Z with Four-Color Headlights",
+    "description": "With headlights on both sides and four colors, check the last two stickers. Opposite colors mean H Perm, adjacent colors mean Z Perm."
+  },
+  "pll-ja": {
+    "title": "Ja Perm Recognition – Inner and Outer Pairs vs Jb",
+    "description": "In Ja Perm, a left 3×1 block goes with an inner pair on the right. A right block goes with an outer pair on the left. Compare four views with Jb Perm."
+  },
+  "pll-jb": {
+    "title": "Jb Perm Recognition – 3×1 Blocks and Jb vs Ja",
+    "description": "For Jb Perm, a left 3×1 block goes with an outer pair on the right. A right block goes with an inner pair on the left. Check all four views against Ja Perm."
+  },
+  "pll-na": {
+    "title": "Na Perm Recognition – Left Inner Pair and Na vs Nb",
+    "description": "Na Perm has one distinct view. With four colors, the left pair touches the seam and the right pair sits outside. Compare the pair positions with Nb, V and Y."
+  },
+  "pll-nb": {
+    "title": "Nb Perm Recognition – Right Inner Pair and Nb vs Na",
+    "description": "Nb Perm shows four colors, an outer pair on the left and an inner pair on the right. Compare its single six-sticker pattern with Na, V and Y."
+  },
+  "pll-ra": {
+    "title": "Ra Perm Recognition – Right-Side Checkerboard and Ra vs Rb",
+    "description": "A 5-sticker checkerboard from the right identifies Ra Perm. Compare four views and use the type and position of headlights to tell Ra, Rb and T apart."
+  },
+  "pll-rb": {
+    "title": "Rb Perm Recognition – Five-Sticker Checkerboard and Rb vs Ra",
+    "description": "A 5-sticker checkerboard from the left identifies Rb Perm. Compare four views and use the type and position of headlights to tell Rb, Ra and T apart."
+  },
+  "pll-t": {
+    "title": "T Perm Recognition – Opposite Headlights and T vs Ra and Rb",
+    "description": "Recognize T Perm in four views. Opposite headlights and an inner pair identify T. Compare the adjacent headlights in Ra and Rb."
+  },
+  "pll-ua": {
+    "title": "Ua Perm Recognition – 4-Sticker Checkerboard and 3×1 Block",
+    "description": "Learn four views of Ua Perm. For a 4-sticker checkerboard from the left with headlights on both sides, compare the last two stickers. With a 3×1 block, check the headlights on the other side."
+  },
+  "pll-ub": {
+    "title": "Ub Perm Recognition – How the Middle Sticker Differs from Ua",
+    "description": "Learn four views of Ub Perm. For a 4-sticker checkerboard from the right with headlights on both sides, compare the first two stickers. With a 3×1 block, check the headlights on the other side."
+  },
+  "pll-v": {
+    "title": "V Perm Recognition – Two Inner Pairs and V vs Y",
+    "description": "Compare four V Perm views. Two inner pairs with four colors identify V. When each side has three colors, compare the outer corners with E and Y."
+  },
+  "pll-y": {
+    "title": "Y Perm Recognition – Two Outer Pairs and Y vs V",
+    "description": "Learn four Y Perm views. Two outer pairs identify Y. Compare each outer corner with the middle on the other side to distinguish Y from V and E."
+  },
+  "pll-z": {
+    "title": "Z Perm Recognition – Checkerboard and Z vs H",
+    "description": "Recognize Z Perm by a 6-sticker checkerboard or by headlights on both sides with four colors and adjacent colors on the last two stickers."
+  }
+}

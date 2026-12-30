@@ -1,0 +1,210 @@
+{
+  "left-bar": {
+    "heading": "左三格同色，右侧没有车灯。看右侧是否有两格同色。",
+    "rows": {
+      "Ja-FFFRRB": "内侧两格同色。",
+      "Jb-FFFRBB": "外侧两格同色。",
+      "F-FFFRLB": "三格各异。"
+    }
+  },
+  "right-bar": {
+    "heading": "右三格同色，左侧没有车灯。看左侧是否有两格同色。",
+    "rows": {
+      "Ja-FFRBBB": "外侧两格同色。",
+      "Jb-FRRBBB": "内侧两格同色。",
+      "F-FLRBBB": "三格各异。"
+    }
+  },
+  "lights-inner": {
+    "heading": "一侧是车灯，另一侧两格靠内。看车灯的类型和位置。",
+    "rows": {
+      "T-FBFRRB": "左对色车灯。",
+      "Ra-FLFRRB": "左邻色车灯。",
+      "T-FRRBFB": "右对色车灯。",
+      "Rb-FRRBLB": "右邻色车灯。"
+    }
+  },
+  "aa-ga": {
+    "heading": "左车灯，右外侧两格。看 1–4 号是否交替。",
+    "rows": {
+      "Aa-FRFRBB": "左四格棋盘。",
+      "Ga-FLFRBB": "2、4 号异色，没有棋盘。"
+    }
+  },
+  "ab-gc": {
+    "heading": "左外侧两格，右车灯。看 3–6 号是否交替。",
+    "rows": {
+      "Ab-FFRBRB": "右四格棋盘。",
+      "Gc-FFRBLB": "3、5 号异色，没有棋盘。"
+    }
+  },
+  "left-adjacent": {
+    "heading": "左邻色车灯，右三格各异。看棋盘长度。",
+    "rows": {
+      "Rb-FRFRFB": "左五格棋盘。",
+      "Gc-FRFRLB": "左四格棋盘。",
+      "Ab-FLFRFB": "2、4 号异色，没有棋盘。"
+    }
+  },
+  "right-adjacent": {
+    "heading": "左三格各异，右邻色车灯。看棋盘长度。",
+    "rows": {
+      "Ra-FBRBRB": "右五格棋盘。",
+      "Ga-FLRBRB": "右四格棋盘。",
+      "Aa-FBRBLB": "3、5 号异色，没有棋盘。"
+    }
+  },
+  "left-opposite": {
+    "heading": "左对色车灯，右三格各异。看 5 号。",
+    "rows": {
+      "Gd-FBFRFB": "三色，5 号与 1、3 号同色。",
+      "Gb-FBFRLB": "四色，5 号与 1、3 号异色。"
+    }
+  },
+  "right-opposite": {
+    "heading": "左三格各异，右对色车灯。看 2 号。",
+    "rows": {
+      "Gb-FBRBFB": "三色，2 号与 4、6 号同色。",
+      "Gd-FLRBFB": "四色，2 号与 4、6 号异色。"
+    }
+  },
+  "two-inner": {
+    "heading": "两侧都是内侧两格。先看首尾，有书挡时再看 哪组互为邻色（1、2 号或 5、6 号）。",
+    "rows": {
+      "V-FBBLLR": "首尾异色。",
+      "Aa-FRRBBF": "1、2 号互为邻色。",
+      "Ab-FBBLLF": "5、6 号互为邻色。"
+    }
+  },
+  "left-outer-right-inner": {
+    "heading": "左外侧两格，右内侧两格。看首尾是否同色。",
+    "rows": {
+      "Ja-FFRBBF": "有书挡。",
+      "Nb-FFBLLR": "首尾异色。"
+    }
+  },
+  "left-inner-right-outer": {
+    "heading": "左内侧两格，右外侧两格。看首尾是否同色。",
+    "rows": {
+      "Jb-FRRBFF": "有书挡。",
+      "Na-FBBLRR": "首尾异色。"
+    }
+  },
+  "four-color-pairs": {
+    "heading": "四色，两侧各有两格同色。看同色块分别靠内还是靠外。",
+    "rows": {
+      "Na-FBBLRR": "左内侧两格，右外侧两格。",
+      "Nb-FFBLLR": "左外侧两格，右内侧两格。",
+      "V-FBBLLR": "两侧都是内侧两格。",
+      "Y-FFBLRR": "两侧都是外侧两格。"
+    }
+  },
+  "left-inner-mixed": {
+    "heading": "左内侧两格，右三格各异。先看首尾，有书挡时再比较 2、5 号。",
+    "rows": {
+      "Y-FBBLFR": "首尾异色。",
+      "Ga-FRRBLF": "2、5 号互为对色。",
+      "Gb-FBBLRF": "2、5 号互为邻色。"
+    }
+  },
+  "right-inner-mixed": {
+    "heading": "左三格各异，右内侧两格。先看首尾，有书挡时再比较 2、5 号。",
+    "rows": {
+      "Y-FRBLLR": "首尾异色。",
+      "Gc-FRBLLF": "2、5 号互为对色。",
+      "Gd-FLRBBF": "2、5 号互为邻色。"
+    }
+  },
+  "left-outer-four": {
+    "heading": "左外侧两格，右三格各异。四色时，比较 3、5 号。",
+    "rows": {
+      "Aa-FFBLRF": "互为邻色。",
+      "T-FFRBLF": "互为对色。",
+      "V-FFBLBR": "同色。"
+    }
+  },
+  "right-outer-four": {
+    "heading": "左三格各异，右外侧两格。四色时，比较 2、4 号。",
+    "rows": {
+      "Ab-FLRBFF": "互为邻色。",
+      "T-FRBLFF": "互为对色。",
+      "V-FLBLRR": "同色。"
+    }
+  },
+  "left-outer-three": {
+    "heading": "左外侧两格，右三格各异。三色时，比较 2、5 号。",
+    "rows": {
+      "Ra-FFRBRF": "2、5 号互为邻色。",
+      "Gd-FFBLBF": "2、5 号互为对色。"
+    }
+  },
+  "right-outer-three": {
+    "heading": "左三格各异，右外侧两格。三色时，比较 2、5 号。",
+    "rows": {
+      "Rb-FLBLFF": "2、5 号互为邻色。",
+      "Gb-FBRBFF": "2、5 号互为对色。"
+    }
+  },
+  "middle-checker": {
+    "heading": "中间是四格棋盘，看首尾是否同色。",
+    "rows": {
+      "F-FBRBRF": "有书挡。",
+      "V-FLBLBR": "首尾异色。"
+    }
+  },
+  "e-y-v": {
+    "heading": "两侧三格各异，首尾异色。分别看 1、5 号和 2、6 号是否同色。",
+    "rows": {
+      "E-FRBLBR": "2、6 号同色，1、5 号异色。",
+      "E-FLBLFR": "1、5 号同色，2、6 号异色。",
+      "Y-FRBLFR": "两组都同色。",
+      "V-FLBLBR": "两组都异色。"
+    }
+  },
+  "mixed-bookends": {
+    "heading": "两侧三格各异，有书挡且为四色。看哪两个相邻的格子互为对色。",
+    "rows": {
+      "Gc-FBRBLF": "1、2 号互为对色。",
+      "Rb-FLRBRF": "2、3 号互为对色。",
+      "Ra-FLBLRF": "4、5 号互为对色。",
+      "Ga-FRBLBF": "5、6 号互为对色。"
+    }
+  },
+  "h-z": {
+    "heading": "两侧都有车灯，看中格与两端的颜色关系。",
+    "rows": {
+      "H-FBFRLR": "两侧都是对色车灯。",
+      "Z-FLFRBR": "两侧都是邻色车灯，四色。"
+    }
+  },
+  "ua-ub-FFFRBR": {
+    "heading": "左侧三格同色，看右侧车灯。",
+    "rows": {
+      "Ua-FFFRBR": "右侧邻色车灯。",
+      "Ub-FFFRLR": "右侧对色车灯。"
+    }
+  },
+  "ua-ub-FBFRRR": {
+    "heading": "右侧三格同色，看左侧车灯。",
+    "rows": {
+      "Ua-FBFRRR": "左侧对色车灯。",
+      "Ub-FLFRRR": "左侧邻色车灯。"
+    }
+  },
+  "ua-ub-FRFRBR": {
+    "heading": "两侧都有车灯且都有四格棋盘，看四格棋盘在哪一侧。",
+    "rows": {
+      "Ua-FRFRBR": "四格棋盘在左侧。",
+      "Ub-FBFRFR": "四格棋盘在右侧。"
+    }
+  },
+  "ua-ub-z": {
+    "heading": "两侧都是邻色车灯，看棋盘的长度和位置。没有棋盘时，看是否为四色。",
+    "rows": {
+      "Ua-FRFRBR": "左起四格棋盘。",
+      "Ub-FLFRFR": "右起四格棋盘。",
+      "Z-FRFRFR": "六格棋盘。",
+      "Z-FLFRBR": "四色，无棋盘。"
+    }
+  }
+}

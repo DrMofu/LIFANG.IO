@@ -1,0 +1,149 @@
+{
+  "adjacent": {
+    "name": "邻色",
+    "description": "两种颜色对应的面相邻"
+  },
+  "opposite": {
+    "name": "对色",
+    "description": "两种颜色对应的面相对"
+  },
+  "headlight": {
+    "name": "车灯",
+    "description": "两端同色，中格异色",
+    "aliases": [
+      "两端同色"
+    ]
+  },
+  "adjacent-headlight": {
+    "name": "邻色车灯",
+    "description": "两端同色，中格与两端互为邻色",
+    "aliases": []
+  },
+  "opposite-headlight": {
+    "name": "对色车灯",
+    "description": "两端同色，中格与两端互为对色",
+    "aliases": []
+  },
+  "bookend": {
+    "name": "书挡",
+    "description": "首尾同色",
+    "aliases": [
+      "首尾同色"
+    ]
+  },
+  "colors-3": {
+    "name": "三色",
+    "description": "共三种颜色",
+    "aliases": [
+      "3色",
+      "3种颜色"
+    ]
+  },
+  "colors-4": {
+    "name": "四色",
+    "description": "共四种颜色",
+    "aliases": [
+      "4色",
+      "4种颜色"
+    ]
+  },
+  "block-2": {
+    "name": "两格",
+    "description": "相邻两格同色",
+    "aliases": [
+      "2×1 色块",
+      "两格同色"
+    ]
+  },
+  "inner": {
+    "name": "内侧两格",
+    "description": "靠近中心的两格同色",
+    "aliases": [
+      "内侧两格同色",
+      "内块",
+      "内侧",
+      "内侧2x1"
+    ]
+  },
+  "outer": {
+    "name": "外侧两格",
+    "description": "远离中心的两格同色",
+    "aliases": [
+      "外侧两格同色",
+      "外块",
+      "外侧",
+      "外侧2x1"
+    ]
+  },
+  "bar": {
+    "name": "三格",
+    "description": "相邻三格同色",
+    "aliases": [
+      "整条",
+      "三格同色",
+      "3x1色块"
+    ]
+  },
+  "mixed": {
+    "name": "三格各异",
+    "description": "同一侧三格颜色不同",
+    "aliases": [
+      "各异",
+      "三格不同",
+      "全异"
+    ]
+  },
+  "checker-4": {
+    "name": "四格棋盘",
+    "description": "两色交替，最长四格",
+    "aliases": [
+      "4格棋盘"
+    ]
+  },
+  "checker-5": {
+    "name": "五格棋盘",
+    "description": "两色交替，最长五格",
+    "aliases": [
+      "5格棋盘"
+    ]
+  },
+  "checker-6": {
+    "name": "六格棋盘",
+    "description": "两色交替六格",
+    "aliases": [
+      "6格棋盘"
+    ]
+  },
+  "checker": {
+    "name": "棋盘",
+    "description": "两色交替至少四格，按最长一段计",
+    "aliases": [
+      "交替"
+    ]
+  },
+  "colors-2": {
+    "name": "两色",
+    "aliases": [
+      "2色",
+      "二色",
+      "双色",
+      "2种颜色"
+    ]
+  },
+  "epll": {
+    "name": "角块归位",
+    "aliases": []
+  },
+  "diag-cp": {
+    "name": "对角换角",
+    "aliases": [
+      "对角"
+    ]
+  },
+  "adj-cp": {
+    "name": "邻角换角",
+    "aliases": [
+      "邻角"
+    ]
+  }
+}

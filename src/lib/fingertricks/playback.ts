@@ -30,6 +30,8 @@ export interface PlaybackFrame {
 }
 
 export interface FingertrickClip {
+  // Ordered alternatives for the same algorithm, indexed by PlaybackRequest.take.
+  readonly takeNames?: readonly string[];
   // Manual review of this take, independent of any estimated steps.
   readonly verified: boolean;
   readonly steps: readonly PlaybackStep[];

@@ -664,26 +664,6 @@
   gap: 7px;
 }
 
-.ui-setting-action-subtle {
-  min-height: 32px;
-  border-color: rgb(var(--button-line-rgb) / 0.52);
-  background: rgb(var(--surface-rgb) / 0.44);
-  box-shadow: none;
-  padding: 0 12px;
-  color: rgb(var(--tech-muted-rgb) / 0.76);
-  font-size: 12px;
-  font-weight: var(--ui-weight-support);
-  letter-spacing: 0.08em;
-}
-
-@media (hover: hover) {
-  .ui-setting-action-subtle:hover {
-    border-color: rgb(var(--tech-blue-rgb) / 0.24);
-    background: rgb(var(--tech-blue-soft-rgb) / 0.68);
-    color: var(--tech-blue);
-  }
-}
-
 .settings-debug-block {
   display: flex;
   min-width: 0;

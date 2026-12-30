@@ -1,0 +1,86 @@
+{
+  "pll-aa": {
+    "title": "Aa Perm 识别｜三色内侧两格与 Ab、Ga 的区别",
+    "description": "Aa Perm 的四种六格图。两侧都是内侧两格时，左侧中格与外角互为邻色即可认出 Aa。对比 Ab、V 和 Ga。"
+  },
+  "pll-ab": {
+    "title": "Ab Perm 识别｜用邻色区分 Ab 和 Aa",
+    "description": "Ab Perm 的四种六格图。两侧都是内侧两格时，右侧中格与外角互为邻色即可认出 Ab。对比 Aa、V 和 Gc。"
+  },
+  "pll-e": {
+    "title": "E Perm 识别｜两种外角配色与 Y、V 的区别",
+    "description": "E Perm 有两种六格图。左右两侧各有三种颜色且首尾异色时，看哪一个外角与另一侧中格同色，对照 Y 和 V 的配对数量。"
+  },
+  "pll-f": {
+    "title": "F Perm 识别｜书挡、四格棋盘与 V Perm 的区别",
+    "description": "F Perm 一侧三格同色、另一侧三格各异，或中间四格棋盘配书挡。用六格图区分 F、V、Ja 和 Jb。"
+  },
+  "pll-ga": {
+    "title": "Ga Perm 识别｜用书挡和中格区分 Gb、Gc",
+    "description": "对照 Ga Perm 的四种图案。左侧内侧两格同色、右侧三格各异且有书挡时，两侧中格互为对色。比较 Ga 与 Gb、Gc、Aa。"
+  },
+  "pll-gb": {
+    "title": "Gb Perm 识别｜车灯方向与 Ga、Gd 的区别",
+    "description": "Gb Perm 的四种六格图。左侧对色车灯、右侧三格各异时，四色是 Gb，三色是 Gd。另有 Gb 与 Ga、Y 的对照。"
+  },
+  "pll-gc": {
+    "title": "Gc Perm 识别｜用对色区分 Gc、Ga、Ra 和 Rb",
+    "description": "Gc Perm 的四种六格图。两侧三格各异，有书挡且为四色时，左侧中格与外角互为对色即可认出 Gc。对比 Ga、Ra 和 Rb。"
+  },
+  "pll-gd": {
+    "title": "Gd Perm 识别｜左侧车灯与 Gb、Gc 的区别",
+    "description": "Gd Perm 的四种六格图。左侧对色车灯、右侧三格各异时，三色是 Gd，四色是 Gb。另有 Gd 与 Gc、Y 的对照。"
+  },
+  "pll-h": {
+    "title": "H Perm 识别｜四色双车灯与 Z Perm 的区别",
+    "description": "双车灯，四色。最后两格互为对色是 H Perm，互为邻色是 Z Perm。"
+  },
+  "pll-ja": {
+    "title": "Ja Perm 识别｜看同色块位置区分 Ja 和 Jb",
+    "description": "Ja Perm 左侧三格同色时，右侧同色块靠近接缝。三格同色在右侧时，左侧同色块远离接缝。对照四种图案和 Jb Perm。"
+  },
+  "pll-jb": {
+    "title": "Jb Perm 识别｜三格同色时如何区分 Jb 和 Ja",
+    "description": "Jb Perm 左侧三格同色时，右侧同色块远离接缝。三格同色在右侧时，左侧同色块紧靠接缝。查看四种情形及 Ja 对照图。"
+  },
+  "pll-na": {
+    "title": "Na Perm 识别｜左内右外与 Nb、V、Y 的区别",
+    "description": "Na Perm 只有一种六格图。四色，左侧同色块靠近接缝，右侧同色块远离接缝。对照 Nb、V 和 Y 的同色块位置。"
+  },
+  "pll-nb": {
+    "title": "Nb Perm 识别｜左外右内与 Na、V、Y 的区别",
+    "description": "Nb Perm 为四色，左侧同色块远离接缝，右侧同色块靠近接缝。对比 Nb、Na、V 和 Y 的同色块位置。"
+  },
+  "pll-ra": {
+    "title": "Ra Perm 识别｜右起五格棋盘与 Rb、T 的区别",
+    "description": "右起五格棋盘可以直接认出 Ra Perm。查看四种情形，比较 Ra、Rb 和 T 的车灯位置与类型。"
+  },
+  "pll-rb": {
+    "title": "Rb Perm 识别｜五格棋盘与 Ra、T 的区别",
+    "description": "左起五格棋盘可以直接认出 Rb Perm。查看四种情形，比较 Rb、Ra 和 T 的车灯位置与类型。"
+  },
+  "pll-t": {
+    "title": "T Perm 识别｜对色车灯与 Ra、Rb 的区别",
+    "description": "T Perm 的四种六格图。一侧是对色车灯，另一侧两格靠内，即可认出 T。对照 Ra、Rb 的邻色车灯。"
+  },
+  "pll-ua": {
+    "title": "Ua Perm 识别｜左起四格棋盘与三格同色",
+    "description": "对照 Ua Perm 的四种情形。左起四格棋盘、两侧都有车灯时，比较最后两格。若一侧三格同色，比较另一侧车灯的中格与两端。"
+  },
+  "pll-ub": {
+    "title": "Ub Perm 识别｜用中格位置区分 Ub 和 Ua",
+    "description": "对照 Ub Perm 的四种情形。右起四格棋盘、两侧都有车灯时，比较前两格。若一侧三格同色，比较另一侧车灯的中格与两端。"
+  },
+  "pll-v": {
+    "title": "V Perm 识别｜同色块靠近接缝，如何区分 V、Y 和 E",
+    "description": "V Perm 的四种六格图解。两侧同色块都靠近接缝且为四色时可识别 V。两侧三格各异时，对照 E 和 Y 的外角配色。"
+  },
+  "pll-y": {
+    "title": "Y Perm 识别｜同色块远离接缝，如何区分 Y、V 和 E",
+    "description": "Y Perm 的四种情形中，两侧同色块都远离接缝是独有特征。也可通过外角和另一侧中格的同色关系，区分 Y、V 和 E。"
+  },
+  "pll-z": {
+    "title": "Z Perm 识别｜六格棋盘、四色双车灯与 H 的区别",
+    "description": "Z Perm 有两种情形。情形一是六格棋盘。情形二是双车灯，四色，最后两格互为邻色。"
+  }
+}

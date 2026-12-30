@@ -6,6 +6,7 @@ type Grip = { start: number; end: number; clip: number };
 type Light = [Side, Digit][];
 type Stroke = { L: number[][]; progress: number[]; lead?: number; seconds?: number; release: number };
 export type LeftRoute = {
+  name?: string;
   leftOnly: true;
   verified?: boolean;
   steps: (PlaybackStep & { grips: []; contact: number })[];
@@ -17,6 +18,7 @@ export type LeftRoute = {
   "U'": Stroke;
 };
 export type Route = {
+  name?: string;
   leftOnly?: false;
   verified?: boolean;
   steps: (PlaybackStep & {

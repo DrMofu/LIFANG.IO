@@ -22,7 +22,7 @@ import {
   type ConsoleLoggingSettings,
 } from "@/lib/settings/console-logging";
 import { mapMoveToOrientation } from "@/lib/cube/cube-appearance";
-import type { CubeQuaternion } from "@/lib/cube/smart-cube";
+import type { CubeGyroPose, CubeQuaternion } from "@/lib/cube/smart-cube";
 import { applyMoveToFacelets } from "@/lib/cube/facelets-pattern";
 import {
   isCubeSerialAfter,
@@ -77,6 +77,7 @@ export type Telemetry = {
   connectedAt: number;
   moveCount: number;
   clockSkew: string;
+  gyroAvailable: boolean;
   quaternion: string;
   angularVelocity: string;
   lastMove: string;
@@ -114,7 +115,7 @@ export type CubeFaceletsSignal = {
 };
 
 type MoveHandler = (move: string, signal: CubeMoveSignal) => boolean | void;
-type GyroHandler = (quaternion: CubeQuaternion) => void;
+type GyroHandler = (quaternion: CubeGyroPose) => void;
 type FaceletsHandler = (facelets: string, signal: CubeFaceletsSignal) => void;
 type LocalFaceletsSnapshot = CubeFaceletsSignal & { facelets: string };
 type PendingSerialMove = SmartCubeMove & {
@@ -146,7 +147,8 @@ type CubeConnectionContextValue = {
   requestBattery(options?: RequestBatteryOptions): Promise<void>;
   requestFacelets(): Promise<void>;
   prepareCubeReset(): CubeResetConfirmation | null;
-  getLatestGyro(): CubeQuaternion | null;
+  getLatestGyro(): CubeGyroPose | null;
+  resetGyro(): boolean;
   getLiveTps(): number;
   subscribeMove(handler: MoveHandler): () => void;
   subscribeGyro(handler: GyroHandler): () => void;
@@ -170,6 +172,7 @@ const EMPTY_TELEMETRY: Telemetry = {
   connectedAt: 0,
   moveCount: 0,
   clockSkew: "—",
+  gyroAvailable: false,
   quaternion: "—",
   angularVelocity: "—",
   lastMove: "—",
@@ -184,6 +187,7 @@ const BATTERY_AUTO_MIN_INTERVAL_MS = 60_000;
 const BATTERY_POLL_INTERVAL_MS = 5 * 60_000;
 const BATTERY_RETRY_DELAY_MS = 1200;
 const GYRO_TELEMETRY_MIN_INTERVAL_MS = 250;
+const GYRO_STALE_MS = 3000;
 const PRACTICE_IDLE_STOP_MS = 60_000;
 const CUBE_VISUAL_STATE_KEY = "cube-visual-state";
 const MAX_VISUAL_RECOVERY_MOVES = 256;
@@ -291,8 +295,10 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   const batteryPollTimerRef = useRef<number | null>(null);
   const connectionPromptTimerRef = useRef<number | null>(null);
   const lastBatteryRequestAtRef = useRef(0);
-  const lastGyroTelemetryAtRef = useRef(0);
-  const latestGyroRef = useRef<CubeQuaternion | null>(null);
+  const lastGyroTelemetryAtRef = useRef(-Infinity);
+  const lastGyroAtRef = useRef(-Infinity);
+  const gyroTimerRef = useRef<number | null>(null);
+  const latestGyroRef = useRef<CubeGyroPose | null>(null);
   const lastMovesRef = useRef<SmartCubeMove[]>([]);
   const localFaceletsRef = useRef<LocalFaceletsSnapshot | null>(null);
   const localFaceletsRevisionRef = useRef(0);
@@ -393,9 +399,37 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     return accepted;
   }, []);
 
-  const publishGyro = useCallback((quaternion: CubeQuaternion) => {
-    latestGyroRef.current = quaternion;
-    gyroHandlersRef.current.forEach((handler) => handler(quaternion));
+  const publishGyro = useCallback((quaternion: CubeQuaternion, reference = latestGyroRef.current?.reference) => {
+    const pose = reference ? { ...quaternion, reference } : quaternion;
+    latestGyroRef.current = pose;
+    gyroHandlersRef.current.forEach((handler) => handler(pose));
+  }, []);
+
+  const resetGyro = useCallback(() => {
+    const current = latestGyroRef.current;
+    if (!current || performance.now() - lastGyroAtRef.current >= GYRO_STALE_MS) return false;
+    const { x, y, z, w } = current;
+    // Always anchor to the device reading, even when replacing a previous calibration.
+    publishGyro(current, { x, y, z, w });
+    return true;
+  }, [publishGyro]);
+
+  const checkGyroStream = useCallback(function checkGyroStream() {
+    const remaining = GYRO_STALE_MS - (performance.now() - lastGyroAtRef.current);
+    if (remaining > 0) {
+      gyroTimerRef.current = window.setTimeout(checkGyroStream, remaining);
+      return;
+    }
+    gyroTimerRef.current = null;
+    setTelemetry(prev => ({ ...prev, gyroAvailable: false }));
+  }, [setTelemetry]);
+
+  const clearGyroSession = useCallback(() => {
+    if (gyroTimerRef.current !== null) window.clearTimeout(gyroTimerRef.current);
+    gyroTimerRef.current = null;
+    lastGyroAtRef.current = -Infinity;
+    lastGyroTelemetryAtRef.current = -Infinity;
+    latestGyroRef.current = null;
   }, []);
 
   const getLatestGyro = useCallback(() => latestGyroRef.current, []);
@@ -681,6 +715,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
   }, [connectionState, hideConnectionPrompt]);
 
   const resetSessionState = useCallback(() => {
+    clearGyroSession();
     flushStoredVisualState();
     practiceSessionSave.flush();
     clearBatteryRetryTimer();
@@ -694,7 +729,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     setFacelets(null);
     setConnectionInfo(EMPTY_INFO);
     setTelemetry(EMPTY_TELEMETRY);
-  }, [clearBatteryPollTimer, clearBatteryRetryTimer, flushStoredVisualState, practiceSessionSave, setFacelets, setTelemetry]);
+  }, [clearBatteryPollTimer, clearBatteryRetryTimer, clearGyroSession, flushStoredVisualState, practiceSessionSave, setFacelets, setTelemetry]);
 
   const logSentCommand = useCallback((command: SmartCubeCommand) => {
     const settings = consoleLoggingRef.current;
@@ -739,39 +774,19 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
 
   const handleDisconnectEvent = useCallback(() => {
     liveTpsRef.current.reset();
-    flushStoredVisualState();
-    practiceSessionSave.flush();
-    clearBatteryRetryTimer();
-    clearBatteryPollTimer();
-    hideConnectionPrompt();
-    lastBatteryRequestAtRef.current = 0;
-    connRef.current = null;
-    subscriptionRef.current?.unsubscribe();
-    subscriptionRef.current = null;
-    lastMovesRef.current = [];
-    localFaceletsRef.current = null;
-    localFaceletsRevisionRef.current += 1;
-    pendingMoveBySerialRef.current.clear();
-    localFaceletsProcessingRef.current = false;
-    setFacelets(null);
-    setConnectionState("disconnected");
-    setConnectionInfo(EMPTY_INFO);
-    setTelemetry(EMPTY_TELEMETRY);
-  }, [clearBatteryPollTimer, clearBatteryRetryTimer, flushStoredVisualState, hideConnectionPrompt, practiceSessionSave, setFacelets, setTelemetry]);
-
-  const disconnectCube = useCallback(async () => {
-    liveTpsRef.current.reset();
-    const conn = connRef.current;
     connRef.current = null;
     subscriptionRef.current?.unsubscribe();
     subscriptionRef.current = null;
     resetSessionState();
     hideConnectionPrompt();
     setConnectionState("disconnected");
-    if (conn) {
-      await conn.disconnect().catch(() => undefined);
-    }
   }, [hideConnectionPrompt, resetSessionState]);
+
+  const disconnectCube = useCallback(async () => {
+    const conn = connRef.current;
+    handleDisconnectEvent();
+    if (conn) await conn.disconnect().catch(() => undefined);
+  }, [handleDisconnectEvent]);
 
   const pairingRef = useRef(false);
   const connectRealCube = useCallback(async (
@@ -805,7 +820,6 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
         onPhase: pairingPhase => setConnectionInfo(prev => ({ ...prev, pairingPhase })),
       });
       connRef.current = conn;
-      latestGyroRef.current = null;
       lastMovesRef.current = [];
       setConnectionInfo({
         ...EMPTY_INFO,
@@ -861,14 +875,18 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
             enqueueLocalFaceletsMove(event);
           }
         } else if (event.type === "GYRO") {
-          // 处理陀螺仪
           const { x, y, z, w } = event.quaternion;
-          publishGyro(event.quaternion);
+          const normSq = x * x + y * y + z * z + w * w;
+          if (!Number.isFinite(normSq) || normSq < 1e-12) return;
           const now = performance.now();
+          lastGyroAtRef.current = now;
+          if (gyroTimerRef.current === null) checkGyroStream();
+          publishGyro(event.quaternion);
           if (now - lastGyroTelemetryAtRef.current < GYRO_TELEMETRY_MIN_INTERVAL_MS) return;
           lastGyroTelemetryAtRef.current = now;
           setTelemetry((prev) => ({
             ...prev,
+            gyroAvailable: true,
             quaternion: `x: ${formatNumber(x)}, y: ${formatNumber(y)}, z: ${formatNumber(z)}, w: ${formatNumber(w)}`,
             angularVelocity: event.velocity
               ? `x: ${event.velocity.x}, y: ${event.velocity.y}, z: ${event.velocity.z}`
@@ -935,6 +953,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
     }
   }, [
     acceptCubeFacelets,
+    checkGyroStream,
     clearBatteryRetryTimer,
     disconnectCube,
     enqueueLocalFaceletsMove,
@@ -990,6 +1009,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
 
   const subscribeGyro = useCallback((handler: GyroHandler) => {
     gyroHandlersRef.current.add(handler);
+    if (latestGyroRef.current) handler(latestGyroRef.current);
     return () => gyroHandlersRef.current.delete(handler);
   }, []);
 
@@ -1042,6 +1062,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       requestBattery,
       requestFacelets,
       prepareCubeReset,
+      resetGyro,
       getLatestGyro,
       getLiveTps,
       subscribeMove,
@@ -1063,6 +1084,7 @@ export function CubeConnectionProvider({ children }: { children: ReactNode }) {
       getLiveTps,
       requestFacelets,
       prepareCubeReset,
+      resetGyro,
       requestBattery,
       subscribeFacelets,
       subscribeGyro,

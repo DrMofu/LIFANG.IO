@@ -85,11 +85,18 @@ function groupTripleTurns(clip: FingertrickClip, moves: readonly string[], metho
 }
 
 export function createClip(pack: MotionPack, { method, moves, take = 0 }: PlaybackRequest): FingertrickClip {
-  const route = pack.methods[method]?.[take];
-  if (route && !route.leftOnly && route.steps.length > moves.length) {
+  const routes = pack.methods[method];
+  const route = routes?.[take];
+  if (!route) throw Error("No matching fingering for " + method);
+  const clip = createRouteClip(pack, route, moves, method);
+  return routes.length > 1 ? { ...clip, takeNames: routes.map(r => r.name ?? "") } : clip;
+}
+
+function createRouteClip(pack: MotionPack, route: MotionPack["methods"][string][number], moves: readonly string[], method: string) {
+  if (!route.leftOnly && route.steps.length > moves.length) {
     return groupTripleTurns(createPairedClip(pack, route), moves, method);
   }
-  if (!route || moves.length !== route.steps.length || route.steps.some((s, i) => s.notation !== moves[i])) {
+  if (moves.length !== route.steps.length || route.steps.some((s, i) => s.notation !== moves[i])) {
     throw Error("No matching fingering for " + method);
   }
   if (route.leftOnly) return leftH(route);
@@ -192,7 +199,11 @@ function createPairedClip(pack: MotionPack, route: Route): FingertrickClip {
         return frame(i, 0, resume(bridge(approach(i, time), i, false, u)));
       }
       const phase = (time - step.contact) / (step.end - step.contact);
-      const u = continuous[i] ? wristSource(phase) : phase;
+      // A shortened bottom turn keeps unit velocity at both handoffs.
+      // Match the Lab's eased source time for the cube and all joint tracks.
+      const tempo = (step.end - step.contact) / turns[i].move.duration;
+      const u = continuous[i] ? wristSource(phase)
+        : tempo < 1 - 1e-9 && /^D[2']?$/.test(step.turn) ? transferTime(phase, tempo, 1) : phase;
       const progress = curveProgress(turns[i].move.progress, u, turns[i].move);
       const pose = mix(read(i, true, u), laneTime(beats[i], true, u));
       return frame(i, progress, resume(bridge(pose, i, true, u)), lights(step, progress, time, pack.baseRate));

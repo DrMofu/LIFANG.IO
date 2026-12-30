@@ -11,6 +11,8 @@ import { localizedPath, withoutLocale } from "@/lib/i18n/i18n";
 import { type ConnectionInfo, useCubeConnection, useCubeTelemetry } from "@/components/connection/cube-connection-provider";
 import { rememberLanguage, useLanguage } from "@/components/i18n/language-provider";
 import { useSystemNotification } from "@/components/notifications/system-notification-dialog";
+import { useNotification } from "@/components/notifications/notification-provider";
+import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { ConnectionDialog } from "@/components/connection/connection-dialog";
 import type { MessageKey } from "@/lib/i18n/i18n-messages";
 import { ArchivePanelBoundary, useArchiveReady } from "@/components/records/archive-startup";
@@ -505,8 +507,13 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
     connectionPromptVisible,
     openConnectionPrompt,
     disconnectCube,
+    prepareCubeReset,
+    resetGyro,
     requestBattery,
   } = useCubeConnection();
+  const { notify } = useNotification();
+  const { request: requestDialog, dialog: resetDialog } = useSettingsDialog();
+  const [cubeResetPending, setCubeResetPending] = useState(false);
   const [tooltipVisible, setTooltipVisible] = useState(false);
   const actionRef = useRef<HTMLDivElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
@@ -598,8 +605,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
-      setTooltipVisible(false);
-      actionRef.current?.querySelector("button")?.focus();
+      closeDetails();
     }
 
     window.addEventListener("pointerdown", handlePointerDown, true);
@@ -609,6 +615,45 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [tooltipOpen]);
+
+  function closeDetails() {
+    setTooltipVisible(false);
+    actionRef.current?.querySelector("button")?.focus({ preventScroll: true });
+  }
+
+  function handleGyroReset() {
+    if (!resetGyro()) return;
+    closeDetails();
+    notify("success", t("connection.gyroResetSuccess"), "gyro-reset");
+  }
+
+  async function handleCubeReset() {
+    const reset = prepareCubeReset();
+    if (!reset) return;
+
+    closeDetails();
+    const confirmed = await requestDialog({
+      title: t("settings.cube.reset"),
+      detail: reset.deviceName,
+      message: t("settings.cube.resetMessage"),
+      confirmLabel: t("settings.cube.confirmReset"),
+      danger: "primary",
+    });
+    if (confirmed === null) return;
+
+    setCubeResetPending(true);
+    try {
+      const result = await reset.confirm();
+      if (result === "success") {
+        notify("success", t("settings.cube.resetSuccess"), "cube-reset");
+      } else {
+        const key = result === "connection-changed" ? "settings.cube.connectionChanged" : "settings.cube.resetUnverified";
+        notify("error", t(key), "cube-reset");
+      }
+    } finally {
+      setCubeResetPending(false);
+    }
+  }
 
   const refreshBatteryOnPeek = () => {
     if (!connected) return;
@@ -653,6 +698,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
         </button>
       )}
       {connectionPromptVisible && <ConnectionDialog />}
+      {resetDialog}
       {tooltipOpen && createPortal(<div
         ref={tooltipRef}
         className="top-connect-tooltip ui-info-panel"
@@ -667,6 +713,19 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
           <BatteryIndicator level={connectionInfo.batteryLevel} />
         </div>
         <ConnectionDetails info={connectionInfo} />
+        <div className="top-connect-resets">
+          <GyroResetButton onReset={handleGyroReset} />
+          <button
+            type="button"
+            className="ui-setting-action"
+            disabled={!connectionInfo.canReset || cubeResetPending}
+            aria-busy={cubeResetPending}
+            aria-haspopup="dialog"
+            onClick={handleCubeReset}
+          >
+            {t(cubeResetPending ? "settings.cube.resetting" : "settings.cube.reset")}
+          </button>
+        </div>
         <button
           type="button"
           className="top-connect-disconnect"
@@ -680,6 +739,16 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
         </button>
       </div>, document.body)}
     </div>
+  );
+}
+
+function GyroResetButton({ onReset }: { onReset(): void }) {
+  const { t } = useLanguage();
+  const { gyroAvailable } = useCubeTelemetry();
+  return (
+    <button type="button" className="ui-setting-action" disabled={!gyroAvailable} onClick={onReset}>
+      {t("connection.resetGyro")}
+    </button>
   );
 }
 

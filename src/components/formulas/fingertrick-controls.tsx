@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type Ref } from "rea
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useSettingsPopover } from "@/components/settings/use-settings-popover";
 import type { FingertrickClip } from "@/lib/fingertricks/playback";
+import { fingerMarkerWidth, fingerTimelineWidth } from "@/lib/fingertricks/timeline";
 
 const speeds = [.25, .5, .75, 1, 1.5, 2, 3];
 const SPEED_KEY = "formula-fingertrick-speed";
@@ -109,6 +110,7 @@ export function FingerTimeline({ slider, clip, index, onPlayStep, onSeek }: {
   const drag = useRef<{ x: number; left: number; width: number; moved: boolean } | null>(null);
   const duration = clip?.duration ?? 1;
   const times = useMemo(() => clip?.steps.map(step => step.contact ?? step.start) ?? [], [clip]);
+  const minWidth = fingerTimelineWidth(times, duration);
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
   useLayoutEffect(() => {
@@ -116,7 +118,7 @@ export function FingerTimeline({ slider, clip, index, onPlayStep, onSeek }: {
     const timeline = rail.parentElement!;
     const wrapper = timeline.parentElement!;
     const resize = new ResizeObserver(() => {
-      wrapper.toggleAttribute("data-scrollable", times.length * 32 > wrapper.clientWidth - 12);
+      wrapper.toggleAttribute("data-scrollable", minWidth > wrapper.getBoundingClientRect().width - 12);
     });
     resize.observe(wrapper);
     const observer = new IntersectionObserver(entries => {
@@ -136,7 +138,7 @@ export function FingerTimeline({ slider, clip, index, onPlayStep, onSeek }: {
       observer.disconnect();
       timeline.style.removeProperty("--pan");
     };
-  }, [times]);
+  }, [minWidth, times]);
 
   const motion = useRef({ frame: 0, held: false, remaining: 0 });
   const release = () => { motion.current.held = false; };
@@ -232,12 +234,8 @@ export function FingerTimeline({ slider, clip, index, onPlayStep, onSeek }: {
       const labels = Array.from(rail.querySelectorAll<HTMLElement>(".finger-move"));
       const width = rail.getBoundingClientRect().width;
       if (!width || !labels.length) return;
-      const widths = labels.map(label => label.offsetWidth + 3);
+      const sizes = labels.map(label => label.offsetWidth + 4);
       const positions = times.map(time => time / duration * width);
-      const fit = positions.slice(1).map((x, i) => 2 * (x - positions[i]) / (widths[i] + widths[i + 1]));
-      const compact = widths.map((w, i) => w * Math.max(.68, Math.min(1, fit[i - 1] ?? 1, fit[i] ?? 1)));
-      const scale = Math.min(1, width / compact.reduce((sum, w) => sum + w, 0));
-      const sizes = compact.map(w => w * scale);
       let right = width;
       const starts = positions.map((x, i) => x - sizes[i] / 2);
       for (let i = labels.length - 1; i >= 0; i--) {
@@ -248,7 +246,7 @@ export function FingerTimeline({ slider, clip, index, onPlayStep, onSeek }: {
       labels.forEach((label, i) => {
         const start = Math.max(left, starts[i]);
         const offset = start + sizes[i] / 2 - positions[i];
-        label.style.transform = `translateX(calc(-50% + ${offset}px)) scaleX(${sizes[i] / widths[i]})`;
+        label.style.transform = `translateX(calc(-50% + ${offset}px))`;
         left = start + sizes[i];
       });
     };
@@ -290,16 +288,14 @@ export function FingerTimeline({ slider, clip, index, onPlayStep, onSeek }: {
       >
         <input type="range" ref={slider} min={0} max={duration} step="any" defaultValue="0"
           aria-label={t("播放进度")} disabled={!clip} onChange={e => onSeek(e.currentTarget.valueAsNumber)} />
-        <div className="finger-track" ref={track} style={{ minWidth: times.length * 32 }}>
+        <div className="finger-track" ref={track} style={{ minWidth }}>
           <i aria-hidden="true" />
           {clip?.steps.map((step, i) => {
             const label = `${t("步骤")} ${i + 1} · ${step.notation}`;
-            const gap = Math.min(times[i] - (times[i - 1] ?? -duration),
-              (times[i + 1] ?? duration) - times[i]);
             return (
-              <button key={i} type="button" className="finger-stop" aria-label={label} title={label}
+              <button key={i} type="button" className="finger-stop" aria-label={label} data-tooltip={label}
                 aria-current={i === index ? "step" : undefined} data-played={i <= index}
-                style={{ left: `${100 * times[i] / duration}%`, width: `min(24px, ${100 * gap / duration}%)` }}
+                style={{ left: `${100 * times[i] / duration}%`, width: fingerMarkerWidth }}
                 onClick={e => {
                   if (!e.detail || !drag.current?.moved) onPlayStep(i);
                   drag.current = null;

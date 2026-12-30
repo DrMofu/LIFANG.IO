@@ -7,23 +7,22 @@ import { useRouter } from "next/navigation";
 import { usePllNavigation, type Display, type ReadingPosition as Location } from "./tutorial-pll-navigation";
 import { localizedPath, type Locale } from "@/lib/i18n/i18n";
 import {
-  descriptions, features, groups, index, pllCasePath, pllGuidePath, searchViews, shapes, terms, type Term,
+  descriptions, features, groups, pllGuides, pllUi, index, pllCasePath, pllGuidePath, searchViews, shapes, terms, type Term,
 } from "@/lib/tutorials/pll-recognition";
 import { PllText } from "./tutorial-pll-tags";
-import { CaseEntry, frontTitle, patternChip, PatternTables, PllCaseLink, Reading } from "./tutorial-pll-diagrams";
+import { CaseEntry, frontTitle, patternChip, PatternTables, PllCaseLink, Reading, type PllArticle } from "./tutorial-pll-diagrams";
 import { TutorialContentsHeading, TutorialContentsList } from "./tutorial-table-of-contents";
 import "@/styles/tutorial-pll.css";
 
 const chapters = [
-  { id: "reading", zh: "六格读法", en: "Reading the six stickers" },
-  { id: "features", zh: "特征图解", en: "Visual glossary" },
-  { id: "patterns", zh: "图案对照", en: "Pattern index" },
+  { id: "reading", zh: pllGuides.zh.reading, en: pllGuides.en.reading },
+  { id: "features", zh: pllGuides.zh.features, en: pllGuides.en.features },
   ...shapes.map(shape => ({ id: "front-" + shape, zh: frontTitle(shape, "zh"), en: frontTitle(shape, "en") })),
 ];
 const firstChapter = chapters[0].id;
 
 function Directory({ active, locale, label, basePath }: { basePath?: string; active: string; locale: Locale; label: string }) {
-  const zh = locale === "zh";
+  const ui = pllUi[locale];
   const nav = useRef<HTMLElement>(null);
   const headings = chapters.map(chapter => ({ id: chapter.id, title: chapter[locale] }));
   useLayoutEffect(() => {
@@ -32,7 +31,7 @@ function Directory({ active, locale, label, basePath }: { basePath?: string; act
   return (
     <nav ref={nav} aria-label={label} className="pll-directory">
       <TutorialContentsList basePath={basePath} headings={headings} activeId={active} />
-      <strong>{zh ? "PLL 索引" : "PLL index"}</strong>
+      <strong>{ui.index}</strong>
       <div className="pll-index">
         {index.map(item => (
           <PllCaseLink key={item.id} item={item} locale={locale} active={active === item.id} />
@@ -46,12 +45,12 @@ function FilterOptions({ locale, selected, toggle, display, setDisplay }: {
   locale: Locale; selected: Term[]; toggle: (value: Term[]) => void;
   display: Display; setDisplay: (value: Display) => void;
 }) {
-  const zh = locale === "zh";
+  const ui = pllUi[locale];
   return (
     <>
       {groups.map(({ zh: label, en, options, single }) => (
         <fieldset key={label}>
-          <legend>{zh ? label : en}</legend>
+          <legend>{locale === "zh" ? label : en}</legend>
           <div>
             {options.map(term => {
               const checked = selected.includes(term);
@@ -67,16 +66,15 @@ function FilterOptions({ locale, selected, toggle, display, setDisplay }: {
         </fieldset>
       ))}
       <fieldset>
-        <legend>{zh ? "贴纸标注" : "Sticker labels"}</legend>
+        <legend>{ui.stickerLabels}</legend>
         <div>
           {(["plain", "colors", "code"] as const).map((value, i) => (
             <button type="button" key={value} aria-pressed={value === display} onClick={() => setDisplay(value)}>
-              {(zh ? ["仅颜色", "色名", "六格编码"] : ["None", "Color initials", "Six-sticker code"])[i]}
+              {ui.stickerOptions[i]}
             </button>
           ))}
         </div>
-        {display === "code" && <p>{zh ? "按图中配色，F 绿、R 橙、B 蓝、L 红。可直接搜索六格编码。"
-          : "F is green, R orange, B blue and L red. Search any six-letter code."}</p>}
+        {display === "code" && <p>{ui.codeHelp}</p>}
       </fieldset>
     </>
   );
@@ -94,10 +92,10 @@ function readLocation(): Location {
   return { hash: fragment || firstChapter, top: window.history.state?.pllTop };
 }
 
-export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, backLink, children }: {
-  caseId?: string; locale: Locale; title: string; contentsLabel: string; backLink: ReactNode; children: ReactNode;
+export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, backLink, article }: {
+  caseId?: string; locale: Locale; title: string; contentsLabel: string; backLink: ReactNode; article: PllArticle;
 }) {
-  const zh = locale === "zh";
+  const ui = pllUi[locale];
   const reader = useRef<HTMLElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
   const options = useRef<HTMLDialogElement>(null);
@@ -117,12 +115,12 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
   const lookup = searching || Boolean(item);
   const active = lookup ? item?.id ?? "" : section;
   const count = new Set(results.filter(view => view.id !== "pll-skip").map(view => view.id)).size;
-  const cases = zh ? count + " 个 PLL 条目，" : count + (count === 1 ? " case, " : " cases, ");
-  const summary = (count ? cases : "") + results.length + (zh ? " 种情形" : results.length === 1 ? " view" : " views");
-  const searchLabel = zh ? "搜索 PLL 或特征" : "Search PLLs or features";
-  const placeholder = searchOpen || searching ? (zh ? "搜索" : "Search") : (zh ? searchLabel : "PLL or feature");
-  const filterLabel = zh ? "更多筛选" : "More filters";
-  const close = zh ? "关闭" : "Close";
+  const cases = count ? ui.caseCount[count === 1 ? 0 : 1].replace("{n}", String(count)) : "";
+  const summary = cases + ui.viewCount[results.length === 1 ? 0 : 1].replace("{n}", String(results.length));
+  const searchLabel = ui.searchLabel;
+  const placeholder = searchOpen || searching ? ui.search : ui.placeholder;
+  const filterLabel = ui.filters;
+  const close = ui.close;
 
   useLayoutEffect(() => {
     let frame = 0;
@@ -313,18 +311,18 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
                 if (match) openCase(localizedPath(pllCasePath(match.id), locale));
               }
             }} />
-          {(searchOpen || searching) && <button type="button" aria-label={zh ? "清空搜索" : "Clear search"}
+          {(searchOpen || searching) && <button type="button" aria-label={ui.clearSearch}
             onClick={() => {
               if (searching) returnToArticle();
               setSearchOpen(false);
             }}><X size={16} /></button>}
-          <button className="pll-filter-trigger" type="button" aria-label={filterLabel} title={filterLabel} aria-haspopup="dialog"
+          <button className="pll-filter-trigger" type="button" aria-label={filterLabel} data-tooltip={filterLabel} aria-haspopup="dialog"
             data-filtered={selected.length > 0} onClick={() => options.current?.showModal()}>
             <SlidersHorizontal size={16} />
           </button>
         </div>
         <button type="button" className="pll-menu-trigger" aria-haspopup="dialog" onClick={() => menu.current?.showModal()}>
-          {zh ? "目录" : "Contents"}
+          {ui.contents}
         </button>
         {directory}
       </aside>
@@ -337,20 +335,20 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
           <article ref={reader} className="pll-reader" tabIndex={-1} aria-label={title}>
             {item ? <CaseEntry item={item} locale={locale} /> : searching ? (
               <div className="pll-results">
-                <h1>{zh ? "检索结果" : "Search results"}</h1>
+                <h1>{ui.results}</h1>
                 <p role="status">{summary}</p>
                 <div className="pll-conditions">
                   {words.map((word, i) => {
-                    const label = zh ? word : patternChip(word);
+                    const label = locale === "zh" ? word : patternChip(word);
                     return (
-                      <button type="button" key={i} aria-label={(zh ? "移除 " : "Remove ") + label}
+                      <button type="button" key={i} aria-label={ui.remove + label}
                         onClick={() => search(words.filter((_, j) => j !== i).join(" "))}>
                         <span><PllText>{label}</PllText></span><X size={14} />
                       </button>
                     );
                   })}
                   {selected.map(term => (
-                    <button type="button" key={term} aria-label={(zh ? "移除 " : "Remove ") + terms[term][locale]}
+                    <button type="button" key={term} aria-label={ui.remove + terms[term][locale]}
                       onClick={() => search(query, selected.filter(id => id !== term))}>
                       <span><PllText>{terms[term][locale]}</PllText></span><X size={14} />
                     </button>
@@ -360,12 +358,12 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
                   <p key={id}><strong><PllText>{terms[id][locale]}</PllText></strong>　{descriptions[id][locale]}</p>
                 ))}
                 {results.length > 0 ? <PatternTables rows={results} locale={locale} /> :
-                  <p><PllText>{conflict ? (zh ? "六格棋盘中相邻的颜色不同，无法同时出现三格同色。" : "A 6-sticker checkerboard alternates throughout, so it cannot contain a 3×1 block.")
-                    : (zh ? "没有匹配的情形。可以移除一个条件，或搜索 PLL 名称。" : "No matching views. Remove a filter or search by PLL name.")}</PllText></p>}
+                  <p><PllText>{conflict ? ui.conflict
+                    : ui.noMatch}</PllText></p>}
               </div>
             ) : (
               <>
-                <Reading locale={locale} title={title}>{children}</Reading>
+                <Reading locale={locale} title={title} article={article} />
                 <PatternTables locale={locale} />
               </>
             )}
@@ -373,7 +371,7 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
         </div>
       </div>
 
-      <dialog className="pll-dialog" ref={menu} aria-label={zh ? "目录" : "Contents"}
+      <dialog className="pll-dialog" ref={menu} aria-label={ui.contents}
         onClick={e => { if (e.target === e.currentTarget) menu.current?.close(); }}>
         <div>
           <div className="pll-split">
@@ -396,7 +394,7 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
           <FilterOptions locale={locale} selected={selected} display={display} setDisplay={setDisplay}
             toggle={tags => search(query, tags)} />
           <div className="pll-split">
-            <button type="button" onClick={() => search("", [])}>{zh ? "清空条件" : "Clear all"}</button>
+            <button type="button" onClick={() => search("", [])}>{ui.clearFilters}</button>
             <button type="button" className="pll-done" onClick={() => options.current?.close()}>{summary}</button>
           </div>
         </div>

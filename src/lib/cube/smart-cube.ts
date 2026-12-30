@@ -20,6 +20,8 @@ export type CubeQuaternion = {
   w: number;
 };
 
+export type CubeGyroPose = CubeQuaternion & { reference?: CubeQuaternion };
+
 export type CubeDisplayState = {
   cameraDistance: number;
   cameraLatitude: number;
@@ -55,7 +57,7 @@ export type SmartCubeApi = {
   applyMoves(moves: Array<{ layer: CubeMoveLayer; dir: 1 | -1 }>, durationMs?: number): void;
   setFacelets(facelets: string): boolean;
   setFormulaFacelets(facelets: string): boolean;
-  setGyroOrientation(quaternion: CubeQuaternion): void;
+  setGyroOrientation(quaternion: CubeGyroPose): void;
   resetGyroOrientation(): void;
   resetDisplayOrientation(): void;
   getDisplayState(): CubeDisplayState;
@@ -574,7 +576,7 @@ export type SmartCubeOptions = {
   initialFacelets?: string | null;
   initialFormulaFacelets?: string | null;
   initialMoves?: Array<{ layer: CubeMoveLayer; dir: 1 | -1 }>;
-  initialGyroQuaternion?: CubeQuaternion | null;
+  initialGyroQuaternion?: CubeGyroPose | null;
   cameraViewportInsets?: CubeCameraViewportInsets;
   sceneOffset?: CubeSceneOffset;
   onFirstRender?: (canvas: HTMLCanvasElement, projectSticker: (index: number) => number[][] | null) => void;
@@ -794,6 +796,7 @@ export function mountSmartCube(
   let dragStartX = 0;
   let dragStartY = 0;
   let gyroBasis: THREE.Quaternion | null = null;
+  let gyroReference: CubeQuaternion | undefined;
   let gyroActive = false;
 
   const hintArrow = createHintArrow(options.hintArrowStyle);
@@ -802,7 +805,6 @@ export function mountSmartCube(
   let hintSpinSign = 1;
   const hintTmpQuat = new THREE.Quaternion();
   const hintDefaultAxis = new THREE.Vector3(0, 0, 1);
-  const gyroHardwareOrientation = new THREE.Quaternion();
   const gyroCubeOrientation = new THREE.Quaternion();
   const rotatedLogicalPosition = new THREE.Vector3();
   const stickerNormal = new THREE.Vector3();
@@ -1371,28 +1373,28 @@ export function mountSmartCube(
     hintArrow.group.visible = true;
   }
 
-  function applyGyroQuaternion(quaternion: CubeQuaternion, immediate: boolean) {
+  function displayOrientation({ x, y, z, w }: CubeQuaternion, target: THREE.Quaternion) {
+    // Convert sensor axes, then account for the chosen top and front colors.
+    return target.set(x, z, -y, w).multiply(orientationBasis).normalize();
+  }
+
+  function applyGyroQuaternion(quaternion: CubeGyroPose, immediate: boolean) {
     if (interactionLocked) return false;
-    const hardwareOrientation = gyroHardwareOrientation.set(
-      quaternion.x,
-      quaternion.z,
-      -quaternion.y,
-      quaternion.w,
-    ).normalize();
-    // GAN gyro is reported in the hardware color basis. The rendered cubies
-    // are already laid out in the selected display basis, so append that basis
-    // instead of conjugating by it.
-    gyroCubeOrientation.copy(hardwareOrientation).multiply(orientationBasis).normalize();
-
-    if (compensateInitialGyroOffset && !gyroBasis) {
-      gyroBasis = gyroCubeOrientation.clone().conjugate();
+    displayOrientation(quaternion, gyroCubeOrientation);
+    const { reference } = quaternion;
+    if (gyroReference !== reference) {
+      gyroReference = reference;
+      gyroBasis = null;
     }
-
-    if (compensateInitialGyroOffset && gyroBasis) {
-      gyroCubeOrientation.premultiply(gyroBasis).premultiply(HOME_ORIENTATION);
-    } else {
-      gyroCubeOrientation.premultiply(HOME_ORIENTATION);
+    // Invert the whole reference pose in display coordinates so rotations
+    // after calibration follow the selected axes, including non-default grips.
+    if (!gyroBasis && (reference || compensateInitialGyroOffset)) {
+      gyroBasis = reference
+        ? displayOrientation(reference, new THREE.Quaternion()).invert()
+        : gyroCubeOrientation.clone().invert();
     }
+    if (gyroBasis) gyroCubeOrientation.premultiply(gyroBasis);
+    gyroCubeOrientation.premultiply(HOME_ORIENTATION);
 
     // q and -q describe the same pose. Ignore only numerical equality, not small real motion.
     if (!immediate && Math.abs(targetCubeOrientation.dot(gyroCubeOrientation)) >= 1 - Number.EPSILON) return false;

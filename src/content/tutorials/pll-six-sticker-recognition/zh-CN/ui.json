@@ -1,0 +1,60 @@
+{
+  "back": "返回教程",
+  "tableOfContents": "文章目录",
+  "breadcrumb": "教程",
+  "siteSuffix": " - 立方",
+  "caseTitle": "{name} Perm 识别",
+  "viewTitles": [
+    "情形一",
+    "情形二",
+    "情形三",
+    "情形四"
+  ],
+  "exampleSuffix": " Perm · ",
+  "skip": "跳过",
+  "pll": "PLL",
+  "patternLeft": "左侧{pattern}",
+  "patternRight": "右侧{pattern}",
+  "differentColors": "三格各异",
+  "stickerOptions": [
+    "仅颜色",
+    "色名",
+    "六格编码"
+  ],
+  "caseCount": [
+    "{n} 个 PLL 条目，",
+    "{n} 个 PLL 条目，"
+  ],
+  "viewCount": [
+    "{n} 种情形",
+    "{n} 种情形"
+  ],
+  "placeholder": "搜索 PLL 或特征",
+  "featuresGroup": "可见特征",
+  "checkerGroup": "棋盘长度",
+  "colorGroup": "颜色数量",
+  "cornerGroup": "角块置换",
+  "searchLabel": "搜索 PLL 或特征",
+  "search": "搜索",
+  "index": "PLL 索引",
+  "stickerLabels": "贴纸标注",
+  "codeHelp": "按图中配色，F 绿、R 橙、B 蓝、L 红。可直接搜索六格编码。",
+  "filters": "更多筛选",
+  "close": "关闭",
+  "clearSearch": "清空搜索",
+  "contents": "目录",
+  "results": "检索结果",
+  "remove": "移除 ",
+  "conflict": "六格棋盘中相邻的颜色不同，无法同时出现三格同色。",
+  "noMatch": "没有匹配的情形。可以移除一个条件，或搜索 PLL 名称。",
+  "clearFilters": "清空条件",
+  "topLayer": "顶层图",
+  "left": "左侧",
+  "right": "右侧",
+  "rightPattern": "右侧特征",
+  "cue": "识别依据",
+  "enlarge": "放大顶层图 ",
+  "rightPrefix": "右侧",
+  "algorithm": "查看公式",
+  "comparison": "与其他公式的区别"
+}

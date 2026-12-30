@@ -159,8 +159,7 @@ function SettingsContent() {
     notify(kind, text, `${scope}:${text}`);
   }, [notify]);
   const { request: requestDialog, dialog: settingsDialog } = useSettingsDialog();
-  const { connectionState, connectionInfo, prepareCubeReset, getFacelets, subscribeFacelets } = useCubeConnection();
-  const [cubeResetPending, setCubeResetPending] = useState(false);
+  const { getFacelets, subscribeFacelets } = useCubeConnection();
   const { openSystemNotification } = useSystemNotification();
   const { configured: authConfigured, loading: authLoading, user, supabase } = useAuth();
   const {
@@ -722,33 +721,6 @@ function SettingsContent() {
     : cloudSnapshotMetadata
       ? new Date(getCloudSnapshotTimestamp(cloudSnapshotMetadata) ?? cloudSnapshotMetadata.updatedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", { hour12: false })
       : t("暂无云端数据");
-  async function handleCubeReset() {
-    const reset = prepareCubeReset();
-    if (!reset) return;
-
-    const confirmed = await requestDialog({
-      title: t("settings.cube.reset"),
-      detail: reset.deviceName,
-      message: t("settings.cube.resetMessage"),
-      confirmLabel: t("settings.cube.confirmReset"),
-      danger: "primary",
-    });
-    if (confirmed === null) return;
-
-    setCubeResetPending(true);
-    try {
-      const result = await reset.confirm();
-      if (result === "success") {
-        flashStatus("success", t("settings.cube.resetSuccess"), "cube-reset");
-      } else {
-        const key = result === "connection-changed" ? "settings.cube.connectionChanged" : "settings.cube.resetUnverified";
-        flashStatus("error", t(key), "cube-reset");
-      }
-    } finally {
-      setCubeResetPending(false);
-    }
-  }
-
   const localUpdatedAt = getLocalUserDataPackageUpdatedAt();
   const localUpdatedLabel = localUpdatedAt
     ? new Date(localUpdatedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", { hour12: false })
@@ -1195,18 +1167,6 @@ function SettingsContent() {
           )}
 
           <div className="settings-debug-row">
-            {connectionState === "connected" && connectionInfo.canReset && (
-              <button
-                type="button"
-                className="ui-setting-action ui-setting-action-subtle"
-                disabled={cubeResetPending}
-                aria-busy={cubeResetPending}
-                aria-haspopup="dialog"
-                onClick={handleCubeReset}
-              >
-                {t(cubeResetPending ? "settings.cube.resetting" : "settings.cube.reset")}
-              </button>
-            )}
             <button
               type="button"
               className="settings-footer-link settings-debug-toggle"

@@ -79,6 +79,7 @@ const DATABASE_FIELDS = ["formula-favs", "formula-learning-status", "formula-pra
 export const TRAINING_PREFERENCES = [
   "cube-practice-formula-recognition-enabled",
   "cfop-trainer-selected-phase",
+  "cfop-trainer-color-top",
   "cfop-trainer-session-rounds",
   "cfop-trainer-session-rounds-v2",
   "cfop-trainer-rotation-variants",

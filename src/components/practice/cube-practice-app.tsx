@@ -36,7 +36,7 @@ import { getInitialCubeVisualState } from "@/lib/cube/cube-visual-state";
 import { isFreeScrambleReady } from "@/lib/cube/free-scramble";
 import { solveFacelets } from "@/lib/cube/cubing-solver";
 import { PendingMoveQueue } from "@/lib/cube/pending-move-queue";
-import { mountSmartCube,type CubeQuaternion,type SmartCubeApi } from "@/lib/cube/smart-cube";
+import { mountSmartCube,type CubeGyroPose,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { readFormulaLearningStatuses,type FormulaLearningStatus } from "@/lib/formulas/formula-learning-status";
 import type { FormulaRecognitionResult } from "@/lib/formulas/formula-recognition";
 import { calculateAverageTime,describeAverageTimeSettings,loadAverageTimeSettings,trimmedMean,type AverageTimeSettings,} from "@/lib/records/average-time";
@@ -943,7 +943,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     ],
   );
 
-  const applyGyroOrientation = useCallback((quaternion: CubeQuaternion) => {
+  const applyGyroOrientation = useCallback((quaternion: CubeGyroPose) => {
     if (gyroDisabledRef.current) return;
     cubeApiRef.current?.setGyroOrientation(quaternion);
   }, []);

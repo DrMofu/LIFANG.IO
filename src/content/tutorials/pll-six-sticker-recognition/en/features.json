@@ -1,0 +1,141 @@
+{
+  "adjacent": {
+    "name": "Adjacent",
+    "description": "Colors on adjacent faces"
+  },
+  "opposite": {
+    "name": "Opposite",
+    "description": "Colors on opposite faces"
+  },
+  "headlight": {
+    "name": "Headlights",
+    "description": "Matching ends, different middle",
+    "aliases": [
+      "headlight"
+    ]
+  },
+  "adjacent-headlight": {
+    "name": "Adjacent headlights",
+    "description": "Matching ends, adjacent middle",
+    "aliases": [
+      "adjacent headlight"
+    ]
+  },
+  "opposite-headlight": {
+    "name": "Opposite headlights",
+    "description": "Matching ends, opposite middle",
+    "aliases": [
+      "opposite headlight"
+    ]
+  },
+  "bookend": {
+    "name": "Bookends",
+    "description": "Matching ends",
+    "aliases": [
+      "bookend"
+    ]
+  },
+  "colors-3": {
+    "name": "3 colors",
+    "description": "Three distinct colors",
+    "aliases": []
+  },
+  "colors-4": {
+    "name": "4 colors",
+    "description": "Four distinct colors",
+    "aliases": []
+  },
+  "block-2": {
+    "name": "2×1 block",
+    "description": "Two neighboring stickers match",
+    "aliases": [
+      "2x1",
+      "pair"
+    ]
+  },
+  "inner": {
+    "name": "Inner pair",
+    "description": "Inner two stickers match",
+    "aliases": [
+      "inner",
+      "innerblock"
+    ]
+  },
+  "outer": {
+    "name": "Outer pair",
+    "description": "Outer two stickers match",
+    "aliases": [
+      "outer",
+      "outerblock"
+    ]
+  },
+  "bar": {
+    "name": "3×1 block",
+    "description": "Three neighboring stickers match",
+    "aliases": [
+      "bar",
+      "3x1",
+      "block-3",
+      "solid",
+      "solidbar"
+    ]
+  },
+  "mixed": {
+    "name": "All different",
+    "description": "Three different colors on one side",
+    "aliases": [
+      "mixed",
+      "distinct"
+    ]
+  },
+  "checker-4": {
+    "name": "4-sticker checkerboard",
+    "description": "Four alternating stickers",
+    "aliases": [
+      "4checker"
+    ]
+  },
+  "checker-5": {
+    "name": "5-sticker checkerboard",
+    "description": "Five alternating stickers",
+    "aliases": [
+      "5checker"
+    ]
+  },
+  "checker-6": {
+    "name": "6-sticker checkerboard",
+    "description": "Six alternating stickers",
+    "aliases": [
+      "6checker"
+    ]
+  },
+  "checker": {
+    "name": "Checkerboard",
+    "description": "Two colors alternate for at least four stickers, counting the longest run",
+    "aliases": [
+      "checker"
+    ]
+  },
+  "colors-2": {
+    "name": "2 colors",
+    "aliases": []
+  },
+  "epll": {
+    "name": "Solved corners",
+    "aliases": [
+      "epll"
+    ]
+  },
+  "diag-cp": {
+    "name": "Diagonal swap",
+    "aliases": [
+      "diagcp"
+    ]
+  },
+  "adj-cp": {
+    "name": "Adjacent swap",
+    "aliases": [
+      "adjcp"
+    ]
+  }
+}

@@ -170,10 +170,44 @@
           "facelets": "UUUUUUUUUFRFRRRRRRBFLFFFFFFDDDDDDDDDLLRLLLLLLRBBBBBBBB"
         },
         {
-          "id": "pll-aa-2",
+          "id": "pll-aa-3",
           "name": "公式二",
-          "algo": "x z' R2 U2 (R' D' R) U2 (R' D R') z x'",
-          "facelets": "UUUUUUUUULRFRRRRRRFFBFFFFFFDDDDDDDDDBLLLLLLLLRBRBBBBBB"
+          "algo": "x R' U R' D2 R U' R' D2 R2 x'",
+          "facelets": "UUUUUUUUULRFRRRRRRFFBFFFFFFDDDDDDDDDBLLLLLLLLRBRBBBBBB",
+          "arrows": [
+            {
+              "from": 0,
+              "to": 2
+            },
+            {
+              "from": 2,
+              "to": 8
+            },
+            {
+              "from": 8,
+              "to": 0
+            }
+          ]
+        },
+        {
+          "id": "pll-aa-4",
+          "name": "公式三",
+          "algo": "(R' D' R U') (R' D R U') (R' D' R U2) (R' D R)",
+          "facelets": "UUUUUUUUUFRRRRRRRRLFLFFFFFFDDDDDDDDDRLBLLLLLLBBFBBBBBB",
+          "arrows": [
+            {
+              "from": 0,
+              "to": 8
+            },
+            {
+              "from": 8,
+              "to": 6
+            },
+            {
+              "from": 6,
+              "to": 0
+            }
+          ]
         }
       ],
       "arrows": [

@@ -1,6 +1,16 @@
 import catalog from "../../data/tutorials/pll-six-sticker-recognition.json" with { type: "json" };
 import type { Locale } from "../i18n/i18n";
 
+import zhGuide from "../../content/tutorials/pll-six-sticker-recognition/zh-CN/guide.json" with { type: "json" };
+import enGuide from "../../content/tutorials/pll-six-sticker-recognition/en/guide.json" with { type: "json" };
+import zhFeatures from "../../content/tutorials/pll-six-sticker-recognition/zh-CN/features.json" with { type: "json" };
+import enFeatures from "../../content/tutorials/pll-six-sticker-recognition/en/features.json" with { type: "json" };
+import zhUi from "../../content/tutorials/pll-six-sticker-recognition/zh-CN/ui.json" with { type: "json" };
+import enUi from "../../content/tutorials/pll-six-sticker-recognition/en/ui.json" with { type: "json" };
+
+export const pllGuides = { zh: zhGuide, en: enGuide };
+export const pllUi = { zh: zhUi, en: enUi };
+
 export const pllGuideSlug = "pll-six-sticker-recognition";
 export const pllGuidePath = "/articles/" + pllGuideSlug;
 
@@ -14,55 +24,48 @@ export function pllCasePath(id: string) {
 
 export const shapes = ["bar", "headlight", "inner", "outer", "mixed"] as const;
 export type Shape = typeof shapes[number];
-const patterns = [...shapes, "bookend", "checker"] as const;
+const patterns = ["bar", "headlight", "adjacent-headlight", "opposite-headlight", "inner", "outer", "mixed", "bookend", "checker"] as const;
 
-export const terms = {
-  bar: { zh: "三格", en: "3×1 block", aliases: ["整条", "bar", "三格同色", "3x1", "3x1色块", "block-3", "solid", "solidbar"] },
-  headlight: { zh: "车灯", en: "Headlights", aliases: ["headlight", "两端同色"] },
-  inner: { zh: "内侧两格", en: "Inner pair", aliases: ["内侧两格同色", "内块", "内侧", "内侧2x1", "inner", "innerblock"] },
-  outer: { zh: "外侧两格", en: "Outer pair", aliases: ["外侧两格同色", "外块", "外侧", "外侧2x1", "outer", "outerblock"] },
-  mixed: { zh: "三格各异", en: "All different", aliases: ["各异", "三格不同", "全异", "mixed", "distinct"] },
-  bookend: { zh: "书挡", en: "Bookends", aliases: ["bookend", "首尾同色"] },
-  checker: { zh: "棋盘", en: "Checkerboard", aliases: ["交替", "checker"] },
-  "block-2": { zh: "两格", en: "2×1 block", aliases: ["2×1 色块", "2x1", "两格同色", "pair"] },
-  "checker-4": { zh: "四格棋盘", en: "4-sticker checkerboard", aliases: ["4格棋盘", "4checker"] },
-  "checker-5": { zh: "五格棋盘", en: "5-sticker checkerboard", aliases: ["5格棋盘", "5checker"] },
-  "checker-6": { zh: "六格棋盘", en: "6-sticker checkerboard", aliases: ["6格棋盘", "6checker"] },
-  "colors-2": { zh: "两色", en: "2 colors", aliases: ["2色", "二色", "双色", "2种颜色"] },
-  "colors-3": { zh: "三色", en: "3 colors", aliases: ["3色", "3种颜色"] },
-  "colors-4": { zh: "四色", en: "4 colors", aliases: ["4色", "4种颜色"] },
-  epll: { zh: "角块归位", en: "Solved corners", aliases: ["epll"] },
-  "diag-cp": { zh: "对角换角", en: "Diagonal swap", aliases: ["diagcp", "对角"] },
-  "adj-cp": { zh: "邻角换角", en: "Adjacent swap", aliases: ["adjcp", "邻角"] },
-};
-export type Term = keyof typeof terms;
+export type Term = Exclude<keyof typeof zhFeatures, "opposite" | "adjacent">;
+
+function term(id: Term) {
+  return {
+    zh: zhFeatures[id].name,
+    en: enFeatures[id].name,
+    aliases: [...zhFeatures[id].aliases, ...enFeatures[id].aliases],
+  };
+}
+
+function relation(id: "adjacent" | "opposite") {
+  return {
+    zh: zhFeatures[id].name,
+    en: enFeatures[id].name,
+    description: { zh: zhFeatures[id].description, en: enFeatures[id].description },
+  };
+}
+
+export const terms = Object.fromEntries(
+  (Object.keys(zhFeatures) as (keyof typeof zhFeatures)[])
+    .filter(id => id !== "adjacent" && id !== "opposite")
+    .map(id => [id, term(id)]),
+) as Record<Term, ReturnType<typeof term>>;
+
 export const groups: { zh: string; en: string; single?: boolean; options: Term[] }[] = [
-  { zh: "可见特征", en: "Features", options: [...patterns, "block-2"] },
-  { zh: "棋盘长度", en: "Checkerboard", single: true, options: ["checker-4", "checker-5", "checker-6"] },
-  { zh: "颜色数量", en: "Colors", single: true, options: ["colors-2", "colors-3", "colors-4"] },
-  { zh: "角块置换", en: "Corner permutation", single: true, options: ["epll", "diag-cp", "adj-cp"] },
+  { zh: zhUi.featuresGroup, en: enUi.featuresGroup, options: [...patterns, "block-2"] },
+  { zh: zhUi.checkerGroup, en: enUi.checkerGroup, single: true, options: ["checker-4", "checker-5", "checker-6"] },
+  { zh: zhUi.colorGroup, en: enUi.colorGroup, single: true, options: ["colors-2", "colors-3", "colors-4"] },
+  { zh: zhUi.cornerGroup, en: enUi.cornerGroup, single: true, options: ["epll", "diag-cp", "adj-cp"] },
 ];
 
-export const relations = {
-  opposite: { zh: "对色", en: "Opposite", description: { zh: "两色中心块位于相对面，如红和橙。", en: "The centers are on opposite faces, like red and orange." } },
-  adjacent: { zh: "邻色", en: "Adjacent", description: { zh: "两色中心块位于相邻面，如蓝和橙。", en: "The centers are on adjacent faces, like blue and orange." } },
-};
+export const relations = { opposite: relation("opposite"), adjacent: relation("adjacent") };
 
-export const descriptions = {
-  bar: { zh: "同一侧三格全部同色。", en: "All three stickers on one side match." },
-  headlight: { zh: "同一侧两端同色，中格异色。", en: "The two ends match and the middle sticker differs." },
-  inner: { zh: "靠近接缝的两格同色，第三格异色。", en: "The matching pair touches the seam between the two sides." },
-  outer: { zh: "远离接缝的两格同色，第三格异色。", en: "The matching pair sits away from the seam." },
-  mixed: { zh: "同一侧三格颜色各不相同。", en: "All three stickers on a face have different colors." },
-  bookend: { zh: "六格首尾同色。", en: "The far left and far right stickers of the six match." },
-  "block-2": { zh: "同一侧恰有相邻两格同色，第三格异色。", en: "Two neighboring stickers on one side match and the third differs." },
-  "checker-4": { zh: "两色连续交替，最长四格，可跨过接缝。", en: "Two colors alternate for exactly four stickers, even across the seam." },
-  "checker-5": { zh: "两色连续交替，最长五格。", en: "The longest alternating run spans five stickers." },
-  "checker-6": { zh: "两色交替贯穿六格。", en: "Two colors alternate across all six stickers." },
-  checker: { zh: "两色连续交替，可跨过接缝。按最长的一段计算格数。", en: "Two colors alternate across four, five or six stickers. Count the longest run, including across the seam." },
-};
-
-export const features = Object.keys(descriptions) as (keyof typeof descriptions)[];
+type DescribedTerm = { [K in Term]: typeof zhFeatures[K] extends { description: string } ? K : never }[Term];
+export const features = (Object.keys(terms) as Term[]).filter(
+  (id): id is DescribedTerm => "description" in zhFeatures[id],
+);
+export const descriptions = Object.fromEntries(features.map(id => [
+  id, { zh: zhFeatures[id].description, en: enFeatures[id].description },
+])) as Record<DescribedTerm, Record<Locale, string>>;
 
 function shape(edge: string, middle: string, seam: string): Shape {
   if (edge === seam) return middle === edge ? "bar" : "headlight";
@@ -70,7 +73,13 @@ function shape(edge: string, middle: string, seam: string): Shape {
   return middle === edge ? "outer" : "mixed";
 }
 
-// Skip completes the pattern matrix but has no formula or recognition page.
+export const oppositeColors = (a: string, b: string) => ["FB", "BF", "LR", "RL"].includes(a + b);
+
+function headlightType(code: string, start: number): "opposite-headlight" | "adjacent-headlight" {
+  return oppositeColors(code[start], code[start + 1]) ? "opposite-headlight" : "adjacent-headlight";
+}
+
+// Skip is searchable but has no formula or recognition page.
 export const index = catalog.cases
   .filter(item => item.id !== "pll-skip")
   .sort((a, b) => a.name.localeCompare(b.name, "en"));
@@ -81,8 +90,12 @@ export const views = catalog.cases.flatMap(({ id, name, scenarios }) =>
     const front = shape(code[0], code[1], code[2]);
     const right = shape(code[5], code[4], code[3]);
     const matches = new Set([...tags, front, right]);
+    const leftLight = front === "headlight" ? headlightType(code, 0) : undefined;
+    const rightLight = right === "headlight" ? headlightType(code, 3) : undefined;
+    if (leftLight) matches.add(leftLight);
+    if (rightLight) matches.add(rightLight);
     if (tags.some(tag => tag.startsWith("checker-"))) matches.add("checker");
-    return { id, name, code, front, right, matches };
+    return { id, name, code, front, right, leftLight, rightLight, matches };
   }),
 ).sort((a, b) => shapes.indexOf(a.front) - shapes.indexOf(b.front) || shapes.indexOf(a.right) - shapes.indexOf(b.right));
 export type View = typeof views[number];
@@ -114,7 +127,7 @@ export function pllObservations(item: typeof index[number], facelets: string) {
 }
 
 export function caseLabel(item: { id: string; name: string }, locale: Locale) {
-  return item.id === "pll-skip" ? (locale === "zh" ? "跳过" : "Skip") : item.name;
+  return item.id === "pll-skip" ? pllUi[locale].skip : item.name;
 }
 
 function normalize(text: string) {
@@ -166,7 +179,7 @@ export function searchViews(query: string, filters: Term[] = []) {
       const face = side === "右侧" || side === "右面" || side === "right" ? "right" : "front";
       results = results.filter(view => term === "block-2"
         ? view[face] === "inner" || view[face] === "outer"
-        : view[face] === term);
+        : view[face] === term || view[face === "front" ? "leftLight" : "rightLight"] === term);
     } else if (term) {
       required.push(term);
     } else if (key === "双车灯" || key === "doubleheadlights" || /^([两二双三四234]色)双车灯$/.test(key)) {

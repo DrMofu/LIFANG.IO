@@ -60,8 +60,9 @@ export function FingertrickStage({
   const slider = useRef<HTMLInputElement>(null);
   const current = useRef<HTMLButtonElement>(null);
   const [attempt, setAttempt] = useState(0);
-  const request = useMemo(() => ({ active, moves, provider, cubeStyle, faceColors, attempt }),
-    [active, moves, provider, cubeStyle, faceColors, attempt]);
+  const [take, setTake] = useState(0);
+  const request = useMemo(() => ({ active, moves, provider, cubeStyle, faceColors, attempt, take }),
+    [active, moves, provider, cubeStyle, faceColors, attempt, take]);
   const [loaded, setLoaded] = useState<{ request: typeof request; session?: { player: Player; view: Viewer; redraw(selected?: number): void } }>();
   const session = loaded?.request === request ? loaded.session : undefined;
   const player = session?.player;
@@ -80,7 +81,7 @@ export function FingertrickStage({
     async function load() {
       const { active, moves, provider, cubeStyle, faceColors } = request;
       const [clip, glove, { mountScene }] = await Promise.all([
-        provider({ method: active.key, moves, signal }),
+        provider({ method: active.key, moves, take: request.take, signal }),
         loadGlove(signal),
         import("@/lib/fingertricks/view/scene"),
       ]);
@@ -200,6 +201,7 @@ export function FingertrickStage({
 
   const steps = player?.clip.steps;
   const verified = player?.clip.verified;
+  const takeNames = loaded?.session?.player.clip.takeNames;
   const panel = (
     <div className="practice-card ui-info-panel finger-panel">
       <div className="practice-title-line">
@@ -214,6 +216,15 @@ export function FingertrickStage({
           </span>
         )}
       </div>
+      {takeNames && takeNames.length > 1 && (
+        <div className="formula-methods" role="group" aria-label={t("指法方案")}>
+          {takeNames.map((name, i) => (
+            <button key={i} type="button" aria-pressed={take === i} onClick={() => setTake(i)}>
+              {name ? t(name) : `${t("指法")} ${i + 1}`}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="finger-steps">
         {steps?.map((step, i) => (
           <button key={i} ref={i === index ? current : undefined} type="button" aria-current={i === index ? "step" : undefined}
@@ -251,7 +262,7 @@ export function FingertrickStage({
         {topControls}
         {allowMirror && (
           <button type="button" className="finger-mirror" aria-pressed={mirror} aria-keyshortcuts="M"
-            aria-label={t("背面镜像")} title={t("背面镜像") + " (M)"} onClick={toggleMirror}>
+            aria-label={t("背面镜像")} data-tooltip={t("背面镜像") + " (M)"} onClick={toggleMirror}>
             <FlipHorizontal2 size={17} aria-hidden />{t("背面镜像")}
           </button>
         )}

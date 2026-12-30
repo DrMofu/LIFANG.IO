@@ -7,12 +7,18 @@
 .pll-guide { --pll-toolbar-height: 0px; }
 
 /* design/recognition-tags.md */
-.pll-guide [data-recognition="headlight"] { --term-ink: #1658d6; }
-.pll-guide [data-recognition="opposite"] { --term-ink: #c41e30; }
-.pll-guide [data-recognition="adjacent"] { --term-ink: #08782b; }
+.pll-guide [data-recognition="headlight"], .pll-term[data-recognition$="-headlight"] > :last-child { --term-ink: #1658d6; }
+.pll-guide [data-recognition="opposite"], .pll-term[data-recognition="opposite-headlight"] > :first-child { --term-ink: #c41e30; }
+.pll-guide [data-recognition="adjacent"], .pll-term[data-recognition="adjacent-headlight"] > :first-child { --term-ink: #08782b; }
 .pll-guide [data-recognition="bookend"] { --term-ink: #216078; }
-.pll-guide [data-recognition="block"] { --term-ink: #773bc0; }
+.pll-guide :is([data-recognition="block"], [data-recognition="mixed"]) { --term-ink: #773bc0; }
 .pll-guide [data-recognition="checker"] { --term-ink: #8d5029; }
+.pll-term[data-recognition="colors-3"] {
+  --term-ink: linear-gradient(115deg, #087943 36%, #1858cb 36% 64%, #c51d30 64%);
+}
+.pll-term[data-recognition="colors-4"] {
+  --term-ink: linear-gradient(115deg, #087943 28%, #1858cb 28% 50%, #c51d30 50% 72%, #ef7907 72%);
+}
 .pll-term {
   display: inline-block;
   max-width: 100%;
@@ -27,6 +33,28 @@
   text-align: center;
 }
 .pll-term:lang(zh) { display: inline; white-space: nowrap; }
+.pll-term[data-split] {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 0;
+  vertical-align: middle;
+  overflow: hidden;
+}
+.pll-term[data-split] > span {
+  flex: auto;
+  padding: 0.08em 0.28em;
+  background: var(--term-ink);
+}
+.pll-term[data-split][data-recognition="block"],
+.pll-term[data-recognition="mixed"] {
+  outline: 1px solid var(--term-ink);
+  outline-offset: -1px;
+}
+.pll-term[data-split] > .pll-position,
+.pll-term[data-recognition="mixed"] {
+  color: var(--term-ink);
+  background: #fff;
+}
 
 .pll-guide button,
 .pll-guide .pll-link,
@@ -59,7 +87,7 @@
 .pll-reader a:hover, .pll-back button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pll-guide svg:not(.pll-cube) { flex: none; }
 .pll-guide .pll-toolbar, .pll-guide .pll-menu-trigger,
-.pll-mobile-right, .pll-description-short, .pll-color, .pll-code { display: none; }
+.pll-mobile-right, .pll-color, .pll-code { display: none; }
 
 .pll-guide .tutorial-back-link { margin: 0; }
 .pll-back {
@@ -201,21 +229,6 @@
   .pll-table tbody tr:hover { background: rgb(var(--tech-blue-soft-rgb) / 0.38); }
 }
 
-.pll-reader .pll-example {
-  display: grid;
-  grid-template-columns: 2fr auto 1fr 1fr;
-  align-items: center;
-  gap: 12px;
-  max-width: 470px;
-  margin: 24px auto;
-  text-align: center;
-  font-size: var(--ui-type-lg);
-}
-.pll-example > svg { justify-self: center; }
-.pll-example-strip { grid-column: -3 / -1; display: grid; grid-template-columns: 1fr 1fr; }
-.pll-example-strip .pll-pair { grid-column: 1 / -1; }
-.pll-example figcaption { grid-column: 1/-1; text-wrap: balance; }
-.pll-example figcaption a { margin-right: 8px; }
 .pll-reader .pll-feature {
   display: grid;
   grid-template-columns: minmax(110px, 17%) 158px 1fr 18px;
@@ -238,16 +251,6 @@
 
 a.pll-feature:hover strong { color: var(--tech-blue-2); }
 .pll-reader .pll-feature:hover { text-decoration: none; }
-.pll-matrix { table-layout: fixed; }
-.pll-matrix tr > :is(th, td) { padding: 0; text-align: center; vertical-align: middle; }
-.pll-matrix tbody tr:last-child th { border-bottom: 0; }
-.pll-matrix a { width: 100%; min-height: 54px; }
-.pll-matrix a:hover { background: var(--tech-blue-soft); text-decoration: none; }
-.pll-matrix th a { color: inherit; }
-.pll-axes span { display: flex; align-items: center; justify-content: center; }
-.pll-axis { display: grid; gap: 4px; justify-items: center; padding-block: 8px; }
-.pll-axis .pll-strip { width: 54px; gap: 3px; }
-.pll-matrix .pll-axis .pll-strip > span > span, .pll-axis > :last-child { display: none; }
 
 .pll-entry h1, .pll-results h1 {
   margin: 0;
@@ -255,7 +258,7 @@ a.pll-feature:hover strong { color: var(--tech-blue-2); }
   line-height: 1.35;
   color: var(--tech-ink);
 }
-.pll-entry-views, .pll-compare {
+.pll-entry > .pll-entry-views, .pll-compare {
   margin: 16px 0 0;
   padding-top: 16px;
   border-top: 1px solid var(--article-divider);
@@ -423,19 +426,9 @@ a.pll-feature:hover strong { color: var(--tech-blue-2); }
 
 @media (width <= 700px) {
   .pll-reader > section + section { margin-top: 42px; }
-  .pll-reader .pll-example { grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px auto; }
-  .pll-example .pll-cube { grid-column: 1/-1; width: min(86%, 167px); }
-  .pll-example-strip { width: min(100%, 194px); justify-self: center; }
-  .pll-example > svg:not(.pll-cube) { display: none; }
   .pll-reader .pll-feature { grid-template-columns: minmax(0, 1fr) min(55%, 152px) 18px; gap: 8px; padding: 12px 0; font-size: 14px; }
   .pll-feature strong { overflow-wrap: anywhere; }
   .pll-feature > span:last-of-type { grid-area: 2 / 1 / auto / -1; }
-  .pll-matrix tr > :is(th, td) { font-size: 13px; }
-  .pll-axes span { font-size: var(--ui-type-sm); }
-  .pll-axes svg { width: 10px; }
-  .pll-axis > :nth-child(2) { display: none; }
-  .pll-axis > :last-child { display: block; }
-  .pll-axis .pll-strip { width: clamp(33px, 10vw, 48px); gap: 2px; }
   .pll-table tr { grid-template-columns: 20% 16% 16% 30% 18%; }
   .pll-table tr > :is(td, th) { padding: 2px 0; border: 0; font-size: 13px; }
   .pll-table tbody tr { border-top: 1px solid var(--tech-line); padding-block: 4px; }
@@ -452,10 +445,9 @@ a.pll-feature:hover strong { color: var(--tech-blue-2); }
   .pll-entry h1, .pll-results h1 { font-size: 21px; }
   .pll-guide .tutorial-article-surface:has(.pll-entry) { padding-inline: 6px; }
   .pll-entry > :is(.pll-split, .pll-compare) { margin-inline: 10px; }
-  .pll-entry-views { margin-top: 6px; padding-top: 12px; font-size: clamp(11px, 3.37vw, 14px); }
+  .pll-entry > .pll-entry-views { margin-top: 6px; padding-top: 12px; }
+  .pll-entry-views { font-size: clamp(11px, 3.37vw, 14px); }
   .pll-entry-views figcaption:lang(zh) { text-wrap: wrap; }
-  .pll-description { display: none; }
-  .pll-description-short { display: inline; }
   .pll-entry-views figure { padding-inline: 3px; }
   .pll-entry-views h2 { font-size: 14px; }
   .pll-observation { max-width: 184px; margin-top: 3px; }

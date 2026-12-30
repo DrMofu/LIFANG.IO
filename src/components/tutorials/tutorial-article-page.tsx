@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import ReactMarkdown from "react-markdown";
 import { notFound } from "next/navigation";
 import { AppFooter, AppTopbar } from "@/components/shell/app-shell";
 import { TutorialMarkdown } from "@/components/tutorials/tutorial-markdown";
@@ -9,7 +10,7 @@ import { LANGUAGE_TAGS, localizedPath, type Locale } from "@/lib/i18n/i18n";
 import { localizedMetadata, siteUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { getTutorial, getTutorials } from "@/lib/tutorials/tutorials";
-import { index, pllCasePath, pllCaseSlug, pllGuideSlug } from "@/lib/tutorials/pll-recognition";
+import { index, pllUi, pllCasePath, pllCaseSlug, pllGuideSlug } from "@/lib/tutorials/pll-recognition";
 import { pllCaseCopy } from "@/lib/tutorials/pll-recognition-seo";
 import { getTutorialHeadings } from "@/lib/tutorials/tutorial-headings";
 
@@ -35,7 +36,7 @@ async function resolveArticle(params: ArticlePageProps["params"], locale: Locale
 
 export async function articleMetadata({ params }: ArticlePageProps, locale: Locale): Promise<Metadata> {
   const { tutorial, path, headline, description, isPllGuide } = await resolveArticle(params, locale);
-  const shareTitle = locale === "zh" ? headline + (isPllGuide ? " - 立方" : "｜立方") : headline + " | LiFang.io";
+  const shareTitle = headline + (isPllGuide ? pllUi[locale].siteSuffix : locale === "zh" ? "｜立方" : " | LiFang.io");
   const metadata = localizedMetadata({
     path, locale, title: tutorial.title, shareTitle, description,
     cover: tutorial.coverUrl,
@@ -46,11 +47,22 @@ export async function articleMetadata({ params }: ArticlePageProps, locale: Loca
   return isPllGuide ? { ...metadata, title: shareTitle } : metadata;
 }
 
+function pllArticle(markdown: string) {
+  const [lead, body] = markdown.split("<!-- introduction -->");
+  const [intro, featureIntro] = body?.split("<!-- example -->") ?? [];
+  if (!lead || !intro || !featureIntro) throw new Error("Missing PLL article introduction or example marker");
+  return {
+    lead: <TutorialMarkdown markdown={lead.trim()} />,
+    intro: <ReactMarkdown>{intro}</ReactMarkdown>,
+    featureIntro: <ReactMarkdown>{featureIntro}</ReactMarkdown>,
+  };
+}
+
 export async function TutorialArticlePage({ params, locale }: ArticlePageProps & { locale: Locale }) {
   const { tutorial, item, isPllGuide, path, headline, description } = await resolveArticle(params, locale);
   const url = siteUrl(localizedPath(path, locale));
   const headings = getTutorialHeadings(tutorial.markdown);
-  const copy = locale === "en"
+  const copy = isPllGuide ? pllUi[locale] : locale === "en"
     ? { back: "Back to tutorials", tableOfContents: "On this page" }
     : { back: "返回教程", tableOfContents: "文章目录" };
   const backLink = (
@@ -61,7 +73,6 @@ export async function TutorialArticlePage({ params, locale }: ArticlePageProps &
       {copy.back}
     </Link>
   );
-  const content = <TutorialMarkdown markdown={tutorial.markdown} />;
 
   return (
     <div className="app tutorial-app">
@@ -81,7 +92,7 @@ export async function TutorialArticlePage({ params, locale }: ArticlePageProps &
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: locale === "zh" ? "教程" : "Tutorials", item: siteUrl(localizedPath("/articles", locale)) },
+          { "@type": "ListItem", position: 1, name: pllUi[locale].breadcrumb, item: siteUrl(localizedPath("/articles", locale)) },
           { "@type": "ListItem", position: 2, name: tutorial.title, item: siteUrl(tutorial.href) },
           { "@type": "ListItem", position: 3, name: headline, item: url },
         ],
@@ -89,9 +100,8 @@ export async function TutorialArticlePage({ params, locale }: ArticlePageProps &
       <AppTopbar />
       <main className="tutorial-scroll">
         {isPllGuide ? (
-          <TutorialPllRecognition caseId={item?.id} title={tutorial.title} locale={locale} backLink={backLink} contentsLabel={copy.tableOfContents}>
-            {content}
-          </TutorialPllRecognition>
+          <TutorialPllRecognition caseId={item?.id} title={tutorial.title} locale={locale}
+            backLink={backLink} contentsLabel={copy.tableOfContents} article={pllArticle(tutorial.markdown)} />
         ) : (
           <div className="tutorial-article-layout">
             <TutorialTableOfContents headings={headings} label={copy.tableOfContents} />
@@ -102,7 +112,7 @@ export async function TutorialArticlePage({ params, locale }: ArticlePageProps &
                   <h1>{tutorial.title}</h1>
                   <p>{tutorial.description}</p>
                 </header>
-                {content}
+                <TutorialMarkdown markdown={tutorial.markdown} />
               </div>
             </article>
           </div>

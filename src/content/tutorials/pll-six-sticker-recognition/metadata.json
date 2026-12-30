@@ -5,21 +5,7 @@
   "order": 30,
   "defaultLocale": "zh-CN",
   "locales": {
-    "zh-CN": {
-      "title": "PLL 六格观察法",
-      "description": "观察左右两侧顶行的六格，识别 PLL。",
-      "searchTitle": "PLL 六格观察法｜三阶魔方 21 种 PLL 两面识别图解",
-      "searchDescription": "只看相邻两侧顶行的六格，识别三阶魔方的 21 种 PLL。按车灯、书挡、同色块、棋盘或公式名检索 72 种情形，对照易混淆的图案。",
-      "contentFile": "article.zh-CN.md",
-      "cover": "cover.png"
-    },
-    "en": {
-      "title": "Six-Sticker PLL Recognition",
-      "description": "Identify PLL cases using the six stickers in the top rows on the left and right",
-      "searchTitle": "Two-Sided PLL Recognition – All 21 Cases in Six Stickers",
-      "searchDescription": "Recognize all 21 PLL cases from six stickers on two sides of a 3×3 cube. Search 72 views by pattern or case name and compare look-alike cases.",
-      "contentFile": "article.en.md",
-      "cover": "cover.en.png"
-    }
+    "zh-CN": "zh-CN/metadata.json",
+    "en": "en/metadata.json"
   }
 }

@@ -92,7 +92,28 @@ function parseMetadata(value: unknown, directoryName: string): TutorialMetadata 
 async function readMetadata(directoryName: string) {
   const metadataPath = path.join(TUTORIALS_ROOT, directoryName, "metadata.json");
   const source = await fs.readFile(metadataPath, "utf8");
-  return parseMetadata(JSON.parse(source) as unknown, directoryName);
+  const metadata: unknown = JSON.parse(source);
+  // Legacy articles keep locale metadata inline. A localized folder owns its article and cover.
+  const folders: string[] = [];
+  if (isRecord(metadata) && isRecord(metadata.locales)) {
+    const locales = metadata.locales;
+    await Promise.all(Object.entries(locales).map(async ([language, entry]) => {
+      if (typeof entry !== "string") return;
+      if (!/^[a-z]{2}(?:-[A-Z]{2})?$/.test(language) || entry !== language + "/metadata.json") {
+        throw new Error(`Invalid locale file for ${directoryName}/${language}`);
+      }
+      const file = path.join(TUTORIALS_ROOT, directoryName, language, "metadata.json");
+      locales[language] = JSON.parse(await fs.readFile(file, "utf8"));
+      folders.push(language);
+    }));
+  }
+  const parsed = parseMetadata(metadata, directoryName);
+  for (const language of folders) {
+    const entry = parsed.locales[language];
+    entry.contentFile = path.join(language, entry.contentFile);
+    entry.cover = path.join(language, entry.cover);
+  }
+  return parsed;
 }
 
 function availableLocales(metadata: TutorialMetadata) {

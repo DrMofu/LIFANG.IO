@@ -850,7 +850,7 @@ export function FormulaStage({
   </>;
 
   if (fingerMode) {
-    return <FingertrickStage active={active} moves={algoMoves} focus={canUseFocusMode && lowerLayerHidden}
+    return <FingertrickStage key={active.key} active={active} moves={algoMoves} focus={canUseFocusMode && lowerLayerHidden}
       smallScreen={smallScreen} allowMirror={!compactLayout} topControls={topControls} viewResetButton={viewResetButton}
       focusButton={focusButton} formulaPanel={formulaPanel} />;
   }

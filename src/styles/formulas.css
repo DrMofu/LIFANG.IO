@@ -1476,7 +1476,7 @@ button.algo-tok:not(.done):is(:hover, :focus-visible) {
   box-shadow: none;
 }
 .finger-transport { display: flex; align-items: center; gap: var(--control-gap); }
-.finger-transport button, .finger-panel button {
+.finger-transport button, .finger-steps button {
   border: 0;
   background: transparent;
   color: var(--tech-ink-2);
@@ -1565,7 +1565,7 @@ button.algo-tok:not(.done):is(:hover, :focus-visible) {
 }
 .finger-driver small { margin-left: 4px; }
 .finger-steps :is([aria-current], :hover) .finger-driver { color: inherit; }
-.finger-steps [aria-current], .finger-transport button:not(.finger-play):hover, .finger-panel button:hover {
+.finger-steps [aria-current], .finger-transport button:not(.finger-play):hover, .finger-steps button:hover {
   color: var(--tech-blue);
   background: var(--tech-blue-soft);
 }

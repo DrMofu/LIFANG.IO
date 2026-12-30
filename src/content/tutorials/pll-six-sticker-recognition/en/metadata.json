@@ -1,0 +1,8 @@
+{
+  "title": "Six-Sticker PLL Recognition",
+  "description": "Identify PLL cases using the six stickers in the top rows on the left and right",
+  "searchTitle": "Two-Sided PLL Recognition – All 21 Cases in Six Stickers",
+  "searchDescription": "Recognize all 21 PLL cases from six stickers on two sides of a 3×3 cube. Search 72 views by pattern or case name and compare look-alike cases.",
+  "contentFile": "article.md",
+  "cover": "cover.png"
+}

@@ -1,0 +1,27 @@
+{
+  "reading": "Reading the six stickers",
+  "example": "Example: ",
+  "features": "Visual glossary",
+  "sections": {
+    "bar": {
+      "title": "3×1 block on the left",
+      "intro": "With a 3×1 block on the left, adjacent headlights on the right mean Ua and opposite headlights mean Ub."
+    },
+    "headlight": {
+      "title": "Headlights on the left",
+      "intro": "Opposite headlights on both sides mean H. Adjacent headlights on the left and opposite headlights on the right mean Ua. Reverse the sides for Ub. With adjacent headlights on both sides, check for a checkerboard."
+    },
+    "inner": {
+      "title": "Inner pair on the left",
+      "intro": "The left pair touches the seam. With two inner pairs, three colors mean Aa or Ab and four colors mean V."
+    },
+    "outer": {
+      "title": "Outer pair on the left",
+      "intro": "The left pair sits away from the seam. Two outer pairs identify Y."
+    },
+    "mixed": {
+      "title": "Three different colors on the left",
+      "intro": "The left side has three different colors. If the right side does too, compare the two outermost stickers for bookends."
+    }
+  }
+}

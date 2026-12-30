@@ -1,7 +1,8 @@
 "use client";
+import { PracticeMobileDialog, PracticeMobilePanels, PracticeSettingsButton } from "@/components/practice/practice-mobile-panels";
 import { PracticeSettingsCard } from "@/components/practice/practice-settings-card";
 import { renderScoreValue, SolveMetrics } from "@/components/practice/solve-metrics";
-import { useLiveTime } from "@/components/ui/live-time";
+import { LiveTime, useLiveTime } from "@/components/ui/live-time";
 import type { SnapshotStore } from "@/lib/browser/snapshot-store";
 import { calculateTps, formatTps } from "@/lib/records/tps";
 import { fmtShort } from "@/lib/utils/format";
@@ -19,10 +20,15 @@ import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { isFormulaTrainerPhase,MAX_TRAINER_SESSION_ROUNDS,MIN_TRAINER_SESSION_ROUNDS } from "@/lib/training/trainer-preferences";
 import { TRAINER_SPECIALTIES, type FormulaHintStepStatus, type TrainerRoundResult, type TrainerSpecialty } from "@/lib/training/trainer-session-model";
 
-type TrainerSettingsPanelProps = {
+type TrainerSettingsBase = {
+  selectedPhase: TrainerSpecialty;
+  onSelectPhase?: (phase: TrainerSpecialty) => void;
   sessionRoundLimit: number;
   settingsLocked: boolean;
   updateSessionRoundLimit: (value: string) => void;
+};
+
+type TrainerSettingsPanelProps = TrainerSettingsBase & {
   isRecognitionSpecialty: boolean;
   recognitionIncludeSlices: boolean;
   changeRecognitionIncludeSlices: (next: boolean) => void;
@@ -30,8 +36,6 @@ type TrainerSettingsPanelProps = {
   changeRecognitionIncludeWideMoves: (next: boolean) => void;
   recognitionHintEnabled: boolean;
   changeRecognitionHintEnabled: (next: boolean) => void;
-  selectedPhase: TrainerSpecialty;
-  onSelectPhase?: (phase: TrainerSpecialty) => void;
   onOpenFormulaLibrary(): void;
   selectedCaseIds: { f2l: string[]; oll: string[]; pll: string[]; };
   f2lEdgeOnly: boolean;
@@ -49,15 +53,11 @@ type TrainerSettingsPanelProps = {
   canResetDisplayOrientation: boolean;
 };
 
-export function TrainerSettingsPanel({ sessionRoundLimit, settingsLocked, updateSessionRoundLimit, isRecognitionSpecialty, recognitionIncludeSlices, changeRecognitionIncludeSlices, recognitionIncludeWideMoves, changeRecognitionIncludeWideMoves, recognitionHintEnabled, changeRecognitionHintEnabled, selectedPhase, onSelectPhase, onOpenFormulaLibrary, selectedCaseIds, f2lEdgeOnly, changeF2lEdgeOnly, formulaHintEnabled, changeFormulaHintEnabled, formulaArrowEnabled, changeFormulaArrowEnabled, canUseFocusMode, f2lFocusMode, toggleF2lFocusMode, gyroDisabled, toggleGyroDisabled, resetDisplayOrientation, canResetDisplayOrientation }: TrainerSettingsPanelProps) {
+export function TrainerSettingsCard({ sessionRoundLimit, settingsLocked, updateSessionRoundLimit, selectedPhase, onSelectPhase, hint, children }: TrainerSettingsBase & { hint: string; children: ReactNode }) {
   const { t, locale } = useLanguage();
   const rounds = locale === "en"
     ? `${sessionRoundLimit} ${sessionRoundLimit === 1 ? "round" : "rounds"} per set`
     : `每组 ${sessionRoundLimit} 轮`;
-  const hint = isRecognitionSpecialty
-    ? t(recognitionHintEnabled ? "旋转箭头开" : "旋转箭头关")
-    : t(formulaHintEnabled ? "公式提示开" : "公式提示关");
-
   return (
     <PracticeSettingsCard page="trainer" isSmallScreen={!!onSelectPhase} summary={[rounds, hint]}>
       {onSelectPhase && (
@@ -78,6 +78,19 @@ export function TrainerSettingsPanel({ sessionRoundLimit, settingsLocked, update
         </span>
         <SettingNumber data-testid="trainer-round-limit" min={MIN_TRAINER_SESSION_ROUNDS} max={MAX_TRAINER_SESSION_ROUNDS} value={sessionRoundLimit} disabled={settingsLocked} aria-label={t("每组测试轮数")} onCommit={(value) => updateSessionRoundLimit(String(value))} />
       </label>
+      {children}
+    </PracticeSettingsCard>
+  );
+}
+
+export function TrainerSettingsPanel({ sessionRoundLimit, settingsLocked, updateSessionRoundLimit, isRecognitionSpecialty, recognitionIncludeSlices, changeRecognitionIncludeSlices, recognitionIncludeWideMoves, changeRecognitionIncludeWideMoves, recognitionHintEnabled, changeRecognitionHintEnabled, selectedPhase, onSelectPhase, onOpenFormulaLibrary, selectedCaseIds, f2lEdgeOnly, changeF2lEdgeOnly, formulaHintEnabled, changeFormulaHintEnabled, formulaArrowEnabled, changeFormulaArrowEnabled, canUseFocusMode, f2lFocusMode, toggleF2lFocusMode, gyroDisabled, toggleGyroDisabled, resetDisplayOrientation, canResetDisplayOrientation }: TrainerSettingsPanelProps) {
+  const { t } = useLanguage();
+  const hint = isRecognitionSpecialty
+    ? t(recognitionHintEnabled ? "旋转箭头开" : "旋转箭头关")
+    : t(formulaHintEnabled ? "公式提示开" : "公式提示关");
+
+  return (
+    <TrainerSettingsCard {...{ sessionRoundLimit, settingsLocked, updateSessionRoundLimit, selectedPhase, onSelectPhase, hint }}>
       {isRecognitionSpecialty ? (
         <div className="trainer-option-list">
           <SettingToggle label={t("加入中层转动")} checked={recognitionIncludeSlices} disabled={settingsLocked} onChange={changeRecognitionIncludeSlices} />
@@ -109,7 +122,7 @@ export function TrainerSettingsPanel({ sessionRoundLimit, settingsLocked, update
       <div className="ui-setting-actions ui-setting-divider">
         <button className="ui-setting-action trainer-reset-action" type="button" onClick={resetDisplayOrientation} disabled={!canResetDisplayOrientation} aria-keyshortcuts="R">{t("视角归位")}</button>
       </div>
-    </PracticeSettingsCard>
+    </TrainerSettingsCard>
   );
 }
 
@@ -126,11 +139,14 @@ const iconColors = {
 
 // In U/R/F order, color the FR edge and DFR corner on both visible sides.
 const iconFacelets = {
+  "color-reaction": "DDDDDDDDD" + "RRRRRRRRR" + "FFFFFFFFF",
   f2l: "UUUUUUUUU" + "RRRBRRBRR" + "FFFFFLFFL",
   oll: "UDUDDDUDU",
   pll: "DDDDDDDDD",
   "turn-recognition": "UUUUUUUUU" + "RRRRRRRRR" + "FFFFFFFFF",
 };
+
+const colorIcon = { ...iconColors, R: COLOR_HEX.orange, F: COLOR_HEX.green };
 
 const TrainerPhaseIcon = memo(function TrainerPhaseIcon({ phase }: { phase: TrainerSpecialty }) {
   const facelets = iconFacelets[phase];
@@ -139,7 +155,7 @@ const TrainerPhaseIcon = memo(function TrainerPhaseIcon({ phase }: { phase: Trai
       {phase === "oll" || phase === "pll" ? (
         <FormulaTopViewImage faceOnly transparentBackground cubeStyle="classic" facelets={facelets} faceColors={iconColors} />
       ) : (
-        <FormulaCubeImage className="trainer-phase-cube" cubeStyle="classic" facelets={facelets} faceColors={iconColors} />
+        <FormulaCubeImage className="trainer-phase-cube" cubeStyle="classic" facelets={facelets} faceColors={phase === "color-reaction" ? colorIcon : iconColors} />
       )}
       {phase === "pll" && <>
         <Undo className="trainer-swap-top" size={16} strokeWidth={3} />
@@ -163,6 +179,7 @@ export function TrainerCatalogPanel({ selectedPhase, selectPhase, settingsLocked
           <button
             key={key}
             type="button"
+            className={key === "color-reaction" ? "trainer-color-option" : undefined}
             aria-label={t(name)}
             aria-pressed={selectedPhase === key}
             disabled={settingsLocked}
@@ -175,7 +192,7 @@ export function TrainerCatalogPanel({ selectedPhase, selectPhase, settingsLocked
             }}
           >
             <TrainerPhaseIcon phase={key} />
-            {key === "turn-recognition" ? t("trainer.turns") : key.toUpperCase()}
+            {key === "turn-recognition" ? t("trainer.turns") : key === "color-reaction" ? t(name) : key.toUpperCase()}
             {selectedPhase === key && <Check size={16} strokeWidth={3} aria-hidden="true" />}
           </button>
         ))}
@@ -291,17 +308,20 @@ export type TrainerScoreSummary = {
   kind: "recognition";
   time: SnapshotStore<number>;
   progress: string;
-  recognitionCorrect: number;
-  recognitionWrong: number;
-  recognitionAccuracy: number;
-  recognitionAverageResponseMs: number | null;
-} | {
+} & RecognitionMetrics | ({ kind: "color" } & RecognitionMetrics) | {
   kind: "cfop";
   lastRound: TrainerRoundResult | undefined;
   sessionAverageObserveMs: number | null;
   sessionAverageSolveMs: number | null;
   sessionTps: number | null;
   sessionSuccessRate: number | null;
+};
+
+type RecognitionMetrics = {
+  recognitionCorrect: number;
+  recognitionWrong: number;
+  recognitionAccuracy: number;
+  recognitionAverageResponseMs: number | null;
 };
 
 function RecognitionScore({ time, progress }: { time: SnapshotStore<number>; progress: string }) {
@@ -333,7 +353,7 @@ export function TrainerScorePanel({ summary, historyList }: { summary: TrainerSc
   const { t } = useLanguage();
   const round = summary.kind === "cfop" ? summary.lastRound : undefined;
   const roundTps = round && !round.dnf && round.solveMs !== null ? calculateTps(round.moves, round.solveMs) : null;
-  const metrics = summary.kind === "recognition" ? [
+  const metrics = summary.kind !== "cfop" ? [
     [t("正确"), summary.recognitionCorrect],
     [t("错误"), summary.recognitionWrong],
     [t("正确率"), `${summary.recognitionAccuracy}%`],
@@ -346,7 +366,7 @@ export function TrainerScorePanel({ summary, historyList }: { summary: TrainerSc
   ];
 
   return (
-    <div className="practice-score-panel trainer-results-panel ui-info-panel">
+    <div className="practice-score-panel trainer-results-panel ui-info-panel" data-kind={summary.kind}>
       <div className="practice-card-head">
         <div className="practice-title-line">
           <div className="practice-card-title">{t("trainer.current")}</div>
@@ -360,7 +380,7 @@ export function TrainerScorePanel({ summary, historyList }: { summary: TrainerSc
       </div>
       {summary.kind === "recognition"
         ? <RecognitionScore time={summary.time} progress={summary.progress} />
-        : <RoundScore round={round} />}
+        : summary.kind === "cfop" && <RoundScore round={round} />}
       <div className="solve-phase-grid" aria-live="polite">
         {metrics.map(([label, value]) => (
           <div className="solve-phase-card" key={label}>
@@ -372,4 +392,105 @@ export function TrainerScorePanel({ summary, historyList }: { summary: TrainerSc
       {historyList}
     </div>
   );
+}
+
+export function TrainerTimer({
+  wide, prompt, state, countdown, progress, dnf = 0, time, format, secondary,
+  active, onToggle, needsConnection, disabled, showKeyboardHints, children,
+}: {
+  wide: boolean;
+  prompt?: ReactNode;
+  state: string;
+  countdown: number;
+  progress: string;
+  dnf?: number;
+  time: SnapshotStore<number>;
+  format?: (ms: number) => string;
+  secondary: ReactNode;
+  active: boolean;
+  onToggle(): void;
+  needsConnection?: boolean;
+  disabled?: boolean;
+  showKeyboardHints: boolean;
+  children?: ReactNode;
+}) {
+  const { t } = useLanguage();
+  return (
+    <div className={`stage-timer-stack${wide ? " trainer-recognition-timer-stack" : ""}`}>
+      {prompt}
+      <div className={`timer practice-timer timer-${state}`}>
+        {state === "countdown" ? (
+          <div className="t-display" aria-live="polite">{countdown}</div>
+        ) : (
+          <>
+            <div className="trainer-session-progress" aria-live="polite">
+              <span className="trainer-session-progress-label">{t("本组进度")}</span>
+              <span className="trainer-session-progress-value">{progress}</span>
+              {dnf > 0 && <span className="trainer-session-progress-label">DNF <span className="metric-value">{dnf}</span></span>}
+            </div>
+            <LiveTime store={time} format={format} />
+            {secondary}
+          </>
+        )}
+      </div>
+      <div className="timer-controls trainer-timer-controls">
+        <button className="practice-btn practice-btn-primary" type="button" onClick={onToggle}
+          disabled={disabled} aria-keyshortcuts={showKeyboardHints ? "Space" : undefined}>
+          <span>{active
+            ? t(showKeyboardHints ? "结束测试 · 按 SPACE" : "结束测试")
+            : needsConnection ? t("连接智能魔方") : t(showKeyboardHints ? "开始 · 按 SPACE" : "开始")}</span>
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export type TrainerPageProps = {
+  selectedPhase: TrainerSpecialty;
+  setSelectedPhase(phase: TrainerSpecialty): void;
+  isSmallScreen: boolean;
+  mobileSettingsOpen: boolean;
+  setMobileSettingsOpen(open: boolean): void;
+  sessionRoundLimit: number;
+  setSessionRoundLimit(value: string): void;
+};
+
+export function TrainerLayout({
+  selectedPhase, selectPhase, settingsLocked, isSmallScreen, mobileSettingsOpen, setMobileSettingsOpen,
+  settings, score, secondary, mobileHistory, overlay, children,
+}: TrainerCatalogPanelProps & Pick<TrainerPageProps, "isSmallScreen" | "mobileSettingsOpen" | "setMobileSettingsOpen"> & {
+  settings: ReactNode; score: ReactNode; secondary: ReactNode; mobileHistory: ReactNode;
+  overlay?: ReactNode; children: ReactNode;
+}) {
+  const { t } = useLanguage();
+  return <>
+    <main className="practice-layout trainer-layout">
+      {isSmallScreen ? (
+        <PracticeMobilePanels panels={[score, ...(mobileHistory ? [mobileHistory] : [])]} overlay={overlay} />
+      ) : (
+        <div className="practice-info">
+          <section className="practice-left trainer-left">
+            <TrainerCatalogPanel {...{ selectedPhase, selectPhase, settingsLocked }} />
+            {settings}
+          </section>
+          <section className="practice-right trainer-right">
+            {score}
+            {secondary}
+          </section>
+        </div>
+      )}
+      <section className="practice-center">
+        <div className={selectedPhase === "color-reaction" ? "practice-stage color-stage" : "practice-stage trainer-stage"}>
+          {children}
+          <div className="practice-mobile-actions">
+            <PracticeSettingsButton label="专项设置" expanded={mobileSettingsOpen} onClick={() => setMobileSettingsOpen(true)} disabled={settingsLocked} />
+          </div>
+        </div>
+      </section>
+    </main>
+    {isSmallScreen && mobileSettingsOpen && <PracticeMobileDialog title={t("专项设置")} kicker="SETTINGS" onClose={() => setMobileSettingsOpen(false)}>
+      {settings}
+    </PracticeMobileDialog>}
+  </>;
 }

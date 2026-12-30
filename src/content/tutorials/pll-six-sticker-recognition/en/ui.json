@@ -1,0 +1,60 @@
+{
+  "back": "Back to tutorials",
+  "tableOfContents": "On this page",
+  "breadcrumb": "Tutorials",
+  "siteSuffix": " | LiFang.io",
+  "caseTitle": "{name} Perm Recognition",
+  "viewTitles": [
+    "View 1",
+    "View 2",
+    "View 3",
+    "View 4"
+  ],
+  "exampleSuffix": " Perm · ",
+  "skip": "Skip",
+  "pll": "PLL",
+  "patternLeft": "{pattern} on the left",
+  "patternRight": "{pattern} on the right",
+  "differentColors": "Three different colors",
+  "stickerOptions": [
+    "None",
+    "Color initials",
+    "Six-sticker code"
+  ],
+  "caseCount": [
+    "{n} case, ",
+    "{n} cases, "
+  ],
+  "viewCount": [
+    "{n} view",
+    "{n} views"
+  ],
+  "placeholder": "PLL or feature",
+  "featuresGroup": "Features",
+  "checkerGroup": "Checkerboard",
+  "colorGroup": "Colors",
+  "cornerGroup": "Corner permutation",
+  "searchLabel": "Search PLLs or features",
+  "search": "Search",
+  "index": "PLL index",
+  "stickerLabels": "Sticker labels",
+  "codeHelp": "F is green, R orange, B blue and L red. Search any six-letter code.",
+  "filters": "More filters",
+  "close": "Close",
+  "clearSearch": "Clear search",
+  "contents": "Contents",
+  "results": "Search results",
+  "remove": "Remove ",
+  "conflict": "A 6-sticker checkerboard alternates throughout, so it cannot contain a 3×1 block.",
+  "noMatch": "No matching views. Remove a filter or search by PLL name.",
+  "clearFilters": "Clear all",
+  "topLayer": "Top layer",
+  "left": "Left",
+  "right": "Right",
+  "rightPattern": "Right pattern",
+  "cue": "Recognition cue",
+  "enlarge": "Enlarge top layer ",
+  "rightPrefix": "Right: ",
+  "algorithm": "Algorithm",
+  "comparison": "How to tell them apart"
+}

@@ -1,5 +1,4 @@
 "use client";
-import { LiveTime } from "@/components/ui/live-time";
 import { createSnapshotStore } from "@/lib/browser/snapshot-store";
 import { useCubeConnection, type CubeMoveSignal } from "@/components/connection/cube-connection-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
@@ -7,12 +6,12 @@ import { TurnSpeed } from "@/components/cube/turn-speed";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useGyroPowerNotice } from "@/components/notifications/gyro-power-notice";
 import { useNotification } from "@/components/notifications/notification-provider";
-import { useInspectionAudio } from "@/components/practice/use-inspection-audio";
-import { PracticeMobileDialog,PracticeMobilePanels,PracticeSettingsButton } from "@/components/practice/practice-mobile-panels";
+import { useTrainerCountdown } from "@/components/trainer/use-trainer-countdown";
+import { ColorReactionTrainer } from "@/components/trainer/color-reaction-trainer";
 import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
 import { LocalDataPage } from "@/components/shell/app-shell";
 import { FormulaLibraryDialog } from "@/components/trainer/formula-library-dialog";
-import { TrainerCatalogPanel,TrainerHintPanel,TrainerRecognitionPanel,TrainerScorePanel,TrainerSettingsPanel } from "@/components/trainer/trainer-panels";
+import { TrainerLayout,TrainerTimer,type TrainerPageProps,TrainerHintPanel,TrainerRecognitionPanel,TrainerScorePanel,TrainerSettingsPanel } from "@/components/trainer/trainer-panels";
 import { TrainerRecognitionHistory } from "@/components/trainer/trainer-recognition-history";
 import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { readTrainerHintMethods,saveTrainerHintMethods } from "@/lib/training/trainer-preferences";
@@ -28,7 +27,7 @@ import { getInitialCubeVisualState } from "@/lib/cube/cube-visual-state";
 import { applyMoveToFacelets,applyMoveToFormulaFacelets,applyMovesToFormulaFacelets } from "@/lib/cube/facelets-pattern";
 import { appendUndoStackMoves,buildUndoStack,getRemainingUndoStack,normalizeMove,splitInvalidPendingMoves,} from "@/lib/cube/move-sequence";
 import { PendingMoveQueue } from "@/lib/cube/pending-move-queue";
-import { mountSmartCube,type CubeDisplayState,type CubeQuaternion,type SmartCubeApi } from "@/lib/cube/smart-cube";
+import { mountSmartCube,type CubeDisplayState,type CubeGyroPose,type SmartCubeApi } from "@/lib/cube/smart-cube";
 import { getArchiveScopedStorageKey } from "@/lib/records/solve-history";
 import { TurnCounter,calculateTps,formatTps } from "@/lib/records/tps";
 import { F2L_FOCUS_SOLVED_FACELETS,SOLVED_FACELETS,canUseFocusModeForPhase,createFormulaTrainerScenario,focusSolvedFaceletsForPhase,phaseComplete,type CfopTrainerPhase } from "@/lib/training/cfop-trainer";
@@ -54,12 +53,8 @@ function freshFormulaHintStatus(moves: string[]) {
 }
 
 function CfopTrainerClient() {
-  const { t } = useLanguage();
-  const { notify } = useNotification();
-  const keyboardHints = useKeyboardHints();
   const [isSmallScreen, setIsSmallScreen] = useState(() => window.matchMedia("(width <= 700px)").matches);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
-  const showKeyboardHints = keyboardHints && !isSmallScreen;
   useEffect(() => {
     const query = window.matchMedia("(width <= 700px)");
     const update = () => {
@@ -70,11 +65,33 @@ function CfopTrainerClient() {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+  const [selectedPhase, changePhase] = useState<TrainerSpecialty>(readStoredTrainerPhase);
+  const [sessionRoundLimit, changeRounds] = useState(readStoredTrainerSessionRounds);
+  const props: TrainerPageProps = {
+    isSmallScreen, mobileSettingsOpen, setMobileSettingsOpen, selectedPhase, sessionRoundLimit,
+    setSelectedPhase(phase) {
+      saveStoredTrainerPhase(phase);
+      changePhase(phase);
+    },
+    setSessionRoundLimit(value) {
+      const parsed = Number.parseInt(value, 10);
+      if (!Number.isFinite(parsed)) return;
+      const next = normalizeTrainerSessionRounds(parsed);
+      changeRounds(next);
+      saveStoredTrainerSessionRounds(next);
+    },
+  };
+  return selectedPhase === "color-reaction" ? <ColorReactionTrainer {...props} /> : <CubeTrainer {...props} />;
+}
+
+function CubeTrainer({ selectedPhase, setSelectedPhase, sessionRoundLimit, setSessionRoundLimit, isSmallScreen, mobileSettingsOpen, setMobileSettingsOpen }: TrainerPageProps) {
+  const { t } = useLanguage();
+  const { notify } = useNotification();
+  const keyboardHints = useKeyboardHints();
+  const showKeyboardHints = keyboardHints && !isSmallScreen;
   const cubeMountRef = useRef<HTMLDivElement | null>(null);
   const cubeApiRef = useRef<SmartCubeApi | null>(null);
   const stateRef = useRef<TrainerState>("idle");
-  const { playInspectionBeep, cancelInspectionAudio } = useInspectionAudio(stateRef, "countdown");
-  const [selectedPhase, setSelectedPhase] = useState<TrainerSpecialty>(readStoredTrainerPhase);
   const selectedPhaseRef = useRef(selectedPhase);
   const scenarioRotationRef = useRef(0);
   const currentFaceletsRef = useRef(SOLVED_FACELETS);
@@ -119,7 +136,6 @@ function CfopTrainerClient() {
   const [solveTime] = useState(() => createSnapshotStore(0));
   const setObserveMs = observeTime.setSnapshot;
   const setSolveMs = solveTime.setSnapshot;
-  const [recognitionCountdown, setRecognitionCountdown] = useState(3);
   const [timerKind, setTimerKind] = useState<"observe" | "solve" | "untimed">("solve");
   const [sessionResults, setSessionResults] = useState<TrainerRoundResult[]>([]);
   const [selectedCaseIds, setSelectedCaseIds] = useState(() => ({
@@ -149,7 +165,6 @@ function CfopTrainerClient() {
   const [formulaHintWrong, setFormulaHintWrong] = useState(false);
   const [formulaHintUndoDisplay, setFormulaHintUndoDisplay] = useState<string[]>([]);
   const { notifyGyroEnabled } = useGyroPowerNotice();
-  const [sessionRoundLimit, setSessionRoundLimit] = useState(readStoredTrainerSessionRounds);
   const [sessionInProgress, setSessionInProgress] = useState(false);
   const [viewResetEnabled, setViewResetEnabled] = useState(false);
   const [recognitionIncludeSlices, setRecognitionIncludeSlices] = useState(() => readStoredTrainerBoolean(TRAINER_RECOGNITION_SLICES_KEY));
@@ -179,6 +194,7 @@ function CfopTrainerClient() {
   const { orientation, faceColors, cubeStyle, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance } = useCubeAppearance();
   const connected = connectionState === "connected";
   const connecting = connectionState === "connecting";
+  const { countdown, startCountdown } = useTrainerCountdown(connected && state === "countdown");
   const isRecognitionSpecialty = selectedPhase === "turn-recognition";
   const recognitionSequenceVisible = isRecognitionSpecialty && state === "solving" && recognitionMoves.length > 0;
   const canResetDisplayOrientation = viewResetEnabled || !gyroDisabled;
@@ -316,15 +332,19 @@ function CfopTrainerClient() {
     setViewResetEnabled(displayState ? !isDefaultDisplayState(displayState) : false);
   }, []);
 
-  const applyGyroOrientation = useCallback((quaternion: CubeQuaternion) => {
+  const applyGyroOrientation = useCallback((quaternion: CubeGyroPose) => {
     if (gyroDisabledRef.current) return;
     cubeApiRef.current?.setGyroOrientation(quaternion);
   }, []);
 
   useEffect(() => {
+    if (!connected) {
+      cubeApiRef.current?.resetGyroOrientation();
+      return;
+    }
     if (gyroDisabled) return;
     return subscribeGyro(applyGyroOrientation);
-  }, [applyGyroOrientation, subscribeGyro, gyroDisabled]);
+  }, [applyGyroOrientation, connected, subscribeGyro, gyroDisabled]);
 
   const resetSessionResults = useCallback(() => {
     sessionResultsRef.current = [];
@@ -824,8 +844,13 @@ function CfopTrainerClient() {
     updateTrainerState("observe");
   }, [setObserveMs, setSolveMs, updateTrainerState]);
 
-  const beginFormulaScenario = useCallback(async (phase: CfopTrainerPhase, runId: number, caseId?: string, rotation?: CfopTrainerScenario["rotation"]) => {
-    updateTrainerState("loading");
+  const beginFormulaScenario = useCallback(async (phase: CfopTrainerPhase, runId: number, options: {
+    caseId?: string;
+    rotation?: CfopTrainerScenario["rotation"];
+    start?: Promise<boolean>;
+  } = {}) => {
+    const { caseId, rotation, start } = options;
+    if (!start) updateTrainerState("loading");
     try {
       const nextScenario = await createFormulaTrainerScenario(phase, { includeRotations: formulaRotationVariants[phase], selectedCaseIds: caseId ? [caseId] : selectedCaseIds[phase], methodPreferences: hintMethodsRef.current, rotation, useStandardAlgorithm: formulaHintEnabledRef.current });
       if (!mountedRef.current || runIdRef.current !== runId || selectedPhaseRef.current !== phase) return;
@@ -833,6 +858,8 @@ function CfopTrainerClient() {
       const nextFocusFacelets = focusSolvedFacelets
         ? await applyMovesToFormulaFacelets(focusSolvedFacelets, nextScenario.setupMoves)
         : null;
+      // Prepare the first case during the countdown without revealing it or starting observation.
+      if (start && !(await start)) return;
       if (!mountedRef.current || runIdRef.current !== runId || selectedPhaseRef.current !== phase) return;
       setHintScenario(nextScenario);
       scenarioRotationRef.current = nextScenario.rotation;
@@ -862,27 +889,6 @@ function CfopTrainerClient() {
     void beginTrainerRound(runIdRef.current);
   }, [beginTrainerRound, discardVisualPendingMoves, connected, sessionInProgress]);
 
-  useEffect(() => {
-    if (!connected || state === "ended" || state === "cancelled") {
-      cancelInspectionAudio();
-      return;
-    }
-    if (state !== "countdown") return;
-    const timer = window.setTimeout(() => {
-      if (stateRef.current !== "countdown") return;
-      if (recognitionCountdown > 1) {
-        setRecognitionCountdown(recognitionCountdown - 1);
-        playInspectionBeep("soft");
-        return;
-      }
-      playInspectionBeep("bright");
-      prepareRecognitionSequence();
-      solveStartRef.current = recognitionPromptStartRef.current;
-      updateTrainerState("solving");
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [cancelInspectionAudio, connected, playInspectionBeep, prepareRecognitionSequence, recognitionCountdown, state, updateTrainerState]);
-
   const startTraining = useCallback(async () => {
     if (sessionInProgress) {
       endTraining();
@@ -894,14 +900,24 @@ function CfopTrainerClient() {
     }
     resetRun();
     setSessionInProgress(true);
-    if (selectedPhaseRef.current === "turn-recognition") {
-      setRecognitionCountdown(3);
-      updateTrainerState("countdown");
-      playInspectionBeep("soft");
+    updateTrainerState("countdown");
+    const phase = selectedPhaseRef.current;
+    const runId = runIdRef.current;
+    if (isFormulaTrainerPhase(phase)) {
+      const start = startCountdown().then(started => {
+        if (!started || !mountedRef.current || runIdRef.current !== runId) return false;
+        // Slow case loading must not leave the last countdown digit on screen.
+        updateTrainerState("loading");
+        return true;
+      });
+      await beginFormulaScenario(phase, runId, { start });
       return;
     }
-    await beginTrainerRound(runIdRef.current);
-  }, [beginTrainerRound, endTraining, openConnectionPrompt, connected, playInspectionBeep, resetRun, sessionInProgress, updateTrainerState]);
+    if (!(await startCountdown()) || !mountedRef.current || runIdRef.current !== runId) return;
+    prepareRecognitionSequence();
+    solveStartRef.current = recognitionPromptStartRef.current;
+    updateTrainerState("solving");
+  }, [beginFormulaScenario, connected, endTraining, openConnectionPrompt, prepareRecognitionSequence, resetRun, sessionInProgress, startCountdown, updateTrainerState]);
 
   useEffect(() => {
     if (!autoNextPending) return;
@@ -1034,18 +1050,13 @@ function CfopTrainerClient() {
   const selectPhase = (phase: TrainerSpecialty) => {
     if (settingsLocked) return;
     selectedPhaseRef.current = phase;
-    saveStoredTrainerPhase(phase);
     setSelectedPhase(phase);
     resetRun();
   };
 
   const updateSessionRoundLimit = (value: string) => {
     if (settingsLocked) return;
-    const parsed = Number.parseInt(value, 10);
-    if (!Number.isFinite(parsed)) return;
-    const next = normalizeTrainerSessionRounds(parsed);
-    setSessionRoundLimit(next);
-    saveStoredTrainerSessionRounds(next);
+    setSessionRoundLimit(value);
     resetRun();
   };
 
@@ -1070,10 +1081,6 @@ function CfopTrainerClient() {
       ))}
     </ol>
   ) : null;
-
-  const catalogPanel = (
-    <TrainerCatalogPanel selectedPhase={selectedPhase} selectPhase={selectPhase} settingsLocked={settingsLocked} />
-  );
 
   const changeRecognitionIncludeSlices = (next: boolean) => {
     setRecognitionIncludeSlices(next);
@@ -1164,7 +1171,7 @@ formulaHintVisible && (
       hintMethodsRef.current = { ...hintMethodsRef.current, [hintScenario.caseId]: id };
       saveTrainerHintMethods(hintMethodsRef.current);
       const runId = ++runIdRef.current;
-      void beginFormulaScenario(selectedPhase, runId, hintScenario.caseId, hintScenario.rotation);
+      void beginFormulaScenario(selectedPhase, runId, { caseId: hintScenario.caseId, rotation: hintScenario.rotation });
     }}
     formulaHintMoves={formulaHintMoves}
     formulaHintUndoDisplay={formulaHintUndoDisplay}
@@ -1195,81 +1202,40 @@ recognitionSequenceVisible ? (
   ) : null;
   return (
     <>
-      <main className="practice-layout trainer-layout">
-        <div className="practice-info">
-        <section className="practice-left trainer-left">
-          {!isSmallScreen && catalogPanel}
-          {!isSmallScreen && settingsPanel}
-
-        </section>
-
-        <section className="practice-right trainer-right">
-          {!isSmallScreen && scorePanel}
-          {!isSmallScreen && hintPanel}
-        </section>
-        </div>
-
-        {isSmallScreen && <PracticeMobilePanels panels={[scorePanel, ...(historyPanel ? [historyPanel] : [])]}
-          overlay={recognitionPanel || hintPanel} />}
-
-        <section className="practice-center">
-          <div className="practice-stage trainer-stage">
-            <div ref={cubeMountRef} className="cube-mount" />
-
-            <div className={`stage-timer-stack${isRecognitionSpecialty && !isSmallScreen ? " trainer-recognition-timer-stack" : ""}`}>
-              {!isSmallScreen && recognitionPanel}
-              <div className={`timer practice-timer timer-${state}`}>
-                {state === "countdown" ? (
-                  <div className="t-display" aria-live="polite">{recognitionCountdown}</div>
-                ) : (
-                  <>
-                    <div className="trainer-session-progress" aria-live="polite">
-                      <span className="trainer-session-progress-label">{t("本组进度")}</span>
-                      <span className="trainer-session-progress-value">{sessionProgress}</span>
-                      {!isRecognitionSpecialty && sessionDnfCount > 0 && <span className="trainer-session-progress-label">DNF <span className="metric-value">{sessionDnfCount}</span></span>}
-                    </div>
-                    <LiveTime store={timerKind === "observe" ? observeTime : solveTime}
-                      format={timerKind === "untimed" ? () => fmtTime(null) : undefined} />
-                    <TurnSpeed average={isRecognitionSpecialty ? recognitionAverageTps : undefined} />
-                  </>
-                )}
-              </div>
-
-              <div className="timer-controls trainer-timer-controls">
-                <button
-                  className="practice-btn practice-btn-primary"
-                  type="button"
-                  onClick={startTraining}
-                  disabled={connecting}
-                  aria-keyshortcuts={showKeyboardHints ? "Space" : undefined}
-                >
-                  <span>{sessionInProgress
-                    ? t(showKeyboardHints ? "结束测试 · 按 SPACE" : "结束测试")
-                    : connected ? t(showKeyboardHints ? "开始 · 按 SPACE" : "开始") : t("连接智能魔方")}</span>
-                </button>
-                {!isRecognitionSpecialty && sessionInProgress && state === "error" && (
-                  <button
-                    className="practice-btn practice-btn-ghost trainer-retry-btn"
-                    type="button"
-                    onClick={retryTrainerRound}
-                    disabled={!connected || connecting}
-                    data-tooltip={trainerError ?? undefined}
-                  >
-                    <span>{t("重试本局")}</span>
-                  </button>
-                )}
-                {abandonButton}
-              </div>
-            </div>
-            <div className="practice-mobile-actions">
-              <PracticeSettingsButton label="专项设置" expanded={mobileSettingsOpen} onClick={() => setMobileSettingsOpen(true)} disabled={settingsLocked} />
-            </div>
-          </div>
-        </section>
-      </main>
-      {isSmallScreen && mobileSettingsOpen && <PracticeMobileDialog title={t("专项设置")} kicker="SETTINGS" onClose={() => setMobileSettingsOpen(false)}>
-        {settingsPanel}
-      </PracticeMobileDialog>}
+      <TrainerLayout {...{ selectedPhase, selectPhase, settingsLocked, isSmallScreen, mobileSettingsOpen, setMobileSettingsOpen }}
+        settings={settingsPanel} score={scorePanel} secondary={hintPanel}
+        mobileHistory={historyPanel} overlay={recognitionPanel || hintPanel}>
+        <div ref={cubeMountRef} className="cube-mount" />
+        <TrainerTimer
+          wide={isRecognitionSpecialty && !isSmallScreen}
+          prompt={!isSmallScreen && recognitionPanel}
+          state={state}
+          countdown={countdown}
+          progress={sessionProgress}
+          dnf={isRecognitionSpecialty ? 0 : sessionDnfCount}
+          time={timerKind === "observe" ? observeTime : solveTime}
+          format={timerKind === "untimed" ? () => fmtTime(null) : undefined}
+          secondary={<TurnSpeed average={isRecognitionSpecialty ? recognitionAverageTps : undefined} />}
+          active={sessionInProgress}
+          onToggle={startTraining}
+          needsConnection={!connected}
+          disabled={connecting}
+          showKeyboardHints={showKeyboardHints}
+        >
+          {!isRecognitionSpecialty && sessionInProgress && state === "error" && (
+            <button
+              className="practice-btn practice-btn-ghost trainer-retry-btn"
+              type="button"
+              onClick={retryTrainerRound}
+              disabled={!connected || connecting}
+              data-tooltip={trainerError ?? undefined}
+            >
+              <span>{t("重试本局")}</span>
+            </button>
+          )}
+          {abandonButton}
+        </TrainerTimer>
+      </TrainerLayout>
       {formulaLibraryOpen && isFormulaTrainerPhase(selectedPhase) && (
         <FormulaLibraryDialog phase={selectedPhase} selectedIds={selectedCaseIds[selectedPhase]} includeRotations={formulaRotationVariants[selectedPhase]}
           onClose={() => setFormulaLibraryOpen(false)}

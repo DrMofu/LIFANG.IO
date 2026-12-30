@@ -338,9 +338,9 @@
   z-index: 120;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   width: 360px;
-  height: 450px;
+  height: calc(450px + var(--ui-control-size) + 8px);
   padding-bottom: 6px;
   color: var(--tech-ink);
   background: var(--detail-bg);
@@ -696,6 +696,13 @@
   min-height: 26px;
   padding: 2px 0;
   font-size: var(--ui-type-md);
+}
+
+.top-connect-resets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .top-connect-disconnect {
