@@ -2,208 +2,208 @@
   "pll-aa": {
     "FRFRBB": {
       "detail": "Left 4-sticker checkerboard\nRight outer pair",
-      "table": "Left 4-sticker checkerboard, right outer pair."
+      "table": "Left 4-sticker checkerboard, right outer pair"
     },
     "FRRBBF": {
       "detail": "Inner pairs on both sides\n#1 and #2 are adjacent colors",
-      "table": "#1 and #2 are adjacent colors."
+      "table": "#1 and #2 are adjacent colors"
     },
     "FFBLRF": {
       "detail": "Left · outer pair\nRight · all different\n#3 and #5 are adjacent colors",
-      "table": "#3 and #5 are adjacent colors."
+      "table": "#3 and #5 are adjacent colors"
     },
     "FBRBLB": {
       "detail": "Left · all different\nRight · adjacent headlights\nNo checkerboard",
-      "table": "Adjacent headlights, no checkerboard."
+      "table": "Adjacent headlights, no checkerboard"
     }
   },
   "pll-ab": {
     "FLFRFB": {
       "detail": "Left · adjacent headlights\nRight · all different\nNo checkerboard",
-      "table": "Adjacent headlights, no checkerboard."
+      "table": "Adjacent headlights, no checkerboard"
     },
     "FBBLLF": {
       "detail": "Inner pairs on both sides\n#5 and #6 are adjacent colors",
-      "table": "#5 and #6 are adjacent colors."
+      "table": "#5 and #6 are adjacent colors"
     },
     "FFRBRB": {
       "detail": "Right 4-sticker checkerboard\nLeft outer pair",
-      "table": "Right 4-sticker checkerboard, left outer pair."
+      "table": "Right 4-sticker checkerboard, left outer pair"
     },
     "FLRBFF": {
       "detail": "Left · all different\nRight · outer pair\n#2 and #4 are adjacent colors",
-      "table": "#2 and #4 are adjacent colors."
+      "table": "#2 and #4 are adjacent colors"
     }
   },
   "pll-e": {
     "FRBLBR": {
       "detail": "Three different colors on each side\n#2 and #6 match, #1 and #5 differ",
-      "table": "#2 and #6 match, #1 and #5 differ."
+      "table": "#2 and #6 match, #1 and #5 differ"
     },
     "FLBLFR": {
       "detail": "Three different colors on each side\n#1 and #5 match, #2 and #6 differ",
-      "table": "#1 and #5 match, #2 and #6 differ."
+      "table": "#1 and #5 match, #2 and #6 differ"
     }
   },
   "pll-f": {
     "FFFRLB": {
       "detail": "Left · 3×1 block\nRight · all different",
-      "table": "A 3×1 block on the left and three different colors on the right."
+      "table": "A 3×1 block on the left and three different colors on the right"
     },
     "FLRBBB": {
       "detail": "Left · all different\nRight · 3×1 block",
-      "table": "Three different colors on the left and a 3×1 block on the right."
+      "table": "Three different colors on the left and a 3×1 block on the right"
     },
     "FBRBRF": {
       "detail": "4-sticker checkerboard in the middle\nBookends",
-      "table": "Bookends around a 4-sticker checkerboard."
+      "table": "Bookends around a 4-sticker checkerboard"
     },
     "FLBLBF": {
       "detail": "4-sticker checkerboard in the middle\nBookends",
-      "table": "Bookends around a 4-sticker checkerboard."
+      "table": "Bookends around a 4-sticker checkerboard"
     }
   },
   "pll-ga": {
     "FLFRBB": {
       "detail": "Left · headlights\nRight · outer pair\nFour colors",
-      "table": "Four colors, no checkerboard."
+      "table": "Four colors, no checkerboard"
     },
     "FRRBLF": {
       "detail": "Left · inner pair\nRight · all different\n#1 and #2 are adjacent colors",
-      "table": "#1 and #2 are adjacent colors."
+      "table": "#1 and #2 are adjacent colors"
     },
     "FLRBRB": {
       "detail": "Right 4-sticker checkerboard\nThree different colors on the left",
-      "table": "Right 4-sticker checkerboard, three different colors on the left."
+      "table": "Right 4-sticker checkerboard, three different colors on the left"
     },
     "FRBLBF": {
       "detail": "Three different colors on each side\nFour colors\n#5 and #6 are opposite colors",
-      "table": "Four colors. #5 and #6 are opposite colors."
+      "table": "Four colors · #5 and #6 are opposite colors"
     }
   },
   "pll-gb": {
     "FBFRLB": {
       "detail": "Left · opposite headlights\nRight · all different\nFour colors",
-      "table": "Opposite headlights, four colors."
+      "table": "Opposite headlights, four colors"
     },
     "FBBLRF": {
       "detail": "Left · inner pair\nRight · all different\n#2 and #5 are adjacent colors",
-      "table": "#2 and #5 are adjacent colors."
+      "table": "#2 and #5 are adjacent colors"
     },
     "FBRBFB": {
       "detail": "Left · all different\nRight · opposite headlights\nThree colors",
-      "table": "Opposite headlights, three colors."
+      "table": "Opposite headlights, three colors"
     },
     "FBRBFF": {
       "detail": "Left · all different\nRight · outer pair\n#1 and #2 are opposite colors",
-      "table": "#1 and #2 are opposite colors."
+      "table": "#1 and #2 are opposite colors"
     }
   },
   "pll-gc": {
     "FRFRLB": {
       "detail": "Left 4-sticker checkerboard\nThree different colors on the right",
-      "table": "Left 4-sticker checkerboard, three different colors on the right."
+      "table": "Left 4-sticker checkerboard, three different colors on the right"
     },
     "FFRBLB": {
       "detail": "Left · outer pair\nRight · headlights\nFour colors",
-      "table": "Four colors, no checkerboard."
+      "table": "Four colors, no checkerboard"
     },
     "FRBLLF": {
       "detail": "Left · all different\nRight · inner pair\n#5 and #6 are adjacent colors",
-      "table": "#5 and #6 are adjacent colors."
+      "table": "#5 and #6 are adjacent colors"
     },
     "FBRBLF": {
       "detail": "Three different colors on each side\nFour colors\n#1 and #2 are opposite colors",
-      "table": "Four colors. #1 and #2 are opposite colors."
+      "table": "Four colors · #1 and #2 are opposite colors"
     }
   },
   "pll-gd": {
     "FBFRFB": {
       "detail": "Left · opposite headlights\nRight · all different\nThree colors",
-      "table": "Opposite headlights, three colors."
+      "table": "Opposite headlights, three colors"
     },
     "FFBLBF": {
       "detail": "Left · outer pair\nRight · all different\n#5 and #6 are opposite colors",
-      "table": "#5 and #6 are opposite colors."
+      "table": "#5 and #6 are opposite colors"
     },
     "FLRBFB": {
       "detail": "Left · all different\nRight · opposite headlights\nFour colors",
-      "table": "Opposite headlights, four colors."
+      "table": "Opposite headlights, four colors"
     },
     "FLRBBF": {
       "detail": "Left · all different\nRight · inner pair\n#2 and #5 are adjacent colors",
-      "table": "#2 and #5 are adjacent colors."
+      "table": "#2 and #5 are adjacent colors"
     }
   },
   "pll-h": {
     "FBFRLR": {
       "detail": "Opposite headlights on both sides",
-      "table": "Opposite headlights on both sides."
+      "table": "Opposite headlights on both sides"
     }
   },
   "pll-ja": {
     "FFFRRB": {
       "detail": "Left · 3×1 block\nRight · inner pair",
-      "table": "A 3×1 block on the left and an inner pair on the right."
+      "table": "A 3×1 block on the left and an inner pair on the right"
     },
     "FFRBBB": {
       "detail": "Left · outer pair\nRight · 3×1 block",
-      "table": "An outer pair on the left and a 3×1 block on the right."
+      "table": "An outer pair on the left and a 3×1 block on the right"
     },
     "FFRBBF": {
       "detail": "Left · outer pair\nRight · inner pair\nBookends",
-      "table": "Bookends."
+      "table": "Bookends"
     },
     "FFBLLF": {
       "detail": "Left · outer pair\nRight · inner pair\nBookends",
-      "table": "Bookends."
+      "table": "Bookends"
     }
   },
   "pll-jb": {
     "FFFRBB": {
       "detail": "Left · 3×1 block\nRight · outer pair",
-      "table": "A 3×1 block on the left and an outer pair on the right."
+      "table": "A 3×1 block on the left and an outer pair on the right"
     },
     "FRRBBB": {
       "detail": "Left · inner pair\nRight · 3×1 block",
-      "table": "An inner pair on the left and a 3×1 block on the right."
+      "table": "An inner pair on the left and a 3×1 block on the right"
     },
     "FRRBFF": {
       "detail": "Left · inner pair\nRight · outer pair\nBookends",
-      "table": "Bookends."
+      "table": "Bookends"
     },
     "FBBLFF": {
       "detail": "Left · inner pair\nRight · outer pair\nBookends",
-      "table": "Bookends."
+      "table": "Bookends"
     }
   },
   "pll-na": {
     "FBBLRR": {
       "detail": "Left · inner pair\nRight · outer pair\nThe ends differ",
-      "table": "The ends differ."
+      "table": "The ends differ"
     }
   },
   "pll-nb": {
     "FFBLLR": {
       "detail": "Left · outer pair\nRight · inner pair\nThe ends differ",
-      "table": "The ends differ."
+      "table": "The ends differ"
     }
   },
   "pll-ra": {
     "FLFRRB": {
       "detail": "Left · adjacent headlights\nRight · inner pair",
-      "table": "Adjacent headlights on the left and an inner pair on the right."
+      "table": "Adjacent headlights on the left and an inner pair on the right"
     },
     "FFRBRF": {
       "detail": "Left · outer pair\nRight · all different\nThree colors\n#2 and #5 are adjacent colors",
-      "table": "Three colors. #2 and #5 are adjacent colors."
+      "table": "Three colors · #2 and #5 are adjacent colors"
     },
     "FBRBRB": {
       "detail": "Right 5-sticker checkerboard"
     },
     "FLBLRF": {
       "detail": "Three different colors on each side\n#4 and #5 are opposite colors",
-      "table": "#4 and #5 are opposite colors."
+      "table": "#4 and #5 are opposite colors"
     }
   },
   "pll-rb": {
@@ -212,111 +212,111 @@
     },
     "FRRBLB": {
       "detail": "Left · inner pair\nRight · adjacent headlights",
-      "table": "An inner pair on the left and adjacent headlights on the right."
+      "table": "An inner pair on the left and adjacent headlights on the right"
     },
     "FLBLFF": {
       "detail": "Left · all different\nRight · outer pair\nThree colors\n#2 and #5 are adjacent colors",
-      "table": "Three colors. #2 and #5 are adjacent colors."
+      "table": "Three colors · #2 and #5 are adjacent colors"
     },
     "FLRBRF": {
       "detail": "Three different colors on each side\n#2 and #3 are opposite colors",
-      "table": "#2 and #3 are opposite colors."
+      "table": "#2 and #3 are opposite colors"
     }
   },
   "pll-skip": {
     "FFFRRR": {
       "detail": "Each side has a 3×1 block\nSkip PLL and turn the top layer to align it if needed",
-      "table": "Skip PLL and turn the top layer to align it if needed.",
+      "table": "Skip PLL and turn the top layer to align it if needed",
       "enlarged": "Each side has a 3×1 block.\nSkip PLL and turn the top layer to align it if needed."
     }
   },
   "pll-t": {
     "FBFRRB": {
       "detail": "Left · opposite headlights\nRight · inner pair",
-      "table": "Opposite headlights on the left and an inner pair on the right."
+      "table": "Opposite headlights on the left and an inner pair on the right"
     },
     "FRRBFB": {
       "detail": "Left · inner pair\nRight · opposite headlights",
-      "table": "An inner pair on the left and opposite headlights on the right."
+      "table": "An inner pair on the left and opposite headlights on the right"
     },
     "FFRBLF": {
       "detail": "Left · outer pair\nRight · all different\n#3 and #5 are opposite colors",
-      "table": "#3 and #5 are opposite colors."
+      "table": "#3 and #5 are opposite colors"
     },
     "FRBLFF": {
       "detail": "Left · all different\nRight · outer pair\n#2 and #4 are opposite colors",
-      "table": "#2 and #4 are opposite colors."
+      "table": "#2 and #4 are opposite colors"
     }
   },
   "pll-ua": {
     "FRFRLR": {
-      "detail": "Left · Adjacent headlights\nRight · Opposite headlights",
-      "table": "Left · Adjacent headlights. Right · Opposite headlights."
+      "detail": "Left · adjacent headlights\nRight · opposite headlights",
+      "table": "Left · adjacent headlights, Right · opposite headlights"
     },
     "FBFRRR": {
-      "detail": "Left · Opposite headlights\nRight · 3×1 block",
-      "table": "Left · Opposite headlights. Right · 3×1 block."
+      "detail": "Left · opposite headlights\nRight · 3×1 block",
+      "table": "Left · opposite headlights, Right · 3×1 block"
     },
     "FFFRBR": {
-      "detail": "Left · 3×1 block\nRight · Adjacent headlights",
-      "table": "Left · 3×1 block. Right · Adjacent headlights."
+      "detail": "Left · 3×1 block\nRight · adjacent headlights",
+      "table": "Left · 3×1 block, Right · adjacent headlights"
     },
     "FRFRBR": {
-      "detail": "Adjacent headlights on both sides\n4-sticker checkerboard from the left",
-      "table": "Adjacent headlights on both sides. 4-sticker checkerboard from the left."
+      "detail": "Adjacent headlights on both sides\nLeft 4-sticker checkerboard",
+      "table": "Adjacent headlights on both sides, Left 4-sticker checkerboard"
     }
   },
   "pll-ub": {
     "FLFRFR": {
-      "detail": "Adjacent headlights on both sides\n4-sticker checkerboard from the right",
-      "table": "Adjacent headlights on both sides. 4-sticker checkerboard from the right."
+      "detail": "Adjacent headlights on both sides\nRight 4-sticker checkerboard",
+      "table": "Adjacent headlights on both sides, Right 4-sticker checkerboard"
     },
     "FLFRRR": {
-      "detail": "Left · Adjacent headlights\nRight · 3×1 block",
-      "table": "Left · Adjacent headlights. Right · 3×1 block."
+      "detail": "Left · adjacent headlights\nRight · 3×1 block",
+      "table": "Left · adjacent headlights, Right · 3×1 block"
     },
     "FFFRLR": {
-      "detail": "Left · 3×1 block\nRight · Opposite headlights",
-      "table": "Left · 3×1 block. Right · Opposite headlights."
+      "detail": "Left · 3×1 block\nRight · opposite headlights",
+      "table": "Left · 3×1 block, Right · opposite headlights"
     },
     "FBFRFR": {
-      "detail": "Left · Opposite headlights\nRight · Adjacent headlights",
-      "table": "Left · Opposite headlights. Right · Adjacent headlights."
+      "detail": "Left · opposite headlights\nRight · adjacent headlights",
+      "table": "Left · opposite headlights, Right · adjacent headlights"
     }
   },
   "pll-v": {
     "FBBLLR": {
       "detail": "Inner pairs on both sides\nThe ends differ",
-      "table": "The ends differ."
+      "table": "The ends differ"
     },
     "FFBLBR": {
       "detail": "Left · outer pair\nRight · all different\nThe ends differ",
-      "table": "The ends differ."
+      "table": "The ends differ"
     },
     "FLBLRR": {
       "detail": "Left · all different\nRight · outer pair\nThe ends differ",
-      "table": "The ends differ."
+      "table": "The ends differ"
     },
     "FLBLBR": {
       "detail": "4-sticker checkerboard in the middle\nThe ends differ",
-      "table": "Middle 4-sticker checkerboard with different ends."
+      "table": "Middle 4-sticker checkerboard with different ends"
     }
   },
   "pll-y": {
     "FBBLFR": {
       "detail": "Left · inner pair\nRight · all different\nThe ends differ",
-      "table": "The ends differ."
+      "table": "The ends differ"
     },
     "FFBLRR": {
       "detail": "Outer pairs on both sides"
     },
     "FRBLLR": {
       "detail": "Left · all different\nRight · inner pair\nThe ends differ",
-      "table": "The ends differ."
+      "table": "The ends differ"
     },
     "FRBLFR": {
       "detail": "Three different colors on each side\n#1 matches #5, and #2 matches #6",
-      "table": "#1 matches #5, and #2 matches #6."
+      "table": "#1 matches #5, and #2 matches #6"
     }
   },
   "pll-z": {
@@ -324,8 +324,8 @@
       "detail": "6-sticker checkerboard"
     },
     "FLFRBR": {
-      "detail": "Adjacent headlights on both sides\n4 colors",
-      "table": "Adjacent headlights on both sides. 4 colors."
+      "detail": "Adjacent headlights on both sides\nFour colors",
+      "table": "Adjacent headlights on both sides, Four colors"
     }
   }
 }

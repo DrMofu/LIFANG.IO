@@ -261,19 +261,19 @@ export const comparisons = [
     ["Ga", "FRBLBF", [[4, 5]]],
   ]),
   compare("h-z", [
-    ["H", "FBFRLR", "light-type"],
-    ["Z", "FLFRBR", "light-type"],
+    ["H", "FBFRLR", [[4, 5]]],
+    ["Z", "FLFRBR", [[4, 5]]],
   ]),
   compare("ua-ub-FFFRBR", [
-    ["Ua", "FFFRBR", "light-type"],
-    ["Ub", "FFFRLR", "light-type"],
+    ["Ua", "FFFRBR", [[4, 5]]],
+    ["Ub", "FFFRLR", [[4, 5]]],
   ]),
   compare("ua-ub-FBFRRR", [
-    ["Ua", "FBFRRR", "light-type"],
-    ["Ub", "FLFRRR", "light-type"],
+    ["Ua", "FBFRRR", [[0, 1]]],
+    ["Ub", "FLFRRR", [[0, 1]]],
   ]),
-  compare("ua-ub-FRFRBR", [
-    ["Ua", "FRFRBR", "checker"],
+  compare("ua-ub-FRFRLR", [
+    ["Ua", "FRFRLR", "checker"],
     ["Ub", "FBFRFR", "checker"],
   ]),
   compare("ua-ub-z", [

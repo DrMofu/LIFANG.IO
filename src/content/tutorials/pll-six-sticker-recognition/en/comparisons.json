@@ -171,38 +171,38 @@
     }
   },
   "h-z": {
-    "heading": "Compare the middle with the ends on each side.",
+    "heading": "Headlights on both sides and four colors. Compare #5 and #6.",
     "rows": {
-      "H-FBFRLR": "Opposite headlights on both sides.",
-      "Z-FLFRBR": "Adjacent headlights on both sides, four colors."
+      "H-FBFRLR": "#5 and #6 are opposite colors.",
+      "Z-FLFRBR": "#5 and #6 are adjacent colors."
     }
   },
   "ua-ub-FFFRBR": {
-    "heading": "With a 3×1 block on the left, check the right headlights.",
+    "heading": "Left 3×1 block, right headlights. Compare #5 and #6.",
     "rows": {
-      "Ua-FFFRBR": "Adjacent headlights on the right.",
-      "Ub-FFFRLR": "Opposite headlights on the right."
+      "Ua-FFFRBR": "#5 and #6 are adjacent colors.",
+      "Ub-FFFRLR": "#5 and #6 are opposite colors."
     }
   },
   "ua-ub-FBFRRR": {
-    "heading": "With a 3×1 block on the right, check the left headlights.",
+    "heading": "Right 3×1 block, left headlights. Compare #1 and #2.",
     "rows": {
-      "Ua-FBFRRR": "Opposite headlights on the left.",
-      "Ub-FLFRRR": "Adjacent headlights on the left."
+      "Ua-FBFRRR": "#1 and #2 are opposite colors.",
+      "Ub-FLFRRR": "#1 and #2 are adjacent colors."
     }
   },
-  "ua-ub-FRFRBR": {
-    "heading": "Both cases have headlights on both sides and a 4-sticker checkerboard. Check which side the checkerboard is on.",
+  "ua-ub-FRFRLR": {
+    "heading": "Adjacent headlights on one side, opposite headlights on the other. Which side has the 4-sticker checkerboard?",
     "rows": {
-      "Ua-FRFRBR": "The 4-sticker checkerboard is on the left.",
-      "Ub-FBFRFR": "The 4-sticker checkerboard is on the right."
+      "Ua-FRFRLR": "Left 4-sticker checkerboard.",
+      "Ub-FBFRFR": "Right 4-sticker checkerboard."
     }
   },
   "ua-ub-z": {
-    "heading": "With adjacent headlights on both sides, check the length and position of the checkerboard. If there is none, look for four colors.",
+    "heading": "Adjacent headlights on both sides. Check the length and position of the checkerboard.",
     "rows": {
-      "Ua-FRFRBR": "4-sticker checkerboard from the left.",
-      "Ub-FLFRFR": "4-sticker checkerboard from the right.",
+      "Ua-FRFRBR": "Left 4-sticker checkerboard.",
+      "Ub-FLFRFR": "Right 4-sticker checkerboard.",
       "Z-FRFRFR": "6-sticker checkerboard.",
       "Z-FLFRBR": "Four colors, no checkerboard."
     }

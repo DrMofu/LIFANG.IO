@@ -9,7 +9,7 @@
     },
     "headlight": {
       "title": "Headlights on the left",
-      "intro": "Opposite headlights on both sides mean H. Adjacent headlights on the left and opposite headlights on the right mean Ua. Reverse the sides for Ub. With adjacent headlights on both sides, check for a checkerboard."
+      "intro": "Opposite headlights on both sides mean H. Adjacent headlights on the left and opposite headlights on the right mean Ua. Reverse the sides for Ub. With adjacent headlights on both sides, check the length and position of the checkerboard to tell Ua, Ub and Z apart."
     },
     "inner": {
       "title": "Inner pair on the left",

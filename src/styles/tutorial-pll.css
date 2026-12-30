@@ -46,11 +46,12 @@
   background: var(--term-ink);
 }
 .pll-term[data-split][data-recognition="block"],
+.pll-term[data-recognition="checker"],
 .pll-term[data-recognition="mixed"] {
   outline: 1px solid var(--term-ink);
   outline-offset: -1px;
 }
-.pll-term[data-split] > .pll-position,
+.pll-term[data-split]:is([data-recognition="block"], [data-recognition="checker"]) > :first-child,
 .pll-term[data-recognition="mixed"] {
   color: var(--term-ink);
   background: #fff;
@@ -426,7 +427,7 @@ a.pll-feature:hover strong { color: var(--tech-blue-2); }
 
 @media (width <= 700px) {
   .pll-reader > section + section { margin-top: 42px; }
-  .pll-reader .pll-feature { grid-template-columns: minmax(0, 1fr) min(55%, 152px) 18px; gap: 8px; padding: 12px 0; font-size: 14px; }
+  .pll-reader .pll-feature { grid-template-columns: minmax(7em, 1fr) minmax(0, min(55%, 152px)) 18px; gap: 8px; padding: 12px 0; font-size: 14px; }
   .pll-feature strong { overflow-wrap: anywhere; }
   .pll-feature > span:last-of-type { grid-area: 2 / 1 / auto / -1; }
   .pll-table tr { grid-template-columns: 20% 16% 16% 30% 18%; }
