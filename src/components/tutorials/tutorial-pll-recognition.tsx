@@ -1,4 +1,5 @@
 "use client";
+import { useSearchTarget } from "@/lib/search/client";
 
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronLeft, Search, SlidersHorizontal, X } from "lucide-react";
@@ -153,7 +154,8 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
     const root = article?.closest<HTMLElement>(".tutorial-scroll");
     if (!article || !root) return;
     const sections = Array.from(article.querySelectorAll<HTMLElement>(":scope > section[id]"));
-    const target = sections.find(node => node.id === page.hash);
+    const target = sections.find(node => node.id === page.hash)
+      ?? (/^(feature|compare)-/.test(page.hash) ? document.getElementById(page.hash) : null);
     if (page.top !== undefined || !target || target === sections[0]) {
       root.scrollTop = page.top ?? 0;
     } else {
@@ -210,6 +212,12 @@ export function TutorialPllRecognition({ caseId, locale, title, contentsLabel, b
     else window.history.pushState(state, "", "#" + hash);
     setPage({ hash, top });
   }
+
+  useSearchTarget(url => {
+    if (url.pathname !== window.location.pathname) return false;
+    navigate(url.hash.slice(1) || firstChapter);
+    return true;
+  });
 
   function returnToArticle(keepInput = false) {
     const origin: Location = window.history.state?.pllOrigin ?? { hash: firstChapter };

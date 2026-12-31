@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Only versioned production requests can be reused across releases.
@@ -38,6 +39,32 @@ const englishTutorials = readdirSync(tutorials, { withFileTypes: true })
   .filter(article => !article.draft && article.locales.en)
   .map(article => article.slug);
 
+const searchLocales = ["zh", "en"] as const;
+const searchPath = (locale: string) => `/search/index.${locale}.json`;
+const searchHeaders: { source: string; headers: { key: string; value: string }[] }[] = [];
+
+// Load the same server-side TypeScript readers as the site, once per production build.
+async function buildSearchFiles() {
+  const { createJiti } = await import("jiti");
+  const load = createJiti(__filename, {
+    alias: { "@": join(__dirname, "src"), "server-only": require.resolve("next/dist/compiled/server-only/empty") },
+  });
+  const { buildSearch }: typeof import("./src/lib/search/build") = load("./src/lib/search/build");
+  mkdirSync(join(__dirname, "public/search"), { recursive: true });
+  for (const locale of searchLocales) {
+    const source = searchPath(locale);
+    const body = JSON.stringify(await buildSearch(locale));
+    const output = join(__dirname, "public", source);
+    if (!existsSync(output) || readFileSync(output, "utf8") !== body) writeFileSync(output, body);
+    const tag = createHash("sha256").update(body).digest("hex");
+    searchHeaders.push({ source, headers: [
+      { key: "Cache-Control", value: "public, no-cache" },
+      { key: "ETag", value: `W/"${tag}"` },
+      { key: "Vary", value: "Accept-Encoding" },
+    ] });
+  }
+}
+
 const nextConfig: NextConfig = {
   env: {
     ENGLISH_TUTORIALS: englishTutorials.join(","),
@@ -45,7 +72,7 @@ const nextConfig: NextConfig = {
     FINGERTRICK_GLOVE: production ? glove.url : glove.name,
   },
   async headers() {
-    return assets.flatMap(({ name, version }) => {
+    return [...searchHeaders, ...assets.flatMap(({ name, version }) => {
       const source = `/fingertricks/${name}`;
       const gzip = source.replace(/\.br$/, ".gz");
       return [
@@ -59,18 +86,20 @@ const nextConfig: NextConfig = {
         ...(production ? [source, gzip].map(path => ({
           source: path,
           has: [{ type: "query" as const, key: "v", value: version }],
-          headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+          headers: [{ key: "Cache-Control", value: "public, max-age=604800, immutable" }],
         })) : []),
       ];
-    });
+    })];
   },
   async rewrites() {
     return {
-      beforeFiles: assets.map(({ name }) => ({
+      beforeFiles: [...(production ? [] : searchLocales.map(locale => ({
+        source: searchPath(locale), destination: `/search/preview/${locale}`,
+      }))), ...assets.map(({ name }) => ({
         source: `/fingertricks/${name}`,
         missing: [acceptsBr],
         destination: `/fingertricks/${name.replace(/\.br$/, ".gz")}`,
-      })),
+      }))],
       afterFiles: [],
       fallback: [],
     };
@@ -131,4 +160,7 @@ function buildFontStylesheet() {
 
 buildFontStylesheet();
 
-export default nextConfig;
+export default async function config(phase: string) {
+  if (phase === PHASE_PRODUCTION_BUILD) await buildSearchFiles();
+  return nextConfig;
+}

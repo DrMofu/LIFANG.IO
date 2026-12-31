@@ -1,4 +1,5 @@
 "use client";
+import { useSearchTarget } from "@/lib/search/client";
 
 import { FormulaCatalog } from "@/components/formulas/formula-catalog";
 import { FormulaMetadata } from "@/components/formulas/formula-metadata";
@@ -57,6 +58,8 @@ export function FormulasApp() {
 function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; prerender?: boolean }) {
   const { locale } = useLanguage();
   const [page, setPage] = useState(() => initialPage(route, prerender));
+  const [targetMethod, setTargetMethod] = useState(() =>
+    prerender ? null : new URLSearchParams(window.location.search).get("method"));
   const [catalogView, setCatalogView] = useState<FormulaCatalogView>(() => prerender ? "grid" : readFormulaCatalogView());
   const [preferences, setPreferences] = useState(() => prerender ? {} : readMethodPreferences());
   const [favorites, setFavorites] = useState(() => prerender ? [] : readFavs());
@@ -77,6 +80,19 @@ function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; 
   }, []);
   const compact = useSyncExternalStore(subscribeLayout, isMobileFormulaLayout, serverMobileFormulaLayout);
 
+  useSearchTarget(url => {
+    const target = formulaRoutes.get(withoutLocale(url.pathname));
+    if (prerender || !target) return false;
+    const next = initialPage(target);
+    window.history.replaceState({ ...window.history.state, formulaPage: page }, "");
+    window.history.pushState({ formulaPage: next }, "", url);
+    setPage(next);
+    setTargetMethod(url.searchParams.get("method"));
+    setCatalogRevision(revision => revision + 1);
+    setPickerOpen(false);
+    return true;
+  });
+
   useEffect(() => {
     if (prerender) return;
     cleanupFormulaRecordSpeedData();
@@ -86,6 +102,7 @@ function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; 
       const restored = event.state?.formulaPage ?? initialPage(formulaRoutes.get(path));
       // Discard transient search and collapsed groups that could hide the restored selection.
       setCatalogRevision((revision) => revision + 1);
+      setTargetMethod(new URLSearchParams(window.location.search).get("method"));
       setPage(restored);
       saveFormulaState(restored);
       setPickerOpen(false);
@@ -98,8 +115,9 @@ function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; 
     const next = { ...page, ...patch };
     if (patch.cat && patch.cat !== "favorites") path = formulaPath(patch.cat);
     if (path) {
+      setTargetMethod(null);
       const href = localizedPath(path, locale);
-      if (href !== window.location.pathname) {
+      if (href !== window.location.pathname + window.location.search) {
         // A category click changes the catalog only. Back must also restore the case beside it.
         window.history.replaceState({ ...window.history.state, formulaPage: page }, "");
         window.history.pushState({ formulaPage: next }, "", href);
@@ -111,7 +129,7 @@ function FormulaWorkspace({ route, prerender = false }: { route?: FormulaRoute; 
 
   const activeCase = cases.find((item) => item.id === page.activeCaseId)
     ?? cases.find((item) => item.sourceCat === page.cat) ?? cases[0];
-  const active = preferredCaseVariant(activeCase, preferences);
+  const active = activeCase.variants.find(method => method.key === targetMethod) ?? preferredCaseVariant(activeCase, preferences);
 
   function toggleCatalogView() {
     const next = catalogView === "grid" ? "list" : "grid";

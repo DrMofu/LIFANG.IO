@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { LANGUAGE_COOKIE, localizedPath } from "@/lib/i18n/i18n";
+import { trainerRoutes } from "@/lib/training/trainer-routes";
+import { LANGUAGE_COOKIE, localizedPath, withoutLocale } from "@/lib/i18n/i18n";
 
 const englishTutorials = new Set(process.env.ENGLISH_TUTORIALS?.split(","));
 
@@ -20,6 +21,13 @@ function prefersEnglish(header: string | null) {
 
 export function proxy(request: NextRequest) {
   const { headers, nextUrl } = request;
+  const phase = nextUrl.searchParams.get("phase");
+  if (phase && withoutLocale(nextUrl.pathname) === "/trainer" && trainerRoutes.has(`/trainer/${phase}`)) {
+    const target = nextUrl.clone();
+    target.pathname += `/${phase}`;
+    target.searchParams.delete("phase");
+    return NextResponse.redirect(target, 308);
+  }
   // Only negotiate top-level browser visits. Keep raw HTML, prefetches and
   // client-side route requests tied to their canonical URL.
   if (request.method !== "GET" || headers.get("sec-fetch-mode") !== "navigate" ||
@@ -28,6 +36,7 @@ export function proxy(request: NextRequest) {
       headers.get("sec-purpose")?.includes("prefetch")) return;
 
   const path = nextUrl.pathname;
+  if (path === "/en/trainer") return;
   if (path.startsWith("/articles/") && !englishTutorials.has(path.split("/")[2])) return;
 
   const saved = request.cookies.get(LANGUAGE_COOKIE)?.value;
@@ -42,5 +51,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/practice", "/trainer", "/stats", "/settings", "/formulas/:path*", "/articles/:path*"],
+  matcher: ["/", "/practice", "/trainer/:path*", "/en/trainer", "/stats", "/settings", "/formulas/:path*", "/articles/:path*"],
 };

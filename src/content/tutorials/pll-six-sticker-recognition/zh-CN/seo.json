@@ -1,11 +1,11 @@
 {
   "pll-aa": {
-    "title": "Aa Perm 识别｜三色内侧两格同色与 Ab、Ga 的区别",
-    "description": "Aa Perm 的四种六格图。两侧都是内侧两格同色时，左侧中格与外角互为邻色即可认出 Aa。对比 Ab、V 和 Ga。"
+    "title": "Aa Perm 识别｜用书挡和对色区分 Aa、Ab 和 V",
+    "description": "Aa Perm 的四种六格图。两侧都是内侧两格同色且有书挡时，最右两格互为对色就是 Aa。对比 Ab、V 和 Ga。"
   },
   "pll-ab": {
     "title": "Ab Perm 识别｜用邻色区分 Ab 和 Aa",
-    "description": "Ab Perm 的四种六格图。两侧都是内侧两格同色时，右侧中格与外角互为邻色即可认出 Ab。对比 Aa、V 和 Gc。"
+    "description": "Ab Perm 的四种六格图。两侧都是内侧两格同色且有书挡时，最右两格互为邻色就是 Ab。对比 Aa、V 和 Gc。"
   },
   "pll-e": {
     "title": "E Perm 识别｜两种外角配色与 Y、V 的区别",
@@ -73,7 +73,7 @@
   },
   "pll-v": {
     "title": "V Perm 识别｜内侧两格同色，如何区分 V、Y 和 E",
-    "description": "V Perm 的四种六格图解。两侧都是内侧两格同色且为四色时可识别 V。两侧三格各异时，对照 E 和 Y 的外角配色。"
+    "description": "V Perm 的四种六格图解。两侧都是内侧两格同色且无书挡时可识别 V。两侧三格各异时，对照 E 和 Y 的外角配色。"
   },
   "pll-y": {
     "title": "Y Perm 识别｜外侧两格同色，如何区分 Y、V 和 E",

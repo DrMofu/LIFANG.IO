@@ -48,7 +48,8 @@ export function PracticeSettingsButton({ onClick, disabled, expanded, label = "ç
   );
 }
 
-export function PracticeMobilePanels({ panels, overlay, disabled, onChange }: {
+export function PracticeMobilePanels({ panels, overlay, disabled, onChange, initialIndex = 0 }: {
+  initialIndex?: number;
   panels: ReactNode[];
   overlay?: ReactNode;
   disabled?: boolean;
@@ -56,7 +57,7 @@ export function PracticeMobilePanels({ panels, overlay, disabled, onChange }: {
 }) {
   const { t } = useLanguage();
   const hasOverlay = Boolean(overlay);
-  const [page, setPage] = useState({ index: 0, previous: null as number | null, direction: null as "left" | "right" | null, hasOverlay });
+  const [page, setPage] = useState({ index: initialIndex, previous: null as number | null, direction: null as "left" | "right" | null, hasOverlay });
   const startRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const swipedRef = useRef(false);
   if (page.hasOverlay !== hasOverlay) {

@@ -180,7 +180,7 @@ export function PracticeDailyTestPanel({
   const { t, locale } = useLanguage();
   const displayDate = dailyTest?.localDate ?? todayLocalDate;
   return (
-    <div className={`practice-card daily-test-card${isSmallScreen ? " ui-info-panel" : ""}`}>
+    <div tabIndex={-1} className={`practice-card daily-test-card${isSmallScreen ? " ui-info-panel" : ""}`}>
       <div className="practice-card-head">
         <div className="practice-title-line">
           <div className="practice-card-title">{t("每日测试")}</div>

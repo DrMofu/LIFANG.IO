@@ -49,13 +49,16 @@ body:has(.lf-home-app) {
   height: auto;
 }
 
+.home-copy .nav-search {
+  width: min(500px, 100%);
+  margin: 34px auto 0;
+}
+
 .home-nav {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  width: min(500px, 100%);
-  margin-right: auto;
-  margin-left: auto;
-  margin-top: 34px;
 }
 
 .home-nav .navitem {
@@ -91,7 +94,7 @@ body:has(.lf-home-app) {
 }
 
 .home-actions .top-connect-action > button {
-  width: 132px;
+  min-width: 132px;
   justify-content: center;
 }
 
@@ -157,7 +160,7 @@ body:has(.lf-home-app) {
     max-width: 45dvh;
   }
 
-  .home-nav {
+  .home-copy .nav-search {
     width: min(520px, 100%);
     margin-top: clamp(6px, 5dvh - 14px, 26px);
   }
@@ -175,7 +178,7 @@ body:has(.lf-home-app) {
   .home-nav .navitem {
     height: var(--ui-control-size);
     gap: 3px;
-    padding-inline: 4px;
+    padding-inline: 0;
     font-size: 11px;
   }
 

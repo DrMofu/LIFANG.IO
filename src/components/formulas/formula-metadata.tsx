@@ -1,21 +1,18 @@
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { FormulaRoute } from "@/lib/formulas/formula-routes";
 import { FORMULA_CATALOG, getFormulaVariants } from "@/lib/formulas/formulas-data";
-import { LANGUAGE_TAGS, localizedPath, SUPPORTED_LOCALES } from "@/lib/i18n/i18n";
-import { formulaLibrary, siteUrl } from "@/lib/seo";
+import { PageMetadata } from "@/components/shell/page-metadata";
+import { formulaLibrary } from "@/lib/seo";
 
 const ollAliases: Record<string, string> = {
   "oll-21": "H", "oll-22": "Pi", "oll-23": "Headlights", "oll-24": "Chameleon",
   "oll-25": "Bowtie", "oll-26": "Anti-Sune", "oll-27": "Sune",
 };
 
-// React hoists these tags into <head> on both static renders and history changes.
 export function FormulaMetadata({ path, route }: { path: string; route?: FormulaRoute }) {
   const { locale, t } = useLanguage();
   const zh = locale === "zh";
   const library = formulaLibrary[locale];
-  const canonical = siteUrl(localizedPath(path, locale));
-  const image = siteUrl("/practice.jpg");
   let { title, description } = library;
   if (route) {
     const { category, item } = route;
@@ -62,27 +59,5 @@ export function FormulaMetadata({ path, route }: { path: string; route?: Formula
         : `Browse all ${count} ${name} cases by diagram. Compare algorithms, watch 3D finger tricks in slow motion and practice online.`;
     }
   }
-  const shareTitle = zh ? `${title}｜立方` : `${title} | LiFang.io`;
-  return (
-    <>
-      <title>{shareTitle}</title>
-      <meta name="description" content={description} />
-      <link rel="canonical" href={canonical} />
-      {SUPPORTED_LOCALES.map((language) => (
-        <link key={language} rel="alternate" hrefLang={LANGUAGE_TAGS[language]} href={siteUrl(localizedPath(path, language))} />
-      ))}
-      <link rel="alternate" hrefLang="x-default" href={siteUrl(path)} />
-      <meta property="og:type" content="website" />
-      <meta property="og:site_name" content="LiFang.io" />
-      <meta property="og:url" content={canonical} />
-      <meta property="og:locale" content={zh ? "zh_CN" : "en_US"} />
-      <meta property="og:title" content={shareTitle} />
-      <meta property="og:description" content={description} />
-      <meta property="og:image" content={image} />
-      <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:title" content={shareTitle} />
-      <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={image} />
-    </>
-  );
+  return <PageMetadata path={path} title={title} description={description} />;
 }

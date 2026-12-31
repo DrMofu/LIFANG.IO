@@ -69,11 +69,11 @@
     }
   },
   "two-inner": {
-    "heading": "两侧都是内侧两格同色。先看首尾，有书挡时再看哪组互为邻色（1、2 格或 5、6 格）。",
+    "heading": "两侧都是内侧两格同色。先看有没有书挡，有书挡再看最右两格。",
     "rows": {
-      "V-FBBLLR": "首尾异色。",
-      "Aa-FRRBBF": "1、2 格互为邻色。",
-      "Ab-FBBLLF": "5、6 格互为邻色。"
+      "V-FBBLLR": "无书挡。",
+      "Aa-FRRBBF": "有书挡，最右两格互为对色。",
+      "Ab-FBBLLF": "有书挡，最右两格互为邻色。"
     }
   },
   "left-outer-right-inner": {
@@ -115,20 +115,20 @@
       "Gd-FLRBBF": "2、5 格互为邻色。"
     }
   },
-  "left-outer-four": {
-    "heading": "左侧外侧两格同色，右侧三格各异。四色时，比较 3、5 格。",
+  "left-outer-bookends": {
+    "heading": "左侧外侧两格同色。区分 Aa、T 和 V 时，先看书挡，再看右侧内侧两格。",
     "rows": {
-      "Aa-FFBLRF": "互为邻色。",
-      "T-FFRBLF": "互为对色。",
-      "V-FFBLBR": "同色。"
+      "Aa-FFBLRF": "有书挡，右侧内侧两格互为对色。",
+      "T-FFRBLF": "有书挡，右侧内侧两格互为邻色。",
+      "V-FFBLBR": "无书挡。"
     }
   },
-  "right-outer-four": {
-    "heading": "左侧三格各异，右侧外侧两格同色。四色时，比较 2、4 格。",
+  "right-outer-bookends": {
+    "heading": "右侧外侧两格同色。区分 Ab、T 和 V 时，先看书挡，再看左侧内侧两格。",
     "rows": {
-      "Ab-FLRBFF": "互为邻色。",
-      "T-FRBLFF": "互为对色。",
-      "V-FLBLRR": "同色。"
+      "Ab-FLRBFF": "有书挡，左侧内侧两格互为对色。",
+      "T-FRBLFF": "有书挡，左侧内侧两格互为邻色。",
+      "V-FLBLRR": "无书挡。"
     }
   },
   "left-outer-three": {

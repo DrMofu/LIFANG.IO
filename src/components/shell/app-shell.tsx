@@ -2,7 +2,7 @@
 
 import { type FocusEvent, type ReactNode, type SetStateAction, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Unlink } from "lucide-react";
+import { Bluetooth, Unlink } from "lucide-react";
 import { getCachedMacForDevice, removeCachedMacForDevice } from "@/lib/connection/smart-cube-connection";
 import Link from "next/link";
 import Image from "next/image";
@@ -14,19 +14,13 @@ import { useSystemNotification } from "@/components/notifications/system-notific
 import { useNotification } from "@/components/notifications/notification-provider";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { ConnectionDialog } from "@/components/connection/connection-dialog";
-import type { MessageKey } from "@/lib/i18n/i18n-messages";
 import { ArchivePanelBoundary, useArchiveReady } from "@/components/records/archive-startup";
 import { useClientReady } from "@/lib/browser/client-ready";
 import settings from "@/settings.json";
 
-const NAV: Array<{ href: string; labelKey: MessageKey; icon: string }> = [
-  { href: "/practice", labelKey: "nav.practice", icon: "practice" },
-  { href: "/trainer", labelKey: "nav.trainer", icon: "trainer" },
-  { href: "/formulas", labelKey: "nav.formulas", icon: "cube" },
-  { href: "/articles", labelKey: "nav.tutorials", icon: "tutorials" },
-  { href: "/stats", labelKey: "nav.stats", icon: "stats" },
-  { href: "/settings", labelKey: "nav.settings", icon: "settings" },
-];
+import { NavIcon } from "./nav-icon";
+import { NAV } from "@/lib/search/navigation";
+import { SearchButton } from "@/components/search/search-button";
 
 const PRACTICE_NAV = NAV.slice(0, 2);
 const SECONDARY_NAV = NAV.slice(2);
@@ -91,7 +85,8 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
     const nav = inlineNavRef.current;
     const brand = brandRef.current;
     const controls = topRightRef.current;
-    if (!topbar || !nav || !brand || !controls) return;
+    const search = topbar?.querySelector<HTMLElement>(".search-trigger");
+    if (!topbar || !nav || !brand || !controls || !search) return;
     const measure = () => {
       if (!window.matchMedia("(width > 700px) and (width <= 1240px)").matches) {
         setNavigationCollapsed(false);
@@ -103,10 +98,12 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
       const controlsWidth = inlineControls.reduce((width, element) => width + element.getBoundingClientRect().width, 0)
         + Math.max(0, inlineControls.length - 1) * (parseFloat(getComputedStyle(controls).columnGap) || 0);
       const available = topbar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      setNavigationCollapsed(brand.getBoundingClientRect().width + nav.getBoundingClientRect().width + controlsWidth + gap * 2 > available);
+      const navWidth = nav.getBoundingClientRect().width + search.getBoundingClientRect().width
+        + parseFloat(getComputedStyle(nav.parentElement!).columnGap);
+      setNavigationCollapsed(brand.getBoundingClientRect().width + navWidth + controlsWidth + gap * 2 > available);
     };
     const observer = new ResizeObserver(measure);
-    [topbar, brand, nav, ...Array.from(controls.children)].forEach((element) => observer.observe(element));
+    [topbar, brand, nav, search, ...Array.from(controls.children)].forEach((element) => observer.observe(element));
     window.addEventListener("resize", measure);
     measure();
     return () => {
@@ -177,116 +174,119 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
           {settings.version}
         </button>
       </div>
-      <nav className="topnav topnav-desktop" aria-label={t("nav.main")}>
-        <div
-          ref={practiceGroupRef}
-          className={`navgroup${practiceMenuOpen ? " open" : ""}`}
-          onPointerEnter={(event) => {
-            if (event.pointerType === "mouse") setPracticeMenuOpen(true);
-          }}
-          onPointerLeave={(event) => {
-            if (event.pointerType === "mouse") setPracticeMenuOpen(false);
-          }}
-          onFocus={(event) => {
-            if (event.target.matches(":focus-visible")) setPracticeMenuOpen(true);
-          }}
-          onBlur={closePracticeMenuOnBlur}
-        >
-          <Link
-            href={localizedPath(activePracticeItem.href, locale)}
-            className={`navitem navitem-button navgroup-trigger${practiceGroupActive ? " active" : ""}`}
-            style={practiceTriggerStyle}
-            aria-current={practiceGroupActive ? "page" : undefined}
-            aria-haspopup="menu"
-            aria-expanded={practiceMenuOpen}
-            onClick={(event) => {
-              if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch") {
-                event.preventDefault();
-                setPracticeMenuOpen((open) => !open);
-                return;
-              }
-              setPracticeMenuOpen(false);
+      <div className="nav-search">
+        <nav className="topnav topnav-desktop" aria-label={t("nav.main")}>
+          <div
+            ref={practiceGroupRef}
+            className={`navgroup${practiceMenuOpen ? " open" : ""}`}
+            onPointerEnter={(event) => {
+              if (event.pointerType === "mouse") setPracticeMenuOpen(true);
             }}
+            onPointerLeave={(event) => {
+              if (event.pointerType === "mouse") setPracticeMenuOpen(false);
+            }}
+            onFocus={(event) => {
+              if (event.target.matches(":focus-visible")) setPracticeMenuOpen(true);
+            }}
+            onBlur={closePracticeMenuOnBlur}
           >
-            <NavIcon name={activePracticeItem.icon} />
-            <span>{t(activePracticeItem.labelKey)}</span>
-          </Link>
-          <div className="nav-dropdown" role="menu" aria-label={t("nav.practiceMenu")}>
-            {PRACTICE_NAV.map((item) => {
-              const active = navItemActive(pathname, item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={localizedPath(item.href, locale)}
-                  className={`nav-dropdown-item${active ? " active" : ""}`}
-                  aria-current={active ? "page" : undefined}
-                  role="menuitem"
-                  onClick={() => setPracticeMenuOpen(false)}
-                >
-                  <NavIcon name={item.icon} />
-                  <span>{t(item.labelKey)}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-        {SECONDARY_NAV.map((item) => {
-          const active = navItemActive(pathname, item.href);
-          return (
-            <Link key={item.href} href={localizedPath(item.href, locale)} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
-              <NavIcon name={item.icon} />
-              <span>{t(item.labelKey)}</span>
+            <Link
+              href={localizedPath(activePracticeItem.href, locale)}
+              className={`navitem navitem-button navgroup-trigger${practiceGroupActive ? " active" : ""}`}
+              style={practiceTriggerStyle}
+              aria-current={practiceGroupActive ? "page" : undefined}
+              aria-haspopup="menu"
+              aria-expanded={practiceMenuOpen}
+              onClick={(event) => {
+                if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch") {
+                  event.preventDefault();
+                  setPracticeMenuOpen((open) => !open);
+                  return;
+                }
+                setPracticeMenuOpen(false);
+              }}
+            >
+              <NavIcon name={activePracticeItem.icon} />
+              <span>{t(activePracticeItem.labelKey)}</span>
             </Link>
-          );
-        })}
-      </nav>
-      <nav ref={inlineNavRef} className="topnav topnav-mobile" aria-label={t("nav.main")} inert={navigationCollapsed}>
-        <div
-          ref={mobilePracticeGroupRef}
-          className={`navgroup${practiceMenuOpen ? " open" : ""}`}
-          onBlur={closePracticeMenuOnBlur}
-        >
-          <button
-            type="button"
-            className={`navitem navitem-button navgroup-trigger${practiceGroupActive ? " active" : ""}`}
-            style={practiceTriggerStyle}
-            aria-current={practiceGroupActive ? "page" : undefined}
-            aria-haspopup="menu"
-            aria-expanded={practiceMenuOpen}
-            onClick={() => setPracticeMenuOpen((open) => !open)}
+            <div className="nav-dropdown" role="menu" aria-label={t("nav.practiceMenu")}>
+              {PRACTICE_NAV.map((item) => {
+                const active = navItemActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={localizedPath(item.href, locale)}
+                    className={`nav-dropdown-item${active ? " active" : ""}`}
+                    aria-current={active ? "page" : undefined}
+                    role="menuitem"
+                    onClick={() => setPracticeMenuOpen(false)}
+                  >
+                    <NavIcon name={item.icon} />
+                    <span>{t(item.labelKey)}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+          {SECONDARY_NAV.map((item) => {
+            const active = navItemActive(pathname, item.href);
+            return (
+              <Link key={item.href} href={localizedPath(item.href, locale)} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
+                <NavIcon name={item.icon} />
+                <span>{t(item.labelKey)}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <nav ref={inlineNavRef} className="topnav topnav-mobile" aria-label={t("nav.main")} inert={navigationCollapsed}>
+          <div
+            ref={mobilePracticeGroupRef}
+            className={`navgroup${practiceMenuOpen ? " open" : ""}`}
+            onBlur={closePracticeMenuOnBlur}
           >
-            <NavIcon name={activePracticeItem.icon} />
-            <span>{t(activePracticeItem.labelKey)}</span>
-          </button>
-          <div className="nav-dropdown" role="menu" aria-label={t("nav.practiceMenu")}>
-            {PRACTICE_NAV.map((item) => {
-              const active = navItemActive(pathname, item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={localizedPath(item.href, locale)}
-                  className={`nav-dropdown-item${active ? " active" : ""}`}
-                  aria-current={active ? "page" : undefined}
-                  role="menuitem"
-                  onClick={() => setPracticeMenuOpen(false)}
-                >
-                  <NavIcon name={item.icon} />
-                  <span>{t(item.labelKey)}</span>
-                </Link>
-              );
-            })}
+            <button
+              type="button"
+              className={`navitem navitem-button navgroup-trigger${practiceGroupActive ? " active" : ""}`}
+              style={practiceTriggerStyle}
+              aria-current={practiceGroupActive ? "page" : undefined}
+              aria-haspopup="menu"
+              aria-expanded={practiceMenuOpen}
+              onClick={() => setPracticeMenuOpen((open) => !open)}
+            >
+              <NavIcon name={activePracticeItem.icon} />
+              <span>{t(activePracticeItem.labelKey)}</span>
+            </button>
+            <div className="nav-dropdown" role="menu" aria-label={t("nav.practiceMenu")}>
+              {PRACTICE_NAV.map((item) => {
+                const active = navItemActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={localizedPath(item.href, locale)}
+                    className={`nav-dropdown-item${active ? " active" : ""}`}
+                    aria-current={active ? "page" : undefined}
+                    role="menuitem"
+                    onClick={() => setPracticeMenuOpen(false)}
+                  >
+                    <NavIcon name={item.icon} />
+                    <span>{t(item.labelKey)}</span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
-        </div>
-        {SECONDARY_NAV.map((item) => {
-          const active = navItemActive(pathname, item.href);
-          return (
-            <Link key={item.href} href={localizedPath(item.href, locale)} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
-              <NavIcon name={item.icon} />
-              <span>{t(item.labelKey)}</span>
-            </Link>
-          );
-        })}
-      </nav>
+          {SECONDARY_NAV.map((item) => {
+            const active = navItemActive(pathname, item.href);
+            return (
+              <Link key={item.href} href={localizedPath(item.href, locale)} className={`navitem${active ? " active" : ""}`} aria-current={active ? "page" : undefined}>
+                <NavIcon name={item.icon} />
+                <span>{t(item.labelKey)}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <SearchButton />
+      </div>
       <div ref={topRightRef} className="topright">
         {showCompactConnection && <CompactConnectButton shortLabel />}
         <LanguageToggleButton />
@@ -694,6 +694,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
           aria-expanded={connectionPromptVisible}
           aria-controls={connectionPromptVisible ? "top-connect-prompt" : undefined}
         >
+          <Bluetooth size={16} aria-hidden="true" />
           <span className="top-connect-label">{label}</span>
         </button>
       )}
@@ -765,60 +766,6 @@ function BatteryIndicator({ level }: { level: number | null }) {
         <text x="18.5" y="14" textAnchor="middle">{percent == null ? "—" : `${percent}%`}</text>
       </svg>
     </span>
-  );
-}
-
-export function NavIcon({ name }: { name: string }) {
-  if (name === "menu" || name === "close" || name === "chevron") {
-    const paths = { menu: "M4 6h16M4 12h16M4 18h16", close: "m6 6 12 12M6 18 18 6", chevron: "m9 5 7 7-7 7" };
-    return <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
-  }
-  if (name === "practice") {
-    return (
-      <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M10 2.8h4" />
-        <path d="M12 5.2a7.8 7.8 0 1 1 0 15.6 7.8 7.8 0 0 1 0-15.6Z" />
-        <path d="M12 9.1v4.2l2.7 1.6" />
-        <path d="m17.6 6.4 1.2-1.2" />
-      </svg>
-    );
-  }
-  if (name === "cube") {
-    return (
-      <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 3.2 19.5 7.4v8.8L12 20.8l-7.5-4.6V7.4L12 3.2Z" />
-        <path d="m4.9 7.7 7.1 4.1 7.1-4.1M12 11.8v8.1" />
-      </svg>
-    );
-  }
-  if (name === "stats") {
-    return (
-      <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M5.5 19V9.8M12 19V5M18.5 19v-6.2" />
-      </svg>
-    );
-  }
-  if (name === "tutorials") {
-    return (
-      <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4.5 5.2A2.2 2.2 0 0 1 6.7 3h4.1c.7 0 1.2.5 1.2 1.2V20c0-1.1-.9-2-2-2H4.5V5.2Z" />
-        <path d="M19.5 5.2A2.2 2.2 0 0 0 17.3 3h-4.1c-.7 0-1.2.5-1.2 1.2V20c0-1.1.9-2 2-2h5.5V5.2Z" />
-      </svg>
-    );
-  }
-  if (name === "settings") {
-    return (
-      <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.2a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.8l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.2a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.2a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.8v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.2a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2Z" />
-        <path d="M9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0Z" />
-      </svg>
-    );
-  }
-  return (
-    <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 3.8 19.1 8v8L12 20.2 4.9 16V8L12 3.8Z" />
-      <path d="m8.2 10.1 3.8 2.2 3.8-2.2M12 12.3v4.2" />
-    </svg>
   );
 }
 

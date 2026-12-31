@@ -1,4 +1,5 @@
 "use client";
+import { useSearchGuard } from "@/lib/search/client";
 
 import { ArrowRight, Check, ChevronsLeft, ChevronsRight, ChevronsUp, X } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
@@ -86,6 +87,7 @@ export function ColorReactionTrainer(props: TrainerPageProps) {
   const [time] = useState(() => createSnapshotStore(0));
   const started = useRef<number | null>(null);
   const active = phase !== "idle" && phase !== "done";
+  useSearchGuard(active);
   const feedback = phase === "feedback" ? answers.at(-1) : undefined;
   const prompt = phase === "question" ? questions[answers.length] : feedback;
   const score = colorScore(answers);

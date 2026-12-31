@@ -940,6 +940,8 @@ a.notice-community:hover { border-color: currentColor; }
   transform: translateX(-50%) rotate(45deg);
 }
 
+.ui-tooltip[data-side="cursor"]::after { content: none; }
+
 .ui-tooltip[data-side="bottom"]::after {
   top: -5px;
   bottom: auto;

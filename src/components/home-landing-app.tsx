@@ -9,21 +9,17 @@ import { localizedPath } from "@/lib/i18n/i18n";
 import Image from "next/image";
 import banner from "../../public/banner.png";
 import bannerEn from "../../public/banner-en.png";
-import { AppFooter, CompactConnectButton, LanguageToggleButton, NavIcon } from "@/components/shell/app-shell";
+import { AppFooter, CompactConnectButton, LanguageToggleButton } from "@/components/shell/app-shell";
+import { NavIcon } from "@/components/shell/nav-icon";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useCubeConnection } from "@/components/connection/cube-connection-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
-import type { MessageKey } from "@/lib/i18n/i18n-messages";
+import { NAV } from "@/lib/search/navigation";
+import { SearchButton } from "@/components/search/search-button";
 import { expandMoveNotation } from "@/lib/cube/algorithms";
 import { type SmartCubeApi, mountSmartCube } from "@/lib/cube/smart-cube";
 
-const HOME_NAV: Array<{ href: string; labelKey: MessageKey; icon: string }> = [
-  { href: "/practice", labelKey: "nav.practice", icon: "practice" },
-  { href: "/formulas", labelKey: "nav.formulas", icon: "cube" },
-  { href: "/articles", labelKey: "nav.tutorials", icon: "tutorials" },
-  { href: "/stats", labelKey: "nav.stats", icon: "stats" },
-  { href: "/settings", labelKey: "nav.settings", icon: "settings" },
-];
+const HOME_NAV = NAV.filter(item => item.href !== "/trainer");
 
 export function HomeLandingApp() {
   const { t, locale } = useLanguage();
@@ -109,14 +105,17 @@ export function HomeLandingApp() {
             <h1 id="home-title">
               <Image className="home-banner" src={locale === "en" ? bannerEn : banner} alt={locale === "en" ? "LiFang" : t("brand.name")} sizes="(width <= 700px) 100vw, 510px" preload />
             </h1>
-            <nav className="home-nav topnav" aria-label={t("home.navigation")}>
-              {HOME_NAV.map((item) => (
-                <Link key={item.href} className="navitem" href={localizedPath(item.href, locale)}>
-                  <NavIcon name={item.icon} />
-                  <span>{t(item.labelKey)}</span>
-                </Link>
-              ))}
-            </nav>
+            <div className="nav-search">
+              <nav className="home-nav topnav" aria-label={t("home.navigation")}>
+                {HOME_NAV.map((item) => (
+                  <Link key={item.href} className="navitem" href={localizedPath(item.href, locale)}>
+                    <NavIcon name={item.icon} />
+                    <span>{t(item.labelKey)}</span>
+                  </Link>
+                ))}
+              </nav>
+              <SearchButton />
+            </div>
             <div className="home-actions">
               <CompactConnectButton tooltipAnchorSelector=".home-cube-stage" />
               <LanguageToggleButton />

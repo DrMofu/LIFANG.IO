@@ -1,4 +1,11 @@
 "use client";
+import { usePathname } from "next/navigation";
+import { localizedPath, withoutLocale } from "@/lib/i18n/i18n";
+import { trainerPath, trainerRoutes } from "@/lib/training/trainer-routes";
+import { trainerSeo } from "@/lib/training/trainer-seo";
+import { trainerLibrary } from "@/lib/seo";
+import { PageMetadata } from "@/components/shell/page-metadata";
+import { useSearchGuard } from "@/lib/search/client";
 import { createSnapshotStore } from "@/lib/browser/snapshot-store";
 import { useCubeConnection, type CubeMoveSignal } from "@/components/connection/cube-connection-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
@@ -11,7 +18,7 @@ import { ColorReactionTrainer } from "@/components/trainer/color-reaction-traine
 import { useActiveArchiveId } from "@/components/records/use-active-archive-id";
 import { LocalDataPage } from "@/components/shell/app-shell";
 import { FormulaLibraryDialog } from "@/components/trainer/formula-library-dialog";
-import { TrainerLayout,TrainerTimer,type TrainerPageProps,TrainerHintPanel,TrainerRecognitionPanel,TrainerScorePanel,TrainerSettingsPanel } from "@/components/trainer/trainer-panels";
+import { TrainerCatalogPanel,TrainerLayout,TrainerTimer,type TrainerPageProps,TrainerHintPanel,TrainerRecognitionPanel,TrainerScorePanel,TrainerSettingsPanel } from "@/components/trainer/trainer-panels";
 import { TrainerRecognitionHistory } from "@/components/trainer/trainer-recognition-history";
 import { FORMULAS } from "@/lib/formulas/formulas-data";
 import { readTrainerHintMethods,saveTrainerHintMethods } from "@/lib/training/trainer-preferences";
@@ -38,7 +45,7 @@ import {
 } from "@/lib/training/trainer-session-model";
 import { appendTurnRecognitionResult, deleteTurnRecognitionResult, loadTurnRecognitionHistory, TURN_RECOGNITION_HISTORY_KEY } from "@/lib/training/turn-recognition-history";
 import { fmtShort, fmtTime } from "@/lib/utils/format";
-import { useCallback,useEffect,useEffectEvent,useMemo,useRef,useState } from "react";
+import { useCallback,useEffect,useEffectEvent,useLayoutEffect,useMemo,useRef,useState } from "react";
 
 const TRAINER_MOVE_ANIMATION_MS = 100;
 
@@ -52,7 +59,8 @@ function freshFormulaHintStatus(moves: string[]) {
   return moves.map(() => "pending" as FormulaHintStepStatus);
 }
 
-function CfopTrainerClient() {
+function CfopTrainerClient({ phase }: { phase?: TrainerSpecialty }) {
+  const { locale } = useLanguage();
   const [isSmallScreen, setIsSmallScreen] = useState(() => window.matchMedia("(width <= 700px)").matches);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
   useEffect(() => {
@@ -65,13 +73,22 @@ function CfopTrainerClient() {
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-  const [selectedPhase, changePhase] = useState<TrainerSpecialty>(readStoredTrainerPhase);
+  const [selectedPhaseFallback] = useState(readStoredTrainerPhase);
+  const selectedPhase = phase ?? selectedPhaseFallback;
   const [sessionRoundLimit, changeRounds] = useState(readStoredTrainerSessionRounds);
+  useEffect(() => {
+    if (phase) {
+      saveStoredTrainerPhase(phase);
+    } else {
+      const url = new URL(location.href);
+      url.pathname = localizedPath(trainerPath(selectedPhase), locale);
+      history.replaceState({}, "", url);
+    }
+  }, [phase, selectedPhase, locale]);
   const props: TrainerPageProps = {
     isSmallScreen, mobileSettingsOpen, setMobileSettingsOpen, selectedPhase, sessionRoundLimit,
-    setSelectedPhase(phase) {
-      saveStoredTrainerPhase(phase);
-      changePhase(phase);
+    setSelectedPhase(next) {
+      if (next !== selectedPhase) history.pushState({}, "", localizedPath(trainerPath(next), locale));
     },
     setSessionRoundLimit(value) {
       const parsed = Number.parseInt(value, 10);
@@ -210,6 +227,7 @@ function CubeTrainer({ selectedPhase, setSelectedPhase, sessionRoundLimit, setSe
   const roundInProgress = state === "loading" || state === "observe" || state === "solving";
   const autoNextPending = !isRecognitionSpecialty && sessionInProgress && state === "done" && connected && sessionRoundCount > 0 && sessionRoundCount < sessionRoundLimit;
   const settingsLocked = sessionInProgress;
+  useSearchGuard(sessionInProgress || roundInProgress || state === "countdown");
 
   const updateTrainerState = useCallback((next: TrainerState) => {
     if (next !== "error") setTrainerError(null);
@@ -1047,11 +1065,16 @@ function CubeTrainer({ selectedPhase, setSelectedPhase, sessionRoundLimit, setSe
     return () => window.removeEventListener("keydown", onKey);
   }, [canResetDisplayOrientation, formulaLibraryOpen, resetDisplayOrientation, toggleF2lFocusMode, toggleGyroDisabled]);
 
-  const selectPhase = (phase: TrainerSpecialty) => {
-    if (settingsLocked) return;
-    selectedPhaseRef.current = phase;
-    setSelectedPhase(phase);
+  // History navigation must reset the same session and cube as a catalog click.
+  const syncPhase = useEffectEvent(() => {
+    if (selectedPhaseRef.current === selectedPhase) return;
+    selectedPhaseRef.current = selectedPhase;
     resetRun();
+  });
+  useLayoutEffect(() => { syncPhase(); }, [selectedPhase]);
+
+  const selectPhase = (phase: TrainerSpecialty) => {
+    if (!settingsLocked) setSelectedPhase(phase);
   };
 
   const updateSessionRoundLimit = (value: string) => {
@@ -1257,9 +1280,22 @@ recognitionSequenceVisible ? (
 
 export function CfopTrainerApp() {
   const archiveId = useActiveArchiveId();
+  const { locale } = useLanguage();
+  const path = withoutLocale(usePathname());
+  const phase = trainerRoutes.get(path);
+  const { title, description } = (phase ? trainerSeo[phase] : trainerLibrary)[locale];
   return (
-    <LocalDataPage className="lf-practice-app lf-trainer-app practice-focus-app trainer-focus-app">
-      <CfopTrainerClient key={archiveId} />
-    </LocalDataPage>
+    <>
+      <PageMetadata {...{ path, title, description }} />
+      <LocalDataPage className="lf-practice-app lf-trainer-app practice-focus-app trainer-focus-app" fallback={
+        <main className="trainer-preview">
+          <h1>{title}</h1>
+          <p>{description}</p>
+          <TrainerCatalogPanel selectedPhase={phase} />
+        </main>
+      }>
+        <CfopTrainerClient key={archiveId} phase={phase} />
+      </LocalDataPage>
+    </>
   );
 }

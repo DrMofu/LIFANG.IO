@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useSearchTarget } from "@/lib/search/client";
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import type { TutorialHeading } from "@/lib/tutorials/tutorial-headings";
 
 export function TutorialContentsHeading({ label }: { label: string }) {
@@ -50,13 +51,11 @@ export function TutorialTableOfContents({
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const [activeId, setActiveId] = useState(headings[0]?.id ?? "");
 
-  const handleSectionClick = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
+  function alignSection(id: string, smooth = false) {
     const scrollRoot = navRef.current?.closest<HTMLElement>(".tutorial-scroll");
     const target = document.getElementById(id);
     if (!scrollRoot || !target) return;
 
-    event.preventDefault();
-    window.history.pushState(null, "", `#${id}`);
     setActiveId(id);
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -72,17 +71,35 @@ export function TutorialTableOfContents({
     resizeObserverRef.current?.disconnect();
     const article = scrollRoot.querySelector<HTMLElement>(".tutorial-article");
     if (article) {
-      resizeObserverRef.current = new ResizeObserver(() => alignTarget("auto"));
+      resizeObserverRef.current = new ResizeObserver(() => alignTarget("instant"));
       resizeObserverRef.current.observe(article);
     }
 
-    alignTarget(reducedMotion ? "auto" : "smooth");
+    alignTarget(!smooth || reducedMotion ? "instant" : "smooth");
     window.clearTimeout(alignmentTimerRef.current);
     alignmentTimerRef.current = window.setTimeout(() => {
       resizeObserverRef.current?.disconnect();
-      alignTarget("auto");
+      alignTarget("instant");
     }, 1400);
-  };
+  }
+
+  function handleSectionClick(event: MouseEvent<HTMLAnchorElement>, id: string) {
+    event.preventDefault();
+    window.history.pushState(null, "", `#${id}`);
+    alignSection(id, true);
+  }
+
+  useSearchTarget(url => {
+    if (url.pathname !== location.pathname || !url.hash.startsWith("#section-")) return false;
+    history.pushState(null, "", url);
+    alignSection(decodeURIComponent(url.hash.slice(1)));
+    return true;
+  });
+
+  const restoreSection = useEffectEvent(() => {
+    const id = headings.find(h => "#" + encodeURIComponent(h.id) === location.hash)?.id;
+    if (id) alignSection(id);
+  });
 
   useEffect(() => {
     const scrollRoot = navRef.current?.closest<HTMLElement>(".tutorial-scroll");
@@ -115,11 +132,15 @@ export function TutorialTableOfContents({
       });
     };
 
+    const restore = () => restoreSection();
+    restore();
+    window.addEventListener("popstate", restore);
     updateActiveSection();
     scrollRoot.addEventListener("scroll", updateActiveSection, { passive: true });
     window.addEventListener("resize", updateActiveSection);
 
     return () => {
+      window.removeEventListener("popstate", restore);
       cancelAnimationFrame(frame);
       window.clearTimeout(alignmentTimerRef.current);
       resizeObserverRef.current?.disconnect();

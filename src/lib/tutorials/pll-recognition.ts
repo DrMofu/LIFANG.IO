@@ -67,6 +67,25 @@ export const descriptions = Object.fromEntries(features.map(id => [
   id, { zh: zhFeatures[id].description, en: enFeatures[id].description },
 ])) as Record<DescribedTerm, Record<Locale, string>>;
 
+export const glossaryExamples = [
+  { id: "adjacent", code: "FLFRBR", mark: [4, 5] },
+  { id: "opposite", code: "FBFRLR", mark: [4, 5] },
+  { id: "headlight", code: "FFFRBR", mark: [] },
+  { id: "adjacent-headlight", code: "FFFRBR", mark: [] },
+  { id: "opposite-headlight", code: "FFFRLR", mark: [] },
+  { id: "bookend", code: "FRRBBF", mark: [0, 5] },
+  { id: "colors-3", code: "FBFRFR", mark: [] },
+  { id: "colors-4", code: "FBFRLR", mark: [] },
+  { id: "block-2", code: "FFRBBF", mark: [0, 1, 3, 4] },
+  { id: "inner", code: "FFFRRB", mark: [3, 4] },
+  { id: "outer", code: "FFFRBB", mark: [4, 5] },
+  { id: "bar", code: "FFFRLB", mark: [0, 1, 2] },
+  { id: "mixed", code: "FFFRLB", mark: [3, 4, 5] },
+  { id: "checker-4", code: "FBRBRF", mark: [1, 2, 3, 4] },
+  { id: "checker-5", code: "FRFRFB", mark: [0, 1, 2, 3, 4] },
+  { id: "checker-6", code: "FRFRFR", mark: [0, 1, 2, 3, 4, 5] },
+] as const;
+
 function shape(edge: string, middle: string, seam: string): Shape {
   if (edge === seam) return middle === edge ? "bar" : "headlight";
   if (middle === seam) return "inner";
@@ -107,6 +126,15 @@ function relativeCode(stickers: string) {
   return Array.from(stickers, face => cycle[(cycle.indexOf(face) - offset + 4) % 4]).join("");
 }
 
+export function lessonViews(item: typeof index[number]) {
+  // Preserve the lesson numbering. Symmetric cases use the first matching corner only.
+  const ordered = item.id === "pll-ua" || item.id === "pll-ub"
+    ? item.scenarios.map(({ code }) => views.find(view => view.code === code)!)
+    : views.filter(view => view.id === item.id);
+  if (item.id === "pll-z") ordered.sort((a, b) => Number(b.matches.has("checker-6")) - Number(a.matches.has("checker-6")));
+  return ordered;
+}
+
 export function pllObservations(item: typeof index[number], facelets: string) {
   // F + R, R + B, B + L, L + F, starting at the bottom-right corner of the top view.
   const rows = [18, 9, 45, 36].map(start => facelets.slice(start, start + 3));
@@ -114,12 +142,7 @@ export function pllObservations(item: typeof index[number], facelets: string) {
     const stickers = row + rows[(corner + 1) % 4];
     return { corner, stickers, code: relativeCode(stickers) };
   });
-  // Preserve the lesson numbering. Symmetric cases use the first matching corner only.
-  const ordered = item.id === "pll-ua" || item.id === "pll-ub"
-    ? item.scenarios.map(({ code }) => views.find(view => view.code === code)!)
-    : views.filter(view => view.id === item.id);
-  if (item.id === "pll-z") ordered.sort((a, b) => Number(b.matches.has("checker-6")) - Number(a.matches.has("checker-6")));
-  return ordered.map(view => {
+  return lessonViews(item).map(view => {
     const angle = angles.find(a => a.code === view.code);
     if (!angle) throw new Error(`Missing observation angle for ${item.id} / ${view.code}`);
     return { view, corner: angle.corner, stickers: angle.stickers };

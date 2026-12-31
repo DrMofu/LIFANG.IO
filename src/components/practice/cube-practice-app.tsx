@@ -1,4 +1,5 @@
 "use client";
+import { useSearchGuard, useSearchParam, clearSearchParam } from "@/lib/search/client";
 import { notifySolveTimerActivity } from "@/lib/site-visitors";
 import { useCubeConnection,type CubeFaceletsSignal,type CubeMoveSignal,} from "@/components/connection/cube-connection-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
@@ -143,6 +144,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     wasSolving.current = solving;
   }, [solving]);
   const { warmInspectionAudio, cancelInspectionAudio, playInspectionBeep, scheduleInspectionAudio } = useInspectionAudio(phaseRef);
+  const [dailyPanelRequest, setDailyPanelRequest] = useState(0);
   const [initialPreferences] = useState(loadPracticeUiPreferences);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>(initialPreferences?.practiceMode ?? "scramble");
   const [timingMode, setTimingMode] = useState<TimingMode>(initialPreferences?.timingMode ?? "smart-cube");
@@ -276,7 +278,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     const disabled = loadPracticeGyroDisabled();
     const recognitionEnabled = loadPracticeFormulaRecognitionEnabled();
     // Saving each round also triggers this listener. Keep the active test's modes until it ends.
-    const uiPreferences = dailyTestRef.current ? null : loadPracticeUiPreferences();
+    // Storage updates must not override a mode explicitly opened from search.
+    const entry = new URLSearchParams(window.location.search).get("entry");
+    const uiPreferences = dailyTestRef.current || (entry && entry !== "daily") ? null : loadPracticeUiPreferences();
     const nextHistory = loadSolveHistory();
     gyroDisabledRef.current = disabled;
     formulaRecognitionEnabledRef.current = recognitionEnabled;
@@ -1461,18 +1465,21 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     if (timingModeRef.current === "smart-cube") beginScramble();
   }
 
-  function changePracticeMode(nextMode: PracticeMode) {
+  function changePracticeMode(nextMode: PracticeMode, persist = true) {
     if (practiceMode === nextMode || dailyTest || smartSolveBusy || phase === "solving") return;
 
     clearFreeTimers();
     if (timingModeRef.current === "timer" && nextMode === "free") advanceScramble();
     practiceModeRef.current = nextMode;
     setPracticeMode(nextMode);
-    savePracticeUiPreferences(nextMode, timingModeRef.current);
+    if (persist) {
+      clearSearchParam("entry");
+      savePracticeUiPreferences(nextMode, timingModeRef.current);
+    }
     resetAttempt();
   }
 
-  function changeTimingMode(nextMode: TimingMode) {
+  function changeTimingMode(nextMode: TimingMode, persist = true) {
     if (
       dailyTestRef.current ||
       timingModeRef.current === nextMode ||
@@ -1483,12 +1490,13 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       return;
     }
 
+    if (persist) clearSearchParam("entry");
     pendingSmartModeRef.current = false;
     if (nextMode === "timer") {
       manualTimerOverrideRef.current = true;
       timingModeRef.current = "timer";
       setTimingMode("timer");
-      savePracticeUiPreferences(practiceModeRef.current, "timer");
+      if (persist) savePracticeUiPreferences(practiceModeRef.current, "timer");
       resetAttempt();
       return;
     }
@@ -1497,7 +1505,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     manualTimerOverrideRef.current = false;
     timingModeRef.current = "smart-cube";
     setTimingMode("smart-cube");
-    savePracticeUiPreferences(practiceModeRef.current, "smart-cube");
+    if (persist) savePracticeUiPreferences(practiceModeRef.current, "smart-cube");
     resetAttempt();
   }
 
@@ -1611,6 +1619,25 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const canSwitchTimingMode = !dailyTest && !smartSolveBusy && phase !== "solving" && manualTimerArmState === "idle";
   const manualScrambleVisible = isManualTimer && practiceMode === "scramble";
   const scrambleLoading = !scramble;
+  useSearchGuard(
+    !!dailyTest || !!dailyTestResult || smartSolveBusy || manualTimerArmState !== "idle" ||
+    (phase !== "idle" && phase !== "done")
+  );
+  useSearchParam("entry", entry => {
+    if (entry !== "daily") setDailyPanelRequest(0);
+    if (entry === "daily") {
+      setDailyPanelRequest(value => value + 1);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(".daily-test-card")?.focus());
+    } else if (entry === "timer" || entry === "smart-cube") {
+      changeTimingMode(entry, false);
+    } else if (entry === "free" || entry === "scramble") {
+      changePracticeMode(entry, false);
+    } else if (entry === null) {
+      const saved = loadPracticeUiPreferences();
+      changeTimingMode(saved?.timingMode ?? "smart-cube", false);
+      changePracticeMode(saved?.practiceMode ?? "scramble", false);
+    }
+  });
   const canStartDailyTestSession = (isManualTimer || isConnected) && !dailyTest && !smartSolveBusy && (canStartDailyTestFromScramble || canStartDailyTestFromFree);
   const showYesterdayMakeupTest = !todayDailyLevel && !yesterdayDailyLevel;
   const manualTimerPhaseLabel = manualFallbackNotice && phase === "solving"
@@ -1758,7 +1785,9 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
         </section>
         </div>
 
-        {isSmallScreen && <PracticeMobilePanels key={`${timingMode}-${formulaRecognitionEnabled}`} panels={isManualTimer ? [statsPanel, ...(scramblePreview ? [scramblePreview] : []), dailyPanel] : [...(recognitionPanel ? [recognitionPanel] : []), scorePanel, dailyPanel, statsPanel]}
+        {isSmallScreen && <PracticeMobilePanels key={`${timingMode}-${formulaRecognitionEnabled}-${dailyPanelRequest}`}
+          initialIndex={dailyPanelRequest ? ((isManualTimer ? scramblePreview : recognitionPanel) ? 2 : 1) : 0}
+          panels={isManualTimer ? [statsPanel, ...(scramblePreview ? [scramblePreview] : []), dailyPanel] : [...(recognitionPanel ? [recognitionPanel] : []), scorePanel, dailyPanel, statsPanel]}
           overlay={guidePanel} disabled={isManualTimerFocused}
           onChange={() => setHistoryCfopTip(null)} />}
 

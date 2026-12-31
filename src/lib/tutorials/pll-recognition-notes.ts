@@ -1,5 +1,5 @@
 import type { Locale } from "../i18n/i18n";
-import type { View } from "./pll-recognition";
+import type { descriptions, relations, Shape, View } from "./pll-recognition";
 import zhCases from "../../content/tutorials/pll-six-sticker-recognition/zh-CN/cases.json" with { type: "json" };
 import enCases from "../../content/tutorials/pll-six-sticker-recognition/en/cases.json" with { type: "json" };
 import zhComparisons from "../../content/tutorials/pll-six-sticker-recognition/zh-CN/comparisons.json" with { type: "json" };
@@ -8,7 +8,7 @@ import enComparisons from "../../content/tutorials/pll-six-sticker-recognition/e
 type Caption = { detail: string; table?: string; enlarged?: string };
 const captions: Record<Locale, Record<string, Record<string, Caption>>> = { zh: zhCases, en: enCases };
 
-// A number highlights a sticker. A pair also compares the two colors.
+// A number frames a sticker. A pair draws a color link and frames only matches.
 // All positions follow the visible strip from left to right, starting at zero.
 type Focus = (number | [number, number])[];
 export type RecognitionLink = {
@@ -16,6 +16,25 @@ export type RecognitionLink = {
   from: number;
   to: number;
 };
+
+// A bookend shares an outer block's frame, but stays separate from an inner block.
+export function stickerFrames(strip: string, mark: readonly number[], links: readonly RecognitionLink[], offset: number) {
+  const pairs = links.filter(link => link.kind === "match");
+  const bookend = links.some(link => link.kind === "bookend");
+  const frames: { start: number; end: number }[] = [];
+  let previous: RecognitionLink | undefined;
+  for (let i = 0; i < 3; i++) {
+    const position = offset + i;
+    if (!mark.includes(position)) continue;
+    const pair = pairs.find(link => link.from === position || link.to === position);
+    const last = frames.at(-1);
+    const sameGroup = pair === previous && (!bookend || strip[i] === strip[i - 1]);
+    if (last && last.end === i - 1 && sameGroup) last.end = i;
+    else frames.push({ start: i, end: i });
+    previous = pair;
+  }
+  return frames;
+}
 
 const oppositeColors = (a: string, b: string) => ["FB", "BF", "LR", "RL"].includes(a + b);
 
@@ -42,35 +61,44 @@ function patternLinks(code: string) {
   return links;
 }
 
-function annotate(code: string, focus: Focus, patterns: RecognitionLink[] = []) {
-  const links = [...patterns];
-  for (const pair of focus) {
-    if (typeof pair === "number") continue;
-    const [from, to] = pair;
-    const kind = code[from] === code[to] ? "match" : oppositeColors(code[from], code[to]) ? "opposite" : "adjacent";
-    links.push({ kind, from, to });
-  }
-  return { mark: [...new Set(focus.flat())], links };
+function colorLink(code: string, from: number, to: number): RecognitionLink {
+  const kind = code[from] === code[to] ? "match" : oppositeColors(code[from], code[to]) ? "opposite" : "adjacent";
+  return { kind, from, to };
 }
 
-// The blue arc joins the ends. The two lower arcs compare the middle with each end.
-export function headlightDiagram(code: string) {
+function annotate(code: string, focus: Focus, patterns: RecognitionLink[] = []) {
+  const links = [...patterns];
+  const mark = new Set<number>();
+  for (const pair of focus) {
+    if (typeof pair === "number") {
+      mark.add(pair);
+      continue;
+    }
+    const link = colorLink(code, ...pair);
+    links.push(link);
+    if (link.kind === "match") mark.add(link.from).add(link.to);
+  }
+  return { mark: [...mark], links };
+}
+
+// Headlights use arcs only. The opposite side may have its own feature.
+export function headlightDiagram(code: string, showColors = true) {
   const lights = patternLinks(code).filter(link => link.kind === "headlight");
-  const focus: Focus = [];
-  for (const { from, to } of lights) focus.push([from, from + 1], [from + 1, to]);
-  return annotate(code, focus, lights);
+  const links = [...lights];
+  if (showColors) {
+    for (const { from, to } of lights) links.push(colorLink(code, from, from + 1), colorLink(code, from + 1, to));
+  }
+  return { mark: [] as number[], links };
 }
 
 // Only draw the relationship used by the caption. A sticker code is independent of
 // the physical colors and viewing corner, just like the keys in cases.json.
 const detailFocus: Record<string, Focus> = {
   // Inner pairs: compare the outer corner on the indicated side, or the two middles.
-  FRRBBF: [[0, 1]], FBBLLF: [[4, 5]],
   FRRBLF: [[0, 1]], FRBLLF: [[4, 5]],
   FBBLRF: [[1, 4]], FLRBBF: [[1, 4]],
   // An outer pair opposite three different stickers.
-  FFBLRF: [[2, 4]], FFRBLF: [[2, 4]],
-  FLRBFF: [[1, 3]], FRBLFF: [[1, 3]],
+  FFRBLF: [[2, 4]], FRBLFF: [[1, 3]],
   FFRBRF: [[1, 4]], FLBLFF: [[1, 4]],
   FFBLBF: [[4, 5]], FBRBFF: [[0, 1]],
   // All different on both sides: cross-side matches or a local opposite pair.
@@ -78,44 +106,99 @@ const detailFocus: Record<string, Focus> = {
   FBRBLF: [[0, 1]], FLRBRF: [[1, 2]], FLBLRF: [[3, 4]], FRBLBF: [[4, 5]],
 };
 
+const sideFrames: Record<Shape, [number[], number[]]> = {
+  headlight: [[], []],
+  inner: [[1, 2], [3, 4]],
+  outer: [[0, 1], [4, 5]],
+  bar: [[0, 1, 2], [3, 4, 5]],
+  mixed: [[0, 1, 2], [3, 4, 5]],
+};
+
+function sideMarks(left: Shape, right: Shape) {
+  return [...sideFrames[left][0], ...sideFrames[right][1]];
+}
+
+export type RecognitionFeature = keyof typeof descriptions | keyof typeof relations;
+
+// Use the same sticker indices as the diagram, independent of the language and cube orientation.
+export function featureHighlight(view: View, links: RecognitionLink[], feature: RecognitionFeature) {
+  const stickers: number[] = [];
+  const activeLinks: RecognitionLink[] = [];
+  let frames: "single" | "group" | undefined;
+  if (feature === "bookend") {
+    stickers.push(0, 5);
+    frames = "single";
+    activeLinks.push(...links.filter(link => link.kind === "bookend"));
+  } else if (feature === "adjacent" || feature === "opposite") {
+    for (const link of links) {
+      if (link.kind !== feature) continue;
+      stickers.push(link.from, link.to);
+      activeLinks.push(link);
+    }
+  } else if (feature.startsWith("checker-")) {
+    const checker = links.find(link => link.kind === "checker");
+    if (checker) {
+      for (let i = checker.from; i <= checker.to; i++) stickers.push(i);
+      activeLinks.push(checker);
+    }
+  } else if (feature.startsWith("colors-")) {
+    stickers.push(0, 1, 2, 3, 4, 5);
+  } else {
+    for (const side of [0, 1] as const) {
+      const shape = side === 0 ? view.front : view.right;
+      const light = side === 0 ? view.leftLight : view.rightLight;
+      if (light && (feature === "headlight" || feature === light)) {
+        const start = side * 3;
+        stickers.push(start, start + 1, start + 2);
+        activeLinks.push(...links.filter(link => link.from >= start && link.to <= start + 2 &&
+          (link.kind === "headlight" || feature === link.kind + "-headlight")));
+      } else if (feature === shape || (feature === "block-2" && (shape === "inner" || shape === "outer"))) {
+        stickers.push(...sideFrames[shape][side]);
+        frames = "group";
+      }
+    }
+  }
+  return stickers.length ? { stickers, links: activeLinks, frames } : undefined;
+}
+
 function diagramFor({ code, front: left, right, leftLight, rightLight }: View) {
+  if (code === "FFBLRF") return checkBookends(code, [1, [3, 4]]);
+  if (code === "FLRBFF") return checkBookends(code, [[1, 2], 4]);
   const focus = detailFocus[code];
-  if (focus) return annotate(code, focus);
+  if (focus) {
+    const diagram = annotate(code, focus);
+    // A cross-face match needs its individual endpoints, not two full-face frames.
+    if (!diagram.mark.length) diagram.mark = sideMarks(left, right);
+    return diagram;
+  }
 
   const patterns = patternLinks(code);
   const checker = patterns.find(link => link.kind === "checker");
   const bookend = patterns.find(link => link.kind === "bookend");
-  const all = [0, 1, 2, 3, 4, 5];
 
-  if (checker?.from === 0 && checker.to === 5) return { mark: all, links: [checker] };
-  if ((leftLight && rightLight) || (leftLight && right === "bar") || (rightLight && left === "bar")) {
+  if (checker?.from === 0 && checker.to === 5) return { mark: [], links: [checker] };
+  if (leftLight && rightLight) {
     const diagram = headlightDiagram(code);
     if (checker && leftLight === rightLight) diagram.links.push(checker);
     return diagram;
   }
   if (checker) {
-    // Five alternating stickers suffice on their own. With four, inspect the remaining two.
-    const mark = checker.to - checker.from === 4 ? all.slice(checker.from, checker.to + 1) : all;
-    return { mark, links: bookend ? [bookend, checker] : [checker] };
+    // A four-sticker bracket can share a sticker with an all-different side.
+    if (bookend) return { mark: [0, 5], links: [bookend, checker] };
+    const middle = checker.from === 1 && checker.to === 4;
+    const mark = !middle && checker.to - checker.from === 3 ? sideMarks(left, right) : [];
+    return { mark, links: [checker] };
   }
   if (leftLight || rightLight) {
-    if (left === "outer" || right === "outer") {
-      return { mark: all, links: patterns.filter(link => link.kind === "headlight") };
-    }
-    const diagram = headlightDiagram(code);
-    if (left === "inner") diagram.mark.push(1, 2);
-    if (right === "inner") diagram.mark.push(3, 4);
-    return diagram;
+    const diagram = headlightDiagram(code, left !== "outer" && right !== "outer");
+    return { mark: sideMarks(left, right), links: diagram.links };
   }
-  if (left === "bar" || right === "bar") {
-    if (left === "inner") return { mark: [1, 2, 3, 4, 5], links: [] };
-    if (right === "inner") return { mark: [0, 1, 2, 3, 4], links: [] };
-    if (left === "outer") return { mark: [0, 1, 3, 4, 5], links: [] };
-    if (right === "outer") return { mark: [0, 1, 2, 4, 5], links: [] };
-    return { mark: all, links: [] };
+  if (bookend) {
+    const focus: Focus = sideMarks(left, right);
+    if (left === "inner" && right === "inner") focus.push([4, 5]);
+    return checkBookends(code, focus);
   }
-  if (left === "outer" && right === "outer") return { mark: [0, 1, 4, 5], links: [] };
-  return { mark: [0, 5], links: bookend ? [bookend] : [] };
+  return { mark: sideMarks(left, right), links: [] };
 }
 
 export function cue(view: View, locale: Locale, compact = false) {
@@ -128,17 +211,22 @@ export function cue(view: View, locale: Locale, compact = false) {
   };
 }
 
+// Different ends have no mark of their own. Comparisons only show a present bookend.
+function checkBookends(code: string, next: Focus = []) {
+  if (code[0] !== code[5]) return { mark: [], links: [] };
+  return annotate(code, [0, ...next, 5], patternLinks(code).filter(link => link.kind === "bookend"));
+}
+
 // A comparison shows only the requested difference, even when the strip has other patterns.
-type Difference = Focus | "bookend" | "checker" | "light-type";
+type Difference = Focus | "bookend" | "checker" | "light-type" | { afterBookends: Focus };
 
 function differenceDiagram(code: string, focus: Difference) {
   if (focus === "light-type") return headlightDiagram(code);
-  if (typeof focus !== "string") return annotate(code, focus);
+  if (focus === "bookend") return checkBookends(code);
+  if (Array.isArray(focus)) return annotate(code, focus);
+  if (typeof focus === "object") return checkBookends(code, focus.afterBookends);
   const links = patternLinks(code).filter(link => link.kind === focus);
-  const mark = links.flatMap(({ from, to }) => focus === "bookend"
-    ? [from, to]
-    : Array.from({ length: to - from + 1 }, (_, i) => from + i));
-  return { mark, links };
+  return { mark: [], links };
 }
 
 function compare(id: keyof typeof zhComparisons, examples: [string, string, Difference][]) {
@@ -151,7 +239,7 @@ function compare(id: keyof typeof zhComparisons, examples: [string, string, Diff
     if (!cnRows[key] || !enRows[key]) throw new Error(`Missing PLL comparison: ${id}/${key}`);
     return { name, code, ...differenceDiagram(code, focus), zh: cnRows[key], en: enRows[key] };
   });
-  return { zh: zh.heading, en: en.heading, rows, names: [...new Set(rows.map(row => row.name))] };
+  return { id, zh: zh.heading, en: en.heading, rows, names: [...new Set(rows.map(row => row.name))] };
 }
 
 export const comparisons = [
@@ -198,17 +286,17 @@ export const comparisons = [
     ["Gd", "FLRBFB", [1, 3, 5]],
   ]),
   compare("two-inner", [
-    ["V", "FBBLLR", [0, 5]],
-    ["Aa", "FRRBBF", [[0, 1]]],
-    ["Ab", "FBBLLF", [[4, 5]]],
+    ["V", "FBBLLR", "bookend"],
+    ["Aa", "FRRBBF", { afterBookends: [[4, 5]] }],
+    ["Ab", "FBBLLF", { afterBookends: [[4, 5]] }],
   ]),
   compare("left-outer-right-inner", [
     ["Ja", "FFRBBF", "bookend"],
-    ["Nb", "FFBLLR", [0, 5]],
+    ["Nb", "FFBLLR", "bookend"],
   ]),
   compare("left-inner-right-outer", [
     ["Jb", "FRRBFF", "bookend"],
-    ["Na", "FBBLRR", [0, 5]],
+    ["Na", "FBBLRR", "bookend"],
   ]),
   compare("four-color-pairs", [
     ["Na", "FBBLRR", [1, 2, 4, 5]],
@@ -217,24 +305,24 @@ export const comparisons = [
     ["Y", "FFBLRR", [0, 1, 4, 5]],
   ]),
   compare("left-inner-mixed", [
-    ["Y", "FBBLFR", [0, 5]],
+    ["Y", "FBBLFR", "bookend"],
     ["Ga", "FRRBLF", [[1, 4]]],
     ["Gb", "FBBLRF", [[1, 4]]],
   ]),
   compare("right-inner-mixed", [
-    ["Y", "FRBLLR", [0, 5]],
+    ["Y", "FRBLLR", "bookend"],
     ["Gc", "FRBLLF", [[1, 4]]],
     ["Gd", "FLRBBF", [[1, 4]]],
   ]),
-  compare("left-outer-four", [
-    ["Aa", "FFBLRF", [[2, 4]]],
-    ["T", "FFRBLF", [[2, 4]]],
-    ["V", "FFBLBR", [[2, 4]]],
+  compare("left-outer-bookends", [
+    ["Aa", "FFBLRF", { afterBookends: [[3, 4]] }],
+    ["T", "FFRBLF", { afterBookends: [[3, 4]] }],
+    ["V", "FFBLBR", "bookend"],
   ]),
-  compare("right-outer-four", [
-    ["Ab", "FLRBFF", [[1, 3]]],
-    ["T", "FRBLFF", [[1, 3]]],
-    ["V", "FLBLRR", [[1, 3]]],
+  compare("right-outer-bookends", [
+    ["Ab", "FLRBFF", { afterBookends: [[1, 2]] }],
+    ["T", "FRBLFF", { afterBookends: [[1, 2]] }],
+    ["V", "FLBLRR", "bookend"],
   ]),
   compare("left-outer-three", [
     ["Ra", "FFRBRF", [[1, 4]]],
@@ -246,7 +334,7 @@ export const comparisons = [
   ]),
   compare("middle-checker", [
     ["F", "FBRBRF", "bookend"],
-    ["V", "FLBLBR", [0, 5]],
+    ["V", "FLBLBR", "bookend"],
   ]),
   compare("e-y-v", [
     ["E", "FRBLBR", [[1, 5]]],
@@ -280,6 +368,6 @@ export const comparisons = [
     ["Ua", "FRFRBR", "checker"],
     ["Ub", "FLFRFR", "checker"],
     ["Z", "FRFRFR", "checker"],
-    ["Z", "FLFRBR", [0, 1, 2, 3, 4, 5]],
+    ["Z", "FLFRBR", []],
   ]),
 ];

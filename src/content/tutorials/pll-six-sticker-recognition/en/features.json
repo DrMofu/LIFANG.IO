@@ -54,19 +54,23 @@
     ]
   },
   "inner": {
-    "name": "Inner pair",
+    "name": "Inner block",
     "description": "Inner two stickers match",
     "aliases": [
       "inner",
-      "innerblock"
+      "inner pair",
+      "inner pairs",
+      "inner blocks"
     ]
   },
   "outer": {
-    "name": "Outer pair",
+    "name": "Outer block",
     "description": "Outer two stickers match",
     "aliases": [
       "outer",
-      "outerblock"
+      "outer pair",
+      "outer pairs",
+      "outer blocks"
     ]
   },
   "bar": {

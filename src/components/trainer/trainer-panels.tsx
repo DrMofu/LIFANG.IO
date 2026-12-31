@@ -6,10 +6,11 @@ import { LiveTime, useLiveTime } from "@/components/ui/live-time";
 import type { SnapshotStore } from "@/lib/browser/snapshot-store";
 import { calculateTps, formatTps } from "@/lib/records/tps";
 import { fmtShort } from "@/lib/utils/format";
-import { memo, type CSSProperties, type ReactNode } from "react";
-import { Check, Redo, Undo } from "lucide-react";
-import { FormulaCubeImage, FormulaTopViewImage } from "@/components/cube/formula-cube-image";
-import { COLOR_HEX } from "@/lib/cube/cube-appearance";
+import type { CSSProperties, ReactNode } from "react";
+import { localizedPath } from "@/lib/i18n/i18n";
+import { trainerPath } from "@/lib/training/trainer-routes";
+import { Check } from "lucide-react";
+import { TrainerPhaseIcon } from "@/components/trainer/trainer-phase-icon";
 import { TrainerMethodPicker,type TrainerMethod } from "@/components/trainer/trainer-method-picker";
 import type { FormulaRotationOffset } from "@/lib/formulas/formula-rotation";
 import { useLanguage } from "@/components/i18n/language-provider";
@@ -132,61 +133,34 @@ type TrainerCatalogPanelProps = {
   settingsLocked: boolean;
 };
 
-const iconColors = {
-  U: "#f4f7ff", R: "#d6e1f4", F: "#e6edf9",
-  D: COLOR_HEX.yellow, L: "#609eff", B: "#3678ea",
-};
-
-// In U/R/F order, color the FR edge and DFR corner on both visible sides.
-const iconFacelets = {
-  "color-reaction": "DDDDDDDDD" + "RRRRRRRRR" + "FFFFFFFFF",
-  f2l: "UUUUUUUUU" + "RRRBRRBRR" + "FFFFFLFFL",
-  oll: "UDUDDDUDU",
-  pll: "DDDDDDDDD",
-  "turn-recognition": "UUUUUUUUU" + "RRRRRRRRR" + "FFFFFFFFF",
-};
-
-const colorIcon = { ...iconColors, R: COLOR_HEX.orange, F: COLOR_HEX.green };
-
-const TrainerPhaseIcon = memo(function TrainerPhaseIcon({ phase }: { phase: TrainerSpecialty }) {
-  const facelets = iconFacelets[phase];
-  return (
-    <span className="trainer-phase-icon" aria-hidden="true">
-      {phase === "oll" || phase === "pll" ? (
-        <FormulaTopViewImage faceOnly transparentBackground cubeStyle="classic" facelets={facelets} faceColors={iconColors} />
-      ) : (
-        <FormulaCubeImage className="trainer-phase-cube" cubeStyle="classic" facelets={facelets} faceColors={phase === "color-reaction" ? colorIcon : iconColors} />
-      )}
-      {phase === "pll" && <>
-        <Undo className="trainer-swap-top" size={16} strokeWidth={3} />
-        <Undo className="trainer-swap-bottom" size={16} strokeWidth={3} />
-      </>}
-      {phase === "turn-recognition" && <Redo className="trainer-turn-arrow" size={40} strokeWidth={2} />}
-    </span>
-  );
-});
-
-export function TrainerCatalogPanel({ selectedPhase, selectPhase, settingsLocked }: TrainerCatalogPanelProps) {
-  const { t } = useLanguage();
+export function TrainerCatalogPanel({ selectedPhase, selectPhase, settingsLocked }: Partial<TrainerCatalogPanelProps>) {
+  const { t, locale } = useLanguage();
   return (
     <div className="practice-control-panel trainer-catalog-panel ui-info-panel">
       <div className="practice-title-line">
         <div className="practice-card-title">{t("trainer.content")}</div>
         <span className="practice-kicker" aria-hidden="true">TRAINING</span>
       </div>
-      <div className="trainer-phase-list" role="group" aria-label={t("专项阶段选择")}>
+      <nav className="trainer-phase-list" aria-label={t("专项阶段选择")}>
         {TRAINER_SPECIALTIES.map(({ key, name }) => (
-          <button
+          <a
             key={key}
-            type="button"
+            href={settingsLocked ? undefined : localizedPath(trainerPath(key), locale)}
             className={key === "color-reaction" ? "trainer-color-option" : undefined}
             aria-label={t(name)}
-            aria-pressed={selectedPhase === key}
-            disabled={settingsLocked}
+            aria-current={selectedPhase === key ? "page" : undefined}
+            aria-disabled={settingsLocked || undefined}
             onKeyDown={(event) => {
               if (event.key === " " || event.key === "Enter") event.stopPropagation();
+              if (event.key === " ") {
+                event.preventDefault();
+                event.currentTarget.click();
+              }
             }}
             onClick={(event) => {
+              if (!selectPhase || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              event.preventDefault();
+              if (settingsLocked) return;
               if (event.detail > 0) event.currentTarget.blur();
               if (selectedPhase !== key) selectPhase(key);
             }}
@@ -194,9 +168,9 @@ export function TrainerCatalogPanel({ selectedPhase, selectPhase, settingsLocked
             <TrainerPhaseIcon phase={key} />
             {key === "turn-recognition" ? t("trainer.turns") : key === "color-reaction" ? t(name) : key.toUpperCase()}
             {selectedPhase === key && <Check size={16} strokeWidth={3} aria-hidden="true" />}
-          </button>
+          </a>
         ))}
-      </div>
+      </nav>
     </div>
   );
 }

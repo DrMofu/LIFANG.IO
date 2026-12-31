@@ -44,14 +44,14 @@ const pages = {
   "/formulas": formulaLibrary,
   "/trainer": {
     zh: {
-      title: "魔方CFOP专项练习",
-      shareTitle: "CFOP 专项练习，F2L、OLL 和 PLL 训练｜立方",
-      description: "选择 F2L、OLL 或 PLL 情形，连接 GAN 智能魔方反复练习。跟随公式提示完成复原，比较每次练习用时，找出需要加强的步骤。",
+      title: "三阶魔方专项练习｜CFOP、转动与颜色反应训练",
+      shareTitle: "三阶魔方专项练习｜立方",
+      description: "选择 F2L、OLL 和 PLL 情形进行计时练习，跟随随机符号练习魔方转动，或通过颜色反应测试熟悉魔方配色与方位。",
     },
     en: {
-      title: "Rubik's Cube CFOP Training",
-      shareTitle: "CFOP Trainer for F2L, OLL and PLL Practice | LiFang.io",
-      description: "Choose specific F2L, OLL and PLL cases to drill with a GAN smart cube. Follow move hints and compare times across repeated attempts.",
+      title: "3×3 Cube Drills – CFOP, Move Recognition and Color Reaction",
+      shareTitle: "3×3 Cube Drills | LiFang.io",
+      description: "Practice selected F2L, OLL and PLL cases, drill cube notation with random turns or test your color scheme knowledge with a timed reaction quiz.",
     },
   },
   "/articles": {
@@ -75,6 +75,8 @@ const pages = {
     en: { title: "Settings", shareTitle: "Cube Settings | LiFang.io", description: "Manage cube appearance, language, timer preferences and data sync." },
   },
 } satisfies Record<string, Record<Locale, { title: string; shareTitle: string; description: string }>>;
+
+export const trainerLibrary = pages["/trainer"];
 
 type PagePath = keyof typeof pages;
 

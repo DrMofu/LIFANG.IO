@@ -1,4 +1,5 @@
 "use client";
+import { useSearchGuard } from "@/lib/search/client";
 import { useCubeConnection,type CubeMoveSignal } from "@/components/connection/cube-connection-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { FormulaCubeImage,FormulaTopViewImage } from "@/components/cube/formula-cube-image";
@@ -167,6 +168,7 @@ export function FormulaStage({
     [algoMoves],
   );
   const [practiceActive, setPracticeActive] = useState(false);
+  useSearchGuard(practiceActive);
   const [practiceIndex, setPracticeIndex] = useState(0);
   const [practiceStatus, setPracticeStatus] = useState<PracticeStatus[]>(() => freshPracticeStatus(algoMoves.length));
   const [playbackStatus, setPlaybackStatus] = useState<PracticeStatus[]>(() => freshPracticeStatus(algoMoves.length));

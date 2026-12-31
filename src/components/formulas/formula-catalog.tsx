@@ -1,5 +1,6 @@
 "use client";
 
+import { searchMoves } from "@/lib/search/moves";
 import { ChevronDown, LayoutGrid, List, Search } from "lucide-react";
 import Image from "next/image";
 import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
@@ -60,11 +61,6 @@ function groupCases(items: FormulaCaseItem[], cat: FormulaViewKey) {
     })).filter((group) => group.items.length);
   }
   return [{ label: "", items }];
-}
-
-// Parentheses group moves visually. Case distinguishes wide and single-layer turns.
-function searchMoves(text: string) {
-  return text.replace(/[\s()（）]/g, "").replace(/[’‘′]/g, "'");
 }
 
 type CatalogProps = FormulaPreviewData & {

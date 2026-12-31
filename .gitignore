@@ -11,3 +11,4 @@ src/lib/formula-time-distribution.test.ts
 
 supabase/
 src/styles/fonts.generated.css
+public/search/index.*.json

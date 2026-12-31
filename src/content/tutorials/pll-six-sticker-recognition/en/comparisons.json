@@ -1,22 +1,22 @@
 {
   "left-bar": {
-    "heading": "With a 3×1 block on the left and no headlights on the right, look for a matching pair on the right.",
+    "heading": "With a 3×1 block on the left and no headlights on the right, look for a 2×1 block on the right.",
     "rows": {
-      "Ja-FFFRRB": "Inner pair.",
-      "Jb-FFFRBB": "Outer pair.",
+      "Ja-FFFRRB": "Inner block.",
+      "Jb-FFFRBB": "Outer block.",
       "F-FFFRLB": "Three different colors."
     }
   },
   "right-bar": {
-    "heading": "With a 3×1 block on the right and no headlights on the left, look for a matching pair on the left.",
+    "heading": "With a 3×1 block on the right and no headlights on the left, look for a 2×1 block on the left.",
     "rows": {
-      "Ja-FFRBBB": "Outer pair.",
-      "Jb-FRRBBB": "Inner pair.",
+      "Ja-FFRBBB": "Outer block.",
+      "Jb-FRRBBB": "Inner block.",
       "F-FLRBBB": "Three different colors."
     }
   },
   "lights-inner": {
-    "heading": "With headlights on one side and an inner pair on the other, check the type and position of the headlights.",
+    "heading": "With headlights on one side and an inner block on the other, check the type and position of the headlights.",
     "rows": {
       "T-FBFRRB": "Opposite headlights on the left.",
       "Ra-FLFRRB": "Adjacent headlights on the left.",
@@ -25,14 +25,14 @@
     }
   },
   "aa-ga": {
-    "heading": "Left headlights and a right outer pair. Do #1–#4 alternate?",
+    "heading": "Left headlights and a right outer block. Do #1–#4 alternate?",
     "rows": {
       "Aa-FRFRBB": "Left 4-sticker checkerboard.",
       "Ga-FLFRBB": "#2 and #4 differ. No checkerboard."
     }
   },
   "ab-gc": {
-    "heading": "Left outer pair and right headlights. Do #3–#6 alternate?",
+    "heading": "Left outer block and right headlights. Do #3–#6 alternate?",
     "rows": {
       "Ab-FFRBRB": "Right 4-sticker checkerboard.",
       "Gc-FFRBLB": "#3 and #5 differ. No checkerboard."
@@ -69,38 +69,38 @@
     }
   },
   "two-inner": {
-    "heading": "Two inner pairs. If the ends match, which stickers have adjacent colors (#1 and #2 or #5 and #6)?",
+    "heading": "Two inner blocks. Check for bookends first. If the ends match, compare the two rightmost stickers.",
     "rows": {
-      "V-FBBLLR": "The ends differ.",
-      "Aa-FRRBBF": "#1 and #2 are adjacent colors.",
-      "Ab-FBBLLF": "#5 and #6 are adjacent colors."
+      "V-FBBLLR": "No bookends.",
+      "Aa-FRRBBF": "Bookends, opposite colors on the two rightmost stickers.",
+      "Ab-FBBLLF": "Bookends, adjacent colors on the two rightmost stickers."
     }
   },
   "left-outer-right-inner": {
-    "heading": "Outer pair on the left and inner pair on the right. Do the ends match?",
+    "heading": "Outer block on the left and inner block on the right. Do the ends match?",
     "rows": {
       "Ja-FFRBBF": "Bookends.",
       "Nb-FFBLLR": "The ends differ."
     }
   },
   "left-inner-right-outer": {
-    "heading": "Inner pair on the left and outer pair on the right. Do the ends match?",
+    "heading": "Inner block on the left and outer block on the right. Do the ends match?",
     "rows": {
       "Jb-FRRBFF": "Bookends.",
       "Na-FBBLRR": "The ends differ."
     }
   },
   "four-color-pairs": {
-    "heading": "Four colors and a pair on each side. Check which pairs are inner or outer.",
+    "heading": "Four colors and a 2×1 block on each side. Check whether each block is inner or outer.",
     "rows": {
-      "Na-FBBLRR": "Left inner pair, right outer pair.",
-      "Nb-FFBLLR": "Left outer pair, right inner pair.",
-      "V-FBBLLR": "Two inner pairs.",
-      "Y-FFBLRR": "Two outer pairs."
+      "Na-FBBLRR": "Left inner block, right outer block.",
+      "Nb-FFBLLR": "Left outer block, right inner block.",
+      "V-FBBLLR": "Two inner blocks.",
+      "Y-FFBLRR": "Two outer blocks."
     }
   },
   "left-inner-mixed": {
-    "heading": "Left inner pair, all different on the right. If the ends match, compare #2 and #5.",
+    "heading": "Left inner block, all different on the right. If the ends match, compare #2 and #5.",
     "rows": {
       "Y-FBBLFR": "The ends differ.",
       "Ga-FRRBLF": "#2 and #5 are opposite colors.",
@@ -108,38 +108,38 @@
     }
   },
   "right-inner-mixed": {
-    "heading": "All different on the left, right inner pair. If the ends match, compare #2 and #5.",
+    "heading": "All different on the left, right inner block. If the ends match, compare #2 and #5.",
     "rows": {
       "Y-FRBLLR": "The ends differ.",
       "Gc-FRBLLF": "#2 and #5 are opposite colors.",
       "Gd-FLRBBF": "#2 and #5 are adjacent colors."
     }
   },
-  "left-outer-four": {
-    "heading": "Left outer pair, all different on the right. With four colors, compare #3 and #5.",
+  "left-outer-bookends": {
+    "heading": "Left outer block. To tell Aa, T and V apart, check for bookends, then compare the inner two stickers on the right.",
     "rows": {
-      "Aa-FFBLRF": "Adjacent colors.",
-      "T-FFRBLF": "Opposite colors.",
-      "V-FFBLBR": "Same color."
+      "Aa-FFBLRF": "Bookends, opposite colors on the inner two stickers on the right.",
+      "T-FFRBLF": "Bookends, adjacent colors on the inner two stickers on the right.",
+      "V-FFBLBR": "No bookends."
     }
   },
-  "right-outer-four": {
-    "heading": "All different on the left, right outer pair. With four colors, compare #2 and #4.",
+  "right-outer-bookends": {
+    "heading": "Right outer block. To tell Ab, T and V apart, check for bookends, then compare the inner two stickers on the left.",
     "rows": {
-      "Ab-FLRBFF": "Adjacent colors.",
-      "T-FRBLFF": "Opposite colors.",
-      "V-FLBLRR": "Same color."
+      "Ab-FLRBFF": "Bookends, opposite colors on the inner two stickers on the left.",
+      "T-FRBLFF": "Bookends, adjacent colors on the inner two stickers on the left.",
+      "V-FLBLRR": "No bookends."
     }
   },
   "left-outer-three": {
-    "heading": "Left outer pair, all different on the right. With three colors, compare #2 and #5.",
+    "heading": "Left outer block, all different on the right. With three colors, compare #2 and #5.",
     "rows": {
       "Ra-FFRBRF": "#2 and #5 are adjacent colors.",
       "Gd-FFBLBF": "#2 and #5 are opposite colors."
     }
   },
   "right-outer-three": {
-    "heading": "All different on the left, right outer pair. With three colors, compare #2 and #5.",
+    "heading": "All different on the left, right outer block. With three colors, compare #2 and #5.",
     "rows": {
       "Rb-FLBLFF": "#2 and #5 are adjacent colors.",
       "Gb-FBRBFF": "#2 and #5 are opposite colors."
