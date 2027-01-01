@@ -9,6 +9,7 @@ import { localizedPath } from "@/lib/i18n/i18n";
 import Image from "next/image";
 import banner from "../../public/banner.png";
 import bannerEn from "../../public/banner-en.png";
+import { LegalLinks } from "@/components/legal-links";
 import { AccountButton } from "@/components/auth/account-entry";
 import { AppFooter, CompactConnectButton } from "@/components/shell/app-shell";
 import { NavIcon } from "@/components/shell/nav-icon";
@@ -129,8 +130,10 @@ export function HomeLandingApp() {
         </section>
       </main>
 
-      <HomeCommunity />
-      <AppFooter />
+      <AppFooter>
+        <HomeCommunity />
+        <LegalLinks locale={locale} />
+      </AppFooter>
     </div>
   );
 }

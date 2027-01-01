@@ -186,7 +186,8 @@ export function SystemNotificationProvider({ children }: { children: ReactNode }
   const clientReady = useClientReady();
   const [manualOpen, setManualOpen] = useState(false);
   const [dismissedLocally, setDismissedLocally] = useState(false);
-  let shouldAnnounce = noticePublished && clientReady && !dismissedLocally;
+  const readingPolicy = pathname === "/privacy" || pathname === "/terms";
+  let shouldAnnounce = !readingPolicy && noticePublished && clientReady && !dismissedLocally;
   if (shouldAnnounce) {
     try {
       shouldAnnounce = window.localStorage.getItem(SYSTEM_NOTICE_DISMISSED_VERSION_KEY) !== settings.version;

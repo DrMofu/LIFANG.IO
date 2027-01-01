@@ -694,8 +694,8 @@
 }
 
 @media (width > 700px) {
-  .settings-footer-links,
-  .settings-footer-links > a {
+  .settings-footer .settings-footer-links,
+  .settings-footer-links > a:not(:first-child) {
     padding-inline-start: 12px;
     background: linear-gradient(rgb(var(--panel-line-rgb)) 0 0) left center / 1px 12px no-repeat;
   }

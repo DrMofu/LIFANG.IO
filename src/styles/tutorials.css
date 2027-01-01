@@ -488,7 +488,8 @@
   margin-top: 30px;
 }
 
-.tutorial-markdown p a {
+.tutorial-markdown p a,
+.legal-document li a {
   color: var(--tech-blue);
   text-underline-offset: 0.15em;
 }
@@ -1611,4 +1612,18 @@ div.route-position {
 .tutorial-top-cross img {
   width: 100%;
   min-width: 0;
+}
+
+.legal-document {
+  overflow-wrap: anywhere;
+}
+
+.legal-document > nav {
+  display: flex;
+  justify-content: space-between;
+}
+
+.legal-document .tutorial-back-link {
+  min-height: 44px;
+  margin-bottom: 0;
 }

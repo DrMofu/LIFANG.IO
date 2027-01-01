@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowUpRight, Copy, Mail } from "lucide-react";
-import { DISCORD_INVITE, QQ_GROUP } from "@/lib/community";
+import { LegalLinks } from "@/components/legal-links";
+import { DISCORD_INVITE, FEEDBACK_EMAIL, QQ_GROUP } from "@/lib/community";
 import settings from "@/settings.json";
 import { useSettingsPopover } from "./use-settings-popover";
 import { handleSettingMenuKeyDown, SettingNumber, SettingToggle } from "@/components/ui/setting-controls";
@@ -764,6 +765,7 @@ function SettingsContent() {
             </button>
             <div className="settings-footer">
               <SettingsVisitorCounts />
+              <LegalLinks locale={locale} />
               <div className="settings-footer-links">
                 <FeedbackMenu />
                 <a
@@ -784,8 +786,6 @@ function SettingsContent() {
     </>
   );
 }
-
-const FEEDBACK_EMAIL = "mwhite@mwhitelab.com";
 
 function CloudSyncGraphic() {
   const face = Array.from({ length: 9 }, (_, i) => (

@@ -70,6 +70,14 @@ const pages = {
     zh: { title: "魔方练习可视化统计", shareTitle: "魔方练习成绩统计｜立方", description: "查看个人最佳成绩、平均用时、阶段表现和练习趋势。" },
     en: { title: "Rubik's Cube Practice Statistics and Visualization", shareTitle: "Your Cube Statistics | LiFang.io", description: "Review personal bests, averages, phase times and practice trends." },
   },
+  "/privacy": {
+    zh: { title: "隐私政策", shareTitle: "隐私政策｜立方", description: "了解立方如何处理登录信息、练习记录、智能魔方数据与云端备份，以及如何管理和删除数据。" },
+    en: { title: "Privacy policy", shareTitle: "Privacy policy | LiFang.io", description: "How LiFang.io handles sign-in details, practice records, smart cube data and cloud backups, and how to manage or delete your data." },
+  },
+  "/terms": {
+    zh: { title: "服务条款", shareTitle: "服务条款｜立方", description: "了解立方的游客功能、账号使用、存档与备份、设备连接和内容使用规则。" },
+    en: { title: "Terms of service", shareTitle: "Terms of service | LiFang.io", description: "Terms for using LiFang.io as a guest or with an account, including local profiles, cloud backups, connected devices and content." },
+  },
   "/settings": {
     zh: { title: "设置", shareTitle: "魔方练习设置｜立方", description: "设置魔方外观、语言、计时偏好和个人数据同步。" },
     en: { title: "Settings", shareTitle: "Cube Settings | LiFang.io", description: "Manage cube appearance, language, timer preferences and data sync." },
