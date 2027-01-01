@@ -11,6 +11,7 @@
 @import "../styles/stats.css";
 @import "../styles/settings.css";
 @import "../styles/setting-controls.css";
+@import "../styles/account.css";
 
 /* 练习、专项与公式使用同一套中屏信息栏。 */
 @media (width > 700px) and (width <= 1240px) {

@@ -2,6 +2,7 @@ import { ArchiveStartup } from "@/components/records/archive-startup";
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { AccountProvider } from "@/components/auth/account-entry";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { TooltipLayer } from "@/components/ui/tooltip-layer";
 import { ButtonFocusManager } from "@/components/shell/button-focus-manager";
@@ -36,7 +37,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <CubeConnectionProvider>
                 <ScrollbarVisibilityProvider />
                 <SiteVisitors>
-                  <ScreenWakeLockProvider>{children}</ScreenWakeLockProvider>
+                  <AccountProvider>
+                    <ScreenWakeLockProvider>{children}</ScreenWakeLockProvider>
+                  </AccountProvider>
                 </SiteVisitors>
               </CubeConnectionProvider>
             </CubeAppearanceProvider>

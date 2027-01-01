@@ -37,14 +37,17 @@ export function LanguageDocument({ children, untranslatedPaths }: {
     alternateHref,
     setLocale(nextLocale) {
       rememberLanguage(nextLocale);
-      if (nextLocale !== locale) router.push(alternateHref);
+      if (nextLocale !== locale) {
+        const suffix = withoutLocale(alternateHref) === withoutLocale(pathname) ? location.search + location.hash : "";
+        router.push(alternateHref + suffix);
+      }
     },
     t(key) {
       if (key in messages[locale]) return messages[locale][key as MessageKey];
       if (locale === "en") return translateEnglishSource(key);
       return key;
     },
-  }), [locale, alternateHref, router]);
+  }), [locale, alternateHref, router, pathname]);
 
   return (
     <html lang={LANGUAGE_TAGS[locale]} data-theme={nightMode ? "dark" : undefined} suppressHydrationWarning>

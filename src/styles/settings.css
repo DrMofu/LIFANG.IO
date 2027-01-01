@@ -520,21 +520,6 @@
   gap: 7px;
 }
 
-.settings-auth-method > button,
-.settings-wca-login {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.settings-auth-method span {
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  padding: 1px 4px;
-  font-size: 11px;
-}
-
 .settings-auth-field > input,
 .settings-code-field {
   min-width: 0;
@@ -630,12 +615,7 @@
   text-align: end;
 }
 
-.settings-cloud-account {
-  flex-wrap: wrap;
-}
-
 .settings-cloud-metrics span { flex-shrink: 0; }
-.settings-cloud-account b { text-align: start; }
 
 .settings-cloud-actions,
 .settings-archive-controls {
@@ -769,21 +749,6 @@
 .settings-toggle-copy small { font-size: 12px; line-height: 1.5; color: var(--tech-muted); overflow-wrap: anywhere; }
 .settings-toggle-row:has(:disabled) { color: var(--tech-muted); cursor: not-allowed; }
 .settings-toggle-row input:focus-visible { outline: 2px solid var(--tech-blue); outline-offset: 3px; }
-
-.settings-status {
-  border: 1px solid var(--tech-line);
-  border-radius: var(--tech-radius-md);
-  background: rgb(var(--surface-rgb) / 0.78);
-  padding: 10px 12px;
-  font-size: 12px;
-  font-weight: var(--ui-weight-support);
-}
-
-.settings-status-error {
-  border-color: rgb(var(--danger-rgb) / 0.24);
-  background: var(--danger-hover-bg);
-  color: var(--danger);
-}
 
 @media (width <= 1240px) {
   .settings-card-appearance,

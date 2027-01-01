@@ -918,14 +918,18 @@ export function parseUserDataImport(parsed: unknown): ParsedUserDataImport | nul
 }
 
 export function prepareUserDataImport(imported: ParsedUserDataImport, archive: StatisticsArchive, updatedAt: string | null) {
-  return prepareArchiveUpdate(archive, {
+  return prepareArchiveUpdate(archive, userDataFields(imported, updatedAt));
+}
+
+export function userDataFields(imported: ParsedUserDataImport, updatedAt: string | null) {
+  return {
     [CUBE_HISTORY_KEY]: JSON.stringify(imported.history),
     [DAILY_LEVELS_KEY]: JSON.stringify(imported.dailyLevels),
     [DAILY_PRACTICE_SECONDS_KEY]: JSON.stringify(normalizeDailyPracticeEntries(imported.dailyPractice)),
     ...formulaStorageValues(imported.formulas),
     ...preferenceStorageValues(imported.preferences),
     [USER_DATA_PACKAGE_UPDATED_AT_KEY]: updatedAt ?? new Date().toISOString(),
-  });
+  };
 }
 
 export function prepareStatisticsClear(archive: StatisticsArchive) {

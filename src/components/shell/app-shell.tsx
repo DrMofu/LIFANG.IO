@@ -9,7 +9,8 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { localizedPath, withoutLocale } from "@/lib/i18n/i18n";
 import { type ConnectionInfo, useCubeConnection, useCubeTelemetry } from "@/components/connection/cube-connection-provider";
-import { rememberLanguage, useLanguage } from "@/components/i18n/language-provider";
+import { AccountButton } from "@/components/auth/account-entry";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { useSystemNotification } from "@/components/notifications/system-notification-dialog";
 import { useNotification } from "@/components/notifications/notification-provider";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
@@ -94,7 +95,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
       }
       const style = getComputedStyle(topbar);
       const gap = parseFloat(style.columnGap) || 0;
-      const inlineControls = Array.from(controls.children).filter((element) => !element.classList.contains("mobile-nav-trigger"));
+      const inlineControls = Array.from(controls.children);
       const controlsWidth = inlineControls.reduce((width, element) => width + element.getBoundingClientRect().width, 0)
         + Math.max(0, inlineControls.length - 1) * (parseFloat(getComputedStyle(controls).columnGap) || 0);
       const available = topbar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -156,6 +157,7 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
 
   return (
     <header ref={topbarRef} className="topbar" data-navigation-collapsed={navigationCollapsed}>
+      <MobileNavigation compactNavigation={navigationCollapsed} />
       <div className="brand" ref={brandRef}>
         <Link href={localizedPath("/", locale)} className="brand-link" aria-label={t("nav.home")}>
           <BrandMark />
@@ -289,15 +291,15 @@ export function AppTopbar({ showCompactConnection = true }: { showCompactConnect
       </div>
       <div ref={topRightRef} className="topright">
         {showCompactConnection && <CompactConnectButton shortLabel />}
-        <LanguageToggleButton />
-        <MobileNavigation compactNavigation={navigationCollapsed} />
+        <AccountButton />
       </div>
     </header>
   );
 }
 
 function MobileNavigation({ compactNavigation = false }: { compactNavigation?: boolean }) {
-  const { t, locale, setLocale } = useLanguage();
+  const { t, locale } = useLanguage();
+  const { openSystemNotification } = useSystemNotification();
   const pathname = withoutLocale(usePathname());
   const [open, setOpen] = useState(false);
   const [practiceExpanded, setPracticeExpanded] = useState(true);
@@ -408,7 +410,7 @@ function MobileNavigation({ compactNavigation = false }: { compactNavigation?: b
           onPointerUp={(event) => {
             const start = swipeStart.current;
             swipeStart.current = null;
-            if (start && event.clientX - start.x > 64 && Math.abs(event.clientY - start.y) < 48) close();
+            if (start && start.x - event.clientX > 64 && Math.abs(event.clientY - start.y) < 48) close();
           }}
           onPointerCancel={() => { swipeStart.current = null; }}
         >
@@ -450,40 +452,14 @@ function MobileNavigation({ compactNavigation = false }: { compactNavigation?: b
             {SECONDARY_NAV.slice(0, -1).map(renderLink)}
             <div className="mobile-nav-utilities">{renderLink(SECONDARY_NAV[SECONDARY_NAV.length - 1])}</div>
           </nav>
-          <footer className="mobile-nav-language">
-            <span>{t("settings.language.label")}</span>
-            <div className="mobile-nav-language-options" role="group" aria-label={t("settings.language.aria")}>
-              {(["zh", "en"] as const).map((language) => (
-                <button key={language} type="button" aria-pressed={locale === language} lang={language === "zh" ? "zh-CN" : "en"} onClick={() => setLocale(language)}>
-                  {language === "zh" ? "中文" : "EN"}
-                </button>
-              ))}
-            </div>
+          <footer className="mobile-nav-version">
+            <button type="button" className="mobile-nav-link" onClick={() => { close(); openSystemNotification(); }}>
+              <span>{settings.version}</span><span>{t("打开系统通知")}</span><NavIcon name="chevron" />
+            </button>
           </footer>
         </dialog>, document.body,
       )}
     </>
-  );
-}
-
-export function LanguageToggleButton() {
-  const { t, locale, alternateHref } = useLanguage();
-
-  return (
-    <Link
-      href={alternateHref}
-      onNavigate={() => rememberLanguage(locale === "zh" ? "en" : "zh")}
-      prefetch={withoutLocale(alternateHref).startsWith("/formulas/") ? false : null}
-      className="ghost-link language-toggle"
-      aria-label={t("nav.switchLanguage")}
-      data-tooltip={t("nav.switchLanguage")}
-    >
-      {/* Bootstrap Icons Translate (MIT); see THIRD_PARTY_NOTICES.md. */}
-      <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-        <path d="M4.545 6.714 4.11 8H3l1.862-5h1.284L8 8H6.833l-.435-1.286zm1.634-.736L5.5 3.956h-.049l-.679 2.022z" />
-        <path d="M0 2a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v3h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-3H2a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zm7.138 9.995q.289.451.63.846c-.748.575-1.673 1.001-2.768 1.292.178.217.451.635.555.867 1.125-.359 2.08-.844 2.886-1.494.777.665 1.739 1.165 2.93 1.472.133-.254.414-.673.629-.89-1.125-.253-2.057-.694-2.82-1.284.681-.747 1.222-1.651 1.621-2.757H14V8h-3v1.047h.765c-.318.844-.74 1.546-1.272 2.13a6 6 0 0 1-.415-.492 2 2 0 0 1-.94.31" />
-      </svg>
-    </Link>
   );
 }
 
@@ -674,6 +650,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
       {connected ? (
         <button
           className="ghost-link"
+          aria-label={label}
           type="button"
           onClick={toggleTooltip}
           aria-haspopup="dialog"
@@ -686,6 +663,7 @@ export function CompactConnectButton({ tooltipAnchorSelector, shortLabel = false
       ) : (
         <button
           className="ghost-link"
+          aria-label={label}
           type="button"
           onClick={openConnectionPrompt}
           disabled={connecting}

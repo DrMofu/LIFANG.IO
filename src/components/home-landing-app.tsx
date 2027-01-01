@@ -9,7 +9,8 @@ import { localizedPath } from "@/lib/i18n/i18n";
 import Image from "next/image";
 import banner from "../../public/banner.png";
 import bannerEn from "../../public/banner-en.png";
-import { AppFooter, CompactConnectButton, LanguageToggleButton } from "@/components/shell/app-shell";
+import { AccountButton } from "@/components/auth/account-entry";
+import { AppFooter, CompactConnectButton } from "@/components/shell/app-shell";
 import { NavIcon } from "@/components/shell/nav-icon";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { useCubeConnection } from "@/components/connection/cube-connection-provider";
@@ -99,6 +100,7 @@ export function HomeLandingApp() {
 
   return (
     <div className="app lf-home-app">
+      <AccountButton />
       <main className="home-main">
         <section className="home-hero" aria-labelledby="home-title">
           <div className="home-copy">
@@ -118,7 +120,6 @@ export function HomeLandingApp() {
             </div>
             <div className="home-actions">
               <CompactConnectButton tooltipAnchorSelector=".home-cube-stage" />
-              <LanguageToggleButton />
             </div>
           </div>
 

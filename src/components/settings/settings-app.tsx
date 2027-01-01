@@ -12,7 +12,9 @@ import { saveNightMode, useNightMode } from "@/lib/settings/theme";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNotification } from "@/components/notifications/notification-provider";
 import { ArchiveRecovery, useArchiveIssue } from "@/components/records/archive-startup";
-import { startWcaAuth, wcaIdentity } from "@/lib/account/wca";
+import { useAccount, useProfile } from "@/components/auth/account-entry";
+import { useBackupSummary, backupTime } from "@/components/auth/backup-summary";
+import { exportArchive } from "@/lib/account/export-archive";
 import { useAuth } from "@/components/auth/auth-provider";
 import { LocalDataPage } from "@/components/shell/app-shell";
 import { SettingsVisitorCounts } from "@/components/shell/site-visitors";
@@ -37,7 +39,7 @@ import {
 } from "@/lib/cube/cube-appearance";
 import { CUBE_STYLES } from "@/lib/cube/cube-style";
 import { mountSmartCube, type SmartCubeApi } from "@/lib/cube/smart-cube";
-import { createArchive, readArchiveHistory, renameArchive } from "@/lib/records/indexed-archives";
+import { createArchive, renameArchive } from "@/lib/records/indexed-archives";
 import { ArchiveChangedError, ArchiveRollbackError, prepareArchiveDeletion } from "@/lib/records/archive-write";
 import {
   emitStatisticsArchiveChange,
@@ -71,19 +73,11 @@ import {
   type PracticeInspectionSettings,
 } from "@/lib/training/practice-inspection";
 import {
-  loadCloudSnapshot,
-  loadCloudSnapshotMetadata,
-  saveCloudSnapshot,
-  type CloudSnapshotMetadata,
-} from "@/lib/account/cloud-sync";
-import {
-  buildUserDataExportPayload,
   cleanupDeprecatedFormulaLocalStorage,
   cleanupFormulaRecordSpeedData,
   getLocalUserDataPackageUpdatedAt,
   getPayloadTimestamp,
   hasFormulaExportData,
-  isNewerTimestamp,
   parseUserDataImport,
   prepareStatisticsClear,
   prepareUserDataImport,
@@ -93,7 +87,6 @@ import {
 } from "@/lib/account/user-data-package";
 
 type StatusKind = "info" | "success" | "error";
-type StatusMessage = { kind: StatusKind; text: string };
 
 const CONSOLE_LOGGING_OPTIONS: Array<{
   key: Exclude<ConsoleLoggingSettingKey, "enabled">;
@@ -116,28 +109,6 @@ const RENDER_FPS_OPTIONS: Array<{ value: CubeRenderMaxFps; labelKey: MessageKey 
   { value: 30, labelKey: "settings.fps.30" },
 ];
 
-const AUTH_ERRORS: Record<string, string> = {
-  error: "登录链接无效或已过期，请重新发送验证码。",
-  "wca-error": "WCA 登录失败，请重试或使用邮箱登录。",
-  "wca-link-error": "未能确认 WCA 绑定，请刷新页面后重试。",
-  "wca-conflict": "此 WCA 账号已绑定，无法重复绑定。",
-  "wca-unverified": "无法确认此 WCA 账号的邮箱。请联系站点管理员。",
-};
-
-const CLOUD_SNAPSHOT_AUTO_REFRESH_TTL_MS = 5 * 60 * 1000;
-
-let recentCloudSnapshotMetadata: { userId: string; metadata: CloudSnapshotMetadata | null; fetchedAt: number } | null = null;
-
-function getRecentCloudSnapshotMetadata(userId: string) {
-  if (!recentCloudSnapshotMetadata || recentCloudSnapshotMetadata.userId !== userId) return null;
-  if (Date.now() - recentCloudSnapshotMetadata.fetchedAt >= CLOUD_SNAPSHOT_AUTO_REFRESH_TTL_MS) return null;
-  return { metadata: recentCloudSnapshotMetadata.metadata };
-}
-
-function rememberCloudSnapshotMetadata(userId: string, metadata: CloudSnapshotMetadata | null) {
-  recentCloudSnapshotMetadata = { userId, metadata, fetchedAt: Date.now() };
-}
-
 export function SettingsApp() {
   return (
     <LocalDataPage className="lf-stats-app lf-settings-app">
@@ -154,14 +125,17 @@ function SettingsContent() {
   }
   const issue = useArchiveIssue();
   const temporary = issue === "temporary" || issue === "backup";
-  const { notify, startTask, finishTask } = useNotification();
+  const { notify } = useNotification();
   const flashStatus = useCallback((kind: StatusKind, text: string, scope = "archive") => {
     notify(kind, text, `${scope}:${text}`);
   }, [notify]);
   const { request: requestDialog, dialog: settingsDialog } = useSettingsDialog();
   const { getFacelets, subscribeFacelets } = useCubeConnection();
   const { openSystemNotification } = useSystemNotification();
-  const { configured: authConfigured, loading: authLoading, user, supabase } = useAuth();
+  const { configured, loading, user } = useAuth();
+  const { open } = useAccount();
+  const profile = useProfile();
+  const backup = useBackupSummary();
   const {
     orientation,
     cubeStyle,
@@ -187,17 +161,6 @@ function SettingsContent() {
   const [inspectionSettings, setInspectionSettings] = useState<PracticeInspectionSettings>(loadPracticeInspectionSettings);
   const [consoleLoggingSettings, setConsoleLoggingSettings] = useState<ConsoleLoggingSettings>(loadConsoleLoggingSettings);
   const [showDebugSettings, setShowDebugSettings] = useState(false);
-  const [authMethod, setAuthMethod] = useState<"wca" | "email">("wca");
-  const [authEmail, setAuthEmail] = useState("");
-  const [authCode, setAuthCode] = useState("");
-  const [authCodeSent, setAuthCodeSent] = useState(false);
-  const authCodeRef = useRef<HTMLInputElement>(null);
-  const [authActionPending, setAuthActionPending] = useState(false);
-  const [authStatusMessage, setAuthStatusMessage] = useState<StatusMessage | null>(null);
-  const [initialCloudSnapshot] = useState(() => user && getRecentCloudSnapshotMetadata(user.id));
-  const [cloudSnapshotMetadata, setCloudSnapshotMetadata] = useState(initialCloudSnapshot?.metadata ?? null);
-  const [cloudLoading, setCloudLoading] = useState(Boolean(user && supabase && !initialCloudSnapshot));
-  const [cloudActionPending, setCloudActionPending] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const importArchiveRef = useRef<StatisticsArchive | null>(null);
   const cubeMountRef = useRef<HTMLDivElement | null>(null);
@@ -206,8 +169,17 @@ function SettingsContent() {
   useEffect(cleanupFormulaRecordSpeedData, []);
 
   useEffect(() => {
-    if (authCodeSent) authCodeRef.current?.focus();
-  }, [authCodeSent]);
+    function scrollToSection() {
+      if (new URLSearchParams(location.search).get("panel") === "archives") {
+        document.getElementById("archives")?.scrollIntoView({ block: "center" });
+      } else if (location.hash === "#archives" || location.hash === "#cloud") {
+        document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "center" });
+      }
+    }
+    scrollToSection();
+    window.addEventListener("hashchange", scrollToSection);
+    return () => window.removeEventListener("hashchange", scrollToSection);
+  }, []);
 
   useEffect(() => {
     function refreshArchiveData() {
@@ -255,95 +227,6 @@ function SettingsContent() {
     cubeApiRef.current?.setBackFaceProjectionDistance(backFaceProjectionDistance);
   }, [backFaceProjectionDistance]);
 
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const authResult = url.searchParams.get("auth");
-    if (!authResult || authLoading) return;
-    const timer = window.setTimeout(() => {
-      if (authResult === "error") setAuthMethod("email");
-      if (authResult === "success" && user) {
-        flashStatus("success", t("已登录，可以同步云端数据。"), "cloud");
-      } else if (authResult === "wca-cancelled") {
-        flashStatus("info", t("已取消 WCA 授权。"), "cloud");
-      } else if (authResult === "wca-email") {
-        flashStatus("info", t("请先查收确认邮件，验证邮箱后再登录。"), "cloud");
-      } else if (Object.hasOwn(AUTH_ERRORS, authResult)) {
-        setAuthStatusMessage({ kind: "error", text: t(AUTH_ERRORS[authResult]) });
-      }
-      url.searchParams.delete("auth");
-      if (url.hash === "#cloud") document.getElementById("cloud")?.scrollIntoView({ block: "center" });
-      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [authLoading, flashStatus, t, user]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      await Promise.resolve();
-      if (cancelled) return;
-      if (!supabase || !user) {
-        setCloudSnapshotMetadata(null);
-        setCloudLoading(false);
-        return;
-      }
-
-      const recentMetadata = getRecentCloudSnapshotMetadata(user.id);
-      if (recentMetadata !== null) {
-        setCloudSnapshotMetadata(recentMetadata.metadata);
-        setCloudLoading(false);
-        return;
-      }
-
-      setCloudSnapshotMetadata(null);
-      setCloudLoading(true);
-      try {
-        const metadata = await loadCloudSnapshotMetadata(supabase, user.id);
-        if (cancelled) return;
-        rememberCloudSnapshotMetadata(user.id, metadata);
-        setCloudSnapshotMetadata(metadata);
-      } catch {
-        if (!cancelled) flashStatus("error", t("读取云端数据失败。"), "cloud");
-      } finally {
-        if (!cancelled) setCloudLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [supabase, user, t, flashStatus]);
-
-  async function buildCurrentUserDataPayload() {
-    const history = await readArchiveHistory(view);
-    if (history.length !== count || view.archive.id !== activeArchiveId || archiveView() !== view) {
-      throw new ArchiveChangedError();
-    }
-    return buildUserDataExportPayload({
-      activeArchiveId,
-      activeArchiveName,
-      history,
-      dailyLevels,
-      dailyPractice,
-      orientation,
-      cubeStyle,
-      colorPaletteId,
-      renderMaxFps,
-      backFaceProjectionEnabled,
-      backFaceProjectionDistance,
-      averageSettings,
-      inspectionSettings,
-      consoleLoggingSettings,
-    });
-  }
-
-  function getCloudSnapshotTimestamp(snapshot: CloudSnapshotMetadata) {
-    return (
-      getPayloadTimestamp(null, snapshot.clientUpdatedAt) ??
-      getPayloadTimestamp(null, snapshot.updatedAt)
-    );
-  }
-
   function archiveErrorMessage(error: unknown) {
     if (error instanceof ArchiveChangedError) return t("存档已变化，操作已取消。请重新确认存档。");
     if (error instanceof ArchiveRollbackError) return t("无法完整恢复原数据，请先检查并导出当前存档。");
@@ -363,194 +246,15 @@ function SettingsContent() {
     setOrientation({ top: orientation.top, front });
   }
 
-  async function handleWcaAuth() {
-    if (!supabase || cloudBusy || wcaIdentity(user)) return;
-    setAuthActionPending(true);
-    setAuthStatusMessage(null);
-    try {
-      if (await startWcaAuth(supabase, user, en)) return;
-    } catch {
-      // Keep the existing session and email sign-in available on network errors.
-    } finally {
-      setAuthActionPending(false);
-    }
-    setAuthStatusMessage({ kind: "error", text: t(AUTH_ERRORS[user ? "wca-link-error" : "wca-error"]) });
-  }
-
-  async function sendAuthCode() {
-    const email = authEmail.trim();
-    if (!supabase || !email || authActionPending) return;
-    setAuthActionPending(true);
-    setAuthStatusMessage(null);
-    try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback${locale === "en" ? "?next=/en/settings" : ""}`,
-          shouldCreateUser: true,
-        },
-      });
-      if (error) throw error;
-      setAuthCode("");
-      setAuthCodeSent(true);
-      const successMessage = t("验证码已发送，请查看邮箱。若未在收件箱中找到验证码，请检查垃圾邮件。");
-      flashStatus("success", successMessage, "cloud");
-    } catch {
-      flashStatus("error", t("cloud.sendCodeFailed"), "cloud");
-    } finally {
-      setAuthActionPending(false);
-    }
-  }
-
-  async function verifyAuthCode() {
-    const email = authEmail.trim();
-    const token = authCode.trim();
-    if (!supabase || !email || !token || authActionPending) return;
-    setAuthActionPending(true);
-    try {
-      const { error } = await supabase.auth.verifyOtp({
-        email,
-        token,
-        type: "email",
-      });
-      if (error) throw error;
-      setAuthCode("");
-      setAuthCodeSent(false);
-      setAuthStatusMessage(null);
-      flashStatus("success", t("已登录，可以同步云端数据。"), "cloud");
-    } catch {
-      setAuthStatusMessage({ kind: "error", text: t("验证码无效或已过期。") });
-    } finally {
-      setAuthActionPending(false);
-    }
-  }
-
-  async function signOutCloudAccount() {
-    if (!supabase || authActionPending) return;
-    setAuthActionPending(true);
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      setAuthMethod("wca");
-      setAuthEmail("");
-      setAuthCode("");
-      setAuthCodeSent(false);
-      setCloudSnapshotMetadata(null);
-      setAuthStatusMessage(null);
-      flashStatus("success", t("已退出登录，本地数据仍保留。"), "cloud");
-    } catch {
-      flashStatus("error", t("退出失败，请稍后重试。"), "cloud");
-    } finally {
-      setAuthActionPending(false);
-    }
-  }
-
-  async function refreshCloudSnapshot() {
-    if (!supabase || !user || cloudActionPending) return;
-    setCloudLoading(true);
-    const task = startTask(t("cloud.reading"), "cloud-refresh");
-    try {
-      const metadata = await loadCloudSnapshotMetadata(supabase, user.id);
-      rememberCloudSnapshotMetadata(user.id, metadata);
-      setCloudSnapshotMetadata(metadata);
-      finishTask(task, "success", t("已刷新云端状态。"));
-    } catch {
-      finishTask(task, "error", t("读取云端数据失败。"));
-    } finally {
-      setCloudLoading(false);
-    }
-  }
-
-  async function uploadToCloud() {
-    if (!supabase || !user || cloudActionPending) return;
-    setCloudActionPending(true);
-    let task = startTask(t("cloud.reading"), "cloud-upload");
-    try {
-      const snapshot = await loadCloudSnapshot(supabase, user.id);
-      if (snapshot) {
-        const cloudData = parseUserDataImport(snapshot.payload);
-        if (!cloudData) throw new Error("Invalid cloud data package");
-        const cloudCount = cloudData.history.length;
-        const localCount = count;
-        if (cloudCount > localCount) {
-          finishTask(task);
-          const confirmed = (await requestDialog({
-            title: t("上传到云端"),
-            message: formatMessage(t("cloud.confirmOverwriteMoreSolves"), { cloudCount, localCount }),
-            confirmLabel: t("上传到云端"),
-            danger: true,
-          })) !== null;
-          if (!confirmed) return;
-        }
-      }
-      task = startTask(t("cloud.uploading"), "cloud-upload");
-      const payload = await buildCurrentUserDataPayload();
-      const clientUpdatedAt = touchLocalUserDataPackageUpdatedAt() ?? new Date().toISOString();
-      await saveCloudSnapshot({ supabase, userId: user.id, payload, clientUpdatedAt });
-      const metadata = await loadCloudSnapshotMetadata(supabase, user.id);
-      rememberCloudSnapshotMetadata(user.id, metadata);
-      setCloudSnapshotMetadata(metadata);
-      finishTask(task, "success", t("已上传当前存档到云端。"));
-    } catch {
-      finishTask(task, "error", t("上传失败，请检查网络后重试。"));
-    } finally {
-      finishTask(task);
-      setCloudActionPending(false);
-    }
-  }
-
-  async function downloadFromCloud() {
-    if (!supabase || !user || cloudActionPending) return;
-    setCloudActionPending(true);
-    let task = startTask(t("cloud.reading"), "cloud-download");
-    let restoring = false;
-    try {
-      const snapshot = await loadCloudSnapshot(supabase, user.id);
-      if (!snapshot) {
-        rememberCloudSnapshotMetadata(user.id, null);
-        setCloudSnapshotMetadata(null);
-        finishTask(task, "info", t("云端还没有可恢复的数据。"));
-        return;
-      }
-      const metadata: CloudSnapshotMetadata = {
-        payloadVersion: snapshot.payloadVersion,
-        clientUpdatedAt: snapshot.clientUpdatedAt,
-        updatedAt: snapshot.updatedAt,
-      };
-      rememberCloudSnapshotMetadata(user.id, metadata);
-      setCloudSnapshotMetadata(metadata);
-      const imported = parseUserDataImport(snapshot.payload);
-      if (!imported) {
-        finishTask(task, "error", t("云端数据格式异常，未覆盖本地数据。"));
-        return;
-      }
-      const cloudTimestamp = getCloudSnapshotTimestamp(snapshot);
-      restoring = true;
-      const commit = prepareUserDataImport(imported, activeStatisticsArchive, cloudTimestamp ?? getPayloadTimestamp(snapshot.payload));
-      const localTimestamp = getLocalUserDataPackageUpdatedAt() ?? new Date().toISOString();
-      const confirmMessage = isNewerTimestamp(localTimestamp, cloudTimestamp)
-        ? t("本地数据包更新时间晚于云端。继续恢复会覆盖较新的本地数据。是否继续？")
-        : formatMessage(t("profile.confirmRestore"), { name: activeArchiveName });
-      finishTask(task);
-      const confirmed = (await requestDialog({ title: t("从云端恢复"), message: `${t("当前存档")}: ${activeArchiveName}\n${confirmMessage}`, confirmLabel: t("从云端恢复"), danger: true })) !== null;
-      if (!confirmed) return;
-      task = startTask(t("cloud.restoring"), "cloud-download");
-      await commit();
-      finishTask(task, "success", formatMessage(t("profile.restored"), { name: activeArchiveName }));
-    } catch (error) {
-      finishTask(task, "error", restoring ? archiveErrorMessage(error) : t("恢复失败，请稍后重试。"));
-    } finally {
-      finishTask(task);
-      setCloudActionPending(false);
-    }
-  }
-
   async function exportHistory() {
     const formulas = readFormulaExportData();
     if (count === 0 && dailyLevels.length === 0 && dailyPractice.length === 0 && !hasFormulaExportData(formulas)) return;
     let payload: UserDataExportPayload;
     try {
-      payload = await buildCurrentUserDataPayload();
+      if (view.archive.id !== activeArchiveId) throw new ArchiveChangedError();
+      payload = await exportArchive(view, activeArchiveName, {
+        orientation, cubeStyle, colorPaletteId, renderMaxFps, backFaceProjectionEnabled, backFaceProjectionDistance,
+      });
     } catch (error) {
       flashStatus("error", archiveErrorMessage(error));
       return;
@@ -711,21 +415,6 @@ function SettingsContent() {
 
   const activeArchiveName = profileName(activeStatisticsArchive);
   const activeArchiveId = activeStatisticsArchive.id;
-  const wca = wcaIdentity(user);
-  const profile = wca?.identity_data;
-  const wcaName = [profile?.wca_id, profile?.preferred_username, profile?.name, profile?.full_name]
-    .find((value): value is string => typeof value === "string" && !!value.trim())?.trim();
-  const wcaLabel = !wcaName ? t("当前账号") : /^\d{4}[A-Z]{4}\d{2}$/i.test(wcaName) ? "WCA ID" : t("WCA 账号");
-  const cloudUpdatedLabel = cloudLoading
-    ? t("读取中")
-    : cloudSnapshotMetadata
-      ? new Date(getCloudSnapshotTimestamp(cloudSnapshotMetadata) ?? cloudSnapshotMetadata.updatedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", { hour12: false })
-      : t("暂无云端数据");
-  const localUpdatedAt = getLocalUserDataPackageUpdatedAt();
-  const localUpdatedLabel = localUpdatedAt
-    ? new Date(localUpdatedAt).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", { hour12: false })
-    : t("尚未记录");
-  const cloudBusy = cloudLoading || cloudActionPending || authLoading || authActionPending;
   return (
     <>
       <main className="settings-main">
@@ -911,145 +600,43 @@ function SettingsContent() {
         <section id="cloud" className="settings-card ui-info-panel settings-card-cloud">
           <div className="ui-section-head settings-card-head">
             <div className="ui-section-title-line">
-              <div className="ui-section-title">{t("云端同步")}</div>
+              <div className="ui-section-title">{en ? "Cloud backup" : "云端备份"}</div>
               <div className="ui-section-kicker">CLOUD</div>
             </div>
           </div>
-          <div className="settings-card-body settings-card-body-cloud" aria-busy={cloudBusy}>
-            {!authConfigured ? (
-              <div className="settings-data-note">{t("云端同步暂不可用，本地数据不受影响。")}</div>
-            ) : user ? (
+          <div className="settings-card-body settings-card-body-cloud" aria-busy={loading}>
+            <CloudSyncGraphic />
+            {!configured ? (
+              <div className="settings-data-note">{en ? "Cloud backup is unavailable. Local profiles are unaffected." : "云端备份暂不可用，本机存档不受影响。"}</div>
+            ) : loading ? <span>…</span> : user ? (
               <>
                 <div className="settings-cloud-metrics">
-                  {wca ? (
-                    <>
-                      <div>
-                        <span>{wcaLabel}</span>
-                        <b>{wcaName ?? t("WCA 账号")}</b>
-                      </div>
-                      {user.email && <div><span>{t("邮箱")}</span><b>{user.email}</b></div>}
-                    </>
-                  ) : (
-                    <div className="settings-cloud-account">
-                      <b>{user.email}</b>
-                      <button type="button" className="ui-setting-action" onClick={handleWcaAuth} disabled={cloudBusy}>
-                        {t("绑定 WCA 账号")}
-                      </button>
-                    </div>
-                  )}
-                  <div>
-                    <span>{t("云端更新时间")}</span>
-                    <b>{cloudUpdatedLabel}</b>
-                  </div>
-                  <div>
-                    <span>{t("本地记录时间")}</span>
-                    <b>{localUpdatedLabel}</b>
-                  </div>
-                  <div>
-                    <span>{t("当前存档")}</span>
-                    <b>{activeArchiveName}</b>
-                  </div>
+                  <div><span>{t("当前账号")}</span><b>{profile.detail || profile.name}</b></div>
+                  <div><span>{en ? "Last backup" : "上次备份"}</span><b>{backup}</b></div>
+                  <div><span>{t("当前存档")}</span><b>{activeArchiveName}</b></div>
+                  <div><span>{t("本地记录时间")}</span><b>{backupTime(getLocalUserDataPackageUpdatedAt(), en)}</b></div>
                 </div>
                 <div className="settings-cloud-actions">
-                  <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={uploadToCloud} disabled={cloudBusy || temporary}>{t("上传到云端")}</button>
-                  <button
-                    type="button"
-                    className="ui-setting-action"
-                    onClick={downloadFromCloud}
-                    disabled={cloudBusy || temporary || !cloudSnapshotMetadata}
-                  >{t("从云端恢复")}</button>
-                  <button type="button" className="ui-setting-action" onClick={refreshCloudSnapshot} disabled={cloudBusy}>{t("刷新状态")}</button>
-                  <button type="button" className="ui-setting-action" onClick={signOutCloudAccount} disabled={cloudActionPending || authActionPending}>{t("退出登录")}</button>
+                  <button type="button" className="ui-setting-action" onClick={() => open("account")}>{en ? "Manage account" : "管理账号"}</button>
+                  <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={() => open("backup")}>
+                    {en ? "Backup & restore" : "备份与恢复"}
+                  </button>
                 </div>
               </>
             ) : (
               <>
-                <div className="ui-setting-segments settings-auth-method" role="group" aria-label={t("登录方式")}>
-                  {(["wca", "email"] as const).map(method => (
-                    <button
-                      key={method}
-                      type="button"
-                      className={authMethod === method ? "active" : ""}
-                      aria-pressed={authMethod === method}
-                      disabled={cloudBusy}
-                      onClick={() => {
-                        if (authMethod === method) return;
-                        setAuthMethod(method);
-                        setAuthStatusMessage(null);
-                      }}
-                    >
-                      {method === "wca" ? <>WCA <span>{t("推荐")}</span></> : <><Mail size={15} aria-hidden />{t("邮箱")}</>}
-                    </button>
-                  ))}
+                <div className="settings-data-note">
+                  {en ? "Local profiles work without signing in. Sign in to back up your current profile." : "游客可使用本机存档。登录后可将当前存档备份到云端。"}
                 </div>
-                {authMethod === "wca" ? (
-                  <>
-                    <CloudSyncGraphic />
-                    <button type="button" className="ui-setting-action ui-setting-action-primary settings-wca-login"
-                      onClick={handleWcaAuth} disabled={cloudBusy}>
-                      {t("使用 WCA 登录")} <ArrowUpRight size={16} aria-hidden />
-                    </button>
-                  </>
-                ) : (
-                  <form className="settings-email-login" onSubmit={event => {
-                    event.preventDefault();
-                    if (!cloudBusy) void (authCodeSent ? verifyAuthCode() : sendAuthCode());
-                  }}>
-                    <label className="settings-auth-field">
-                      <span>{t("邮箱")}</span>
-                      <input
-                        type="email" inputMode="email" autoComplete="email" required
-                        value={authEmail}
-                        onChange={event => {
-                          setAuthEmail(event.target.value);
-                          setAuthCodeSent(false);
-                          setAuthCode("");
-                          setAuthStatusMessage(null);
-                        }}
-                        placeholder="name@example.com"
-                        disabled={cloudBusy}
-                      />
-                    </label>
-                    <div className="settings-auth-field">
-                      <label htmlFor="settings-email-code">{t("验证码")}</label>
-                      <div className="settings-code-field">
-                        <input
-                          ref={authCodeRef} id="settings-email-code" type="text" inputMode="numeric"
-                          autoComplete="one-time-code" required
-                          value={authCode}
-                          onChange={event => {
-                            setAuthCode(event.target.value);
-                            setAuthStatusMessage(null);
-                          }}
-                          placeholder={t("8 位验证码")}
-                          disabled={cloudBusy || !authCodeSent}
-                        />
-                        <button
-                          type={authCodeSent ? "button" : "submit"}
-                          onClick={authCodeSent ? sendAuthCode : undefined}
-                          disabled={cloudBusy}
-                        >
-                          {authCodeSent ? t("重新发送验证码") : t("发送验证码")}
-                        </button>
-                      </div>
-                    </div>
-                    <button type="submit" className="ui-setting-action ui-setting-action-primary"
-                      disabled={cloudBusy || !authCodeSent || !authCode.trim()}>
-                      {authActionPending && authCode ? t("处理中") : t("登录")}
-                    </button>
-                  </form>
-                )}
+                <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={() => open("account")}>
+                  {t("登录")}
+                </button>
               </>
-            )}
-            {authStatusMessage && (
-              <div className={`settings-status settings-status-${authStatusMessage.kind}`} role="alert">
-                {authStatusMessage.text}
-              </div>
             )}
           </div>
         </section>
 
-        <section className="settings-card ui-info-panel settings-card-archive">
+        <section id="archives" className="settings-card ui-info-panel settings-card-archive">
           <div className="ui-section-head settings-card-head">
             <div className="ui-section-title-line">
               <div className="ui-section-title">{t("存档管理")}</div>

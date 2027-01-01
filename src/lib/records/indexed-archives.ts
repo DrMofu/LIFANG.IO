@@ -678,11 +678,40 @@ export function deleteSolve(id: string, entry: SolveHistoryEntry) {
   });
 }
 
-export function createArchive(name: string) {
+export function createArchive(name: string, initial?: Record<string, string>) {
   return serial(async db => {
     const archive = { id: "archive-" + archiveToken(), name, createdAt: Date.now() };
-    await transact(db, "readwrite", tx => request(tx.objectStore("archives").add(newCatalogRow(archive))));
-    await publish(db);
+    // Publish a restored copy only after its catalog, solves and fields commit.
+    // Never switch the active archive or write any of its preference keys.
+    const preferences = new Map<string, string>();
+    const written: string[] = [];
+    try {
+      await transact(db, "readwrite", async tx => {
+        const row = newCatalogRow(archive);
+        await request(tx.objectStore("archives").add(row));
+        if (!initial) return;
+        const records: Legacy = {};
+        for (const [base, value] of Object.entries(initial)) {
+          const key = getArchiveScopedStorageKey(base, archive.id);
+          if (isRecordKey(key)) records[key] = value;
+          else if (isDatabaseField(key)) await request(tx.objectStore("fields").add(value, key));
+          else preferences.set(key, value);
+        }
+        await replaceRecords(tx, row, records);
+        for (const [key, value] of preferences) {
+          if (localStorage.getItem(key) !== null) throw new Error("Archive preference already exists");
+          localStorage.setItem(key, value);
+          written.push(key);
+          if (localStorage.getItem(key) !== value) throw new Error("Archive preference did not persist");
+        }
+      });
+    } catch (error) {
+      for (const key of written) {
+        if (localStorage.getItem(key) === preferences.get(key)) localStorage.removeItem(key);
+      }
+      throw error;
+    }
+    await publish(db, Boolean(initial));
     return archive;
   });
 }

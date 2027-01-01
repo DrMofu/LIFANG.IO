@@ -13,7 +13,7 @@ export function useSearchGuard(active: boolean) {
     if (!active) return;
     const key = Symbol();
     blockers.add(key);
-    document.querySelector<HTMLDialogElement>("dialog.global-search[open]")?.close();
+    document.querySelectorAll<HTMLDialogElement>("dialog.global-search[open], dialog.account-dialog[open]").forEach(dialog => dialog.close());
     return () => {
       blockers.delete(key);
     };

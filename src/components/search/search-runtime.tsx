@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { Bluetooth, CalendarCheck, House, ListFilter, Shuffle, Timer, Rotate3D } from "lucide-react";
+import { Bluetooth, CalendarCheck, Cloud, FolderOpen, UserRound, House, ListFilter, Shuffle, Timer, Rotate3D } from "lucide-react";
 import { FormulaCubeImage, FormulaTopViewImage } from "@/components/cube/formula-cube-image";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { NavIcon } from "@/components/shell/nav-icon";
@@ -78,6 +78,9 @@ export const Preview = memo(function Preview({ entry }: { entry: Entry }) {
     );
   const path = withoutLocale(entry.href);
   if (path === "/") return <House size={19} />;
+  if (path === "/settings?panel=account") return <UserRound size={19} />;
+  if (path === "/settings?panel=backup") return <Cloud size={19} />;
+  if (path === "/settings?panel=archives") return <FolderOpen size={19} />;
   if (path.includes("#q=")) return <ListFilter size={20} />;
   if (practiceIcons[path]) return practiceIcons[path];
   const nav = NAV.find((item) => item.href === path);

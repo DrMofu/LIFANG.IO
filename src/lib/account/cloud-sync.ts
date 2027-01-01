@@ -62,21 +62,29 @@ export async function loadCloudSnapshotMetadata(supabase: SupabaseClient, userId
   };
 }
 
+export class CloudSnapshotChangedError extends Error {}
+
 export async function saveCloudSnapshot(args: {
   supabase: SupabaseClient;
   userId: string;
   payload: UserDataExportPayload;
   clientUpdatedAt: string;
+  expectedUpdatedAt: string | null;
 }) {
-  const { error } = await args.supabase.from("user_data_snapshots").upsert(
-    {
-      user_id: args.userId,
-      payload_version: args.payload.version,
-      payload: args.payload,
-      client_updated_at: args.clientUpdatedAt,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id" },
-  );
+  const { supabase, userId, payload, clientUpdatedAt, expectedUpdatedAt } = args;
+  // Compare the exact timestamp returned by Postgres, including fractional seconds.
+  // In particular, an empty preview only permits an INSERT, never an upsert.
+  const row = {
+    payload_version: payload.version,
+    payload,
+    client_updated_at: clientUpdatedAt,
+    updated_at: new Date(Math.max(Date.now(), expectedUpdatedAt ? Date.parse(expectedUpdatedAt) + 1 : 0)).toISOString(),
+  };
+  const table = supabase.from("user_data_snapshots");
+  const write = expectedUpdatedAt === null
+    ? table.insert({ ...row, user_id: userId })
+    : table.update(row).eq("user_id", userId).eq("updated_at", expectedUpdatedAt);
+  const { data, error } = await write.select("updated_at").maybeSingle();
+  if (error?.code === "23505" || (!error && !data)) throw new CloudSnapshotChangedError();
   if (error) throw error;
 }
