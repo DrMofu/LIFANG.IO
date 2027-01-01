@@ -1,13 +1,13 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
-const providers = ["google", "wca"] as const;
-export type LoginProvider = typeof providers[number];
+export const loginProviders = ["google", "wca"] as const;
+export type LoginProvider = typeof loginProviders[number];
 export type LoginMethod = LoginProvider | "email";
 export const providerName = { google: "Google", wca: "WCA" };
 const providerId = { google: "google", wca: "custom:wca", email: "email" } as const;
 
 export function isProvider(value: string): value is LoginProvider {
-  return providers.some(provider => provider === value);
+  return loginProviders.some(provider => provider === value);
 }
 
 // The primary provider stays the same when Supabase links a Google identity.
@@ -17,7 +17,7 @@ export function loginMethod(user: User | null): LoginMethod | null {
   const primary = user.app_metadata?.provider ?? (identities.length === 1 ? identities[0].provider : null);
   if (!primary || (identities.length && !identities.some(identity => identity.provider === primary))) return null;
   if (primary === "email") return "email";
-  return providers.find(provider => providerId[provider] === primary) ?? null;
+  return loginProviders.find(provider => providerId[provider] === primary) ?? null;
 }
 
 export function loginIdentity(user: User | null, method: LoginMethod) {
@@ -42,12 +42,6 @@ export function matchesMethod(user: User | null, method: LoginMethod) {
   return !!user.email_confirmed_at && google?.identity_data?.email_verified === true
     && (!google.user_id || google.user_id === user.id)
     && sameEmail(google.identity_data.email, user.email);
-}
-
-// Custom OIDC is absent from the list of built-in providers.
-export function enabledProviders(settings: unknown) {
-  const external = (settings as { external?: Record<string, unknown> } | null)?.external;
-  return providers.filter(provider => provider === "wca" || external?.[provider] === true);
 }
 
 export function oauthError(code: string | null) {
@@ -85,6 +79,11 @@ export function oauthMessage(provider: LoginProvider, reason: string, en: boolea
 export async function startOAuth(supabase: SupabaseClient, provider: LoginProvider, english: boolean) {
   const current = await supabase.auth.getSession();
   if (current.error || current.data.session) return { reason: "conflict" } as const;
+  if (typeof document !== "undefined") document.cookie = "lifang-link=; Max-Age=0; Path=/auth/callback; SameSite=Lax";
+  return oauthRedirect(supabase, provider, english);
+}
+
+export async function oauthRedirect(supabase: SupabaseClient, provider: LoginProvider, english: boolean) {
   const redirectTo = new URL("/auth/callback", window.location.origin);
   redirectTo.searchParams.set("flow", provider);
   if (english) redirectTo.searchParams.set("next", "/en/settings");

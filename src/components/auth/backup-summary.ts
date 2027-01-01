@@ -20,22 +20,23 @@ export function backupTime(timestamp: string | null, en: boolean) {
 }
 
 export function useBackupSummary() {
-  const { supabase, user } = useAuth();
+  const { supabase, account } = useAuth();
   const { revision } = useAccount();
   const en = useLanguage().locale === "en";
-  const userId = user?.id;
+  const userId = account?.accountId;
   const [result, setResult] = useState<{ userId: string; revision: number; label: string }>();
   useEffect(() => {
     if (!supabase || !userId) return;
-    let stale = false;
+    const controller = new AbortController();
     function show(label: string) {
-      if (!stale && userId) setResult({ userId, revision, label });
+      if (!controller.signal.aborted && userId) setResult({ userId, revision, label });
     }
-    loadCloudSnapshotMetadata(supabase, userId).then(
+    loadCloudSnapshotMetadata(supabase, userId, controller.signal).then(
       data => show(data ? backupTime(data.updatedAt, en) : en ? "No backup" : "尚未备份"),
       () => show(en ? "Unavailable" : "读取失败"),
     );
-    return () => { stale = true; };
+    return () => controller.abort();
   }, [userId, supabase, revision, en]);
+  if (account === null) return en ? "Unavailable" : "读取失败";
   return userId && result?.userId === userId && result.revision === revision ? result.label : "…";
 }

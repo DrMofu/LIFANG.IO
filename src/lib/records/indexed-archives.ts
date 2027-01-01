@@ -110,7 +110,7 @@ function serial<T>(run: (db: IDBDatabase) => Promise<T>) {
 
 // Bounded getAll calls amortize IndexedDB IPC. A page can straddle
 // blocks after deletion, so resume at the last row's stable position.
-async function readRows(tx: IDBTransaction, row: CatalogRow, limit: number, cached?: ArchiveView, raw = false, signal?: AbortSignal) {
+async function readRows(tx: IDBTransaction, row: CatalogRow, limit: number, cached?: ArchiveView, raw = false, signal?: AbortSignal, blockSizes?: number[]) {
   const id = row.archive.id;
   const history = cached?.history.slice(0, limit) ?? [];
   const target = Math.min(limit, row.count);
@@ -126,6 +126,7 @@ async function readRows(tx: IDBTransaction, row: CatalogRow, limit: number, cach
     if (!blocks.length) throw new DamagedHistory(id);
     for (const block of blocks) {
       if (!validBlock(block, id)) throw new DamagedHistory(id);
+      blockSizes?.push(block.rows.length);
       for (const solve of block.rows) {
         if (cursor && solve.position <= cursor.position) continue;
         if (history.length === target) break;
@@ -154,6 +155,18 @@ async function loadView(tx: IDBTransaction, row: CatalogRow, limit: number, cach
 // Full reads are private to their caller. Never publish a partially loaded
 // export to a different archive or replace the practice page's recent cache.
 export function readArchiveHistory(view: ArchiveView, limit = Infinity, signal?: AbortSignal) {
+  return readHistory(view, limit, signal);
+}
+
+// Read sizes and rows in the same revision. A historical deletion can leave
+// short blocks in the middle, so offsets alone cannot recover the boundaries.
+export async function readArchiveForBackup(view: ArchiveView) {
+  const blockSizes: number[] = [];
+  const history = await readHistory(view, Infinity, undefined, blockSizes);
+  return { history, blockSizes };
+}
+
+function readHistory(view: ArchiveView, limit: number, signal?: AbortSignal, blockSizes?: number[]) {
   if (status === "temporary") return Promise.resolve(view.history.slice(0, limit));
   const id = view.archive.id;
   const expected = summary.get(id);
@@ -163,7 +176,7 @@ export function readArchiveHistory(view: ArchiveView, limit = Infinity, signal?:
       if (!row || row.generation !== expected?.generation || row.revision !== expected.revision) {
         throw new Error("Archive changed");
       }
-      return readRows(tx, row, limit, undefined, true, signal);
+      return readRows(tx, row, limit, undefined, true, signal, blockSizes);
     }).catch(async error => {
       if (error instanceof DamagedHistory) {
         await repairHistory(db, id);
@@ -678,8 +691,11 @@ export function deleteSolve(id: string, entry: SolveHistoryEntry) {
   });
 }
 
-export function createArchive(name: string, initial?: Record<string, string>) {
+export function createArchive(
+  name: string, initial?: Record<string, string>, blockSizes?: number[], checkInputs?: () => void,
+) {
   return serial(async db => {
+    checkInputs?.();
     const archive = { id: "archive-" + archiveToken(), name, createdAt: Date.now() };
     // Publish a restored copy only after its catalog, solves and fields commit.
     // Never switch the active archive or write any of its preference keys.
@@ -687,8 +703,15 @@ export function createArchive(name: string, initial?: Record<string, string>) {
     const written: string[] = [];
     try {
       await transact(db, "readwrite", async tx => {
+        const catalog = tx.objectStore("archives");
+        // A second tab may have chosen the same copy name before either tab
+        // received the directory change. Check inside the serialized transaction.
+        if (initial) {
+          const rows: CatalogRow[] = await request(catalog.getAll());
+          if (rows.some(row => row.archive.name === name)) throw new DOMException("Archive name in use", "ConstraintError");
+        }
         const row = newCatalogRow(archive);
-        await request(tx.objectStore("archives").add(row));
+        await request(catalog.add(row));
         if (!initial) return;
         const records: Legacy = {};
         for (const [base, value] of Object.entries(initial)) {
@@ -697,7 +720,8 @@ export function createArchive(name: string, initial?: Record<string, string>) {
           else if (isDatabaseField(key)) await request(tx.objectStore("fields").add(value, key));
           else preferences.set(key, value);
         }
-        await replaceRecords(tx, row, records);
+        await replaceRecords(tx, row, records, undefined, blockSizes);
+        checkInputs?.();
         for (const [key, value] of preferences) {
           if (localStorage.getItem(key) !== null) throw new Error("Archive preference already exists");
           localStorage.setItem(key, value);
@@ -744,6 +768,7 @@ export async function recoverySnapshot() {
 export function prepareReplacement(
   id: string, changes: Record<string, string | null>, deleting: boolean,
   applyPreferences: () => void, undoPreferences: () => void, conflict: () => Error,
+  blockSizes?: number[],
 ) {
   const original = summary.get(id);
   const expected = new Map(fields);
@@ -768,7 +793,7 @@ export function prepareReplacement(
           catalog.delete(id);
           tx.objectStore("solveBlocks").delete(range(id));
         } else if (getArchiveScopedStorageKey(CUBE_HISTORY_KEY, id) in values) {
-          await replaceRecords(tx, newCatalogRow(row.archive), values);
+          await replaceRecords(tx, newCatalogRow(row.archive), values, undefined, blockSizes);
         }
         // An explicit reset/deletion also erases that archive's original backup.
         const meta = tx.objectStore("meta");

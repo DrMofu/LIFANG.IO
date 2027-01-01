@@ -2,7 +2,9 @@ You can time solves, practice, study algorithms, read tutorials and view stats o
 
 ## Local data and Bluetooth
 
-Your browser stores profiles, results, practice progress, favorite algorithms and preferences in IndexedDB and local storage. Nicknames and photos you set on LiFang.io also stay in that browser. We use cookies to remember your language and maintain your session after you sign in.
+Your browser stores profiles, results, practice progress, favorite algorithms and preferences in IndexedDB and local storage. Nicknames and guest photos stay in that browser. We use cookies to remember your language and maintain your session after you sign in.
+
+When you sign in and save a photo under Manage account → Edit profile, your browser crops and compresses it and uploads only the square thumbnail. LiFang.io stores it with your account in Supabase so it is available across devices and linked sign-in methods. Your browser caches the photo to reduce downloads. You can replace it in Edit profile, or choose Remove and then Save to delete it from your account.
 
 If you connect a smart cube, your browser asks you to select a device and grant access. LiFang.io processes the device name, battery level, turns, cube state and gyroscope readings locally to connect, time solves and display the cube. For models that require a Bluetooth address, the browser can save it locally under the device identifier for future connections. You can disconnect the cube or revoke Bluetooth access in your browser.
 
@@ -16,13 +18,13 @@ We use Google user data only for the account features described above. We do not
 
 ## Email and WCA sign-in
 
-For email sign-in, Supabase and the email delivery service process your email address to send a code. Supabase verifies the sign-in request. For WCA sign-in, Supabase stores the account identifier and basic profile details that WCA provides, such as your name and WCA ID if available. LiFang.io uses these details to identify and display your account. WCA backups are separate from Google and email accounts.
+For email sign-in, Supabase and the email delivery service process your email address to send a code. Supabase verifies the sign-in request. For WCA sign-in, Supabase stores the account identifier and basic profile details that WCA provides, such as your name and WCA ID if available. LiFang.io uses these details to identify and display your account. After verifying both sign-in methods, you can link WCA with email or Google. LiFang.io stores this association so both sign-ins can read and replace the same backup. Unlinking leaves the backup with the account that initiated the link.
 
 ## Cloud backups
 
-The Supabase database holds one current backup per LiFang.io user ID. Once you sign in, LiFang.io can check the backup time. Opening the cloud backup panel retrieves the backup to compare it with your local profile.
+The Supabase database holds one current backup per LiFang.io user ID. After sign-in, LiFang.io reads a summary including the backup time, profile name and solve count. When you confirm a backup, LiFang.io skips parts already backed up. The browser stores checksums for comparison. LiFang.io downloads the full backup only when you confirm a restore.
 
-When you confirm an upload, the backup includes the profile name and ID, timestamps, results, move counts, splits, daily tests, practice time, favorite algorithms, learning progress and preferences such as cube appearance and timer settings. It excludes Bluetooth addresses, live gyroscope readings and the profile photo you set locally.
+When you confirm an upload, the backup includes the profile name and ID, timestamps, results, move counts, splits, daily tests, practice time, favorite algorithms, learning progress and preferences such as cube appearance and timer settings. It excludes Bluetooth addresses, live gyroscope readings and your account photo.
 
 A new backup replaces the previous cloud copy. When restoring, you can create a new local profile or confirm that you want to overwrite the current one. Signing out leaves local data in the browser, where others using the same browser may see it.
 

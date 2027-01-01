@@ -41,7 +41,7 @@ export async function buildSearch(locale: Locale) {
   add({ group: "tool", href: "/settings?panel=account", title: en ? "Account" : "账号管理",
     keywords: ["账号", "登录", "邮箱", "Google", "谷歌", "account", "sign in", "login", "email", "WCA"] });
   add({ group: "tool", href: "/settings?panel=backup", title: en ? "Cloud backup" : "云端备份",
-    keywords: ["云端备份", "云端同步", "恢复", "cloud backup", "restore"] });
+    keywords: ["云端备份", "云端同步", "上传存档", "下载存档", "恢复", "cloud backup", "upload", "download", "restore"] });
   add({ group: "tool", href: "/settings?panel=archives", title: en ? "Local profiles" : "本机存档",
     keywords: ["存档管理", "导入", "导出", "profiles", "archives", "export", "import"] });
   for (const { key, name } of TRAINER_SPECIALTIES) {

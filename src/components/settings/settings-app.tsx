@@ -620,7 +620,7 @@ function SettingsContent() {
                 <div className="settings-cloud-actions">
                   <button type="button" className="ui-setting-action" onClick={() => open("account")}>{en ? "Manage account" : "管理账号"}</button>
                   <button type="button" className="ui-setting-action ui-setting-action-primary" onClick={() => open("backup")}>
-                    {en ? "Backup & restore" : "备份与恢复"}
+                    {en ? "Upload & download" : "上传与下载"}
                   </button>
                 </div>
               </>

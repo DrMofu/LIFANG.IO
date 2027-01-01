@@ -1,5 +1,5 @@
 import { databaseStatus, hasDatabase, prepareReplacement } from "@/lib/records/indexed-archives";
-import { isLegacyKey } from "@/lib/records/archive-database";
+import { isLegacyKey, isRecordKey } from "@/lib/records/archive-database";
 import {
   ACTIVE_STATISTICS_ARCHIVE_KEY,
   ARCHIVE_SCOPED_STORAGE_KEYS,
@@ -9,6 +9,7 @@ import {
   getActiveStatisticsArchive,
   getArchiveScopedStorageKey,
   loadStatisticsArchives,
+  readArchiveField,
   type StatisticsArchive,
 } from "@/lib/records/solve-history";
 
@@ -42,7 +43,9 @@ function rollback(storage: Storage, attempted: Change[]) {
 
 // Snapshot the original strings before opening the dialog. Never resolve a
 // destination from the current tab selection after waiting for confirmation.
-function prepareChanges(archive: StatisticsArchive, fields: Record<string, string> | "delete") {
+function prepareChanges(
+  archive: StatisticsArchive, fields: Record<string, string> | "delete", blockSizes?: number[], checkInputs?: () => void,
+) {
   if (databaseStatus() === "temporary") throw new ArchiveChangedError();
   const storage = window.localStorage;
   const directory = storage.getItem(STATISTICS_ARCHIVES_KEY);
@@ -82,6 +85,8 @@ function prepareChanges(archive: StatisticsArchive, fields: Record<string, strin
 
   const attempted: Change[] = [];
   function commitPreferences() {
+    // The review may have closed or changed while waiting for another tab's lock.
+    checkInputs?.();
     if (selectionChanged() || changes.some(({ key, before }) => storage.getItem(key) !== before)) {
       throw new ArchiveChangedError();
     }
@@ -103,7 +108,7 @@ function prepareChanges(archive: StatisticsArchive, fields: Record<string, strin
 
   const commit = hasDatabase()
     ? prepareReplacement(archive.id, records, fields === "delete", commitPreferences,
-        () => rollback(storage, attempted), () => new ArchiveChangedError())
+        () => rollback(storage, attempted), () => new ArchiveChangedError(), blockSizes)
     : () => { commitPreferences(); emitStatisticsArchiveChange(); };
 
   return async () => {
@@ -113,8 +118,22 @@ function prepareChanges(archive: StatisticsArchive, fields: Record<string, strin
   };
 }
 
-export function prepareArchiveUpdate(archive: StatisticsArchive, fields: Record<string, string>) {
-  return prepareChanges(archive, fields);
+// The cloud payload is fetched only after confirmation. Guard the intervening
+// time as well as the final transaction, including fields outside ArchiveView.
+export function guardArchiveInputs(archive: StatisticsArchive) {
+  const keys = ARCHIVE_SCOPED_STORAGE_KEYS.filter(key => !isRecordKey(key))
+    .map(key => getArchiveScopedStorageKey(key, archive.id));
+  keys.push(ACTIVE_STATISTICS_ARCHIVE_KEY, STATISTICS_ARCHIVES_KEY);
+  const before = keys.map(readArchiveField);
+  return () => {
+    if (keys.some((key, i) => readArchiveField(key) !== before[i])) throw new ArchiveChangedError();
+  };
+}
+
+export function prepareArchiveUpdate(
+  archive: StatisticsArchive, fields: Record<string, string>, blockSizes?: number[], checkInputs?: () => void,
+) {
+  return prepareChanges(archive, fields, blockSizes, checkInputs);
 }
 
 export function prepareArchiveDeletion(archive: StatisticsArchive) {

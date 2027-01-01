@@ -11,13 +11,16 @@ export async function GET(request: NextRequest) {
   const type = searchParams.get("type");
   const flow = searchParams.get("flow");
   const provider = flow && isProvider(flow) ? flow : null;
+  const link = provider ? request.cookies.get("lifang-link")?.value : undefined;
   const path = searchParams.get("next") === "/en/settings" ? "/en/settings" : "/settings";
 
   function redirect(result: string) {
     const destination = new URL(path, origin);
     destination.searchParams.set("auth", result);
     if (flow) destination.hash = "cloud";
-    return NextResponse.redirect(destination, { headers: { "Cache-Control": "private, no-store" } });
+    const response = NextResponse.redirect(destination, { headers: { "Cache-Control": "private, no-store" } });
+    if (link) response.cookies.set("lifang-link", "", { path: "/auth/callback", maxAge: 0 });
+    return response;
   }
 
   const failure = provider ? provider + "-error" : "error";
@@ -40,11 +43,26 @@ export async function GET(request: NextRequest) {
   try {
     const original = await supabase.auth.getUser();
     if (original.error && original.error.name !== "AuthSessionMissingError") return redirect(failure);
+    if (link && (!original.data.user || !/^[a-f0-9-]{36}$/.test(link))) return redirect(conflict);
     const { data, error } = code
       ? await supabase.auth.exchangeCodeForSession(code)
       : await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: type! });
     if (error?.message.includes("lifang_login_method_mismatch")) return redirect(conflict);
     if (error || !data.user || !data.session || data.session.user.id !== data.user.id) return redirect(failure);
+    if (link && provider && original.data.user) {
+      // The second session is used only to prove ownership. Its cookies stay
+      // on the discarded response, even if verification or sign-out fails.
+      if (original.data.user.id === data.user.id) return redirect(conflict);
+      try {
+        if (!matchesMethod(data.user, provider)) return redirect(conflict);
+        const proof = await supabase.rpc("lifang_prove_link", {
+          p_ticket: link, p_initiator: original.data.user.id,
+        });
+        return redirect(proof.error ? conflict : "linked-proof");
+      } finally {
+        await supabase.auth.signOut({ scope: "local" });
+      }
+    }
     if (original.data.user && data.user.id !== original.data.user.id) return redirect(failure);
     if (!matchesMethod(data.user, provider ?? "email")) return redirect(conflict);
     return success;

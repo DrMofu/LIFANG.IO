@@ -241,20 +241,24 @@ export async function bestTime(store: IDBObjectStore, id: string) {
   return first ? (first.key as [string, number])[1] : null;
 }
 
-async function writeVerifiedBlocks(tx: IDBTransaction, row: CatalogRow, history: SolveHistoryEntry[]) {
+async function writeVerifiedBlocks(tx: IDBTransaction, row: CatalogRow, history: SolveHistoryEntry[], blockSizes?: number[]) {
   const id = row.archive.id;
+  if (blockSizes) {
+    check(blockSizes.every(n => Number.isInteger(n) && n > 0 && n <= BLOCK_SIZE) &&
+      blockSizes.reduce((sum, n) => sum + n, 0) === history.length, id);
+  }
   const store = tx.objectStore("solveBlocks");
   store.delete(range(id));
   row.days = {};
   row.timeZone = localZone();
   // Align the partial block with the newest end, where future appends go.
-  const count = Math.ceil(history.length / BLOCK_SIZE);
+  const count = blockSizes?.length ?? Math.ceil(history.length / BLOCK_SIZE);
   let written = 0;
   for (let start = 0; start < count; start += 20) {
     const until = Math.min(start + 20, count);
     const expected: SolveBlock[] = [];
     for (let block = start; block < until; block++) {
-      const end = history.length - (count - 1 - block) * BLOCK_SIZE;
+      const end = blockSizes ? written + blockSizes[block] : history.length - (count - 1 - block) * BLOCK_SIZE;
       const chunk: SolveRow[] = [];
       for (; written < end; written++) {
         const entry = history[written];
@@ -422,7 +426,7 @@ export async function checkCatalog(tx: IDBTransaction) {
   }
 }
 
-export async function replaceRecords(tx: IDBTransaction, row: CatalogRow, values: Legacy, skipped?: () => void) {
+export async function replaceRecords(tx: IDBTransaction, row: CatalogRow, values: Legacy, skipped?: () => void, blockSizes?: number[]) {
   const id = row.archive.id;
   const read = <T>(key: string, valid: (entry: T) => unknown) =>
     readArray(values[getArchiveScopedStorageKey(key, id)], key, valid, skipped);
@@ -431,7 +435,7 @@ export async function replaceRecords(tx: IDBTransaction, row: CatalogRow, values
   row.practice = read<DailyPracticeEntry>(DAILY_PRACTICE_SECONDS_KEY, normalizeDailyPracticeEntry);
   row.count = history.length;
   // Keep the exact stored values, including fields older clients no longer display.
-  await writeVerifiedBlocks(tx, row, history);
+  await writeVerifiedBlocks(tx, row, history, blockSizes);
 }
 
 function validField(key: string, value: string) {

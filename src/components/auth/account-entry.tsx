@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { UserRound } from "lucide-react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useNotification } from "@/components/notifications/notification-provider";
+import { validPhoto } from "@/lib/account/avatar";
 import { isProvider, loginIdentity, loginMethod, matchesMethod, methodConflict, oauthMessage, providerName } from "@/lib/account/oauth";
 import { withoutLocale } from "@/lib/i18n/i18n";
 import { searchBlocked, useSearchTarget } from "@/lib/search/client";
@@ -57,19 +58,25 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState({ revision: 0, message: "" });
+  useEffect(() => {
+    if (!result.message) return;
+    // Notifications are suppressed while a modal is open. Wait for the
+    // dialog removal to reach the notification provider's mutation observer.
+    const frame = requestAnimationFrame(() => notify("success", result.message, "account"));
+    return () => cancelAnimationFrame(frame);
+  }, [result, notify]);
   const open = useCallback((next: Panel | null) => {
     if (next === null || !searchBlocked()) setPanel(next);
     else notify("info", locale === "en" ? "Finish your attempt before opening the account menu." : "请先结束当前练习再打开账号菜单。", "account");
   }, [locale, notify]);
   const value = useMemo(() => ({
-    panel, revision, open,
+    panel, revision: result.revision, open,
     finish(message: string) {
       setPanel(null);
-      setRevision(n => n + 1);
-      notify("success", message, "account");
+      setResult(previous => ({ revision: previous.revision + 1, message }));
     },
-  }), [panel, revision, notify, open]);
+  }), [panel, result.revision, open]);
 
   useSearchTarget(url => {
     if (withoutLocale(url.pathname) !== "/settings") return false;
@@ -99,7 +106,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         url.searchParams.delete("auth");
         const back = url.hash === "#cloud" ? takeAccountPage() : undefined;
         const [id, reason] = result.split("-");
-        if (result === "success" && user) setPanel("menu");
+        if (result === "linked-proof" && user) setPanel("account");
+        else if (result === "success" && user) setPanel("menu");
         else if (result === "conflict") notify("error", methodConflict(locale === "en"));
         else if (isProvider(id)) {
           notify(reason === "cancelled" || reason === "email" ? "info" : "error", oauthMessage(id, reason, locale === "en"));
@@ -141,15 +149,15 @@ function parseProfile(raw: string | null): Profile {
     const { nickname, photo } = JSON.parse(raw);
     return {
       nickname: typeof nickname === "string" ? nickname.trim().slice(0, 24) : undefined,
-      photo: typeof photo === "string" && /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(photo) ? photo : undefined,
+      photo: validPhoto(photo) ? photo : undefined,
     };
   } catch { return {}; }
 }
 
 export function useProfile() {
-  const { user } = useAuth();
+  const { user, account } = useAuth();
   const { locale } = useLanguage();
-  const key = "lifang-profile:" + (user?.id ?? "guest");
+  const key = "lifang-profile:" + (account?.accountId ?? user?.id ?? "guest");
   const raw = useSyncExternalStore(subscribeProfile, () => readProfile(key), () => null);
   const profile = useMemo(() => parseProfile(raw), [raw]);
   const sharedEmail = matchesMethod(user, "google");
@@ -166,7 +174,8 @@ export function useProfile() {
   const platform = method && method !== "email" ? providerName[method] : "";
   const fallbackInitial = Array.from(displayName || email || wcaId || platform)[0]?.toUpperCase();
   return {
-    ...profile, fallback, fallbackInitial, name: profile.nickname || fallback,
+    nickname: profile.nickname, fallback, fallbackInitial, name: profile.nickname || fallback,
+    photo: !user ? profile.photo : account?.avatarVersion === null ? profile.photo : account?.photo,
     initial: Array.from(profile.nickname || "")[0]?.toUpperCase() || fallbackInitial,
     method, sharedEmail, identifier: wcaId || (method === "wca" && displayName) || email || displayName,
     detail: wcaId || masked || platform,

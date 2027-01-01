@@ -83,7 +83,7 @@
   overflow-wrap: anywhere;
 }
 .account-dialog::backdrop { background: var(--dialog-backdrop); }
-.account-dialog[data-panel="backup"] { width: min(456px, calc(100vw - 28px)); }
+.account-dialog[data-panel="backup"]:has(.backup-comparison) { width: min(576px, calc(100vw - 28px)); }
 .account-body, .account-edit { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .account-body { padding: 22px; }
 .account-dialog [role="alert"] { color: var(--danger-ink); font-size: 13px; }
@@ -98,7 +98,7 @@
 .account-dialog .settings-auth-field :is(input, label, span) { font-size: 14px; }
 .account-dialog .settings-code-field input { font-size: 16px; }
 
-.account-heading, .account-identity, .backup-more { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.account-heading, .account-identity { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .account-heading h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
 .account-heading button {
   justify-content: center;
@@ -126,7 +126,9 @@
 .account-row > svg:last-child { width: 15px; margin-left: -6px; }
 .account-row > :is(span, div) { margin-left: auto; text-align: end; white-space: normal; min-width: 0; }
 .account-row > span { color: var(--label-secondary); font-size: 13px; }
-.account-method { min-height: 56px; border-top: 1px solid var(--tech-line); border-radius: 0; padding: 12px 0 0; }
+.account-method { min-height: 56px; border-top: 1px solid var(--tech-line); border-radius: 0; padding: 8px 0; }
+.account-method .account-text { flex: none; min-height: 36px; }
+.account-method > .account-link { color: var(--tech-blue); font-weight: 600; }
 
 .login-options { display: grid; gap: 10px; }
 .login-options .ui-setting-action {
@@ -186,40 +188,54 @@
 .account-signout { margin-top: 6px; color: var(--label-secondary); }
 .account-menu :is(button, a).account-row { width: calc(100% + 16px); margin-inline: -8px; padding: 0 8px; }
 
-.backup-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.backup-comparison > div, .backup-choice {
+.account-dialog[data-panel="backup"] .account-heading, .backup-refresh { grid-area: 1 / 1; }
+.backup-refresh {
+  justify-self: end;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: -6px 36px -6px 0;
+  border-radius: 50%;
+  color: var(--label-secondary);
+}
+.backup-comparison {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(76px, 21vw, 112px) minmax(0, 1fr);
+  gap: clamp(6px, 2.5vw, 16px);
+}
+.backup-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 10px;
-  padding: 14px;
+  padding: 18px clamp(5px, 1.5vw, 12px);
   border: 1px solid var(--tech-line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--segmented-bg);
   color: var(--tech-ink-2);
+  text-align: center;
   font-size: 13px;
 }
-.backup-comparison > div { display: flex; flex-direction: column; }
-.backup-comparison > div small:last-child { margin-top: auto; }
-.backup-comparison small { display: flex; align-items: center; gap: 7px; }
-.backup-comparison small svg { width: 18px; height: 18px; }
-.backup-comparison strong { color: var(--tech-ink); }
-.backup-comparison b { font: 800 26px/1.1 var(--font-data); font-variant-numeric: tabular-nums; }
-.backup-choice {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  font: 600 15px/1.5 var(--font-ui);
-  text-align: start;
-  background: rgb(var(--surface-rgb) / .82);
-}
-.backup-choice small { display: block; margin-top: 2px; }
-.backup-choice svg { width: 20px; }
-.backup-choice svg:last-child { width: 16px; }
-.backup-comparison > div:last-child, .backup-choice:first-child {
+.backup-profile > small:first-child { display: grid; justify-items: center; gap: 4px; font-weight: 600; }
+.backup-profile > small:last-child { margin-top: auto; }
+.backup-profile svg { width: 26px; height: 26px; }
+.backup-profile strong { color: var(--tech-ink); }
+.backup-profile b { font: var(--data-weight) 26px/1.1 var(--font-data); font-variant-numeric: tabular-nums; }
+.backup-profile:last-child {
   border-color: rgb(var(--tech-blue-rgb) / .2);
   background: rgb(var(--tech-blue-soft-rgb) / .76);
 }
-.backup-comparison > div:last-child small:first-child, .backup-choice:first-child { color: var(--tech-blue); }
-.backup-more .account-text:last-child:not(:first-child) { color: var(--label-secondary); }
+.backup-profile:last-child > small:first-child { color: var(--tech-blue); }
+.backup-transfers { display: grid; align-self: center; gap: 12px; }
+.backup-transfers .ui-setting-action {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 9px 4px;
+  color: var(--tech-blue);
+  border-color: rgb(var(--tech-blue-rgb) / .32);
+}
+.backup-arrow { width: 80%; max-width: 80px; height: 16px; }
 .backup-confirm { display: flex; gap: 12px; align-items: flex-start; }
 .backup-confirm svg { color: var(--tech-blue); width: 20px; }
 .backup-confirm[data-danger="true"] svg { color: var(--danger-ink); }
@@ -227,10 +243,10 @@
 .backup-confirm .backup-warning { color: var(--danger-ink); }
 
 @media (hover: hover) {
-  .account-menu :is(a, button).account-row:hover, .account-heading button:hover { background: var(--tech-blue-soft); }
+  .account-menu :is(a, button).account-row:hover, .account-heading button:hover, .backup-refresh:hover { background: var(--tech-blue-soft); }
   .account-summary:hover strong, .account-menu :is(a, button).account-row:hover { color: var(--tech-blue); }
   .account-text:hover { text-decoration: underline; }
-  .backup-choice:hover { border-color: var(--tech-blue); }
+  .backup-transfers .ui-setting-action:enabled:hover { background: var(--primary-fill); color: var(--on-primary); }
 }
 
 @media (width <= 700px) {
@@ -259,5 +275,9 @@
   .account-handle::before { content: ""; width: 40px; height: 4px; border-radius: 4px; background: var(--tech-muted); opacity: .45; }
   .account-menu .account-row { min-height: 52px; }
   .account-preferences .ui-setting-segments > button { min-height: 34px; }
-  .backup-comparison > div { padding: clamp(8px, 3vw, 14px); }
+  .account-dialog[data-panel="backup"] .account-body { padding-inline: clamp(12px, 3.6vw, 18px); }
+  .backup-profile { padding-block: 14px; gap: 8px; }
+  .backup-profile strong { font-size: clamp(14px, 3.6vw, 16px); }
+  .backup-profile b { display: block; font-size: clamp(22px, 5vw, 26px); }
+  .backup-profile > small:last-child { font-size: 12px; }
 }

@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronRight, Cloud, CloudUpload, FolderPlus, Laptop, RefreshCw, TriangleAlert } from "lucide-react";
+import { Cloud, CloudDownload, CloudUpload, Laptop, RefreshCw, TriangleAlert } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
 import { ArchiveRecovery, useArchiveIssue, useArchiveReady } from "@/components/records/archive-startup";
-import { CloudSnapshotChangedError, loadCloudSnapshot, loadCloudSnapshotMetadata, saveCloudSnapshot } from "@/lib/account/cloud-sync";
-import { exportArchive } from "@/lib/account/export-archive";
 import {
-  getLocalUserDataPackageUpdatedAt, getPayloadTimestamp, isNewerTimestamp, parseUserDataImport, prepareUserDataImport, readFormulaExportData, userDataFields,
-  type ParsedUserDataImport,
+  CloudSnapshotChangedError, CloudUploadUnconfirmedError, InvalidBackup, loadCloudSnapshot, loadCloudSnapshotMetadata, prepareCloudSnapshot,
+  type BackupExtra, type CloudSnapshotMetadata,
+} from "@/lib/account/cloud-sync";
+import { exportCloudArchive } from "@/lib/account/export-archive";
+import {
+  getLocalUserDataPackageUpdatedAt, getPayloadTimestamp, isNewerTimestamp, readFormulaExportData, userDataFields,
 } from "@/lib/account/user-data-package";
-import { ArchiveChangedError, ArchiveRollbackError } from "@/lib/records/archive-write";
+import { ArchiveChangedError, ArchiveRollbackError, guardArchiveInputs, prepareArchiveUpdate } from "@/lib/records/archive-write";
 import { createArchive, databaseStatus } from "@/lib/records/indexed-archives";
 import {
   archiveView, DEFAULT_STATISTICS_ARCHIVE_ID, loadStatisticsArchives, subscribeStatisticsArchiveChange, type ArchiveView,
@@ -21,37 +23,37 @@ import { useAccount } from "./account-entry";
 import { useAuth } from "./auth-provider";
 import { backupTime } from "./backup-summary";
 
-class InvalidBackup extends Error {}
+type Backup = CloudSnapshotMetadata | null;
+type Confirmation = { view: ArchiveView; preview: Backup; checkInputs: () => void } & (
+  { action: "upload"; commit: () => Promise<void> } | { action: "download"; name: string; replace: boolean }
+);
 
-async function readBackup(supabase: SupabaseClient, userId: string) {
-  const snapshot = await loadCloudSnapshot(supabase, userId);
-  if (!snapshot) return null;
-  const data = parseUserDataImport(snapshot.payload);
-  if (!data || data.version !== snapshot.payloadVersion || !Number.isFinite(Date.parse(snapshot.updatedAt))) {
-    throw new InvalidBackup();
-  }
-  const name = snapshot.payload.archive?.name;
+function backupTimestamp(cloud: CloudSnapshotMetadata) {
+  return getPayloadTimestamp(null, cloud.clientUpdatedAt) ?? cloud.updatedAt;
+}
+
+// Zero timed solves does not imply an empty profile.
+function localRecords(view: ArchiveView): BackupExtra {
+  const formulas = readFormulaExportData();
   return {
-    name: typeof name === "string" ? name.trim() : "",
-    updatedAt: snapshot.updatedAt,
-    timestamp: getPayloadTimestamp(null, snapshot.clientUpdatedAt) ?? snapshot.updatedAt,
-    data,
+    favorites: formulas.favorites.length, progress: !!(formulas.learning.length || formulas.stats.length),
+    tests: !!view.levels.length, days: !!view.practice.length,
   };
 }
 
-type Backup = Awaited<ReturnType<typeof readBackup>>;
-type Confirmation = { view: ArchiveView } & (
-  { action: "upload" } | { action: "copy"; name: string } | { action: "replace"; commit: () => Promise<void> }
-);
-
-// Zero timed solves does not imply an empty profile.
-function otherRecords(formulas: ParsedUserDataImport["formulas"], tests: number, days: number, en: boolean) {
-  const favorites = formulas.favorites.length;
+function otherRecords({ favorites, progress, tests, days }: BackupExtra, en: boolean) {
   if (favorites) return en ? (favorites === 1 ? "1 favorite" : favorites + " favorites") : favorites + " 项公式收藏";
-  if (formulas.learning.length || formulas.stats.length) return en ? "Algorithm progress" : "含公式进度";
+  if (progress) return en ? "Algorithm progress" : "含公式进度";
   if (tests) return en ? "Daily tests" : "含每日测试";
   if (days) return en ? "Practice time" : "含练习时长";
   return en ? "Preferences" : "含偏好设置";
+}
+
+function TransferArrow({ left = false }: { left?: boolean }) {
+  return <svg className="backup-arrow" viewBox="0 0 80 16" aria-hidden="true">
+    <path d={left ? "M78 8H2m6-6L2 8l6 6" : "M2 8h76m-6-6 6 6-6 6"}
+      fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
 }
 
 function copyName(source: string) {
@@ -62,16 +64,19 @@ function copyName(source: string) {
 }
 
 export default function BackupPanel() {
-  const { user, supabase } = useAuth();
+  const { user, supabase, account, refreshAccount } = useAuth();
+  const en = useLanguage().locale === "en";
   const [attempt, setAttempt] = useState(0);
   const issue = useArchiveIssue();
   const ready = useArchiveReady();
-  if (!user || !supabase || !ready) return <span role="status">…</span>;
+  if (account === null) return <><div role="alert">{en ? "Couldn’t verify this account. Retry or sign in again." : "无法确认账号，请重试或重新登录。"}</div>
+    <button type="button" className="account-text" onClick={refreshAccount}>{en ? "Retry" : "重试"}</button></>;
+  if (!user || !supabase || !ready || !account) return <span role="status">…</span>;
   if (issue === "temporary" || issue === "backup") return <ArchiveRecovery issue={issue} />;
-  return <BackupReview key={attempt} userId={user.id} supabase={supabase} reload={() => setAttempt(n => n + 1)} />;
+  return <BackupReview key={user.id + account.accountId + attempt} loginId={user.id} userId={account.accountId} supabase={supabase} reload={() => setAttempt(n => n + 1)} />;
 }
 
-function BackupReview({ userId, supabase, reload }: { userId: string; supabase: SupabaseClient; reload: () => void }) {
+function BackupReview({ loginId, userId, supabase, reload }: { loginId: string; userId: string; supabase: SupabaseClient; reload: () => void }) {
   const { locale, t } = useLanguage();
   const en = locale === "en";
   const { finish } = useAccount();
@@ -81,142 +86,190 @@ function BackupReview({ userId, supabase, reload }: { userId: string; supabase: 
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const mounted = useRef(false);
+  const reads = useRef<AbortController | null>(null);
+  const running = useRef(false);
 
   useEffect(() => {
-    let stale = false;
-    mounted.current = true;
-    readBackup(supabase, userId).then(snapshot => {
-      if (!stale) setCloud(snapshot);
+    const controller = new AbortController();
+    reads.current = controller;
+    loadCloudSnapshotMetadata(supabase, userId, controller.signal).then(snapshot => {
+      if (!controller.signal.aborted) setCloud(snapshot);
     }).catch(error => {
-      if (!stale) setError(error instanceof InvalidBackup ? t("云端数据格式异常，未覆盖本地数据。")
+      if (!controller.signal.aborted) setError(error instanceof InvalidBackup ? t("云端数据格式异常，未覆盖本地数据。")
         : en ? "Couldn't read the backup." : "无法读取云端备份，请检查网络。");
     });
-    return () => { stale = true; mounted.current = false; };
+    return () => { reads.current = null; controller.abort(); };
   }, [supabase, userId, t, en]);
 
-  const refresh = <button className="account-text" type="button" onClick={reload}>
-    <RefreshCw size={15} />{t("刷新状态")}
+  const refresh = <button className="account-text backup-refresh" type="button" disabled={pending} onClick={reload}
+    aria-label={t("刷新状态")} title={t("刷新状态")}>
+    <RefreshCw size={18} />
   </button>;
   if (error) return <><div role="alert">{error}</div>{refresh}</>;
   if (cloud === undefined || !view) return <span role="status">{t("cloud.reading")}</span>;
 
   const localName = view.archive.id === DEFAULT_STATISTICS_ARCHIVE_ID && view.archive.name === "默认存档"
     ? t("默认存档") : view.archive.name;
-  const remoteName = cloud?.name || (en ? "Cloud backup" : "云端备份");
-  const remoteCount = cloud?.data.history.length ?? 0;
-  const localExtra = view.count ? "" : otherRecords(readFormulaExportData(), view.levels.length, view.practice.length, en);
-  const cloudExtra = !cloud || remoteCount ? "" : otherRecords(cloud.data.formulas, cloud.data.dailyLevels.length, cloud.data.dailyPractice.length, en);
+  const remoteName = cloud?.name || (en ? "Cloud profile" : "云端存档");
+  const remoteCount = cloud?.solveCount ?? 0;
+  const localExtra = view.count ? "" : otherRecords(localRecords(view), en);
+  const cloudExtra = !cloud || remoteCount ? "" : otherRecords(cloud.extra, en);
   const count = (number: number, extra: string) =>
-    (en ? number === 1 ? "1 solve" : number + " solves" : number + " 次复原") + (extra ? " · " + extra : "");
+    (en ? number === 1 ? "1 solve" : number + " solves" : number + " 次复原") + (extra ? (en ? ", " : "，") + extra : "");
   const changed = t("存档已变化，操作已取消。请重新确认存档。");
 
-  function prepare(action: Confirmation["action"], current: ArchiveView) {
+  async function run(action: Confirmation["action"], task: () => Promise<void>) {
+    if (running.current || !reads.current) return;
+    running.current = true;
+    setPending(true);
     try {
-      if (action === "upload") setConfirmation({ action, view: current });
-      if (cloud && action === "copy") setConfirmation({ action, name: copyName(remoteName), view: current });
-      if (cloud && action === "replace") {
-        // Capture local revisions and original preference strings before confirmation.
-        const commit = prepareUserDataImport(cloud.data, current.archive, cloud.timestamp);
-        setConfirmation({ action, view: current, commit });
-      }
-    } catch { setError(changed); }
+      await task();
+    } catch (error) {
+      if (reads.current) showError(error, action);
+    } finally {
+      running.current = false;
+      if (reads.current) setPending(false);
+    }
   }
 
-  async function confirm(choice: Confirmation, preview: Backup) {
-    if (pending) return;
-    setPending(true);
-    function checkLocal() {
-      if (!mounted.current || archiveView() !== choice.view || databaseStatus() !== "ready") throw new ArchiveChangedError();
-    }
-    try {
+  function prepare(action: Confirmation["action"], current: ArchiveView) {
+    const preview = cloud;
+    if (preview === undefined || (action === "download" && !preview)) return;
+    return run(action, async () => {
+      const guard = guardArchiveInputs(current.archive);
+      function checkInputs() {
+        if (!reads.current || archiveView() !== current || databaseStatus() !== "ready") throw new ArchiveChangedError();
+        guard();
+      }
+      if (action === "upload") {
+        const { payload, blockSizes } = await exportCloudArchive(current, appearance);
+        checkInputs();
+        const commit = await prepareCloudSnapshot({
+          supabase, userId, payload, blockSizes, preview, checkLocal: checkInputs,
+          clientUpdatedAt: getLocalUserDataPackageUpdatedAt() ?? payload.exportedAt,
+        });
+        if (!commit) finish(en ? "Your backup is up to date." : "云端备份已是最新。");
+        else setConfirmation({ action, view: current, preview, checkInputs, commit });
+      } else {
+        setConfirmation({ action, name: copyName(remoteName), replace: false, view: current, preview, checkInputs });
+      }
+    });
+  }
+
+  function confirm(choice: Confirmation) {
+    return run(choice.action, async () => {
+      const { preview } = choice;
+      choice.checkInputs();
       const { data, error } = await supabase.auth.getUser();
-      if (error || data.user?.id !== userId) {
+      choice.checkInputs();
+      if (error || data.user?.id !== loginId) {
         setError(en ? "Couldn't verify this account. Check your connection and sign in again." : "无法确认当前账号，请检查网络或重新登录。");
         return;
       }
-      checkLocal();
       if (choice.action === "upload") {
-        const payload = await exportArchive(choice.view, localName, appearance);
-        checkLocal();
-        await saveCloudSnapshot({
-          supabase, userId, payload, clientUpdatedAt: getLocalUserDataPackageUpdatedAt() ?? payload.exportedAt,
-          expectedUpdatedAt: preview?.updatedAt ?? null,
-        });
-        if (mounted.current) finish(en ? "Profile backed up." : "已备份当前存档。");
+        await choice.commit();
+        if (reads.current) finish(en ? "Profile uploaded." : "已上传存档。");
       } else if (preview) {
-        const latest = await loadCloudSnapshotMetadata(supabase, userId);
-        if (latest?.updatedAt !== preview.updatedAt) throw new CloudSnapshotChangedError();
-        checkLocal();
-        if (choice.action === "copy") {
+        const { parsed, blockSizes } = await loadCloudSnapshot(supabase, userId, preview, reads.current?.signal);
+        choice.checkInputs();
+        const fields = userDataFields(parsed, backupTimestamp(preview));
+        if (!choice.replace) {
           if (copyName(remoteName) !== choice.name) throw new ArchiveChangedError();
-          await createArchive(choice.name, userDataFields(preview.data, preview.timestamp));
-          if (mounted.current) finish(en ? `Created “${choice.name}”. Switch profiles in Settings.`
-            : `已恢复为「${choice.name}」，可在存档管理中切换。`);
+          await createArchive(choice.name, fields, blockSizes, choice.checkInputs);
+          if (reads.current) finish(en ? `Downloaded as “${choice.name}”. Switch profiles in Settings.`
+            : `已下载为「${choice.name}」，可在存档管理中切换。`);
         } else {
-          await choice.commit();
-          if (mounted.current) finish(en ? `Restored “${localName}”.` : `已恢复到「${localName}」。`);
+          await prepareArchiveUpdate(choice.view.archive, fields, blockSizes, choice.checkInputs)();
+          if (reads.current) finish(en ? `Downloaded to “${localName}”.` : `已下载到「${localName}」。`);
         }
       }
-    } catch (error) {
-      setError(error instanceof ArchiveChangedError ? changed
-        : error instanceof CloudSnapshotChangedError ? (en ? "The backup changed. Refresh before continuing." : "云端备份已变化，请刷新后重新确认。")
-        : error instanceof ArchiveRollbackError ? t("无法完整恢复原数据，请先检查并导出当前存档。")
-        : choice.action === "upload" ? t("上传失败，请检查网络后重试。")
-        : en ? "Couldn't restore. Check your connection and free space." : "恢复失败，请检查网络和本机剩余空间。");
-    } finally { setPending(false); }
+    });
   }
 
-  const copy = en ? "Restore as new profile" : "恢复为新存档";
-  const upload = en ? "Back up current profile" : "备份当前存档";
-  const replace = en ? "Replace local profile" : "覆盖当前存档";
+  function showError(error: unknown, action: Confirmation["action"]) {
+    setError(error instanceof ArchiveChangedError ? changed
+      : error instanceof DOMException && error.name === "ConstraintError" ? (en ? "That profile name is already taken. Refresh and download again." : "存档名称已被占用，请刷新后重新下载。")
+      : error instanceof DOMException && error.name === "QuotaExceededError" ? (en ? "Free up storage on this device and try again." : "本机存储空间不足，请清理后重试。")
+      : error instanceof CloudUploadUnconfirmedError ? (en ? "Upload status unknown. Reconnect and refresh before retrying." : "暂时无法确认是否已上传。请恢复网络后先刷新状态。")
+      : error instanceof InvalidBackup ? t("云端数据格式异常，未覆盖本地数据。")
+      : error instanceof CloudSnapshotChangedError ? (en ? "The backup changed. Refresh before continuing." : "云端备份已变化，请刷新后重新确认。")
+      : error instanceof ArchiveRollbackError ? t("无法完整恢复原数据，请先检查并导出当前存档。")
+      : action === "upload" ? t("上传失败，请检查网络后重试。")
+      : en ? "Couldn't download. Check your connection and free space." : "下载失败，请检查网络和本机剩余空间。");
+  }
+
+  const upload = en ? "Upload" : "上传存档";
+  const download = en ? "Download" : "下载存档";
   if (confirmation) {
-    if (confirmation.view !== view && !pending) return <><div role="alert">{changed}</div>{refresh}</>;
-    const copying = confirmation.action === "copy";
-    const uploading = confirmation.action === "upload";
-    const danger = !!cloud && !copying;
-    const localNewer = confirmation.action === "replace" && isNewerTimestamp(getLocalUserDataPackageUpdatedAt(), cloud?.timestamp);
-    const label = copying ? copy : !uploading ? replace : cloud ? (en ? "Replace cloud backup" : "替换云端备份") : upload;
+    if (confirmation.view !== view && !pending) return <>{refresh}<div role="alert">{changed}</div></>;
+    if (confirmation.preview?.updatedAt !== cloud?.updatedAt && !pending) {
+      return <>{refresh}<div role="alert">{en ? "The backup changed. Refresh before continuing." : "云端备份已变化，请刷新后重新确认。"}</div></>;
+    }
+    const downloading = confirmation.action === "download";
+    const danger = downloading ? confirmation.replace : !!cloud;
+    const localTime = getLocalUserDataPackageUpdatedAt();
+    const replacingNewer = danger && cloud && localTime && (downloading
+      ? isNewerTimestamp(localTime, backupTimestamp(cloud)) : isNewerTimestamp(backupTimestamp(cloud), localTime));
+    const label = downloading
+      ? confirmation.replace ? en ? "Overwrite local profile" : "下载并覆盖本机存档" : en ? "Download" : "确认下载"
+      : cloud ? en ? "Overwrite cloud backup" : "上传并覆盖云端存档" : en ? "Upload" : "确认上传";
     const local = en ? `“${localName}” (${count(view.count, localExtra)})` : `「${localName}」（${count(view.count, localExtra)}）`;
     const remote = en ? `“${remoteName}” (${count(remoteCount, cloudExtra)})` : `「${remoteName}」（${count(remoteCount, cloudExtra)}）`;
     return <>
-      <div className="backup-confirm" data-danger={danger}>
-        {danger ? <TriangleAlert /> : copying ? <FolderPlus /> : <CloudUpload />}
+      {downloading && <div className="ui-setting-segments" role="group" aria-label={en ? "Download to" : "下载到本机"}>
+        <button type="button" disabled={pending} aria-pressed={!confirmation.replace} className={!confirmation.replace ? "active" : ""}
+          onClick={() => setConfirmation({ ...confirmation, replace: false })}>{en ? "New profile" : "新建存档"}</button>
+        <button type="button" disabled={pending} aria-pressed={confirmation.replace} className={confirmation.replace ? "active" : ""}
+          onClick={() => setConfirmation({ ...confirmation, replace: true })}>{en ? "Replace current" : "覆盖当前存档"}</button>
+      </div>}
+      <div className="backup-confirm" data-danger={danger} aria-live="polite">
+        {danger ? <TriangleAlert /> : downloading ? <CloudDownload /> : <CloudUpload />}
         <div>
-          <strong>{label}</strong>
-          {localNewer && <p className="backup-warning">{en ? "Your local profile has a newer timestamp." : "本机存档的更新时间更晚。"}</p>}
-          <p>{copying
-            ? en ? `Restore ${remote} as “${confirmation.name}”? Your local profile “${localName}” and the cloud backup will be kept.`
-              : `将云端${remote}恢复为「${confirmation.name}」。本机的「${localName}」和云端备份都会保留。`
-            : !uploading
-            ? en ? `Replace local ${local} with cloud ${remote}? Existing local records and settings will be lost.`
-              : `用云端${remote}覆盖本机${local}？当前存档的原有记录和设置将被替换，无法撤销。`
+          <strong>{downloading ? download : upload}</strong>
+          {replacingNewer && <p className="backup-warning">{downloading
+            ? en ? "Your local profile is newer." : "本机存档的更新时间更晚。"
+            : en ? "Your cloud backup is newer." : "云端存档的更新时间更晚。"}</p>}
+          <p>{downloading
+            ? confirmation.replace
+              ? en ? `Replace local ${local} with cloud ${remote}? This will overwrite local records and settings and can’t be undone.`
+                : `用云端${remote}覆盖本机${local}？原有记录和设置将被替换，无法撤销。`
+              : en ? `Download ${remote} as “${confirmation.name}”? Your current profile “${localName}” will stay unchanged.`
+                : `将云端${remote}下载为「${confirmation.name}」。本机的「${localName}」将保留。`
             : cloud
-            ? en ? `Replace cloud ${remote} with local ${local}? You can’t undo this.`
-              : `用本机${local}替换云端${remote}？原云端备份将无法找回。`
-            : en ? `Back up ${local} to this account?` : `将本机${local}备份到当前账号？`}</p>
+              ? en ? `Replace cloud ${remote} with local ${local}? You can’t undo this.`
+                : `用本机${local}覆盖云端${remote}？原云端存档将无法找回。`
+              : en ? `Upload ${local} to this account?` : `将本机${local}上传至云端？`}</p>
         </div>
       </div>
       <div className="ui-setting-actions">
         <button className="ui-setting-action" type="button" disabled={pending}
           onClick={() => setConfirmation(undefined)}>{en ? "Cancel" : "取消"}</button>
         <button className={"ui-setting-action " + (danger ? "ui-setting-action-danger-primary" : "ui-setting-action-primary")}
-          type="button" disabled={pending} onClick={() => void confirm(confirmation, cloud)}>{pending ? t("处理中") : label}</button>
+          type="button" disabled={pending} onClick={() => void confirm(confirmation)}>{pending ? t("处理中") : label}</button>
       </div>
     </>;
   }
 
   return <>
-    <div className="backup-comparison">
-      <div>
-        <small><Laptop />{en ? "On device" : "本机存档"}</small>
+    {refresh}
+    <div className="backup-comparison" aria-busy={pending}>
+      <div className="backup-profile">
+        <small><Laptop />{en ? "Local" : "本机存档"}</small>
         <strong>{localName}</strong>
         <div><b>{view.count}</b> {en ? view.count === 1 ? "solve" : "solves" : "次复原"}</div>
         {localExtra && <small>{localExtra}</small>}
         <small>{backupTime(getLocalUserDataPackageUpdatedAt(), en)}</small>
       </div>
-      <div>
-        <small><Cloud />{en ? "Cloud" : "账号云端"}</small>
+      <div className="backup-transfers">
+        <button type="button" className="ui-setting-action" disabled={pending} onClick={() => void prepare("upload", view)}>
+          {pending ? t("处理中") : upload}<TransferArrow />
+        </button>
+        <button type="button" className="ui-setting-action" disabled={pending || !cloud} onClick={() => void prepare("download", view)}>
+          {download}<TransferArrow left />
+        </button>
+      </div>
+      <div className="backup-profile">
+        <small><Cloud />{en ? "Cloud" : "云端存档"}</small>
         <strong>{cloud ? remoteName : en ? "No backup" : "尚未备份"}</strong>
         {cloud && <>
           <div><b>{remoteCount}</b> {en ? remoteCount === 1 ? "solve" : "solves" : "次复原"}</div>
@@ -224,20 +277,6 @@ function BackupReview({ userId, supabase, reload }: { userId: string; supabase: 
           <small>{backupTime(cloud.updatedAt, en)}</small>
         </>}
       </div>
-    </div>
-    <div className="ui-setting-stack">
-      {cloud && <button type="button" className="backup-choice" onClick={() => prepare("copy", view)}>
-        <FolderPlus /><span>{copy}<small>{en ? `Keep “${localName}” on this device` : `保留本机的「${localName}」`}</small></span><ChevronRight />
-      </button>}
-      <button type="button" className="backup-choice" onClick={() => prepare("upload", view)}>
-        <CloudUpload /><span>{upload}{cloud && <small>{en ? `Replaces “${remoteName}” in the cloud` : `将替换云端的「${remoteName}」`}</small>}</span><ChevronRight />
-      </button>
-    </div>
-    <div className="backup-more">
-      {refresh}
-      {cloud && <button type="button" className="account-text" onClick={() => prepare("replace", view)}>
-        {en ? "Restore over local profile…" : "恢复到当前存档…"}
-      </button>}
     </div>
   </>;
 }

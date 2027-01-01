@@ -2,7 +2,6 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
-import { enabledProviders } from "./oauth";
 
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -28,19 +27,18 @@ export function createEmailVerifier() {
   });
 }
 
-// Only request public configuration when the sign-in panel opens. Don't
-// enable additional providers before the database protects WCA identities.
-export async function loadProviders(signal: AbortSignal) {
+// Check authorization prerequisites independently of the visible button list.
+export async function isGoogleLoginReady(signal: AbortSignal) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const fallback = enabledProviders(null);
-  if (!url || !supabaseKey) return fallback;
+  if (!url || !supabaseKey) return false;
   const options: RequestInit = {
     headers: { apikey: supabaseKey }, credentials: "omit", redirect: "error", cache: "no-store", signal,
   };
-  const response = await fetch(new URL("/auth/v1/settings", url), options);
-  if (!response.ok) return fallback;
-  const available = enabledProviders(await response.json());
-  if (available.length === fallback.length) return fallback;
-  const ready = await fetch(new URL("/rest/v1/rpc/lifang_login_ready", url), options);
-  return ready.ok && await ready.json() === true ? available : fallback;
+  const [settings, guard] = await Promise.all([
+    fetch(new URL("/auth/v1/settings", url), options),
+    fetch(new URL("/rest/v1/rpc/lifang_login_ready", url), options),
+  ]);
+  if (!settings.ok || !guard.ok) return false;
+  const [config, ready] = await Promise.all([settings.json(), guard.json()]);
+  return config?.external?.google === true && ready === true;
 }

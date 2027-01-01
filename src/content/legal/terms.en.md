@@ -4,13 +4,13 @@ These terms cover the LiFang.io website, practice tools and cloud backup service
 
 As a guest, you can time solves, practice, study algorithms, view stats and manage local profiles. Cloud backup and restore require sign-in.
 
-Use only accounts you are authorized to use. Google sign-in and codes sent to the same verified email address can access the same backup. WCA accounts are separate. Protect your email and third-party accounts, and keep verification codes and credentials private. Local profiles stay on shared devices after you sign out.
+Use only accounts you are authorized to use. Google sign-in and codes sent to the same verified email address can access the same backup. You can link WCA after signing in to share the same backup. Protect your email and third-party accounts, and keep verification codes and credentials private. Local profiles stay on shared devices after you sign out.
 
 ## Backups and restores
 
 Local profiles live in your current browser. Changing devices, clearing site data, using private browsing or having your browser reclaim storage may make records unavailable. Before clearing data or switching devices, export important profiles from [Settings](/en/settings) and keep the files safe.
 
-**Signing in does not automatically sync your practice records.** Each account has one current cloud backup. Once you confirm a replacement, you cannot recover the overwritten version through the site. Check the profile name, timestamp and record count before restoring. Choose “Restore as new profile” to keep both copies.
+**Signing in does not automatically sync your practice records.** Each account has one current cloud backup. Once you confirm a replacement, you cannot recover the overwritten version through the site. Check the profile name, timestamp and record count before downloading. Choose “Download” and then “New profile” to keep both copies.
 
 ## Timing and smart cubes
 
