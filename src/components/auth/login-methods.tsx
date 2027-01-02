@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useLanguage } from "@/components/i18n/language-provider";
-import { matchesMethod, oauthRedirect, providerName, type LoginMethod } from "@/lib/account/oauth";
+import { matchesMethod, oauthRedirect, providerName, sendEmailCode, type LoginMethod } from "@/lib/account/oauth";
 import { createEmailVerifier, isGoogleLoginReady } from "@/lib/account/supabase-client";
 import { useAccount } from "./account-entry";
 import { useAuth } from "./auth-provider";
@@ -69,7 +69,7 @@ export function LoginMethods() {
     if (error || !data) throw error;
     if (!alive.current) return;
     if (method === "email") {
-      const sent = await supabase.auth.signInWithOtp({ email: address.trim(), options: { shouldCreateUser: true } });
+      const sent = await sendEmailCode(supabase, address, en);
       if (sent.error) throw sent.error;
       setTicket(data);
       setCode("");

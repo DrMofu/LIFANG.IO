@@ -100,6 +100,12 @@ export async function oauthRedirect(supabase: SupabaseClient, provider: LoginPro
   return { url: data.url };
 }
 
+// Both Supabase OTP templates use this request's RedirectTo to choose the language.
+export function sendEmailCode(supabase: SupabaseClient, email: string, english: boolean) {
+  const emailRedirectTo = window.location.origin + "/auth/callback" + (english ? "?next=/en/settings" : "");
+  return supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo, shouldCreateUser: true } });
+}
+
 // Verify outside the persistent client. verifyOtp otherwise publishes the new
 // session (including to other tabs) before we can reject a WCA session.
 export async function verifyEmail(

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, CircleCheck } from "lucide-react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { validPhoto } from "@/lib/account/avatar";
-import { loginProviders, methodConflict, oauthMessage, providerName, startOAuth, verifyEmail, type LoginProvider } from "@/lib/account/oauth";
+import { loginProviders, methodConflict, oauthMessage, providerName, sendEmailCode, startOAuth, verifyEmail, type LoginProvider } from "@/lib/account/oauth";
 import { createEmailVerifier, isGoogleLoginReady } from "@/lib/account/supabase-client";
+import { NOTICE_DURATION_MS } from "@/lib/notifications/notification-state";
 import { searchBlocked } from "@/lib/search/client";
 import { Avatar, rememberAccountPage, useAccount, useProfile } from "./account-entry";
 import { useAuth } from "./auth-provider";
@@ -32,6 +33,8 @@ export function Login({ emailLogin, onEmailLogin }: { emailLogin: boolean; onEma
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [showSentNotice, setShowSentNotice] = useState(false);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const codeRef = useRef<HTMLInputElement>(null);
@@ -53,6 +56,13 @@ export function Login({ emailLogin, onEmailLogin }: { emailLogin: boolean; onEma
   useEffect(() => {
     if (emailLogin && !busy) (sent ? codeRef : addressRef).current?.focus();
   }, [emailLogin, sent, busy]);
+
+  useEffect(() => {
+    if (!showSentNotice) return;
+    noticeRef.current?.showPopover?.();
+    const timer = window.setTimeout(() => setShowSentNotice(false), NOTICE_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [showSentNotice]);
 
   async function start(provider: LoginProvider) {
     if (!supabase || pending || busy || searchBlocked()) return;
@@ -88,6 +98,7 @@ export function Login({ emailLogin, onEmailLogin }: { emailLogin: boolean; onEma
     const email = address.trim();
     if (!supabase || busy || pending || !email || searchBlocked()) return;
     setBusy(true);
+    setShowSentNotice(false);
     setError("");
     try {
       if (verify) {
@@ -98,13 +109,11 @@ export function Login({ emailLogin, onEmailLogin }: { emailLogin: boolean; onEma
         else if (result === "invalid") setError(t("验证码无效或已过期。"));
         else if (mounted.current) open("menu");
       } else {
-        const { error } = await supabase.auth.signInWithOtp({ email, options: {
-          emailRedirectTo: window.location.origin + "/auth/callback" + (en ? "?next=/en/settings" : ""),
-          shouldCreateUser: true,
-        } });
+        const { error } = await sendEmailCode(supabase, email, en);
         if (error) throw error;
         setCode("");
         setSent(true);
+        setShowSentNotice(true);
       }
     } catch {
       setError(t(verify ? "验证码无效或已过期。" : "cloud.sendCodeFailed"));
@@ -137,10 +146,14 @@ export function Login({ emailLogin, onEmailLogin }: { emailLogin: boolean; onEma
 
   return <>
     <button type="button" className="account-text login-back" disabled={busy}
-      onClick={() => { setError(""); onEmailLogin(false); }}>
+      onClick={() => { setError(""); setShowSentNotice(false); onEmailLogin(false); }}>
       <ChevronLeft size={17} aria-hidden />{en ? "Other methods" : "其他方式"}
     </button>
     <form className="settings-email-login" onSubmit={event => { event.preventDefault(); void submit(sent); }}>
+      {showSentNotice && <div ref={noticeRef} popover="manual" role="status" className="app-notice app-notice-success">
+        <CircleCheck size={16} aria-hidden />
+        <span>{t("验证码已发送。若在收件箱中找不到，请检查垃圾邮件。")}</span>
+      </div>}
       <label className="settings-auth-field">
         <span>{en ? "Email address" : "邮箱地址"}</span>
         <input ref={addressRef} type="email" autoComplete="email" placeholder="name@example.com" required
@@ -148,6 +161,7 @@ export function Login({ emailLogin, onEmailLogin }: { emailLogin: boolean; onEma
             setAddress(event.target.value);
             setError("");
             setSent(false);
+            setShowSentNotice(false);
             setCode("");
           }} />
       </label>

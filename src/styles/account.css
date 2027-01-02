@@ -85,6 +85,11 @@
 .account-dialog .ui-setting-segments { flex-wrap: nowrap; }
 .account-dialog .ui-setting-segments > button { flex: 1 1 0; font-size: 14px; }
 .account-dialog .settings-email-login { gap: 16px; }
+.settings-email-login .app-notice {
+  margin: 0;
+  inset-block: max(12px, min(76px, 50dvh - 266px)) auto;
+  right: auto;
+}
 .account-dialog .settings-auth-field :is(input, label, span) { font-size: 14px; }
 .account-dialog .settings-code-field input { font-size: 16px; }
 

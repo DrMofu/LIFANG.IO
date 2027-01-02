@@ -405,8 +405,8 @@ export const englishSourceMessages: Record<string, string> = {
   "硬件型号、固件版本、生产日期": "Hardware model, firmware version, and production date",
   "蓝牙断开事件": "Bluetooth disconnect events",
   "读取云端数据失败，请检查 Supabase 表和 RLS 配置。": "Could not read cloud data. Check the Supabase table and RLS configuration.",
-  "验证码已发送，请查看邮箱。若未在收件箱中找到验证码，请检查垃圾邮件。":
-    "Verification code sent. Check your email. If it is not in your inbox, check your spam folder.",
+  "验证码已发送。若在收件箱中找不到，请检查垃圾邮件。":
+    "Code sent. If it’s not in your inbox, check your spam folder.",
   "问题反馈": "Feedback",
   "邮件反馈": "Send email",
   "开启 Debug 窗口": "Open debug panel",
