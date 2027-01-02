@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Cloud, CloudDownload, CloudUpload, Laptop, RefreshCw, TriangleAlert } from "lucide-react";
+import { CloudUpload, MonitorDown, RefreshCw, TriangleAlert } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
@@ -20,6 +20,7 @@ import {
   archiveView, DEFAULT_STATISTICS_ARCHIVE_ID, loadStatisticsArchives, subscribeStatisticsArchiveChange, type ArchiveView,
 } from "@/lib/records/solve-history";
 import { useAccount } from "./account-entry";
+import { BackupGraphic } from "./backup-graphic";
 import { useAuth } from "./auth-provider";
 import { backupTime } from "./backup-summary";
 
@@ -49,11 +50,32 @@ function otherRecords({ favorites, progress, tests, days }: BackupExtra, en: boo
   return en ? "Preferences" : "含偏好设置";
 }
 
-function TransferArrow({ left = false }: { left?: boolean }) {
-  return <svg className="backup-arrow" viewBox="0 0 80 16" aria-hidden="true">
-    <path d={left ? "M78 8H2m6-6L2 8l6 6" : "M2 8h76m-6-6 6 6-6 6"}
-      fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>;
+function BackupProfile({ side, name, solves, extra, timestamp }: {
+  side: "local" | "cloud"; name: string; solves?: number; extra: string; timestamp: string | null;
+}) {
+  const { locale, t } = useLanguage();
+  const en = locale === "en";
+  const local = side === "local";
+  return <div className="backup-profile">
+    <div className="backup-location">
+      <BackupGraphic side={side} />
+      {local ? en ? "Local" : "本机存档" : en ? "Cloud" : "云端存档"}
+    </div>
+    {solves === undefined ? <strong className="backup-status" role="status">{name}</strong> : <>
+      <div className="backup-count">
+        <b>{solves.toLocaleString(en ? "en-US" : "zh-CN")}</b>
+        <span>{en ? solves === 1 ? "solve" : "solves" : "次复原"}</span>
+      </div>
+      <div>
+        <strong>{name}</strong>
+        {extra && <small>{extra}</small>}
+      </div>
+      <small className="backup-time">
+        <span>{local ? t("本地记录时间") : en ? "Last backup" : "上次备份"}</span>
+        <span>{backupTime(timestamp, en)}</span>
+      </small>
+    </>}
+  </div>;
 }
 
 function copyName(source: string) {
@@ -105,9 +127,12 @@ function BackupReview({ loginId, userId, supabase, reload }: { loginId: string; 
     aria-label={t("刷新状态")} title={t("刷新状态")}>
     <RefreshCw size={18} />
   </button>;
-  if (error) return <><div role="alert">{error}</div>{refresh}</>;
-  if (cloud === undefined || !view) return <span role="status">{t("cloud.reading")}</span>;
+  if (error && cloud !== undefined) return <>{refresh}<div role="alert">{error}</div></>;
+  if (!view) return <span role="status">{t("cloud.reading")}</span>;
 
+  const reading = cloud === undefined && !error;
+  const cloudStatus = reading ? (en ? "Loading…" : "读取中…")
+    : error ? (en ? "Unavailable" : "读取失败") : (en ? "No backup" : "尚未备份");
   const localName = view.archive.id === DEFAULT_STATISTICS_ARCHIVE_ID && view.archive.name === "默认存档"
     ? t("默认存档") : view.archive.name;
   const remoteName = cloud?.name || (en ? "Cloud profile" : "云端存档");
@@ -115,7 +140,7 @@ function BackupReview({ loginId, userId, supabase, reload }: { loginId: string; 
   const localExtra = view.count ? "" : otherRecords(localRecords(view), en);
   const cloudExtra = !cloud || remoteCount ? "" : otherRecords(cloud.extra, en);
   const count = (number: number, extra: string) =>
-    (en ? number === 1 ? "1 solve" : number + " solves" : number + " 次复原") + (extra ? (en ? ", " : "，") + extra : "");
+    number.toLocaleString(locale) + (en ? number === 1 ? " solve" : " solves" : " 次复原") + (extra ? (en ? ", " : "，") + extra : "");
   const changed = t("存档已变化，操作已取消。请重新确认存档。");
 
   async function run(action: Confirmation["action"], task: () => Promise<void>) {
@@ -223,7 +248,7 @@ function BackupReview({ loginId, userId, supabase, reload }: { loginId: string; 
           onClick={() => setConfirmation({ ...confirmation, replace: true })}>{en ? "Replace current" : "覆盖当前存档"}</button>
       </div>}
       <div className="backup-confirm" data-danger={danger} aria-live="polite">
-        {danger ? <TriangleAlert /> : downloading ? <CloudDownload /> : <CloudUpload />}
+        {danger ? <TriangleAlert /> : downloading ? <MonitorDown /> : <CloudUpload />}
         <div>
           <strong>{downloading ? download : upload}</strong>
           {replacingNewer && <p className="backup-warning">{downloading
@@ -241,7 +266,7 @@ function BackupReview({ loginId, userId, supabase, reload }: { loginId: string; 
               : en ? `Upload ${local} to this account?` : `将本机${local}上传至云端？`}</p>
         </div>
       </div>
-      <div className="ui-setting-actions">
+      <div className="ui-setting-actions backup-actions">
         <button className="ui-setting-action" type="button" disabled={pending}
           onClick={() => setConfirmation(undefined)}>{en ? "Cancel" : "取消"}</button>
         <button className={"ui-setting-action " + (danger ? "ui-setting-action-danger-primary" : "ui-setting-action-primary")}
@@ -252,31 +277,20 @@ function BackupReview({ loginId, userId, supabase, reload }: { loginId: string; 
 
   return <>
     {refresh}
-    <div className="backup-comparison" aria-busy={pending}>
-      <div className="backup-profile">
-        <small><Laptop />{en ? "Local" : "本机存档"}</small>
-        <strong>{localName}</strong>
-        <div><b>{view.count}</b> {en ? view.count === 1 ? "solve" : "solves" : "次复原"}</div>
-        {localExtra && <small>{localExtra}</small>}
-        <small>{backupTime(getLocalUserDataPackageUpdatedAt(), en)}</small>
-      </div>
-      <div className="backup-transfers">
-        <button type="button" className="ui-setting-action" disabled={pending} onClick={() => void prepare("upload", view)}>
-          {pending ? t("处理中") : upload}<TransferArrow />
-        </button>
-        <button type="button" className="ui-setting-action" disabled={pending || !cloud} onClick={() => void prepare("download", view)}>
-          {download}<TransferArrow left />
-        </button>
-      </div>
-      <div className="backup-profile">
-        <small><Cloud />{en ? "Cloud" : "云端存档"}</small>
-        <strong>{cloud ? remoteName : en ? "No backup" : "尚未备份"}</strong>
-        {cloud && <>
-          <div><b>{remoteCount}</b> {en ? remoteCount === 1 ? "solve" : "solves" : "次复原"}</div>
-          {cloudExtra && <small>{cloudExtra}</small>}
-          <small>{backupTime(cloud.updatedAt, en)}</small>
-        </>}
-      </div>
+    <div className="backup-comparison" aria-busy={pending || reading}>
+      <BackupProfile side="local" name={localName} solves={view.count} extra={localExtra}
+        timestamp={getLocalUserDataPackageUpdatedAt()} />
+      <BackupProfile side="cloud" name={cloud ? remoteName : cloudStatus}
+        solves={cloud?.solveCount} extra={cloudExtra} timestamp={cloud?.updatedAt ?? null} />
+    </div>
+    {error && <div role="alert">{error}</div>}
+    <div className="backup-actions backup-transfers">
+      <button type="button" disabled={pending || cloud === undefined} onClick={() => void prepare("upload", view)}>
+        <CloudUpload aria-hidden />{pending ? t("处理中") : upload}
+      </button>
+      <button type="button" disabled={pending || !cloud} onClick={() => void prepare("download", view)}>
+        <MonitorDown aria-hidden />{download}
+      </button>
     </div>
   </>;
 }

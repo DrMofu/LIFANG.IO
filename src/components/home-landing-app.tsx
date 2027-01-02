@@ -9,8 +9,7 @@ import { localizedPath } from "@/lib/i18n/i18n";
 import Image from "next/image";
 import banner from "../../public/banner.png";
 import bannerEn from "../../public/banner-en.png";
-import { LegalLinks } from "@/components/legal-links";
-import { AccountButton } from "@/components/auth/account-entry";
+import { PrivacyLink } from "@/components/legal-links";
 import { AppFooter, CompactConnectButton } from "@/components/shell/app-shell";
 import { NavIcon } from "@/components/shell/nav-icon";
 import { useCubeAppearance } from "@/components/cube/cube-appearance-provider";
@@ -101,7 +100,6 @@ export function HomeLandingApp() {
 
   return (
     <div className="app lf-home-app">
-      <AccountButton />
       <main className="home-main">
         <section className="home-hero" aria-labelledby="home-title">
           <div className="home-copy">
@@ -130,9 +128,8 @@ export function HomeLandingApp() {
         </section>
       </main>
 
-      <AppFooter>
+      <AppFooter privacyLink={<PrivacyLink locale={locale} />}>
         <HomeCommunity />
-        <LegalLinks locale={locale} />
       </AppFooter>
     </div>
   );

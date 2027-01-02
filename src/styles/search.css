@@ -176,7 +176,6 @@ body:has(.global-search[open]) { overflow: hidden; }
 }
 .global-search .gs-back { margin: 8px 16px 0; align-self: start; }
 .gs-status { justify-content: center; padding: 28px 16px 36px; color: var(--gs-subtle); gap: 12px; }
-.daily-test-card:focus { outline: 2px solid var(--tech-blue); outline-offset: -2px; }
 
 @media (width <= 700px) {
   .global-search {

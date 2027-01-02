@@ -106,13 +106,22 @@ body:has(.lf-home-app) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0 clamp(12px, 2vw, 24px);
-  padding: 0 max(14px, 2vw, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px, 2vw, env(safe-area-inset-left));
+  gap: 0 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: max(var(--footer-inset), env(safe-area-inset-left));
   pointer-events: auto;
 }
 
-.lf-home-app .footbar a {
-  letter-spacing: normal;
+.lf-home-app .footbar > span {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 14px);
+}
+
+.lf-home-app .footbar span a {
+  line-height: 44px;
+  color: inherit;
+  text-decoration: none;
 }
 
 .home-community {
@@ -131,7 +140,8 @@ body:has(.lf-home-app) {
   cursor: pointer;
 }
 
-.home-community:is(:hover, :focus-visible) {
+.home-community:is(:hover, :focus-visible),
+.lf-home-app .footbar span a:is(:hover, :focus-visible) {
   color: var(--tech-blue);
   text-decoration: underline;
 }
@@ -185,7 +195,6 @@ body:has(.lf-home-app) {
 }
 
 @media (width <= 700px) {
-  .lf-home-app .footbar > span,
   a.home-community svg:last-child {
     display: none;
   }

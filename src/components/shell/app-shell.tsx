@@ -463,8 +463,13 @@ function MobileNavigation({ compactNavigation = false }: { compactNavigation?: b
   );
 }
 
-export function AppFooter({ children }: { children?: ReactNode }) {
-  return <footer className="footbar">{children}<span>© 2026 LiFang.io</span></footer>;
+export function AppFooter({ children, privacyLink }: { children?: ReactNode; privacyLink?: ReactNode }) {
+  return (
+    <footer className="footbar">
+      {children}
+      <span>{privacyLink}© 2026 LiFang.io</span>
+    </footer>
+  );
 }
 
 export function BrandMark() {

@@ -673,6 +673,7 @@
 .practice-focus-app .daily-test-card {
   border: 1px solid transparent;
   border-radius: var(--tech-radius-lg);
+  outline: none;
   padding: 4px 6px 14px;
 }
 

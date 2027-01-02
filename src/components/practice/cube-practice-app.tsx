@@ -1287,7 +1287,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     }
   }
 
-  function beginMoveGuide(moves: string[], startFacelets: string | null, mode: "scramble" | "solve") {
+  function beginMoveGuide(moves: string[], startFacelets: string | null, mode: "scramble" | "daily" | "solve") {
     const session = startScrambleSession(moves, startFacelets, {
       update(next) {
         setProgress(next);
@@ -1307,7 +1307,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       syncError() {
         notify("warning", t("未能同步魔方状态，请转动一下面或重新连接。"), "guide-sync");
       },
-    });
+    }, mode === "daily" ? "solved" : "current");
     guideSessionRef.current = session;
     return session;
   }
@@ -1374,7 +1374,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     }
   }
 
-  function startScrambleAttempt(preservePostSolveMoveGate: boolean) {
+  function startScrambleAttempt(afterSolve: boolean) {
     if (!isConnectedRef.current || timingModeRef.current !== "smart-cube") return;
     // The first daily guide can start before React renders the prepared run.
     const run = dailyTestRef.current;
@@ -1382,22 +1382,24 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
     if (!moves) return;
     warmInspectionAudio();
     if (!run) advanceScramble();
-    resetAttempt(moves, {
-      preservePostSolveMoveGate,
-      preserveAutoNextScrambleMoves: preservePostSolveMoveGate,
+    const planFromDevice = !!run && !afterSolve;
+    resetAttempt(planFromDevice ? [] : moves, {
+      preservePostSolveMoveGate: afterSolve,
+      preserveAutoNextScrambleMoves: afterSolve,
     });
     setPhase("scrambling");
     phaseRef.current = "scrambling";
-    const start = preservePostSolveMoveGate ? autoNextStartRef.current : getFacelets();
+    const start = afterSolve ? autoNextStartRef.current : getFacelets();
     const startFacelets = start ? hardwareFaceletsToDisplayFacelets(start, orientation) : null;
-    const session = beginMoveGuide(moves, startFacelets, "scramble");
+    const session = beginMoveGuide(moves, startFacelets, planFromDevice ? "daily" : "scramble");
     for (const { move, serial } of pendingAutoNextScrambleMovesRef.current) session.turn(move, serial);
     clearPendingAutoNextScrambleMoves();
     void requestFacelets();
   }
 
   function beginScramble() {
-    startScrambleAttempt(false);
+    // Starting early during the daily transition still uses the solved snapshot and queued turns.
+    startScrambleAttempt(!!dailyTestRef.current && autoNextScrambleTimerRef.current !== null);
   }
 
   function beginAutoNextScramble() {
@@ -1617,8 +1619,12 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const canStartDailyTestFromFree = practiceMode === "free" && phase !== "solving";
   const canSwitchMode = !dailyTest && !smartSolveBusy && phase !== "solving";
   const canSwitchTimingMode = !dailyTest && !smartSolveBusy && phase !== "solving" && manualTimerArmState === "idle";
-  const manualScrambleVisible = isManualTimer && practiceMode === "scramble";
   const scrambleLoading = !scramble;
+  const waitingForDailyGuide = !!dailyTest && phase === "scrambling" && !progress.completed.length && !nextScrambleMove(progress);
+  const preparingDaily = !!dailyTest && !dailyTestProgress && (scrambleLoading || waitingForDailyGuide);
+  // Keep the current practice view until the daily moves and counter can appear together.
+  const manualScrambleVisible = isManualTimer && (preparingDaily ? dailyTest.previousPracticeMode : practiceMode) === "scramble";
+  const displayedScramble = preparingDaily ? practiceScramble : scramble;
   useSearchGuard(
     !!dailyTest || !!dailyTestResult || smartSolveBusy || manualTimerArmState !== "idle" ||
     (phase !== "idle" && phase !== "done")
@@ -1690,6 +1696,7 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   const dailyPanel = (
     <ArchivePanelBoundary>
       <PracticeDailyTestPanel
+        preparing={preparingDaily}
         isManualTimer={isManualTimer}
         isSmallScreen={isSmallScreen}
         dailyLevels={dailyLevels}
@@ -1728,8 +1735,8 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
       />
     </ArchivePanelBoundary>
   );
-  const scramblePreview = manualScrambleVisible && scramble?.length ? (
-    <PracticeScramblePreview moves={scramble} faceColors={faceColors} isSmallScreen={isSmallScreen} />
+  const scramblePreview = manualScrambleVisible && displayedScramble?.length ? (
+    <PracticeScramblePreview moves={displayedScramble} faceColors={faceColors} isSmallScreen={isSmallScreen} />
   ) : null;
   const scorePanel = isManualTimer ? null : (
     <PracticeScorePanel
@@ -1748,11 +1755,11 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
   );
   const guidePanel = isManualTimer ? null : smartSolveVisible ? (
     <PracticeScramblePanel mode="solve" progress={progress} />
-  ) : phase === "scrambling" ? (
+  ) : phase === "scrambling" && !waitingForDailyGuide ? (
     <PracticeScramblePanel mode="guided" progress={progress} />
   ) : null;
   return (
-    <div className={`app lf-practice-app practice-focus-app${isManualTimer ? " manual-timer-mode" : ""}${isManualTimerFocused ? " manual-timer-focused" : ""}${dailyTest ? " daily-test-focused" : ""}`}>
+    <div className={`app lf-practice-app practice-focus-app${isManualTimer ? " manual-timer-mode" : ""}${isManualTimerFocused ? " manual-timer-focused" : ""}${dailyTest && !preparingDaily ? " daily-test-focused" : ""}`}>
       <AppTopbar />
 
       <main className="practice-layout">
@@ -1919,11 +1926,11 @@ function PracticeClient({ archiveId }: { archiveId: string }) {
             </div>
 
             {manualScrambleVisible && (
-              <div className="stage-bottom-stack" inert={isManualTimerFocused}>
+              <div className="stage-bottom-stack" inert={isManualTimerFocused || preparingDaily}>
                 <PracticeScramblePanel
                   mode="manual"
-                  moves={scramble ?? []}
-                  dailyProgress={dailyTest ? dailyTestProgress : null}
+                  moves={displayedScramble ?? []}
+                  dailyProgress={dailyTest && !preparingDaily ? dailyTestProgress : null}
                   dailyTarget={DAILY_TEST_TARGET}
                   changeDisabled={scrambleLoading || manualTimerArmState !== "idle"}
                   onChange={refreshManualScramble}

@@ -12,7 +12,9 @@ type ScrambleEvents = {
 
 // Keep Bluetooth turns synchronous once the puzzle has loaded. A slow solve must
 // never delay the last scramble turn or consume the first timed move.
-export function startScrambleSession(moves: string[], startFacelets: string | null, events: ScrambleEvents) {
+export function startScrambleSession(
+  moves: string[], startFacelets: string | null, events: ScrambleEvents, origin: "current" | "solved" = "current",
+) {
   let guide: ScrambleGuide | undefined;
   let serial: number | undefined;
   let pending: string[] = [];
@@ -55,7 +57,7 @@ export function startScrambleSession(moves: string[], startFacelets: string | nu
           events.syncError();
         }
       }
-    }, 150);
+    }, origin === "solved" && !nextScrambleMove(active.progress) ? 0 : 150);
   }
 
   async function load(facelets: string, remote = false) {
@@ -65,22 +67,30 @@ export function startScrambleSession(moves: string[], startFacelets: string | nu
     const version = ++revision;
     const received = pending.length;
     try {
-      const [state, origin] = await Promise.all([
+      const [state, initial] = await Promise.all([
         faceletsToPattern(facelets),
-        !guide && startFacelets && facelets !== startFacelets ? faceletsToPattern(startFacelets) : null,
+        !guide && origin === "current" && startFacelets && facelets !== startFacelets ? faceletsToPattern(startFacelets) : null,
       ]);
       if (stopped || revision !== version) return;
-      if (!guide) {
+      if (!guide && origin === "current") {
         // The first hardware snapshot may arrive after the user's first turns.
         const beforeSnapshot = pending.slice(0, received);
         const start = startFacelets
-          ? origin ?? state
+          ? initial ?? state
           : beforeSnapshot.reduceRight((p, move) => p.applyMove(invertMoveNotation(move)), state);
         guide = new ScrambleGuide(start, moves);
         for (const move of beforeSnapshot) guide.turn(move);
       }
-      if (!guide.matches(facelets)) guide.synchronize(state);
-      for (const move of pending.slice(received)) guide.turn(move);
+      const afterSnapshot = pending.slice(received);
+      if (guide) {
+        if (!guide.matches(facelets)) guide.synchronize(state);
+        for (const move of afterSnapshot) guide.turn(move);
+      } else {
+        // Daily targets are independent of earlier turns. Plan from the latest
+        // snapshot plus any newer turns, including turns between rounds.
+        const current = afterSnapshot.reduce((p, move) => p.applyMove(move), state);
+        guide = new ScrambleGuide(current, moves, origin);
+      }
       pending = [];
     } catch {
       if (stopped || revision !== version) return;

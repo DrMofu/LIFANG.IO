@@ -738,13 +738,16 @@
 }
 
 .footbar {
+  --footer-inset: clamp(14px, 2vw, 22px);
   position: fixed;
-  right: 22px;
-  bottom: 12px;
+  right: 0;
+  bottom: 0;
   z-index: 3;
-  color: var(--footer-ink);
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  padding-right: max(var(--footer-inset), env(safe-area-inset-right));
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  color: var(--tech-muted);
+  font: 500 var(--ui-type-sm)/16px var(--font-ui);
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -754,7 +757,7 @@
   position: static;
   flex: none;
   align-self: flex-end;
-  margin: 0 16px 10px;
+  margin-top: 6px;
 }
 
 .mobile-nav-trigger {
@@ -1039,9 +1042,4 @@
   .pairing-body h2 { font-size: 21px; }
   .pairing-environment { font-size: 13px; }
   .pairing-body .pairing-brand { gap: 12px; }
-
-  .footbar {
-    right: 14px;
-    bottom: 10px;
-  }
 }

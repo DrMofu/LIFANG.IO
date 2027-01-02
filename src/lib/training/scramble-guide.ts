@@ -57,8 +57,16 @@ export class ScrambleGuide {
   private current: KPattern;
   progress: ScrambleProgress;
 
-  constructor(start: KPattern, moves: string[]) {
+  constructor(start: KPattern, moves: string[], origin: "current" | "solved" = "current") {
     this.current = start;
+    // Daily moves encode a fixed target from solved. Until replan() has a
+    // route from the actual cube, never display the solved-start formula.
+    if (origin === "solved" && !start.isIdentical(start.kpuzzle.defaultPattern())) {
+      const target = start.kpuzzle.defaultPattern().applyAlg(moves.join(" "));
+      this.original = this.route = buildRoute(target, []);
+      this.progress = initialProgress([]);
+      return;
+    }
     this.original = this.route = buildRoute(start, moves);
     this.progress = this.original.steps.get(key(start))!;
   }

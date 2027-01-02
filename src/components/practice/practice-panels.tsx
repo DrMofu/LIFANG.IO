@@ -147,6 +147,7 @@ const DailyTestWeek = memo(function DailyTestWeek({ today, levels, onShowDailyRe
 });
 
 type PracticeDailyTestPanelProps = {
+  preparing: boolean;
   isManualTimer: boolean;
   isSmallScreen: boolean;
   dailyLevels: DailyLevelEntry[];
@@ -163,6 +164,7 @@ type PracticeDailyTestPanelProps = {
 };
 
 export function PracticeDailyTestPanel({
+  preparing,
   isManualTimer,
   isSmallScreen,
   dailyLevels,
@@ -190,8 +192,13 @@ export function PracticeDailyTestPanel({
           {displayDate}
         </div>
       </div>
-      {isSmallScreen && !dailyTest && <DailyTestWeek today={todayLocalDate} levels={dailyLevels} onShowDailyResult={onShowDailyResult} />}
-      {!dailyTest ? (
+      {isSmallScreen && (!dailyTest || preparing) && <DailyTestWeek today={todayLocalDate} levels={dailyLevels} onShowDailyResult={onShowDailyResult} />}
+      {preparing ? (
+        <div className="dt-actions">
+          <button type="button" className="practice-btn practice-btn-ghost" onClick={cancelCurrentAttempt}>{t("取消")}</button>
+          <button type="button" className="practice-btn practice-btn-primary" disabled aria-busy="true">{t("正在生成打乱…")}</button>
+        </div>
+      ) : !dailyTest ? (
         <div className="dt-actions">
           {showYesterdayMakeupTest && (
             <button
